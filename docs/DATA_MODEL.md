@@ -2,7 +2,9 @@
 
 Conventions: snake_case, bigint identity PKs for app tables, external IDs as natural
 keys for catalog tables, timestamptz everywhere (UTC), created_at/updated_at on app tables.
-**Every table with a `user_id` has `ON DELETE CASCADE` to `users`.**
+**Every table with a `user_id` has `ON DELETE CASCADE` to `users`.** Deleting a user is
+permanent; if Access still allows the email, the next login creates a fresh `users` row
+(new `id`, no data) — ARCHITECTURE §4.
 Indexes listed here are the starting set; confirm with `EXPLAIN ANALYZE` on realistic data
 and add/remove with a migration.
 

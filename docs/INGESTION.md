@@ -7,7 +7,7 @@ also runs daily (enqueued by APScheduler in the worker).
 | Job | Lane | Source | Writes |
 |---|---|---|---|
 | `anilist_ingest` | bulk | Kaggle dataset `calebmwelsh/anilist-anime-dataset` (~430 MB CSV) | `media` (via `catalog`), `anime_entries`, `anime_tags`, `anime_relations`, `anime_recommendations` |
-| `mal_refresh` | bulk | MAL API v2 seasonal endpoint | `mal_stats` |
+| `mal_sync` | bulk | MAL API v2 seasonal endpoint | `mal_stats` |
 | `imdb_refresh` | bulk | `datasets.imdbws.com`: `title.ratings.tsv.gz`, `title.basics.tsv.gz`, `title.episode.tsv.gz` | `imdb_ratings`, `imdb_titles`, `imdb_episodes` |
 | `anilist_airing` | other | AniList GraphQL API | `anime_airing_state` |
 
@@ -55,9 +55,10 @@ Module: `backend/app/ingestion/anilist/`.
 8. No cache clearing needed: catalog changes don't change user data, and recommendation
    results expire within 1 h.
 
-## 2. `mal_refresh` (MAL API v2)
+## 2. `mal_sync` (MAL API v2)
 
 Module: `backend/app/ingestion/mal/`. Header `X-MAL-CLIENT-ID: $MAL_CLIENT_ID`.
+Official API only (no scraping). Stores only `mal_id`, score, members and URL.
 
 - Request `GET https://api.myanimelist.net/v2/anime/season/{year}/{season}`
   with `fields=mean,num_list_users`, `limit=500`, `nsfw=true`; follow `paging.next`.
@@ -180,4 +181,5 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 | `my_comments` | notes |
 | `my_tags` | ignored |
 
-Parse XML with entity resolution and network access disabled.
+Parse XML with `lxml` (`resolve_entities=False`, `no_network=True`), i.e. entity resolution
+and network access disabled.

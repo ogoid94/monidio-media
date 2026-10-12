@@ -6,6 +6,22 @@ None open.
 
 ## Decisions log
 
+### 2026-10-12 — code-review decisions pass
+
+The 29 code-review decisions were checked against R1–R48. Items 1–29 match R1–R29; where a
+later decision refined one, the later decision stays. Only these changes were made:
+
+| # | Topic | Decision |
+|---|---|---|
+| R49 | MAL job name | `mal_refresh` renamed to **`mal_sync`** (official MAL API v2, `MAL_CLIENT_ID`; stores only mal_id, score, members, URL). Amends R28 |
+| R50 | lxml | lxml **kept only for the MAL XML user import** (`resolve_entities=False`, `no_network=True`). BeautifulSoup and the scraper stay removed. Amends R28 |
+| R51 | User delete dialog | Admin delete confirmation warns that deletion is permanent; a deleted user still allowed by Access returns as a fresh empty user. Amends R10 |
+| R52 | PRD §12 wording | Stays "scheduled **bulk** ingestion jobs (AniList dataset, MAL, IMDb)". `tmdb_refresh_library` and `anilist_airing` stay scheduled daily |
+| R53 | `anilist_airing` | Stays required in M7: daily at 04:30 plus an admin button ("optional" = small extra job, not a feature flag) |
+| R54 | Live lists | R43 (server-side page assembly) stays and supersedes R11's lazy fill-in of visible cards |
+| R55 | `data_version` scope | R39 stays: lists don't bump it |
+| R56 | Repo layout | Rule files moved from `rules/` to `.agents/rules/`; `docs/AGENTS.md` merged into the root `AGENTS.md` (Git section) and deleted |
+
 ### 2026-10-12 — second review (real bugs)
 
 | # | Topic | Decision |
@@ -46,8 +62,8 @@ None open.
 | R7 | Same play from several sources | De-duplicated at import time: skip if same position within ±1 h (any source). No stats dedupe |
 | R8 | Events without library entry | First event/rating auto-creates library entry (movies Completed, else Watching) |
 | R9 | Ambiguous MAL id | Skipped and reported as "ambiguous" |
-| R10 | User deletion | ON DELETE CASCADE; re-login recreates an empty user if Access still allows it |
-| R11 | TMDB imdb_id / anime keyword on live lists | `tmdb_external` cache; AN-SEG-2 immediately, keyword + IMDb rating lazily for visible cards |
+| R10 | User deletion | ON DELETE CASCADE; re-login recreates an empty user if Access still allows it. Delete dialog warns it is permanent (R51) |
+| R11 | TMDB imdb_id / anime keyword on live lists | `tmdb_external` cache; AN-SEG-2 immediately, keyword + IMDb rating lazily for visible cards. **Superseded by R43** (server-side page assembly, R54) |
 | R12 | TMDB refresh | No `/changes`. Followed/airing daily, other stored titles weekly; `append_to_response` |
 | R13 | Unrated seeds | Unrated Completed titles are seeds with rating 7 |
 | R14 | Scoring formula | ARCHITECTURE §8; genre bonus once per candidate |
@@ -64,7 +80,7 @@ None open.
 | R25 | User identity | Identified by email; JWT `sub` stored (`users.cf_sub`) |
 | R26 | Backups | `backup` sidecar, nightly pg_dump (catalog tables schema-only), 14 days. NF-1 raised to ~2.6 GB |
 | R27 | Anime airing data | `anilist_ingest` stays primary; `anilist_airing` GraphQL job for followed airing entries, delivered in M7 |
-| R28 | MAL data | MAL API v2 only (`mal_refresh`); scraper dropped, BeautifulSoup4 removed |
+| R28 | MAL data | MAL API v2 only (job renamed `mal_sync`, R49); scraper dropped, BeautifulSoup4 removed; lxml kept only for MAL XML import (R50) |
 | R29 | Trakt anime | Still skipped; prominent warning + count in report |
 | R30 | Docs | Rewritten as proper multi-line markdown; memory checks moved into M1/M2 |
 | R31 | Small fixes | Logout URL includes team domain; MAL date-only → 12:00 user tz; XML parsed without entity resolution |

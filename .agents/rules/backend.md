@@ -63,7 +63,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 ## Jobs
 
 - Long work (ingestion, imports, TMDB refresh) goes into the jobs table, never inside a request.
-- Lanes in core/jobs.py: `bulk` (anilist_ingest, mal_refresh, imdb_refresh) concurrency 1;
+- Lanes in core/jobs.py: `bulk` (anilist_ingest, mal_sync, imdb_refresh) concurrency 1;
   `other` (tmdb_refresh_library, anilist_airing, import_file) concurrency 2.
 - Claim sets a new `lease_token`. Heartbeat (every 30 s, own task/thread) and finish use
   `WHERE id = :id AND lease_token = :token`; 0 rows → stop, roll back, log `lease_lost`.
@@ -110,7 +110,8 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 
 - Follow ARCHITECTURE §11: 50 MB streamed limit (413), 500 MB / 1 000 files decompressed,
   reject absolute/`..`/symlink ZIP entries, store as `uploads/<user_id>/<uuid>`, never use the
-  original filename as a path, delete on job end. Parse XML without entity resolution or network.
+  original filename as a path, delete on job end. Parse MAL XML with lxml
+  (`resolve_entities=False`, `no_network=True`). Never add BeautifulSoup or any HTML scraper.
 
 ## Tests
 

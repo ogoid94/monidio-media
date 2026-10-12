@@ -23,11 +23,11 @@ change when a decision changes. Never add out-of-scope features (PRD §12).
 ## Stack (do not substitute)
 
 - Backend: Python 3.12, FastAPI, SQLAlchemy 2 async, Alembic, Pydantic v2, httpx, PyJWT,
-  kagglehub, lxml (MAL XML import), APScheduler, cachetools, uv.
+  kagglehub, lxml (only for the MAL XML user import), APScheduler, cachetools, uv.
 - Frontend: SvelteKit + TypeScript, adapter-static SPA, Tailwind, Chart.js.
 - DB: PostgreSQL 16 + pg_trgm. Jobs: Postgres `jobs` table + worker container.
-- No Redis, no SQLite, no LLMs, no embeddings, no HTML scraping, no extra services
-  (except the `backup` sidecar in ARCHITECTURE §2).
+- No Redis, no SQLite, no LLMs, no embeddings, no HTML scraping (no BeautifulSoup), no
+  extra services (except the `backup` sidecar in ARCHITECTURE §2).
 
 ## Working style
 
@@ -43,3 +43,14 @@ change when a decision changes. Never add out-of-scope features (PRD §12).
 - `cd backend && uv run pytest` · `uv run ruff check .` · `uv run mypy app` · `uv run lint-imports`
 - `cd backend && uv run alembic revision --autogenerate -m "<msg>"` then review
 - `cd frontend && npm run check` · `npm run gen:api`
+
+## Git
+
+- One branch per milestone or task: feat/m0-scaffold, feat/m1-anime-data, fix/..., docs/...
+- Small commits in Conventional Commits format (feat:, fix:, docs:, test:, chore:, refactor:),
+  referencing requirement IDs where relevant, e.g. "feat(auth): verify CF Access JWT (U-3)".
+- Never commit secrets, .env files, downloaded datasets or uploads.
+- Run all checks (ruff, mypy, pytest, lint-imports, svelte-check) before every commit that
+  touches code.
+- Never force-push or rewrite history on main. Merge to main only after I approve.
+- At the end of each task, show the commit list and a short summary.

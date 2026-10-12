@@ -1,0 +1,90 @@
+# Open questions
+
+Agents: add new questions here (with a suggested default) instead of guessing.
+
+None open.
+
+## Decisions log
+
+### 2026-10-12 — second review (real bugs)
+
+| # | Topic | Decision |
+|---|---|---|
+| R42 | Backup status | `backup` records every attempt in `backup_runs` via psql; admin reads the table; warning if last success > 36 h or last attempt failed; `pg_restore --list` check; restore smoke test in M0 |
+| R43 | Anime on live lists | Server-side page assembly: full pages of 20, `tmdb_external` resolved before returning, cursor on last consumed upstream item, max 5 upstream pages / 3 s per request. Client-side removal dropped |
+| R44 | For You cold start + seeds | < 3 seeds → Starter picks (filtered section trending, liked-genre boost, `mode: "starter"`). Seeds = title-level ratings ≥ 7 + unrated Completed (7), one per title, real rating wins, recency = max(rated_at, status_updated_at) |
+| R45 | Airing data ownership | New `anime_airing_state` table written only by `anilist_airing`; `anime_entries` only by `anilist_ingest`; `anime_view` prefers airing state. Replaces the "newer than dataset row" rule and `airing_refreshed_at` |
+| R46 | Concurrent imports | `pg_advisory_xact_lock(hashtext('import'), user_id)` around reconciliation |
+| R47 | Migrations | One-shot `migrate` service; app/worker/backup depend on it completing; app and worker check the revision at startup and never migrate |
+| R48 | Enqueue race | Partial unique index on `jobs(type)` for queued/running (except `import_file`); `INSERT … ON CONFLICT DO NOTHING`; admin → 409 |
+
+### 2026-10-12 — second review (cheap improvements)
+
+| # | Topic | Decision |
+|---|---|---|
+| R32 | Job lanes | `bulk` lane concurrency 1 (AniList, MAL, IMDb); `other` lane concurrency 2 (TMDB refresh, AniList airing, imports). Lane derived from job type |
+| R33 | Job leases | `jobs.lease_token` (new UUID per claim); heartbeat and finish require it; 0 rows updated → runner stops and rolls back. Heartbeat runs separately; CPU parsing in `asyncio.to_thread`. Handlers safe to run twice |
+| R34 | In-memory caches | `cachetools.TTLCache` with fixed `maxsize` per cache (ARCHITECTURE §6); stats on admin page |
+| R35 | For You deadline | 3 s overall; seeds dropped at 2 s; partial result `degraded: true`, cached 5 min; DEBUG log of score components per candidate |
+| R36 | IMDb → TMDB mapping | Only results matching the IMDb section's kind; first of that kind; "no match" re-checked after 30 days |
+| R37 | Adult content | TMDB always `include_adult=false`; IMDb Discover + anime follow `show_adult`; imports ignore it; already tracked titles always visible |
+| R38 | Indexes | Tracking and anime-discover indexes added to DATA_MODEL (starting set, confirm with `EXPLAIN ANALYZE`) |
+| R39 | `data_version` scope | Bumped by library, watch event, rating, dismissal, preference writes; **not** by lists |
+| R40 | Uploads | 50 MB; 500 MB / 1 000 files decompressed; unsafe paths rejected; random stored names; deleted on job end; 24 h sweep |
+| R41 | Failure tests | Spread across M0–M9 in ROADMAP (new column) instead of only M9 |
+
+### 2026-10-12 — architecture review
+
+| # | Topic | Decision |
+|---|---|---|
+| R1 | catalog ↔ screen boundary | `catalog` creates identity rows only; `screen.service.ensure_stored()` stores TMDB details |
+| R2 | AniList media rows | `ingestion` may import `catalog.service`; `bulk_upsert_anime()` returns media_ids |
+| R3 | What stores TMDB titles | Library, list, rating, watch history. Dismissal = media row only |
+| R4 | APScheduler | Runs in worker, only enqueues jobs. PRD §12 now excludes scheduled *bulk* ingestion only |
+| R5 | Cross-process cache invalidation | `users.data_version` bumped on user-data writes; part of rec cache key (scope narrowed by R39) |
+| R6 | Undated rewatches | `watch_events.play_index` in the unique key |
+| R7 | Same play from several sources | De-duplicated at import time: skip if same position within ±1 h (any source). No stats dedupe |
+| R8 | Events without library entry | First event/rating auto-creates library entry (movies Completed, else Watching) |
+| R9 | Ambiguous MAL id | Skipped and reported as "ambiguous" |
+| R10 | User deletion | ON DELETE CASCADE; re-login recreates an empty user if Access still allows it |
+| R11 | TMDB imdb_id / anime keyword on live lists | `tmdb_external` cache; AN-SEG-2 immediately, keyword + IMDb rating lazily for visible cards |
+| R12 | TMDB refresh | No `/changes`. Followed/airing daily, other stored titles weekly; `append_to_response` |
+| R13 | Unrated seeds | Unrated Completed titles are seeds with rating 7 |
+| R14 | Scoring formula | ARCHITECTURE §8; genre bonus once per candidate |
+| R15 | `min_score` (Movies/TV) | IMDb rating, else TMDB vote_average if ≥ 50 votes, else fails filter |
+| R16 | Genres in preferences | TMDB genres; no TMDB↔IMDb mapping; preferences apply to For You only |
+| R17 | Prequel rule | Recommend earliest unseen entry of the chain |
+| R18 | IMDb reload | Load into `*_new`, build indexes, rename swap (replaces DELETE + COPY) |
+| R19 | Weighted rating | Precomputed `wr` column during `imdb_refresh`, indexed per section |
+| R20 | Pagination | Keyset on `(sort_value, tconst)` |
+| R21 | Stuck jobs | `heartbeat_at`; requeue after 10 min silence; failed after 3 attempts |
+| R22 | Postgres / kagglehub | `maintenance_work_mem=256MB`; `KAGGLEHUB_CACHE` on `downloads`, cleaned after run |
+| R23 | CF_Authorization cookie | Not accepted; header only |
+| R24 | Admins | `ADMIN_EMAILS` env var; "first user = admin" removed |
+| R25 | User identity | Identified by email; JWT `sub` stored (`users.cf_sub`) |
+| R26 | Backups | `backup` sidecar, nightly pg_dump (catalog tables schema-only), 14 days. NF-1 raised to ~2.6 GB |
+| R27 | Anime airing data | `anilist_ingest` stays primary; `anilist_airing` GraphQL job for followed airing entries, delivered in M7 |
+| R28 | MAL data | MAL API v2 only (`mal_refresh`); scraper dropped, BeautifulSoup4 removed |
+| R29 | Trakt anime | Still skipped; prominent warning + count in report |
+| R30 | Docs | Rewritten as proper multi-line markdown; memory checks moved into M1/M2 |
+| R31 | Small fixes | Logout URL includes team domain; MAL date-only → 12:00 user tz; XML parsed without entity resolution |
+
+### Earlier decisions
+
+| Topic | Decision |
+|---|---|
+| Auth | Cloudflare Access is the only authentication |
+| Media identity | One media table; all user data references media_id; positions as (season, episode) |
+| Anime storage | AniList and MAL written directly to Postgres by worker jobs; no SQLite |
+| AniList loader | Rebuilt in the app; full batch upsert every run (no hashing, staging or version check) |
+| IMDb Discover | Source switch in Discover tab; title.basics (6 types, ≥ 100 votes); year only; posters via TMDB /find (cached map); some anime accepted; add via TMDB mapping; weighted-rating sort |
+| IMDb | title.ratings + title.basics + title.episode, ≥ 100 votes, on demand, episode ratings |
+| Recommendations | Computed on request, 1 h in-memory cache, no rec tables/jobs |
+| Preferences | One JSON object in user_settings |
+| Bulk data jobs | AniList dataset, MAL, IMDb on demand from Admin |
+| AniList list import | Not supported; Trakt and MAL only |
+| MAL list On-Hold | Imported as Watching |
+| Voice actors | Not stored |
+| Not interested | Yes, with undo |
+| Earlier simplifications | CF Access auth, per-entry anime tracking, seed-based recommendations, single notes field, Favourites as built-in list + no tags, store only library TMDB titles |
+| Kept | "Most recent change wins", full stats, TV season ratings, full Trakt import, override admin screen, APScheduler |

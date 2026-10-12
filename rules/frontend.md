@@ -1,0 +1,40 @@
+---
+trigger: glob
+globs: frontend/**
+description: Frontend conventions for the SvelteKit SPA
+---
+
+# Frontend rules
+
+- SvelteKit adapter-static with SPA fallback; no +page.server.ts or +server.ts.
+- TypeScript strict. API calls only via the generated client in src/lib/api/
+  (`npm run gen:api`).
+- Shared components: MediaCard, EpisodeGrid, RatingInput (1–10), StatusPicker,
+  FollowToggle, FavouriteButton, NotInterestedButton, NotesEditor, FilterPanel,
+  CommunityRatings. Section differences via props, not copies. Components take a
+  mediaId (+ optional season/episode), never section-specific IDs for user actions.
+- No login/sign-up pages; logout links to
+  `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.
+- For You shows a loading skeleton (first load can take ~2 s, max 3 s). When the response has
+  `degraded: true`, show a small unobtrusive note ("Some recommendations couldn't load").
+  When `mode: "starter"`, label the list "Starter picks — rate a few titles to personalise".
+- Anime: standalone entries; related entries as links; English title, fallback romaji;
+  MAL + AniList scores and links.
+- Movies/TV/episodes: TMDB + IMDb rating and votes (IMDb hidden when missing).
+- Live TMDB lists (search, trending, discover): the API returns final cards (anime already
+  removed, IMDb ratings attached). Show skeleton cards while loading; never remove a rendered
+  card. Load more with `next_cursor`; stop when it is `null`. A page may have fewer than 20
+  items while the cursor is not null — keep "Load more" visible.
+- Discover (Movies/TV): TMDB / IMDb source switch; each source has its own FilterPanel
+  config. IMDb results render immediately as text, posters load afterwards (placeholder).
+  Use the cursor from the API; never page by offset.
+- Settings: Movie/TV genre preferences use TMDB genre names. The 18+ toggle is described as
+  affecting discovery only (tracked titles stay visible).
+- Imports: show the upload limits next to the file picker; show 413/rejection reasons clearly.
+- Import report: show the Trakt "anime skipped" warning prominently, and the ambiguous list.
+- Calendar anime items show an "estimated" badge.
+- Admin: jobs per lane with heartbeat age and lost-lease count; cache stats (entries, max
+  size, hit rate); backup history from `backup_runs` (status, file, size, age) with a warning banner when the
+  last success is older than 36 h or the last attempt failed.
+- About page: TMDB attribution and the IMDb statement from PRD NF-5.
+- Mobile-first Tailwind; check 375 px and 1440 px. Labels on inputs; keyboard-usable episode grid.

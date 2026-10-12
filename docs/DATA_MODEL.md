@@ -1,0 +1,237 @@
+# Data model (PostgreSQL 16)
+
+Conventions: snake_case, bigint identity PKs for app tables, external IDs as natural
+keys for catalog tables, timestamptz everywhere (UTC), created_at/updated_at on app tables.
+**Every table with a `user_id` has `ON DELETE CASCADE` to `users`.**
+Indexes listed here are the starting set; confirm with `EXPLAIN ANALYZE` on realistic data
+and add/remove with a migration.
+
+## 1. Users & system
+
+```
+users(id, email UNIQUE, cf_sub text NULL, display_name, is_disabled,
+      data_version bigint not null default 0, created_at, last_seen_at)
+user_settings(user_id PK, show_adult bool default false, timezone default 'Europe/Zurich',
+              preferences jsonb not null default '{}')
+jobs(id, type, payload jsonb, status[queued|running|done|failed], attempts,
+     run_after, started_at, heartbeat_at, lease_token uuid NULL, finished_at, error,
+     created_by,
+     INDEX(status, run_after, id),
+     UNIQUE(type) WHERE status IN ('queued','running') AND type <> 'import_file')
+backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
+            file_name NULL, size_bytes bigint NULL, error text NULL,
+            INDEX(started_at DESC))
+```
+
+- Users are identified by `email`; `cf_sub` is stored and updated on each login.
+- `is_admin` is **not stored**: it is `email ∈ ADMIN_EMAILS`.
+- `data_version` is incremented by every write to the user's library entries, watch events,
+  ratings, dismissals or preferences (app and worker), in the same transaction. **List and
+  list-item writes don't increment it.** It is part of the recommendation cache key
+  (ARCHITECTURE §8).
+- `jobs.lease_token` is set to a new UUID on every claim and cleared when the reaper requeues
+  the job. Heartbeat and finish updates must match it (ARCHITECTURE §5). The lane is derived
+  from `type` in code, not stored.
+- The partial unique index on `jobs(type)` allows one active job per type (except
+  `import_file`); enqueue with `ON CONFLICT DO NOTHING` (ARCHITECTURE §5).
+- `backup_runs` is written only by the `backup` service; rows older than 90 days are deleted
+  by the backup script.
+- `show_adult` applies to discovery surfaces only (ARCHITECTURE §6, Adult content).
+
+### Preferences JSON (validated by a Pydantic model)
+
+```json
+{
+  "anime": { "liked_genres": [], "excluded_genres": [], "excluded_tags": [],
+             "excluded_formats": [], "min_score": null, "year_from": null, "year_to": null },
+  "movie": { "liked_genres": [], "excluded_genres": [], "min_score": null,
+             "year_from": null, "year_to": null },
+  "tv":    { "liked_genres": [], "excluded_genres": [], "min_score": null,
+             "year_from": null, "year_to": null }
+}
+```
+
+- Missing keys use defaults. `min_score` is on a 0–10 scale (AniList scores divided by 10).
+- Movie/TV genres are **TMDB genre names** (movie and TV genre lists respectively).
+  No mapping to IMDb genres; preferences apply to For You only, not to IMDb Discover.
+
+## 2. Media identity
+
+```
+media(id PK, kind[movie|tv|anime], tmdb_id int NULL, anilist_id int NULL,
+      CHECK ((kind = 'anime') = (anilist_id IS NOT NULL)),
+      CHECK ((kind <> 'anime') = (tmdb_id IS NOT NULL)),
+      UNIQUE(kind, tmdb_id), UNIQUE(anilist_id))
+```
+
+- **Every user-data table references media_id.** No other reference pattern exists.
+- `catalog` owns identity rows only:
+  - `catalog.service.get_or_create(kind, external_id)` → `media_id`.
+  - `catalog.service.bulk_upsert_anime(anilist_ids)` → `{anilist_id: media_id}`
+    (insert missing, then select all; used by `anilist_ingest`).
+- Movies/TV details are stored by `screen.service.ensure_stored()` when the title enters a
+  library, list, rating or watch history. A dismissal creates only the `media` row.
+
+## 3. Screen catalog (stored titles only)
+
+```
+movies(media_id PK → media, tmdb_id UNIQUE, imdb_id (indexed), title, original_language,
+       overview, release_date, runtime, genres text[], keywords text[], countries text[],
+       poster_path, backdrop_path, vote_average, vote_count, credits jsonb, fetched_at)
+shows(media_id PK → media, tmdb_id UNIQUE, imdb_id (indexed), tvdb_id, name,
+      original_language, origin_country text[], overview, first_air_date, last_air_date,
+      status, networks text[], genres text[], keywords text[], poster_path,
+      vote_average, vote_count, credits jsonb, next_episode_air_date, fetched_at)
+seasons(show_media_id, season_number, name, air_date, episode_count, poster_path,
+        PK(show_media_id, season_number))
+episodes(show_media_id, season_number, episode_number, name, air_date, runtime,
+         vote_average, PK(show_media_id, season_number, episode_number))
+tmdb_overrides(kind[movie|tv], tmdb_id, action[force_show|force_hide], note, PK(kind, tmdb_id))
+tmdb_external(kind[movie|tv], tmdb_id, imdb_id NULL, has_anime_keyword bool NULL,
+              checked_at, PK(kind, tmdb_id), INDEX(imdb_id))
+```
+
+`tmdb_external` caches what TMDB list endpoints don't return; rows older than 30 days are
+re-checked on next use.
+
+## 4. Anime catalog (AniList) + MAL stats
+
+```
+anime_entries(media_id PK → media, anilist_id UNIQUE, mal_id NULL (indexed), anilist_url,
+              title_english, title_romaji, title_native, synonyms text[],
+              format, status, source, country_of_origin,
+              season, season_year, start_date, end_date,
+              episodes, duration_min, genres text[], studios text[],
+              synopsis, cover_image, banner_image, cover_color, is_adult,
+              anilist_average_score, anilist_popularity,
+              next_airing_episode, next_airing_at, updated_at,
+              INDEX(season_year, season, status),
+              INDEX(anilist_average_score DESC NULLS LAST, anilist_id),
+              INDEX(anilist_popularity DESC NULLS LAST, anilist_id),
+              GIN(genres), GIN(studios),
+              trigram INDEX(title_english), trigram INDEX(title_romaji))
+anime_tags(anilist_id, tag, category, rank, is_spoiler, PK(anilist_id, tag))
+anime_relations(anilist_id, related_anilist_id, relation_type, PK(...))
+anime_recommendations(anilist_id, rec_anilist_id, rating, PK(...))
+anime_airing_state(anilist_id PK → anime_entries.anilist_id, status, episodes NULL,
+                   next_airing_episode NULL, next_airing_at NULL, start_date NULL,
+                   end_date NULL, refreshed_at)
+mal_stats(mal_id PK, score, members, mal_url, refreshed_at)
+```
+
+**Ownership:** `anime_entries` is written only by `anilist_ingest` (dataset fields, incl. its
+own copy of status/episodes/airing). `anime_airing_state` is written only by `anilist_airing`.
+Neither job touches the other's table. Readers use the view `anime_view`, which takes
+`status`, `episodes`, `next_airing_*`, `start_date`, `end_date` from `anime_airing_state` when
+a row exists and from `anime_entries` otherwise (`COALESCE` per column for the dates/episodes;
+status as a whole from the airing row). Rows in `anime_airing_state` are never deleted by the
+dataset job.
+
+MAL data is joined on `mal_id` in the same view `anime_view`, so AniList dataset, AniList
+airing and MAL runs are independent. Display title = `title_english` → `title_romaji`.
+`mal_id` is not unique: if several entries share one, MAL imports treat it as ambiguous.
+
+## 5. IMDb
+
+```
+imdb_ratings(tconst PK, rating numeric(3,1), votes int)        -- votes >= IMDB_MIN_VOTES
+imdb_titles(tconst PK → imdb_ratings, section[movie|tv], title_type, primary_title,
+            original_title, start_year int, end_year int, runtime_min int,
+            genres text[], is_adult bool,
+            rating numeric(3,1), votes int, wr numeric(4,2),   -- denormalized for sorting
+            INDEX(section, start_year, tconst), INDEX(section, wr DESC, tconst),
+            INDEX(section, votes DESC, tconst), INDEX(section, rating DESC, tconst),
+            GIN(genres), trigram INDEX(primary_title))
+imdb_episodes(tconst PK, parent_tconst, season int, episode int,
+              INDEX(parent_tconst, season, episode))
+imdb_tmdb_map(tconst PK, tmdb_id NULL, tmdb_kind[movie|tv] NULL, poster_path NULL,
+              is_anime bool, checked_at)       -- cache of TMDB /find; NULL tmdb_id = no match
+ingestion_runs(id, source[anilist|anilist_airing|mal|imdb], started_at, finished_at,
+               status[running|done|failed], counts jsonb, log_tail text, started_by)
+```
+
+- `wr` = weighted rating (PRD D-9), computed during `imdb_refresh` with `C` per section.
+- `rating` and `votes` are copied from `imdb_ratings` at load time so every sort is indexable.
+- Pagination is keyset on `(sort_value, tconst)`; NULL sort values (e.g. runtime) sort last
+  and are encoded in the cursor.
+- `imdb_tmdb_map`: `tmdb_kind` must equal the title's section (movie ↔ movie, tv ↔ tv).
+  Rows with `tmdb_id IS NULL` are re-checked when `checked_at` is older than 30 days.
+
+Joins: `movies.imdb_id` / `shows.imdb_id` → `imdb_ratings.tconst`; episode:
+`shows.imdb_id = imdb_episodes.parent_tconst` + season/episode → `imdb_ratings`.
+
+## 6. Tracking (shared by all sections)
+
+A **position** inside a title is (season_number, episode_number), both nullable:
+
+| Target | season_number | episode_number |
+|---|---|---|
+| Movie, show, anime entry (whole title) | NULL | NULL |
+| TV season | n | NULL |
+| TV episode | n | m |
+| Anime episode | NULL | m |
+
+```
+library_entries(id, user_id, media_id, status[watching|completed|plan_to_watch|dropped],
+                is_followed, notes, status_updated_at, notes_updated_at,
+                created_at, updated_at, UNIQUE(user_id, media_id),
+                INDEX(user_id, status, updated_at DESC),
+                INDEX(user_id) WHERE is_followed)
+watch_events(id, user_id, media_id, season_number NULL, episode_number NULL,
+             watched_at NULL, play_index smallint not null default 1,
+             source[app|trakt|mal], created_at,
+             UNIQUE NULLS NOT DISTINCT (user_id, media_id, season_number,
+                                        episode_number, watched_at, play_index, source),
+             INDEX(user_id, watched_at DESC))
+ratings(id, user_id, media_id, season_number NULL, episode_number NULL,
+        rating smallint CHECK (rating BETWEEN 1 AND 10), rated_at, source,
+        UNIQUE NULLS NOT DISTINCT (user_id, media_id, season_number, episode_number))
+lists(id, user_id, name, description, kind[custom|favourites], created_at,
+      UNIQUE(user_id) WHERE kind = 'favourites')
+list_items(list_id, media_id, position, added_at, PK(list_id, media_id))
+rec_dismissals(user_id, media_id, dismissed_at, PK(user_id, media_id),
+               INDEX(user_id, dismissed_at DESC))
+import_runs(id, user_id, source[trakt|mal], file_name, started_at, finished_at,
+            counts jsonb, report jsonb, status)
+user_source_sync(user_id, source, last_import_at, PK(user_id, source))
+```
+
+- Per-title lookups on `watch_events` and `ratings` use their unique keys (leading
+  `user_id, media_id`); no extra index needed.
+- **play_index:** 1 for dated events. For undated events at the same position from the same
+  source, 1..n (e.g. MAL `my_times_watched` passes). Re-imports produce the same keys →
+  idempotent.
+- **Library entry is implied:** the first watch event or rating for a title creates a
+  `library_entries` row if none exists — status Completed for movies, Watching otherwise.
+  So "in library" = has a `library_entries` row.
+- **Date-only imported dates** (MAL) are stored as 12:00 in the user's timezone.
+- Favourites list is created with the user. Derived (not stored): progress, next episode,
+  rewatch count, watch time.
+- Validation in the service layer: season ratings only for TV; anime events/ratings never set
+  season_number; movies never set either.
+
+## 7. Watch time
+
+Movies: runtime. TV: episode runtime (fallback show average). Anime: duration_min per episode
+event. Every stored watch event counts (duplicates are prevented at import time, not in stats).
+
+## 8. Conflict rule — "most recent change wins"
+
+Applies to status, rating, notes.
+
+- Imported record has a timestamp (Trakt rated_at/watched_at; MAL finish date for
+  Completed) → keep the newer value.
+- No timestamp → apply the import **unless** the app field changed after
+  `user_source_sync.last_import_at` for that source.
+- **Watch events are additive and never overwritten**, with these import-time rules:
+  - A dated imported event is **skipped** if the user already has an event (any source) at the
+    same media + position with `watched_at` within ±1 h.
+  - An undated imported event is de-duplicated by the unique key (`play_index`).
+  - If an import now has a date for an event that the same source previously imported
+    undated (same position and play_index), the existing event's `watched_at` is filled in.
+- **Concurrency:** each import's reconciliation runs in transactions that first take
+  `pg_advisory_xact_lock(hashtext('import'), user_id)`, so two imports for the same user are
+  reconciled one after the other (imports for different users still run in parallel). App
+  writes don't take the lock: a manual watch logged during an import is checked against by
+  later import batches, and the ±1 h rule only applies to imported events.
+- Every decision goes into the import report.

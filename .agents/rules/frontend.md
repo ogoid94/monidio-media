@@ -36,5 +36,7 @@ description: Frontend conventions for the SvelteKit SPA
 - Admin: jobs per lane with heartbeat age and lost-lease count; cache stats (entries, max
   size, hit rate); backup history from `backup_runs` (status, file, size, age) with a warning banner when the
   last success is older than 36 h or the last attempt failed.
+- Admin user delete: confirmation dialog states that deletion is permanent and removes all of
+  the user's data; if Access still allows the email, they return as a new empty user.
 - About page: TMDB attribution and the IMDb statement from PRD NF-5.
 - Mobile-first Tailwind; check 375 px and 1440 px. Labels on inputs; keyboard-usable episode grid.

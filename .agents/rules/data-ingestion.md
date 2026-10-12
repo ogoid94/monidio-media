@@ -21,7 +21,7 @@ description: Apply when working on the AniList, AniList airing, MAL or IMDb inge
   Mark failed if > 5 % rejected.
 - AniList airing: GraphQL, followed RELEASING/NOT_YET_RELEASED entries only, ≤ 50 IDs per
   request; upsert anime_airing_state only (never anime_entries); respect rate limits.
-- MAL: API v2 seasonal endpoint only (`X-MAL-CLIENT-ID`), fields mean + num_list_users;
+- MAL (`mal_sync`): API v2 seasonal endpoint only (`X-MAL-CLIENT-ID`), fields mean + num_list_users;
   ~1 req/s, backoff on 429/5xx, abort after 5 consecutive failures; write mal_id, score,
   members, URL into mal_stats.
 - IMDb: keep numVotes >= IMDB_MIN_VOTES; title.basics only for kept tconsts and the 6
@@ -38,4 +38,5 @@ description: Apply when working on the AniList, AniList airing, MAL or IMDb inge
   undated via play_index, fill dates of own previously undated events; status, rating, notes
   follow "most recent change wins" (DATA_MODEL §8); MAL On-Hold → Watching; ambiguous mal_id →
   report; Trakt anime skipped with a prominent warning; every decision in the report.
-- Parse MAL XML with entity resolution and network access disabled.
+- Parse MAL XML with lxml (`resolve_entities=False`, `no_network=True`): entity resolution
+  and network access disabled.

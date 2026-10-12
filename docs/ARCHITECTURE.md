@@ -4,7 +4,7 @@
 
 | Topic | Decision | Why |
 |---|---|---|
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async) + Alembic, Pydantic v2, httpx, `uv` | One language for app and ingestion. |
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async) + Alembic, Pydantic v2, httpx, `uv`; `lxml` only for the MAL XML user import | One language for app and ingestion. No HTML scraping, no BeautifulSoup. |
 | Frontend | SvelteKit + TypeScript, **adapter-static (SPA)**, Tailwind CSS, Chart.js | No Node server at runtime. |
 | Serving | **FastAPI serves the built SPA** and the API on one port, **one Uvicorn worker process** | One container, same origin; in-process caches stay consistent. |
 | Database | PostgreSQL 16 + `pg_trgm` | Single store for app data and all catalog data. |
@@ -129,14 +129,15 @@ Boundary rules:
 4. `is_admin` = email in `ADMIN_EMAILS` (not stored). Disabled → 403.
 5. Logout = link to `https://<CF_ACCESS_TEAM_DOMAIN>.cloudflareaccess.com/cdn-cgi/access/logout`.
 6. Deleting a user cascades all their data. If the Access policy still allows that email,
-   they are recreated as a new, empty user on the next request.
+   they are recreated as a new, empty user on the next request. The admin delete dialog
+   warns that this is permanent (no undo; data is only recoverable from a backup).
 
 ## 5. Background jobs
 
 | Job | Lane | Trigger | Notes |
 |---|---|---|---|
 | `anilist_ingest` | bulk | Admin button | INGESTION §1 |
-| `mal_refresh` | bulk | Admin button | INGESTION §2 (MAL API v2) |
+| `mal_sync` | bulk | Admin button | INGESTION §2 (MAL API v2) |
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
 | `anilist_airing` | other | Daily 04:30 (enqueued) + admin button | INGESTION §4 |

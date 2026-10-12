@@ -1,6 +1,6 @@
 # PRD — Self-hosted Media Tracker (Trakt replacement)
 
-Status: v7 · Owner: Diogo · Updated 2026-10-12
+Status: v8 · Owner: Diogo · Updated 2026-10-12
 
 ## 1. Purpose
 
@@ -16,7 +16,7 @@ filtering. Personal project, runs on a home mini PC.
 | U-2 | **Authentication is done by Cloudflare Access.** No passwords, sign-up, sessions or password resets in the app. |
 | U-3 | The app trusts only a valid Cloudflare Access JWT in the `Cf-Access-Jwt-Assertion` header (no cookie fallback), verified against the team keys and application AUD. Otherwise 401. |
 | U-4 | A user record is created automatically on the first valid request, identified by email. The JWT `sub` is stored and updated on each login. |
-| U-5 | Admins are the emails listed in `ADMIN_EMAILS`. Admin can disable or delete users (delete removes all their data; if Access still allows the email, a new empty user is created on next login). Who may log in is managed in the Access policy. |
+| U-5 | Admins are the emails listed in `ADMIN_EMAILS`. Admin can disable or delete users (delete removes all their data; if Access still allows the email, a new empty user is created on next login). The delete confirmation dialog warns that deletion is permanent and cannot be undone. Who may log in is managed in the Access policy. |
 | U-6 | All user data is private. |
 | U-7 | Users never influence each other's recommendations or trending. |
 | U-8 | Dev only: `DEV_AUTH_EMAIL` bypass, refused when `ENV=production`. |
@@ -133,8 +133,8 @@ Stats count every stored watch event (no de-duplication in stats).
 
 ## 10. Admin
 
-- On-demand data jobs: **AniList import**, **MAL refresh**, **IMDb refresh**, **AniList airing refresh**; run history, counts, errors, logs.
-- Manage users (list, disable, delete).
+- On-demand data jobs: **AniList import**, **MAL sync** (`mal_sync`), **IMDb refresh**, **AniList airing refresh**; run history, counts, errors, logs.
+- Manage users (list, disable, delete — with a "this is permanent" confirmation, U-5).
 - TMDB anime override list.
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
 - In-memory cache stats (entries, max size, hit rate).

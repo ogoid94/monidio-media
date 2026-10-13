@@ -1,0 +1,107 @@
+services:
+  # 1. PostgreSQL 16 Database
+  db:
+    image: postgres:16
+    command: postgres -c shared_buffers=256MB -c maintenance_work_mem=256MB
+    restart: unless-stopped
+    mem_limit: 1024m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-mediatracker}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-mediatracker}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # 2. Ephemeral One-Shot Schema Migration
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: uv run alembic upgrade head
+    restart: "no"
+    mem_limit: 256m
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/mediatracker}
+      ENV: ${ENV:-production}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 3. FastAPI Web Application & SPA Server
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/mediatracker}
+      ENV: ${ENV:-production}
+    expose:
+      - "8000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+
+  # 4. Background Job & Ingestion Worker
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: uv run python -m app.worker
+    restart: unless-stopped
+    mem_limit: 1024m
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/mediatracker}
+      KAGGLEHUB_CACHE: /app/downloads
+      TZ: Europe/Zurich
+      ENV: ${ENV:-production}
+    volumes:
+      - uploads:/app/uploads
+      - downloads:/app/downloads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+
+  # 5. Automated Nightly Backup Sidecar
+  backup:
+    build:
+      context: ./backup
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-mediatracker}
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGDATABASE: ${POSTGRES_DB:-mediatracker}
+      TZ: Europe/Zurich
+      BACKUP_DIR: /backups
+    volumes:
+      - backups:/backups
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  uploads:
+  downloads:
+  backups:

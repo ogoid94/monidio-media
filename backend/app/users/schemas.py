@@ -54,7 +54,7 @@ class UserSettingsResponse(BaseModel):
     theme: str = "system"
     default_page: str = "/anime"
     show_adult: bool = False
-    preferences: dict[str, Any] = Field(default_factory=dict)
+    preferences: UserPreferences = Field(default_factory=UserPreferences)
 
 
 class UserSettingsUpdate(BaseModel):
@@ -66,7 +66,7 @@ class UserSettingsUpdate(BaseModel):
     theme: Literal["system", "dark", "light"] | None = None
     default_page: str | None = None
     show_adult: bool | None = None
-    preferences: dict[str, Any] | None = None
+    preferences: UserPreferences | None = None
 
 
 class UserResponse(BaseModel):
@@ -80,13 +80,19 @@ class UserResponse(BaseModel):
     display_name: str | None = None
     is_disabled: bool = False
     is_admin: bool = False
+    logout_url: str = "/cdn-cgi/access/logout"
     data_version: int = 1
     created_at: datetime
     last_seen_at: datetime | None = None
     settings: UserSettingsResponse
 
     @classmethod
-    def from_user(cls, user: Any, is_admin: bool) -> UserResponse:
+    def from_user(
+        cls,
+        user: Any,
+        is_admin: bool,
+        logout_url: str = "/cdn-cgi/access/logout",
+    ) -> UserResponse:
         """Construct UserResponse from domain User model and dynamic is_admin flag."""
         settings_obj = getattr(user, "settings", None)
         settings_resp = (
@@ -106,6 +112,7 @@ class UserResponse(BaseModel):
             display_name=user.display_name,
             is_disabled=user.is_disabled,
             is_admin=is_admin,
+            logout_url=logout_url or "/cdn-cgi/access/logout",
             data_version=user.data_version,
             created_at=created_at,
             last_seen_at=user.last_seen_at,

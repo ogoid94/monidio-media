@@ -1,6 +1,6 @@
 # Data model (PostgreSQL 16)
 
-Conventions: snake_case, bigint identity PKs for app tables, external IDs as natural
+Conventions: snake_case, UUID primary keys (gen_random_uuid()) for app and media tables, external IDs as natural
 keys for catalog tables, timestamptz everywhere (UTC), created_at/updated_at on app tables.
 **Every table with a `user_id` has `ON DELETE CASCADE` to `users`.** Deleting a user is
 permanent; if Access still allows the email, the next login creates a fresh `users` row
@@ -12,16 +12,18 @@ and add/remove with a migration.
 
 ```
 users(id, email UNIQUE, cf_sub text NULL, display_name, is_disabled,
-      data_version bigint not null default 0, created_at, last_seen_at)
+      data_version bigint not null default 1, created_at, last_seen_at)
 user_settings(user_id PK, show_adult bool default false, timezone default 'Europe/Zurich',
+              theme text default 'system', default_page text default '/anime',
               preferences jsonb not null default '{}')
 jobs(id, type, payload jsonb, status[queued|running|done|failed], attempts,
      run_after, started_at, heartbeat_at, lease_token uuid NULL, finished_at, error,
-     created_by,
+     created_by, lane text NULL, created_at timestamptz,
      INDEX(status, run_after, id),
      UNIQUE(type) WHERE status IN ('queued','running') AND type <> 'import_file')
 backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
-            file_name NULL, size_bytes bigint NULL, error text NULL,
+            file_name NULL, size_bytes bigint NULL, duration_ms int NULL,
+            error_message text NULL, created_at timestamptz,
             INDEX(started_at DESC))
 ```
 
@@ -32,8 +34,8 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
   list-item writes don't increment it.** It is part of the recommendation cache key
   (ARCHITECTURE §8).
 - `jobs.lease_token` is set to a new UUID on every claim and cleared when the reaper requeues
-  the job. Heartbeat and finish updates must match it (ARCHITECTURE §5). The lane is derived
-  from `type` in code, not stored.
+  the job. Heartbeat and finish updates must match it (ARCHITECTURE §5). The lane is stored
+  in `jobs.lane` (derived from `type` in code at enqueue).
 - The partial unique index on `jobs(type)` allows one active job per type (except
   `import_file`); enqueue with `ON CONFLICT DO NOTHING` (ARCHITECTURE §5).
 - `backup_runs` is written only by the `backup` service; rows older than 90 days are deleted
@@ -60,7 +62,8 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
 ## 2. Media identity
 
 ```
-media(id PK, kind[movie|tv|anime], tmdb_id int NULL, anilist_id int NULL,
+media(id uuid PK, kind[movie|tv|anime], title, release_year, tmdb_id int NULL,
+      imdb_id NULL, anilist_id int NULL, mal_id int NULL, data_version, created_at,
       CHECK ((kind = 'anime') = (anilist_id IS NOT NULL)),
       CHECK ((kind <> 'anime') = (tmdb_id IS NOT NULL)),
       UNIQUE(kind, tmdb_id), UNIQUE(anilist_id))

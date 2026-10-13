@@ -193,8 +193,8 @@ async def get_backup_history(
             if (last_success_at is None or last_success_at.tzinfo)
             else last_success_at.replace(tzinfo=UTC)
         )
-        if success_ts is None or (now - success_ts) > timedelta(hours=24):
-            warnings.append("Backup overdue: No successful backup in the last 24 hours.")
+        if success_ts is None or (now - success_ts) > timedelta(hours=36):
+            warnings.append("Backup overdue: No successful backup in the last 36 hours.")
 
     if items and items[0].status == "failed":
         warnings.append("Recent backup failure: Latest backup attempt failed.")

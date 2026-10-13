@@ -1,6 +1,80 @@
 {
   "components": {
     "schemas": {
+      "AnimePreferences": {
+        "description": "Preferences for anime catalog filtering and recommendations.",
+        "properties": {
+          "excluded_formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Formats",
+            "type": "array"
+          },
+          "excluded_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Genres",
+            "type": "array"
+          },
+          "excluded_tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Tags",
+            "type": "array"
+          },
+          "liked_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Liked Genres",
+            "type": "array"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          },
+          "year_from": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year From"
+          },
+          "year_to": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year To"
+          }
+        },
+        "title": "AnimePreferences",
+        "type": "object"
+      },
       "BackupHistoryResponse": {
         "description": "Response schema for backup run history inspection.",
         "properties": {
@@ -434,6 +508,82 @@
         "title": "LanesStatusResponse",
         "type": "object"
       },
+      "SectionPreferences": {
+        "description": "Preferences for movies or TV shows (genres, score filters).",
+        "properties": {
+          "excluded_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Genres",
+            "type": "array"
+          },
+          "liked_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Liked Genres",
+            "type": "array"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          },
+          "year_from": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year From"
+          },
+          "year_to": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year To"
+          }
+        },
+        "title": "SectionPreferences",
+        "type": "object"
+      },
+      "UserPreferences": {
+        "description": "Structured preferences document stored in user_settings.preferences JSONB.",
+        "properties": {
+          "anime": {
+            "$ref": "#/components/schemas/AnimePreferences"
+          },
+          "movie": {
+            "$ref": "#/components/schemas/SectionPreferences"
+          },
+          "tv": {
+            "$ref": "#/components/schemas/SectionPreferences"
+          }
+        },
+        "title": "UserPreferences",
+        "type": "object"
+      },
       "UserResponse": {
         "description": "Serialized representation of current authenticated user profile.",
         "properties": {
@@ -500,6 +650,11 @@
             ],
             "title": "Last Seen At"
           },
+          "logout_url": {
+            "default": "/cdn-cgi/access/logout",
+            "title": "Logout Url",
+            "type": "string"
+          },
           "settings": {
             "$ref": "#/components/schemas/UserSettingsResponse"
           }
@@ -522,9 +677,7 @@
             "type": "string"
           },
           "preferences": {
-            "additionalProperties": true,
-            "title": "Preferences",
-            "type": "object"
+            "$ref": "#/components/schemas/UserPreferences"
           },
           "show_adult": {
             "default": false,
@@ -563,14 +716,12 @@
           "preferences": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/UserPreferences"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Preferences"
+            ]
           },
           "show_adult": {
             "anyOf": [

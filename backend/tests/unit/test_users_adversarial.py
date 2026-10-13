@@ -25,7 +25,7 @@ from app.users.dependencies import get_current_admin, get_current_user
 from app.users.exceptions import UserDisabledError
 from app.users.models import List as UserList
 from app.users.models import User, UserSettings
-from app.users.schemas import UserSettingsUpdate
+from app.users.schemas import UserPreferences, UserSettingsUpdate
 from app.users.service import (
     get_or_create_user,
     get_user_favourites_list,
@@ -148,7 +148,7 @@ async def test_challenge_1_and_2_cold_start_atomicity_and_defaults(
     assert user.settings.theme == "system"
     assert user.settings.default_page == "/anime"
     assert user.settings.show_adult is False
-    assert user.settings.preferences == {}
+    assert user.settings.preferences == UserPreferences().model_dump()
 
     # 3. Built-in Favourites List & Foreign Key linking
     fav = await get_user_favourites_list(adv_session, user.id)
@@ -202,9 +202,7 @@ async def test_challenge_3_partial_unique_index_rejects_second_favourites(
     await adv_session.flush()
 
     custom_lists = [
-        item
-        for item in adv_session.lists
-        if item.user_id == user.id and item.kind == "custom"
+        item for item in adv_session.lists if item.user_id == user.id and item.kind == "custom"
     ]
     assert len(custom_lists) == 2
 

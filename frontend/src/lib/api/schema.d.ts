@@ -152,6 +152,26 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AnimePreferences
+         * @description Preferences for anime catalog filtering and recommendations.
+         */
+        AnimePreferences: {
+            /** Excluded Formats */
+            excluded_formats?: string[];
+            /** Excluded Genres */
+            excluded_genres?: string[];
+            /** Excluded Tags */
+            excluded_tags?: string[];
+            /** Liked Genres */
+            liked_genres?: string[];
+            /** Min Score */
+            min_score?: number | null;
+            /** Year From */
+            year_from?: number | null;
+            /** Year To */
+            year_to?: number | null;
+        };
+        /**
          * BackupHistoryResponse
          * @description Response schema for backup run history inspection.
          */
@@ -342,6 +362,31 @@ export interface components {
             other: components["schemas"]["LaneStatusItem"];
         };
         /**
+         * SectionPreferences
+         * @description Preferences for movies or TV shows (genres, score filters).
+         */
+        SectionPreferences: {
+            /** Excluded Genres */
+            excluded_genres?: string[];
+            /** Liked Genres */
+            liked_genres?: string[];
+            /** Min Score */
+            min_score?: number | null;
+            /** Year From */
+            year_from?: number | null;
+            /** Year To */
+            year_to?: number | null;
+        };
+        /**
+         * UserPreferences
+         * @description Structured preferences document stored in user_settings.preferences JSONB.
+         */
+        UserPreferences: {
+            anime?: components["schemas"]["AnimePreferences"];
+            movie?: components["schemas"]["SectionPreferences"];
+            tv?: components["schemas"]["SectionPreferences"];
+        };
+        /**
          * UserResponse
          * @description Serialized representation of current authenticated user profile.
          */
@@ -379,6 +424,11 @@ export interface components {
             is_disabled: boolean;
             /** Last Seen At */
             last_seen_at?: string | null;
+            /**
+             * Logout Url
+             * @default /cdn-cgi/access/logout
+             */
+            logout_url: string;
             settings: components["schemas"]["UserSettingsResponse"];
         };
         /**
@@ -391,10 +441,7 @@ export interface components {
              * @default /anime
              */
             default_page: string;
-            /** Preferences */
-            preferences?: {
-                [key: string]: unknown;
-            };
+            preferences?: components["schemas"]["UserPreferences"];
             /**
              * Show Adult
              * @default false
@@ -418,10 +465,7 @@ export interface components {
         UserSettingsUpdate: {
             /** Default Page */
             default_page?: string | null;
-            /** Preferences */
-            preferences?: {
-                [key: string]: unknown;
-            } | null;
+            preferences?: components["schemas"]["UserPreferences"] | null;
             /** Show Adult */
             show_adult?: boolean | null;
             /** Theme */

@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 
 from app.users.exceptions import UserDisabledError, UserNotFoundError
 from app.users.models import List, User, UserSettings
-from app.users.schemas import UserSettingsUpdate
+from app.users.schemas import UserPreferences, UserSettingsUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +116,7 @@ async def get_or_create_user(
             theme="system",
             default_page="/anime",
             show_adult=False,
-            preferences={},
+            preferences=UserPreferences().model_dump(),
         )
         session.add(new_settings)
 
@@ -182,7 +182,7 @@ async def update_user_settings(
         settings.show_adult = update_data.show_adult
         modified = True
     if update_data.preferences is not None:
-        settings.preferences = update_data.preferences
+        settings.preferences = update_data.preferences.model_dump()
         modified = True
 
     if modified:

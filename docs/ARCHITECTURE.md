@@ -67,10 +67,10 @@ optional `DEV_AUTH_EMAIL` (dev only).
 ### Backup
 
 Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
-`--exclude-table-data` for rebuildable catalog tables (`anime_entries`, `anime_tags`,
+`--exclude-table-data` for rebuildable catalog tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
 `anime_relations`, `anime_recommendations`, `anime_airing_state`, `mal_stats`, `imdb_*`,
 `imdb_tmdb_map`, `tmdb_external`, `jobs`). Files older than 14 days are deleted. Restore =
-`pg_restore` into an empty DB, then run AniList, MAL, IMDb and AniList airing jobs.
+`pg_restore` into an empty DB, then run AniList, MAL, IMDb, TMDB library refresh (`tmdb_refresh_library`) and AniList airing jobs.
 
 **Status reporting:** the backup script records every attempt in the `backup_runs` table
 (DATA_MODEL §1) using `psql`: it inserts a `running` row before `pg_dump` and updates it to

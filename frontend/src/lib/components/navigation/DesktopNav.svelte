@@ -101,7 +101,7 @@
 
       <!-- Cloudflare Access Logout Link -->
       <a
-        href="/cdn-cgi/access/logout"
+        href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
         rel="external"
         on:click={handleLogout}
         class="p-1.5 text-neutral-400 hover:text-rose-400 hover:bg-neutral-800 rounded transition-colors"

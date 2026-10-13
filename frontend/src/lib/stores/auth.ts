@@ -1,5 +1,12 @@
 import { writable, derived, type Readable } from 'svelte/store';
-import type { User, AuthState } from '$lib/types/auth';
+import { api, type UserResponse } from '$lib/api';
+
+export interface AuthState {
+  user: UserResponse | null;
+  loading: boolean;
+  error: string | null;
+  isAuthenticated: boolean;
+}
 
 const initialState: AuthState = {
   user: null,
@@ -14,20 +21,13 @@ function createAuthStore() {
   return {
     subscribe,
 
-    /**
-     * Fetch authenticated user profile from GET /api/v1/me.
-     */
-    async fetchMe(): Promise<User | null> {
+    async fetchMe(): Promise<UserResponse | null> {
       update((s) => ({ ...s, loading: true, error: null }));
 
       try {
-        const res = await fetch('/api/v1/me', {
-          headers: {
-            Accept: 'application/json'
-          }
-        });
+        const { data, error, response } = await api.GET('/api/v1/me');
 
-        if (res.status === 401) {
+        if (response.status === 401) {
           update((s) => ({
             ...s,
             user: null,
@@ -38,12 +38,11 @@ function createAuthStore() {
           return null;
         }
 
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(`API returned ${res.status}: ${errText}`);
+        const status = response.status;
+        if (error || !data) {
+          throw new Error(`API returned ${status}`);
         }
 
-        const data: User = await res.json();
         update((s) => ({
           ...s,
           user: data,
@@ -52,7 +51,6 @@ function createAuthStore() {
           error: null
         }));
 
-        // Apply user theme preference
         if (typeof document !== 'undefined' && data.settings?.theme) {
           const theme = data.settings.theme;
           if (theme === 'dark') {
@@ -74,9 +72,6 @@ function createAuthStore() {
       }
     },
 
-    /**
-     * Clear client auth state before redirecting to Cloudflare logout.
-     */
     logoutLocal() {
       set({
         user: null,
@@ -90,15 +85,10 @@ function createAuthStore() {
 
 export const authStore = createAuthStore();
 
-// Derived convenience stores
-export const currentUser: Readable<User | null> = derived(
-  authStore,
-  ($auth) => $auth.user
-);
+export const currentUser: Readable<UserResponse | null> = derived(authStore, ($auth) => $auth.user);
 
-export const isAdmin: Readable<boolean> = derived(
-  authStore,
-  ($auth) => Boolean($auth.user?.is_admin)
+export const isAdmin: Readable<boolean> = derived(authStore, ($auth) =>
+  Boolean($auth.user?.is_admin)
 );
 
 export const isAuthenticated: Readable<boolean> = derived(
@@ -106,12 +96,6 @@ export const isAuthenticated: Readable<boolean> = derived(
   ($auth) => $auth.isAuthenticated
 );
 
-export const authLoading: Readable<boolean> = derived(
-  authStore,
-  ($auth) => $auth.loading
-);
+export const authLoading: Readable<boolean> = derived(authStore, ($auth) => $auth.loading);
 
-export const authError: Readable<string | null> = derived(
-  authStore,
-  ($auth) => $auth.error
-);
+export const authError: Readable<string | null> = derived(authStore, ($auth) => $auth.error);

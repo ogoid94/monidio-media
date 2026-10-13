@@ -23,7 +23,11 @@ async def get_my_profile(
 ) -> UserResponse:
     """Return the profile and settings of the currently authenticated user."""
     is_admin = settings.is_admin(current_user.email)
-    return UserResponse.from_user(current_user, is_admin=is_admin)
+    return UserResponse.from_user(
+        current_user,
+        is_admin=is_admin,
+        logout_url=settings.cf_access_logout_url or "/cdn-cgi/access/logout",
+    )
 
 
 @router.patch("/settings", response_model=UserSettingsResponse)

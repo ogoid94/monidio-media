@@ -568,7 +568,7 @@ async def test_admin_backup_history_overdue_warning(
     api_client: httpx.AsyncClient,
     mock_session: MockAdminSession,
 ) -> None:
-    """Last successful backup older than 24h triggers 'Backup overdue' warning."""
+    """Last successful backup older than 36h triggers 'Backup overdue' warning."""
     app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(
         email="admin@example.com", sub="admin-sub"
     )
@@ -577,13 +577,13 @@ async def test_admin_backup_history_overdue_warning(
         BackupRun(
             id=uuid.uuid4(),
             status="done",
-            started_at=now - timedelta(hours=27),
-            finished_at=now - timedelta(hours=26, minutes=55),
+            started_at=now - timedelta(hours=40),
+            finished_at=now - timedelta(hours=39, minutes=55),
             file_name="backup_old.dump",
             size_bytes=10_485_760,
             duration_ms=5000,
             error_message=None,
-            created_at=now - timedelta(hours=27),
+            created_at=now - timedelta(hours=40),
         )
     ]
 
@@ -591,7 +591,7 @@ async def test_admin_backup_history_overdue_warning(
     assert res.status_code == status.HTTP_200_OK
     data = res.json()
 
-    assert "Backup overdue: No successful backup in the last 24 hours." in data["warnings"]
+    assert "Backup overdue: No successful backup in the last 36 hours." in data["warnings"]
 
 
 @pytest.mark.asyncio
@@ -638,7 +638,7 @@ async def test_admin_backup_history_recent_failure_warning(
     assert data["summary"]["total_runs"] == 2
     assert data["summary"]["status_summary"] == {"failed": 1, "done": 1}
     assert "Recent backup failure: Latest backup attempt failed." in data["warnings"]
-    assert "Backup overdue: No successful backup in the last 24 hours." not in data["warnings"]
+    assert "Backup overdue: No successful backup in the last 36 hours." not in data["warnings"]
 
 
 @pytest.mark.asyncio

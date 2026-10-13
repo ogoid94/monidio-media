@@ -20,6 +20,7 @@ from app.users.dependencies import get_current_admin, get_current_user
 from app.users.exceptions import UserDisabledError
 from app.users.models import List, User, UserSettings
 from app.users.schemas import (
+    UserPreferences,
     UserSettingsUpdate,
 )
 from app.users.service import (
@@ -203,7 +204,7 @@ async def test_auto_provisioning_cold_start(mock_session: InMemorySession) -> No
     assert user.settings.theme == "system"
     assert user.settings.default_page == "/anime"
     assert user.settings.show_adult is False
-    assert user.settings.preferences == {}
+    assert user.settings.preferences == UserPreferences().model_dump()
 
     # Verify built-in favourites list created
     fav = await get_user_favourites_list(mock_session, user.id)
@@ -319,7 +320,7 @@ async def test_update_user_settings_increments_data_version(mock_session: InMemo
     assert updated.default_page == "/movies"
     assert updated.show_adult is True
     assert updated.timezone == "America/New_York"
-    assert updated.preferences == {"anime": {"liked_genres": ["Action"]}}
+    assert updated.preferences["anime"]["liked_genres"] == ["Action"]
     assert user.data_version == 2
 
 
@@ -404,6 +405,7 @@ async def api_client(
     test_settings: Settings,
 ) -> AsyncGenerator[httpx.AsyncClient, None]:
     """Test client configured with dependency overrides for fast in-process endpoint testing."""
+
     async def override_get_db_session() -> AsyncGenerator[Any, None]:
         yield mock_session
 
@@ -480,7 +482,8 @@ async def test_healthz_endpoint_migration_mismatched(
 
 @pytest.mark.asyncio
 async def test_perform_health_check_unit_logic() -> None:
-    """Directly test perform_health_check logic for connected, disconnected, and mismatched states.
+    """Directly test perform_health_check logic for connected, disconnected,
+    and mismatched states.
     """
     mock_engine = MagicMock()
 
@@ -507,7 +510,6 @@ async def test_perform_health_check_unit_logic() -> None:
         code, body = await perform_health_check(mock_engine)
         assert code == 503
         assert body == {"status": "unhealthy", "database": "connected", "migration": "mismatched"}
-
 
 
 @pytest.mark.asyncio
@@ -603,9 +605,10 @@ async def test_api_patch_my_settings_invalid_extra_field(
 async def test_app_lifespan_calls_assert_db_at_head() -> None:
     """Lifespan invokes assert_db_at_head on non-test environments."""
     test_app = app
-    with patch("app.main.get_settings") as mock_settings, patch(
-        "app.main.assert_db_at_head", new_callable=AsyncMock
-    ) as mock_assert:
+    with (
+        patch("app.main.get_settings") as mock_settings,
+        patch("app.main.assert_db_at_head", new_callable=AsyncMock) as mock_assert,
+    ):
         mock_settings.return_value = Settings(env="development")
         async with lifespan(test_app):
             pass

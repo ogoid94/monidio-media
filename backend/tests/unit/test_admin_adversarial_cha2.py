@@ -16,7 +16,7 @@ Empirically challenges:
    - Ordering by created_at DESC.
    - Warning scenario 1: Empty table -> 'No backups recorded.'
    - Warning scenario 2: Last success > 24h ago ->
-     'Backup overdue: No successful backup in the last 24 hours.'
+     'Backup overdue: No successful backup in the last 36 hours.'
    - Warning scenario 3: Latest backup failed ->
      'Recent backup failure: Latest backup attempt failed.'
    - Warning scenario 4: Stalled backup in running > 2h ->
@@ -866,10 +866,10 @@ async def test_backup_warning_scenario_2_overdue_24h(
         BackupRun(
             id=uuid.uuid4(),
             status="done",
-            started_at=now - timedelta(hours=26),
-            finished_at=now - timedelta(hours=25, minutes=50),
+            started_at=now - timedelta(hours=40),
+            finished_at=now - timedelta(hours=39, minutes=50),
             file_name="old_success.dump",
-            created_at=now - timedelta(hours=26),
+            created_at=now - timedelta(hours=40),
         )
     ]
 
@@ -877,7 +877,7 @@ async def test_backup_warning_scenario_2_overdue_24h(
     assert res.status_code == status.HTTP_200_OK
     data = res.json()
 
-    assert "Backup overdue: No successful backup in the last 24 hours." in data["warnings"]
+    assert "Backup overdue: No successful backup in the last 36 hours." in data["warnings"]
     assert "No backups recorded." not in data["warnings"]
     assert "Recent backup failure: Latest backup attempt failed." not in data["warnings"]
 
@@ -898,7 +898,7 @@ async def test_backup_warning_scenario_2_overdue_24h(
     data2 = res2.json()
 
     # Both Overdue AND Recent Failure warnings fire
-    assert "Backup overdue: No successful backup in the last 24 hours." in data2["warnings"]
+    assert "Backup overdue: No successful backup in the last 36 hours." in data2["warnings"]
     assert "Recent backup failure: Latest backup attempt failed." in data2["warnings"]
 
 
@@ -979,7 +979,7 @@ async def test_backup_warning_scenario_4_stalled_running_2h(
         in data["warnings"]
     )
     assert "Recent backup failure: Latest backup attempt failed." not in data["warnings"]
-    assert "Backup overdue: No successful backup in the last 24 hours." not in data["warnings"]
+    assert "Backup overdue: No successful backup in the last 36 hours." not in data["warnings"]
 
 
 @pytest.mark.asyncio
@@ -1083,10 +1083,10 @@ async def test_backup_combinatorial_all_three_warnings(
     b_old_done = BackupRun(
         id=uuid.uuid4(),
         status="done",
-        started_at=now - timedelta(hours=30),
-        finished_at=now - timedelta(hours=29, minutes=55),
+        started_at=now - timedelta(hours=40),
+        finished_at=now - timedelta(hours=39, minutes=55),
         file_name="old.dump",
-        created_at=now - timedelta(hours=30),
+        created_at=now - timedelta(hours=40),
     )
 
     adv_session.backups = [b_latest_failed, b_stalled, b_old_done]
@@ -1096,7 +1096,7 @@ async def test_backup_combinatorial_all_three_warnings(
     warnings = res.json()["warnings"]
 
     assert len(warnings) == 3
-    assert "Backup overdue: No successful backup in the last 24 hours." in warnings
+    assert "Backup overdue: No successful backup in the last 36 hours." in warnings
     assert "Recent backup failure: Latest backup attempt failed." in warnings
     assert (
         "Stalled backup: A backup run has been in 'running' status for over 2 hours."
@@ -1198,7 +1198,7 @@ async def test_backup_aggregate_summary_metrics_across_entire_table_beyond_limit
     assert summary["last_success_at"] is not None
 
     # Global last_success_at is ~3h ago (<24h), so NO "Backup overdue" warning
-    assert "Backup overdue: No successful backup in the last 24 hours." not in data["warnings"]
+    assert "Backup overdue: No successful backup in the last 36 hours." not in data["warnings"]
     # Latest run failed, so "Recent backup failure" DOES fire
     assert "Recent backup failure: Latest backup attempt failed." in data["warnings"]
 

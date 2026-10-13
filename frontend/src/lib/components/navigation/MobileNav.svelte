@@ -139,7 +139,7 @@
       <!-- Cloudflare Logout in Drawer -->
       <div class="border-t border-neutral-800 pt-3">
         <a
-          href="/cdn-cgi/access/logout"
+          href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
           rel="external"
           on:click={handleLogout}
           class="w-full flex items-center justify-center gap-2 py-2 text-xs font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-lg transition-colors"

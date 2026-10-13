@@ -1,0 +1,113 @@
+[project]
+name = "mediatracker"
+version = "0.1.0"
+description = "Self-hosted media tracker (Movies, TV, Anime)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "httpx>=0.27",
+    "pyjwt[crypto]>=2.9",
+    "apscheduler>=3.10,<4",
+    "cachetools>=5.5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "testcontainers[postgres]>=4.8",
+    "ruff>=0.7",
+    "mypy>=1.13",
+    "import-linter>=2.1",
+    "types-cachetools>=5.5",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "SIM", "RUF"]
+ignore = ["S101", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ASYNC"]
+"alembic/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "."
+packages = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["apscheduler.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+markers = ["docker: needs a running Docker daemon (Postgres testcontainer)"]
+filterwarnings = ["ignore::DeprecationWarning:testcontainers.*"]
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "core imports no feature module"
+type = "forbidden"
+source_modules = ["app.core"]
+forbidden_modules = [
+    "app.users", "app.catalog", "app.ingestion", "app.screen", "app.anime",
+    "app.tracking", "app.imports", "app.discovery", "app.calendar", "app.stats",
+    "app.admin", "app.main", "app.worker", "app.db_models",
+]
+
+[[tool.importlinter.contracts]]
+name = "catalog imports only core"
+type = "forbidden"
+source_modules = ["app.catalog"]
+forbidden_modules = [
+    "app.users", "app.ingestion", "app.screen", "app.anime", "app.tracking",
+    "app.imports", "app.discovery", "app.calendar", "app.stats", "app.admin",
+]
+
+[[tool.importlinter.contracts]]
+name = "ingestion imports only core and catalog.service"
+type = "forbidden"
+source_modules = ["app.ingestion"]
+forbidden_modules = [
+    "app.users", "app.screen", "app.anime", "app.tracking", "app.imports",
+    "app.discovery", "app.calendar", "app.stats", "app.admin",
+    "app.catalog.models", "app.catalog.router", "app.catalog.schemas",
+]
+
+[[tool.importlinter.contracts]]
+name = "screen and anime are independent"
+type = "independence"
+modules = ["app.screen", "app.anime"]
+
+[[tool.importlinter.contracts]]
+name = "users never imports tracking"
+type = "forbidden"
+source_modules = ["app.users"]
+forbidden_modules = ["app.tracking"]
+
+[[tool.importlinter.contracts]]
+name = "users never imports admin"
+type = "forbidden"
+source_modules = ["app.users"]
+forbidden_modules = ["app.admin"]
+

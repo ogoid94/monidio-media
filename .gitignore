@@ -59,3 +59,10 @@ compose.override.yaml
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Agent workspace artifacts ---
+.agents/teamwork/
+PROJECT.md
+TEST_INFRA.md
+TEST_READY.md
+

@@ -1,0 +1,492 @@
+"""Background worker container process.
+
+Orchestrates:
+1. Startup migration revision assertions (assert_db_at_head, FT-7, AC-2).
+2. APScheduler enqueue-only scheduled jobs (AC-10).
+3. Concurrent lane worker execution loops with bounded concurrency (AC-9):
+   - 'bulk' lane: concurrency 1 (BULK_LANE_CONCURRENCY).
+   - 'other' lane: concurrency 2 (OTHER_LANE_CONCURRENCY).
+4. Regular 30s heartbeat loop with lease verification (FT-2).
+5. CPU-bound thread offloading via asyncio.to_thread (FT-3).
+6. 60s background reaper loop recovering or failing stale jobs (FT-4, B-5).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import signal
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from app.core.config import get_settings
+from app.core.db import assert_db_at_head, async_session_maker, engine
+from app.core.jobs import (
+    BULK_LANE_CONCURRENCY,
+    OTHER_LANE_CONCURRENCY,
+    JobAlreadyActiveError,
+    JobStatus,
+    JobType,
+    Lane,
+    LeaseLostError,
+    claim_next_job,
+    enqueue_job,
+    finish_job,
+    reap_stale_jobs,
+    update_heartbeat,
+)
+
+logger = logging.getLogger(__name__)
+
+# Type aliases for worker components
+SessionFactory = async_sessionmaker[AsyncSession]
+JobHandler = Callable[[uuid.UUID, dict[str, Any]], Any]
+
+# Operational intervals
+HEARTBEAT_INTERVAL_SECONDS = 30.0
+REAPER_INTERVAL_SECONDS = 60.0
+POLL_IDLE_SECONDS = 1.0
+
+# Handler registry for job execution
+JOB_HANDLERS: dict[str, JobHandler] = {}
+
+
+def register_handler(
+    job_type: str | JobType,
+    handler: JobHandler,
+) -> None:
+    """Register an execution handler for a specific background job type."""
+    key = job_type.value if isinstance(job_type, JobType) else str(job_type)
+    JOB_HANDLERS[key] = handler
+
+
+async def default_placeholder_handler(job_id: uuid.UUID, payload: dict[str, Any]) -> None:
+    """Default no-op handler for scaffold jobs."""
+    logger.info("Executing job %s with payload %s", job_id, payload)
+
+
+# APScheduler instance configured for Swiss timezone (Europe/Zurich)
+scheduler = AsyncIOScheduler(timezone="Europe/Zurich")
+
+
+async def _enqueue_scheduled_job(
+    job_type: JobType,
+    session_factory: SessionFactory | None = None,
+) -> None:
+    """Enqueue a recurring scheduled job into the jobs table (enqueue-only, AC-10)."""
+    maker = session_factory or async_session_maker
+    async with maker() as session:
+        try:
+            job = await enqueue_job(session, job_type)
+            await session.commit()
+            logger.info("Scheduler enqueued job %s (id=%s)", job_type.value, job.id)
+        except JobAlreadyActiveError as exc:
+            logger.info(
+                "Scheduler skipped %s: already active (id=%s, status=%s)",
+                job_type.value,
+                exc.active_job_id,
+                exc.status,
+            )
+        except Exception as exc:
+            logger.error("Scheduler failed to enqueue %s: %s", job_type.value, exc)
+
+
+def setup_scheduler(
+    session_factory: SessionFactory | None = None,
+) -> AsyncIOScheduler:
+    """Configure APScheduler triggers for scheduled jobs (ARCHITECTURE §5, AC-10).
+
+    Schedules:
+    - tmdb_refresh_library: Daily 04:00 Europe/Zurich
+    - anilist_airing: Daily 04:30 Europe/Zurich
+    """
+    if scheduler.running:
+        scheduler.remove_all_jobs()
+
+    scheduler.add_job(
+        _enqueue_scheduled_job,
+        trigger=CronTrigger(hour=4, minute=0, timezone="Europe/Zurich"),
+        args=[JobType.TMDB_REFRESH_LIBRARY, session_factory],
+        id="job_tmdb_refresh_library",
+        name="Nightly TMDB library refresh enqueue",
+        replace_existing=True,
+    )
+
+    scheduler.add_job(
+        _enqueue_scheduled_job,
+        trigger=CronTrigger(hour=4, minute=30, timezone="Europe/Zurich"),
+        args=[JobType.ANILIST_AIRING, session_factory],
+        id="job_anilist_airing",
+        name="Daily AniList airing status refresh enqueue",
+        replace_existing=True,
+    )
+
+    return scheduler
+
+
+def start_scheduler(
+    session_factory: SessionFactory | None = None,
+) -> AsyncIOScheduler:
+    """Start the APScheduler instance with configured scheduled jobs."""
+    setup_scheduler(session_factory)
+    if not scheduler.running:
+        scheduler.start()
+    return scheduler
+
+
+async def run_heartbeat_loop(
+    job_id: uuid.UUID,
+    lease_token: uuid.UUID,
+    stop_event: asyncio.Event,
+    abort_event: asyncio.Event,
+    session_factory: SessionFactory,
+    interval: float = HEARTBEAT_INTERVAL_SECONDS,
+) -> None:
+    """Periodically update heartbeat_at in the database for the active job.
+
+    If LeaseLostError occurs (reassigned/stale lease, FT-2), abort_event is set.
+    """
+    while not stop_event.is_set() and not abort_event.is_set():
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop_event.wait(), timeout=interval)
+            break
+
+        if stop_event.is_set() or abort_event.is_set():
+            break
+
+        try:
+            async with session_factory() as session:
+                await update_heartbeat(session, job_id, lease_token)
+                await session.commit()
+                logger.debug("Heartbeat updated for job %s", job_id)
+        except LeaseLostError:
+            logger.warning(
+                "Lease lost during heartbeat for job %s (token %s). Aborting job.",
+                job_id,
+                lease_token,
+            )
+            abort_event.set()
+            break
+        except Exception as exc:
+            logger.error("Heartbeat error for job %s: %s", job_id, exc)
+
+
+async def execute_job(
+    job_id: uuid.UUID,
+    job_type: str,
+    payload: dict[str, Any],
+    abort_event: asyncio.Event,
+) -> None:
+    """Execute the registered handler for the job, offloading CPU work when needed (FT-3)."""
+    if abort_event.is_set():
+        raise asyncio.CancelledError("Execution aborted before start due to lost lease")
+
+    handler = JOB_HANDLERS.get(job_type, default_placeholder_handler)
+
+    if asyncio.iscoroutinefunction(handler):
+        coro = handler(job_id, payload)  # type: ignore[no-untyped-call]
+        if asyncio.iscoroutine(coro):
+            await coro
+    else:
+        # Offload synchronous/CPU-bound handler to thread pool so event loop can heartbeat (FT-3)
+        await asyncio.to_thread(handler, job_id, payload)
+
+
+async def run_job_lifecycle(
+    job_id: uuid.UUID,
+    job_type: str,
+    payload: dict[str, Any],
+    lease_token: uuid.UUID,
+    session_factory: SessionFactory,
+    heartbeat_interval: float = HEARTBEAT_INTERVAL_SECONDS,
+) -> None:
+    """Run job execution alongside concurrent heartbeat monitoring."""
+    stop_heartbeat = asyncio.Event()
+    abort_event = asyncio.Event()
+
+    heartbeat_task = asyncio.create_task(
+        run_heartbeat_loop(
+            job_id=job_id,
+            lease_token=lease_token,
+            stop_event=stop_heartbeat,
+            abort_event=abort_event,
+            session_factory=session_factory,
+            interval=heartbeat_interval,
+        )
+    )
+
+    exec_task = asyncio.create_task(
+        execute_job(job_id, job_type, payload, abort_event)
+    )
+    abort_watcher_task = asyncio.create_task(abort_event.wait())
+
+    try:
+        await asyncio.wait(
+            {exec_task, abort_watcher_task},
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+
+        if abort_event.is_set():
+            logger.warning(
+                "Lease lost for job %s (token %s). Aborting in-flight execution and rolling back.",
+                job_id,
+                lease_token,
+            )
+            exec_task.cancel()
+            await asyncio.gather(exec_task, return_exceptions=True)
+            if not abort_watcher_task.done():
+                abort_watcher_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await abort_watcher_task
+            return
+
+        if not abort_watcher_task.done():
+            abort_watcher_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await abort_watcher_task
+
+        await exec_task
+
+        async with session_factory() as session:
+            await finish_job(
+                session,
+                job_id,
+                lease_token,
+                status=JobStatus.DONE,
+            )
+            await session.commit()
+            logger.info("Job %s completed successfully (status=done)", job_id)
+
+    except LeaseLostError:
+        logger.warning(
+            "Job %s attempted to finish with lost lease token %s (FT-2). Rolling back.",
+            job_id,
+            lease_token,
+        )
+    except asyncio.CancelledError:
+        logger.info("Job %s lifecycle cancelled externally.", job_id)
+        if not exec_task.done():
+            exec_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await exec_task
+        raise
+    except Exception as exc:
+        logger.exception("Job %s failed with error: %s", job_id, exc)
+        if not abort_event.is_set():
+            try:
+                async with session_factory() as session:
+                    await finish_job(
+                        session,
+                        job_id,
+                        lease_token,
+                        status=JobStatus.FAILED,
+                        error=str(exc),
+                    )
+                    await session.commit()
+            except LeaseLostError:
+                logger.warning("Job %s failed but lease was lost; cannot record failure.", job_id)
+    finally:
+        stop_heartbeat.set()
+        if not abort_watcher_task.done():
+            abort_watcher_task.cancel()
+        if not exec_task.done():
+            exec_task.cancel()
+        await asyncio.gather(heartbeat_task, abort_watcher_task, exec_task, return_exceptions=True)
+
+
+async def run_lane_worker(
+    lane: Lane,
+    concurrency_limit: int,
+    stop_event: asyncio.Event,
+    session_factory: SessionFactory,
+    poll_idle_seconds: float = POLL_IDLE_SECONDS,
+) -> None:
+    """Worker loop managing concurrent task execution for a specific lane."""
+    semaphore = asyncio.Semaphore(concurrency_limit)
+    running_tasks: set[asyncio.Task[None]] = set()
+
+    logger.info("Started %s lane worker with concurrency limit %d", lane.value, concurrency_limit)
+
+    while not stop_event.is_set():
+        if semaphore.locked():
+            acquire_task = asyncio.create_task(semaphore.acquire())
+            stop_task = asyncio.create_task(stop_event.wait())
+            _, pending = await asyncio.wait(
+                {acquire_task, stop_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            for t in pending:
+                t.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await t
+            if stop_event.is_set():
+                if acquire_task.done() and not acquire_task.cancelled():
+                    semaphore.release()
+                break
+        else:
+            await semaphore.acquire()
+            if stop_event.is_set():
+                semaphore.release()
+                break
+
+        permit_transferred = False
+        try:
+            async with session_factory() as session:
+                job = await claim_next_job(session, lane)
+                if job is not None:
+                    await session.commit()
+                    job_id = job.id
+                    job_type = job.type
+                    job_payload = job.payload
+                    lease_token = job.lease_token
+                    assert lease_token is not None
+
+                    task = asyncio.create_task(
+                        run_job_lifecycle(
+                            job_id=job_id,
+                            job_type=job_type,
+                            payload=job_payload,
+                            lease_token=lease_token,
+                            session_factory=session_factory,
+                        )
+                    )
+                    running_tasks.add(task)
+                    task.add_done_callback(lambda _: semaphore.release())
+                    task.add_done_callback(running_tasks.discard)
+                    permit_transferred = True
+
+        except Exception as exc:
+            logger.error("Error in %s lane worker claim loop: %s", lane.value, exc)
+        finally:
+            if not permit_transferred:
+                semaphore.release()
+
+        if not permit_transferred and not stop_event.is_set():
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop_event.wait(), timeout=poll_idle_seconds)
+
+    if running_tasks:
+        logger.info(
+            "Waiting for %d running tasks in %s lane to complete...",
+            len(running_tasks),
+            lane.value,
+        )
+        await asyncio.gather(*running_tasks, return_exceptions=True)
+
+
+async def run_reaper_loop(
+    stop_event: asyncio.Event,
+    session_factory: SessionFactory,
+    interval: float = REAPER_INTERVAL_SECONDS,
+    stale_threshold_seconds: int = 600,
+) -> None:
+    """Periodic reaper task requeueing stale jobs or marking them failed after 3 attempts (FT-4)."""
+    logger.info(
+        "Started background reaper loop (interval=%.1fs, threshold=%ds)",
+        interval,
+        stale_threshold_seconds,
+    )
+    while not stop_event.is_set():
+        try:
+            async with session_factory() as session:
+                requeued, failed = await reap_stale_jobs(
+                    session,
+                    stale_threshold_seconds=stale_threshold_seconds,
+                )
+                await session.commit()
+                if requeued > 0 or failed > 0:
+                    logger.info("Reaper pass complete: requeued=%d, failed=%d", requeued, failed)
+        except Exception as exc:
+            logger.error("Error in reaper loop: %s", exc)
+
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop_event.wait(), timeout=interval)
+
+
+async def startup_check(target_engine: AsyncEngine | None = None) -> None:
+    """Verify database revision is at head on worker startup (FT-7, AC-2).
+
+    Exits non-zero (SystemExit 1) if database is unmigrated or behind head.
+    """
+    check_engine = target_engine or engine
+    await assert_db_at_head(check_engine)
+
+
+async def run_worker(
+    target_engine: AsyncEngine | None = None,
+    session_factory: SessionFactory | None = None,
+) -> None:
+    """Worker process main entry point."""
+    logger.info("Initializing Media Tracker worker process...")
+    settings = get_settings()
+
+    # 1. Startup migration check (FT-7, AC-2)
+    if settings.env != "test":
+        await startup_check(target_engine)
+
+    active_session_maker = session_factory or async_session_maker
+
+    # 2. Start APScheduler (AC-10)
+    start_scheduler(active_session_maker)
+
+    # 3. Setup shutdown coordination
+    stop_event = asyncio.Event()
+
+    def _handle_signal() -> None:
+        logger.info("Shutdown signal received; stopping worker tasks...")
+        stop_event.set()
+
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(NotImplementedError):
+            loop.add_signal_handler(sig, _handle_signal)
+
+    # 4. Launch concurrent lane workers and reaper
+    bulk_task = asyncio.create_task(
+        run_lane_worker(
+            Lane.BULK,
+            BULK_LANE_CONCURRENCY,
+            stop_event,
+            active_session_maker,
+        )
+    )
+    other_task = asyncio.create_task(
+        run_lane_worker(
+            Lane.OTHER,
+            OTHER_LANE_CONCURRENCY,
+            stop_event,
+            active_session_maker,
+        )
+    )
+    reaper_task = asyncio.create_task(
+        run_reaper_loop(
+            stop_event,
+            active_session_maker,
+        )
+    )
+
+    try:
+        await asyncio.gather(bulk_task, other_task, reaper_task)
+    finally:
+        if scheduler.running:
+            scheduler.shutdown()
+        logger.info("Worker process exited cleanly.")
+
+
+def main() -> None:
+    """Entry point for CLI or docker container execution."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    asyncio.run(run_worker())
+
+
+if __name__ == "__main__":
+    main()

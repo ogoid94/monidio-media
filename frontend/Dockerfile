@@ -1,4 +1,9 @@
 # syntax=docker/dockerfile:1
+# NOTE: Standalone development/preview Dockerfile only.
+# Production deployment packages the built SPA static assets directly into the FastAPI
+# backend container (/app/static) via the multi-stage backend/Dockerfile per ARCHITECTURE §2.
+# compose.yaml orchestrates exactly 5 services (db, migrate, app, worker, backup).
+
 FROM node:24-bookworm-slim AS build
 
 WORKDIR /app

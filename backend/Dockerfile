@@ -1,5 +1,22 @@
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim-bookworm AS builder
+
+# ===========================================================================
+# Stage 1: Build Frontend SvelteKit Static SPA
+# ===========================================================================
+FROM node:24-bookworm-slim AS frontend-builder
+
+WORKDIR /app/frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+# ===========================================================================
+# Stage 2: Build Python Environment & Dependencies
+# ===========================================================================
+FROM python:3.12-slim-bookworm AS python-builder
 
 # Install uv from official image
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
@@ -10,25 +27,32 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 
 # Install dependencies using frozen lockfile
-COPY pyproject.toml uv.lock ./
+COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 # Copy application source code and migrations
-COPY alembic.ini ./
-COPY alembic/ ./alembic/
-COPY app/ ./app/
+COPY backend/alembic.ini ./
+COPY backend/alembic/ ./alembic/
+COPY backend/app/ ./app/
 
 # Final sync to install project package into virtualenv
 RUN uv sync --frozen --no-dev
 
-# Final runtime stage
+# ===========================================================================
+# Stage 3: Unified Runtime Stage
+# ===========================================================================
 FROM python:3.12-slim-bookworm AS runtime
 
 WORKDIR /app
 
 # Copy uv CLI tool for container commands (alembic, uvicorn, etc.)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
-COPY --from=builder /app /app
+
+# Copy virtualenv and application from python-builder
+COPY --from=python-builder /app /app
+
+# Copy built SPA static assets from frontend-builder to /app/static
+COPY --from=frontend-builder /app/frontend/build /app/static
 
 # Activate virtualenv on PATH
 ENV PATH="/app/.venv/bin:$PATH" \

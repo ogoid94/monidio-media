@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import posixpath
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -125,24 +126,74 @@ if _static_dir is not None:
 
 @app.get("/{full_path:path}", include_in_schema=False, response_model=None)
 async def serve_spa_route(full_path: str) -> Response:
-    """Serve static files from SPA build directory with index.html fallback for client routing."""
-    if full_path.startswith("api/") or full_path == "api" or full_path == "healthz":
+    """Serve SPA build static files with containment check and route fallback."""
+    # 1. Normalize path separators and strip leading/trailing slashes
+    clean_path = full_path.replace("\\", "/").strip("/")
+    norm_path = posixpath.normpath("/" + clean_path).lstrip("/")
+
+    # 2. Strict route isolation for API and health check endpoints
+    if (
+        norm_path == "api"
+        or norm_path.startswith("api/")
+        or norm_path == "healthz"
+        or norm_path.startswith("healthz/")
+    ):
         return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": "Not Found"})
+
+    # 3. Resolve static directory
     sdir = _resolve_spa_static_dir()
     if sdir is None:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
             content={"detail": "Not Found"},
         )
-    target_file = sdir / full_path
-    if full_path and target_file.is_file():
+
+    resolved_sdir = sdir.resolve()
+
+    # 4. Handle root route (GET /)
+    if not clean_path:
+        index_file = resolved_sdir / "index.html"
+        if index_file.is_file():
+            return FileResponse(index_file)
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "SPA index.html not found"},
+        )
+
+    # 5. Canonical containment verification for direct target file
+    try:
+        target_file = (resolved_sdir / clean_path).resolve()
+    except (ValueError, OSError, RuntimeError):
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": "Not Found"})
+
+    if not target_file.is_relative_to(resolved_sdir):
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": "Not Found"})
+
+    # 6. Serve static file if it exists inside sdir
+    if target_file.is_file():
         return FileResponse(target_file)
-    html_candidate = sdir / f"{full_path}.html"
-    if full_path and html_candidate.is_file():
-        return FileResponse(html_candidate)
-    index_file = sdir / "index.html"
+
+    # 7. Safe prerendered HTML candidate handling (.html)
+    try:
+        html_candidate = (resolved_sdir / f"{clean_path}.html").resolve()
+        if html_candidate.is_relative_to(resolved_sdir) and html_candidate.is_file():
+            return FileResponse(html_candidate)
+    except (ValueError, OSError, RuntimeError):
+        pass
+
+    # 8. Prevent missing static assets from falling back to HTML (avoids MIME mismatch)
+    ext = target_file.suffix.lower()
+    if ext and ext != ".html":
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Not Found"},
+        )
+
+    # 9. SPA fallback to index.html for client-side routing
+    index_file = resolved_sdir / "index.html"
     if index_file.is_file():
         return FileResponse(index_file)
+
     return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND,
         content={"detail": "SPA index.html not found"},

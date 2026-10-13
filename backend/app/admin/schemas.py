@@ -1,0 +1,90 @@
+"""Pydantic schemas for administrative API endpoints."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class EnqueueJobRequest(BaseModel):
+    """Payload schema for administrative job enqueue trigger."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+    payload: dict[str, Any] | None = None
+
+
+class EnqueueJobResponse(BaseModel):
+    """Response schema for administrative job enqueue trigger."""
+
+    id: UUID
+    type: str
+    status: str
+    lane: str
+    attempts: int = 0
+    created_at: datetime
+
+
+class LaneJobItem(BaseModel):
+    """Operational item representation for an active job in a lane."""
+
+    id: UUID
+    type: str
+    lane: str
+    status: str
+    attempts: int
+    created_at: datetime
+    heartbeat_at: datetime | None = None
+    heartbeat_age_seconds: float | None = None
+
+
+class LaneStatusItem(BaseModel):
+    """Operational status representation for a single concurrency lane."""
+
+    capacity: int
+    concurrency_limit: int
+    running: int
+    queued: int
+    jobs: list[LaneJobItem] = Field(default_factory=list)
+
+
+class LanesStatusResponse(BaseModel):
+    """Response schema for lane status inspection."""
+
+    bulk: LaneStatusItem
+    other: LaneStatusItem
+
+
+class BackupRunItem(BaseModel):
+    """Item representation of a backup run audit entry."""
+
+    id: UUID
+    started_at: datetime
+    finished_at: datetime | None = None
+    status: str
+    file_name: str | None = None
+    size_bytes: int | None = None
+    duration_ms: int | None = None
+    error_message: str | None = None
+    created_at: datetime
+
+
+class BackupSummary(BaseModel):
+    """Aggregate summary statistics across backup runs."""
+
+    total_runs: int
+    last_success_at: datetime | None = None
+    last_failure_at: datetime | None = None
+    status_summary: dict[str, int] = Field(default_factory=dict)
+
+
+class BackupHistoryResponse(BaseModel):
+    """Response schema for backup run history inspection."""
+
+    items: list[BackupRunItem]
+    summary: BackupSummary
+    warnings: list[str] = Field(default_factory=list)

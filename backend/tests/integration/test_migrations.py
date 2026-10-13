@@ -1,0 +1,103 @@
+"""Integration tests for Alembic migrations, upgrade/downgrade cycles, and CASCADE behavior."""
+
+import io
+from pathlib import Path
+
+import pytest
+from alembic.config import Config
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from alembic import command
+
+
+def get_alembic_config(db_url: str | None = None) -> Config:
+    """Generate Alembic configuration targeting the repository's alembic.ini."""
+    backend_root = Path(__file__).resolve().parent.parent.parent
+    ini_path = backend_root / "alembic.ini"
+    cfg = Config(str(ini_path))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+    if db_url:
+        cfg.set_main_option("sqlalchemy.url", db_url)
+    return cfg
+
+
+def test_alembic_offline_sql_generation() -> None:
+    """Verify that Alembic can compile the upgrade migration to offline SQL without a database."""
+    cfg = get_alembic_config("postgresql://mock:mock@localhost:5432/mock")
+    buf = io.StringIO()
+    cfg.stdout = buf
+    cfg.output_buffer = buf
+
+    command.upgrade(cfg, "head", sql=True)
+    sql_output = buf.getvalue()
+
+    assert "CREATE EXTENSION IF NOT EXISTS pg_trgm" in sql_output
+    assert "CREATE TABLE users" in sql_output
+    assert "CREATE TABLE user_settings" in sql_output
+    assert "CREATE TABLE jobs" in sql_output
+    assert "CREATE TABLE backup_runs" in sql_output
+    assert "CREATE TABLE media" in sql_output
+    assert "CREATE TABLE lists" in sql_output
+    assert "CREATE TABLE library_entries" in sql_output
+    assert "CREATE TABLE watch_events" in sql_output
+    assert "ON DELETE CASCADE" in sql_output
+
+
+@pytest.mark.docker
+@pytest.mark.asyncio
+async def test_alembic_upgrade_downgrade_cycle() -> None:
+    """Test clean upgrade, downgrade, and re-upgrade on live PostgreSQL 16 testcontainer."""
+    from testcontainers.postgres import PostgresContainer
+
+    with PostgresContainer("postgres:16") as postgres:
+        sync_url = postgres.get_connection_url()
+        async_url = sync_url.replace("postgresql://", "postgresql+asyncpg://")
+
+        cfg = get_alembic_config(sync_url)
+
+        # 1. Upgrade to head
+        command.upgrade(cfg, "head")
+
+        engine = create_async_engine(async_url)
+        async with engine.connect() as conn:
+            res = await conn.execute(
+                text(
+                    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+                )
+            )
+            tables = {row[0] for row in res.fetchall()}
+            expected = {
+                "alembic_version",
+                "users",
+                "user_settings",
+                "jobs",
+                "backup_runs",
+                "media",
+                "lists",
+                "library_entries",
+                "watch_events",
+            }
+            assert expected.issubset(tables)
+
+            ext_res = await conn.execute(
+                text("SELECT extname FROM pg_extension WHERE extname = 'pg_trgm'")
+            )
+            assert ext_res.scalar_one_or_none() == "pg_trgm"
+
+        # 2. Downgrade to base
+        command.downgrade(cfg, "base")
+
+        async with engine.connect() as conn:
+            res = await conn.execute(
+                text(
+                    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+                )
+            )
+            tables = {row[0] for row in res.fetchall()}
+            app_tables = expected - {"alembic_version"}
+            assert not (tables & app_tables)
+
+        # 3. Clean re-upgrade
+        command.upgrade(cfg, "head")
+        await engine.dispose()

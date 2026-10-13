@@ -1,0 +1,984 @@
+"""Comprehensive unit tests for Media Catalog Core (Milestone M0.3).
+
+Covers:
+- Pydantic v2 schemas and validation constraints
+- Domain exceptions hierarchy
+- catalog.service.get_or_create (resolution, enrichment, constraints, savepoint race recovery)
+- catalog.service.bulk_upsert_anime (polymorphism, deduplication, batching, data_version)
+- Auxiliary CRUD functions (get_media_by_id, get_media_by_ids, update_media, delete_media)
+- Database model metadata constraint checks
+- Architectural AST boundary compliance
+"""
+
+from __future__ import annotations
+
+import ast
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
+
+from app.catalog.exceptions import (
+    CatalogError,
+    DuplicateMediaError,
+    InvalidMediaKindError,
+    MediaConstraintViolationError,
+    MediaNotFoundError,
+)
+from app.catalog.models import Media
+from app.catalog.schemas import (
+    AnimeUpsertItem,
+    MediaCreate,
+    MediaLookupQuery,
+    MediaResponse,
+    MediaUpdate,
+)
+from app.catalog.service import (
+    bulk_upsert_anime,
+    delete_media,
+    get_media_by_external_id,
+    get_media_by_id,
+    get_media_by_ids,
+    get_or_create,
+    update_media,
+)
+
+# ===========================================================================
+# In-Memory Test Double Session
+# ===========================================================================
+
+
+class InMemoryResult:
+    """Mock synchronous result object returned by AsyncSession.execute."""
+
+    def __init__(self, value: Any = None) -> None:
+        self._value = value
+
+    def scalar_one_or_none(self) -> Any:
+        return self._value
+
+    def scalar_one(self) -> Any:
+        if self._value is None:
+            raise ValueError("No rows found")
+        return self._value
+
+    def scalars(self) -> InMemoryResult:
+        return self
+
+    def all(self) -> list[Any]:
+        if isinstance(self._value, list):
+            return self._value
+        return [self._value] if self._value is not None else []
+
+    def fetchall(self) -> list[Any]:
+        if isinstance(self._value, list):
+            return self._value
+        return [self._value] if self._value is not None else []
+
+
+class InMemoryCatalogSession:
+    """In-memory session double for catalog unit tests without a database container."""
+
+    def __init__(self) -> None:
+        self.media: dict[uuid.UUID, Media] = {}
+        self.anime_by_anilist: dict[int, Media] = {}
+        self.screen_by_tmdb: dict[tuple[str, int], Media] = {}
+        self._pending_add: list[Any] = []
+        self.simulate_race_condition: bool = False
+        self.preexisting_race_media: Media | None = None
+        self.committed: bool = False
+        self.rolled_back: bool = False
+
+    def add(self, obj: Any) -> None:
+        self._pending_add.append(obj)
+
+    def begin_nested(self) -> Any:
+        session = self
+
+        class _Savepoint:
+            async def __aenter__(self_sp: Any) -> Any:
+                return self_sp
+
+            async def __aexit__(
+                self_sp: Any, exc_type: Any, exc_val: Any, exc_tb: Any
+            ) -> bool:
+                if exc_type is not None:
+                    # Savepoint rollback discards pending added objects
+                    session._pending_add.clear()
+                return False
+
+        return _Savepoint()
+
+    async def flush(self) -> None:
+        if self.simulate_race_condition:
+            self.simulate_race_condition = False
+            if self.preexisting_race_media is not None:
+                winner = self.preexisting_race_media
+                if winner.id is None:
+                    winner.id = uuid.uuid4()
+                self.media[winner.id] = winner
+                if winner.kind == "anime" and winner.anilist_id is not None:
+                    self.anime_by_anilist[winner.anilist_id] = winner
+                elif winner.kind in ("movie", "tv") and winner.tmdb_id is not None:
+                    self.screen_by_tmdb[(winner.kind, winner.tmdb_id)] = winner
+            self._pending_add.clear()
+            raise IntegrityError(
+                "duplicate key value violates unique constraint uq_media_anilist_id",
+                {},
+                None,
+            )
+
+        items = list(self._pending_add)
+        self._pending_add.clear()
+        for obj in items:
+            if isinstance(obj, Media):
+                if obj.id is None:
+                    obj.id = uuid.uuid4()
+                # Unique constraint checks
+                if obj.kind == "anime" and obj.anilist_id is not None:
+                    if (
+                        obj.anilist_id in self.anime_by_anilist
+                        and self.anime_by_anilist[obj.anilist_id] is not obj
+                    ):
+                        raise IntegrityError(
+                            "duplicate key value violates unique constraint uq_media_anilist_id",
+                            {},
+                            None,
+                        )
+                    self.anime_by_anilist[obj.anilist_id] = obj
+                elif obj.kind in ("movie", "tv") and obj.tmdb_id is not None:
+                    key = (obj.kind, obj.tmdb_id)
+                    if key in self.screen_by_tmdb and self.screen_by_tmdb[key] is not obj:
+                        raise IntegrityError(
+                            "duplicate key value violates unique constraint uq_media_kind_tmdb_id",
+                            {},
+                            None,
+                        )
+                    self.screen_by_tmdb[key] = obj
+                self.media[obj.id] = obj
+
+    async def commit(self) -> None:
+        await self.flush()
+        self.committed = True
+
+    async def rollback(self) -> None:
+        self._pending_add.clear()
+        self.rolled_back = True
+
+    async def delete(self, obj: Any) -> None:
+        if isinstance(obj, Media):
+            if obj.id in self.media:
+                del self.media[obj.id]
+            if obj.kind == "anime" and obj.anilist_id in self.anime_by_anilist:
+                del self.anime_by_anilist[obj.anilist_id]
+            elif obj.kind in ("movie", "tv") and (obj.kind, obj.tmdb_id) in self.screen_by_tmdb:
+                del self.screen_by_tmdb[(obj.kind, obj.tmdb_id)]
+
+    async def execute(self, stmt: Any) -> InMemoryResult:
+        compiled = stmt.compile()
+        params = compiled.params
+
+        # 1. Query by anilist_id
+        anilist_key = next((k for k in params if "anilist_id" in k), None)
+        if anilist_key:
+            val = params[anilist_key]
+            if isinstance(val, (list, tuple, set)):
+                found = [m for m in self.media.values() if m.anilist_id in val]
+                return InMemoryResult(found)
+            m = self.anime_by_anilist.get(val)
+            return InMemoryResult(m)
+
+        # 2. Query by tmdb_id
+        tmdb_key = next((k for k in params if "tmdb_id" in k), None)
+        kind_key = next((k for k in params if "kind" in k), None)
+        if tmdb_key:
+            val = params[tmdb_key]
+            kind_val = params.get(kind_key) if kind_key else None
+            if kind_val:
+                m = self.screen_by_tmdb.get((kind_val, val))
+                return InMemoryResult(m)
+            for m in self.media.values():
+                if m.tmdb_id == val:
+                    return InMemoryResult(m)
+            return InMemoryResult(None)
+
+        # 3. Query by imdb_id
+        imdb_key = next((k for k in params if "imdb_id" in k), None)
+        if imdb_key:
+            val = params[imdb_key]
+            found = [m for m in self.media.values() if m.imdb_id == val]
+            return InMemoryResult(found)
+
+        # 4. Query by mal_id
+        mal_key = next((k for k in params if "mal_id" in k), None)
+        if mal_key:
+            val = params[mal_key]
+            found = [m for m in self.media.values() if m.mal_id == val]
+            return InMemoryResult(found)
+
+        # 5. Query by id or id in
+        id_key = next((k for k in params if "id" in k), None)
+        if id_key:
+            val = params[id_key]
+            if isinstance(val, (list, tuple, set)):
+                found = [m for m in self.media.values() if m.id in val]
+                return InMemoryResult(found)
+            m = self.media.get(val)
+            return InMemoryResult(m)
+
+        return InMemoryResult([])
+
+
+@pytest.fixture
+def catalog_session() -> InMemoryCatalogSession:
+    """Fixture providing an isolated in-memory session for catalog tests."""
+    return InMemoryCatalogSession()
+
+
+# ===========================================================================
+# 1. Pydantic Schema Validation Tests
+# ===========================================================================
+
+
+def test_media_create_valid_anime() -> None:
+    item = MediaCreate(
+        kind="anime", anilist_id=16498, title="Attack on Titan", release_year=2013
+    )
+    assert item.kind == "anime"
+    assert item.anilist_id == 16498
+    assert item.tmdb_id is None
+    assert item.title == "Attack on Titan"
+
+
+def test_media_create_valid_movie() -> None:
+    item = MediaCreate(
+        kind="movie",
+        tmdb_id=550,
+        title="Fight Club",
+        release_year=1999,
+        imdb_id="tt0137523",
+    )
+    assert item.kind == "movie"
+    assert item.tmdb_id == 550
+    assert item.anilist_id is None
+    assert item.imdb_id == "tt0137523"
+
+
+def test_media_create_valid_tv() -> None:
+    item = MediaCreate(
+        kind="tv", tmdb_id=1399, title="Game of Thrones", release_year=2011
+    )
+    assert item.kind == "tv"
+    assert item.tmdb_id == 1399
+    assert item.anilist_id is None
+
+
+def test_media_create_rejection_invalid_kind() -> None:
+    with pytest.raises(ValidationError):
+        MediaCreate(kind="manga", anilist_id=100)  # type: ignore[arg-type]
+
+
+def test_media_create_rejection_anime_missing_anilist_id() -> None:
+    with pytest.raises(ValidationError, match="requires a non-null anilist_id"):
+        MediaCreate(kind="anime", title="No AniList ID")
+
+
+def test_media_create_rejection_anime_with_tmdb_id() -> None:
+    with pytest.raises(ValidationError, match="forbids tmdb_id"):
+        MediaCreate(kind="anime", anilist_id=100, tmdb_id=200)
+
+
+def test_media_create_rejection_movie_missing_tmdb_id() -> None:
+    with pytest.raises(ValidationError, match="requires a non-null tmdb_id"):
+        MediaCreate(kind="movie", title="Missing TMDB")
+
+
+def test_media_create_rejection_movie_with_anilist_id() -> None:
+    with pytest.raises(ValidationError, match="forbids anilist_id"):
+        MediaCreate(kind="movie", tmdb_id=550, anilist_id=100)
+
+
+def test_media_create_rejection_invalid_imdb_format() -> None:
+    with pytest.raises(ValidationError, match="Invalid IMDb ID format"):
+        MediaCreate(kind="movie", tmdb_id=550, imdb_id="bad_imdb_id")
+
+
+def test_media_create_valid_imdb_formats() -> None:
+    item1 = MediaCreate(kind="movie", tmdb_id=550, imdb_id="tt0137523")
+    assert item1.imdb_id == "tt0137523"
+    item2 = MediaCreate(kind="movie", tmdb_id=551, imdb_id="ev0000001")
+    assert item2.imdb_id == "ev0000001"
+
+
+def test_media_create_year_range_validation() -> None:
+    with pytest.raises(ValidationError):
+        MediaCreate(kind="movie", tmdb_id=1, release_year=1800)
+    with pytest.raises(ValidationError):
+        MediaCreate(kind="movie", tmdb_id=1, release_year=2200)
+
+
+def test_anime_upsert_item_normalization() -> None:
+    item = AnimeUpsertItem(
+        anilist_id=1, title="Cowboy Bebop", release_year=1998, mal_id=1
+    )
+    assert item.anilist_id == 1
+    assert item.title == "Cowboy Bebop"
+    assert item.release_year == 1998
+    assert item.mal_id == 1
+
+    # Ignores extra fields
+    item_extra = AnimeUpsertItem.model_validate(
+        {"anilist_id": 2, "unknown_field": "ignore_me"}
+    )
+    assert item_extra.anilist_id == 2
+
+
+def test_media_response_serialization() -> None:
+    now = datetime.now(UTC)
+    media = Media(
+        id=uuid.uuid4(),
+        kind="anime",
+        title="Death Note",
+        release_year=2006,
+        anilist_id=1535,
+        mal_id=1535,
+        data_version=1,
+        created_at=now,
+    )
+    resp = MediaResponse.model_validate(media)
+    assert resp.id == media.id
+    assert resp.kind == "anime"
+    assert resp.title == "Death Note"
+    assert resp.anilist_id == 1535
+    assert resp.data_version == 1
+    assert resp.created_at == now
+
+    # Also works without created_at populated
+    media_no_date = Media(id=uuid.uuid4(), kind="tv", tmdb_id=100)
+    resp_no_date = MediaResponse.model_validate(media_no_date)
+    assert resp_no_date.created_at is None
+
+
+def test_media_update_validation() -> None:
+    update_data = MediaUpdate(title="Updated Title", release_year=2020)
+    assert update_data.title == "Updated Title"
+    assert update_data.release_year == 2020
+
+    with pytest.raises(ValidationError):
+        MediaUpdate.model_validate({"title": "Test", "extra_field": "forbidden"})
+
+
+def test_media_lookup_query() -> None:
+    query = MediaLookupQuery(kind="anime", anilist_id=100)
+    assert query.kind == "anime"
+    assert query.anilist_id == 100
+
+
+# ===========================================================================
+# 2. Domain Exceptions Hierarchy Tests
+# ===========================================================================
+
+
+def test_exceptions_hierarchy() -> None:
+    assert issubclass(MediaNotFoundError, CatalogError)
+    assert issubclass(InvalidMediaKindError, (CatalogError, ValueError))
+    assert issubclass(MediaConstraintViolationError, (CatalogError, ValueError))
+    assert issubclass(DuplicateMediaError, CatalogError)
+
+
+# ===========================================================================
+# 3. get_or_create Service Function Tests
+# ===========================================================================
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_new_anime(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media = await get_or_create(
+        catalog_session,
+        kind="anime",
+        anilist_id=1,
+        title="Cowboy Bebop",
+        release_year=1998,
+        mal_id=1,
+    )
+    assert media.id is not None
+    assert media.kind == "anime"
+    assert media.anilist_id == 1
+    assert media.title == "Cowboy Bebop"
+    assert media.release_year == 1998
+    assert media.mal_id == 1
+    assert media.data_version == 1
+    assert catalog_session.committed is False  # Flushes, does not commit
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_new_movie(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media = await get_or_create(
+        catalog_session,
+        kind="movie",
+        tmdb_id=550,
+        title="Fight Club",
+        release_year=1999,
+        imdb_id="tt0137523",
+    )
+    assert media.id is not None
+    assert media.kind == "movie"
+    assert media.tmdb_id == 550
+    assert media.anilist_id is None
+    assert media.title == "Fight Club"
+    assert media.imdb_id == "tt0137523"
+    assert media.data_version == 1
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_new_tv(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media = await get_or_create(
+        catalog_session,
+        kind="tv",
+        tmdb_id=1399,
+        title="Game of Thrones",
+        release_year=2011,
+    )
+    assert media.id is not None
+    assert media.kind == "tv"
+    assert media.tmdb_id == 1399
+    assert media.anilist_id is None
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_existing_anime_idempotent(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media1 = await get_or_create(
+        catalog_session, kind="anime", anilist_id=10, title="Monster"
+    )
+    media2 = await get_or_create(catalog_session, kind="anime", anilist_id=10)
+    assert media1.id == media2.id
+    assert len(catalog_session.media) == 1
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_existing_movie_idempotent(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media1 = await get_or_create(
+        catalog_session, kind="movie", tmdb_id=11, title="Star Wars"
+    )
+    media2 = await get_or_create(catalog_session, kind="movie", tmdb_id=11)
+    assert media1.id == media2.id
+    assert len(catalog_session.media) == 1
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_enrichment_title_and_year(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Initially created with only external ID
+    media1 = await get_or_create(catalog_session, kind="anime", anilist_id=20)
+    assert media1.title is None
+    assert media1.release_year is None
+    assert media1.data_version == 1
+
+    # Second call enriches missing metadata
+    media2 = await get_or_create(
+        catalog_session,
+        kind="anime",
+        anilist_id=20,
+        title="Naruto",
+        release_year=2002,
+    )
+    assert media2.id == media1.id
+    assert media2.title == "Naruto"
+    assert media2.release_year == 2002
+    assert media2.data_version == 2
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_enrichment_imdb_and_mal(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media = await get_or_create(catalog_session, kind="movie", tmdb_id=100)
+    assert media.imdb_id is None
+
+    enriched = await get_or_create(
+        catalog_session, kind="movie", tmdb_id=100, imdb_id="tt0000100"
+    )
+    assert enriched.imdb_id == "tt0000100"
+    assert enriched.data_version == 2
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_enrichment_non_destructive(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media = await get_or_create(
+        catalog_session, kind="anime", anilist_id=30, title="Initial Title"
+    )
+    assert media.data_version == 1
+
+    # Subsequent call with None does not overwrite title and does not increment data_version
+    same_media = await get_or_create(
+        catalog_session, kind="anime", anilist_id=30, title=None
+    )
+    assert same_media.title == "Initial Title"
+    assert same_media.data_version == 1
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_resolution_by_secondary_mal_id(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Pre-seed anime with anilist_id and mal_id
+    pre = await get_or_create(
+        catalog_session, kind="anime", anilist_id=50, mal_id=500, title="Anime Pre"
+    )
+
+    # Query with mal_id only
+    found = await get_or_create(catalog_session, kind="anime", mal_id=500)
+    assert found.id == pre.id
+    assert found.anilist_id == 50
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_resolution_by_secondary_imdb_id(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Pre-seed movie with tmdb_id and imdb_id
+    pre = await get_or_create(
+        catalog_session,
+        kind="movie",
+        tmdb_id=60,
+        imdb_id="tt0000060",
+        title="Movie Pre",
+    )
+
+    # Query with imdb_id only
+    found = await get_or_create(catalog_session, kind="movie", imdb_id="tt0000060")
+    assert found.id == pre.id
+    assert found.tmdb_id == 60
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_ambiguous_mal_id_error(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Pre-seed two anime with the same mal_id (non-unique per DATA_MODEL.md §4)
+    m1 = Media(id=uuid.uuid4(), kind="anime", anilist_id=71, mal_id=700, title="Part 1")
+    m2 = Media(id=uuid.uuid4(), kind="anime", anilist_id=72, mal_id=700, title="Part 2")
+    catalog_session.media[m1.id] = m1
+    catalog_session.media[m2.id] = m2
+
+    with pytest.raises(MediaConstraintViolationError, match="Ambiguous anime match"):
+        await get_or_create(catalog_session, kind="anime", mal_id=700)
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_invalid_kind_raises_error(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    with pytest.raises(InvalidMediaKindError, match="Invalid media kind"):
+        await get_or_create(catalog_session, kind="comic", tmdb_id=1)
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_anime_with_tmdb_id_raises_error(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    with pytest.raises(MediaConstraintViolationError, match="Anime media cannot have tmdb_id"):
+        await get_or_create(catalog_session, kind="anime", anilist_id=1, tmdb_id=1)
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_screen_with_anilist_id_raises_error(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    with pytest.raises(
+        MediaConstraintViolationError, match="movie media cannot have anilist_id"
+    ):
+        await get_or_create(catalog_session, kind="movie", tmdb_id=1, anilist_id=1)
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_anime_missing_ids_raises_error(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    with pytest.raises(
+        MediaConstraintViolationError, match="requires at least anilist_id or mal_id"
+    ):
+        await get_or_create(catalog_session, kind="anime")
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_movie_missing_ids_raises_error(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    with pytest.raises(
+        MediaConstraintViolationError, match="requires at least tmdb_id or imdb_id"
+    ):
+        await get_or_create(catalog_session, kind="movie")
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_creation_without_anilist_id_fails(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Non-existent mal_id cannot create row because anilist_id is required
+    with pytest.raises(
+        MediaConstraintViolationError,
+        match="Cannot create new anime media without anilist_id",
+    ):
+        await get_or_create(catalog_session, kind="anime", mal_id=99999)
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_creation_without_tmdb_id_fails(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Non-existent imdb_id cannot create row because tmdb_id is required
+    with pytest.raises(
+        MediaConstraintViolationError,
+        match="Cannot create new movie media without tmdb_id",
+    ):
+        await get_or_create(catalog_session, kind="movie", imdb_id="tt9999999")
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_race_condition_savepoint_recovery(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Simulate a concurrent insert race condition:
+    # Another worker successfully commits anilist_id=88 just before our flush()
+    winner_media = Media(
+        id=uuid.uuid4(),
+        kind="anime",
+        anilist_id=88,
+        title="Concurrent Winner",
+        data_version=1,
+    )
+    catalog_session.simulate_race_condition = True
+    catalog_session.preexisting_race_media = winner_media
+
+    # get_or_create should catch IntegrityError in the savepoint, re-query, and return winner
+    resolved = await get_or_create(
+        catalog_session, kind="anime", anilist_id=88, title="Losing Insert"
+    )
+    assert resolved.id == winner_media.id
+    assert resolved.title == "Concurrent Winner"
+
+
+# ===========================================================================
+# 4. bulk_upsert_anime Service Function Tests
+# ===========================================================================
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_empty(catalog_session: InMemoryCatalogSession) -> None:
+    result = await bulk_upsert_anime(catalog_session, [])
+    assert result == {}
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_polymorphic_input(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    items = [
+        101,  # Raw integer
+        AnimeUpsertItem(anilist_id=102, title="From Pydantic", release_year=2021),
+        {"anilist_id": 103, "title": "From Dict", "mal_id": 303},  # Dict
+    ]
+    mapping = await bulk_upsert_anime(catalog_session, items)
+    assert len(mapping) == 3
+    assert 101 in mapping
+    assert 102 in mapping
+    assert 103 in mapping
+    assert all(isinstance(v, uuid.UUID) for v in mapping.values())
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_unsupported_type(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    with pytest.raises(TypeError, match="Unsupported item type"):
+        await bulk_upsert_anime(catalog_session, ["invalid_str"])  # type: ignore[list-item]
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_in_memory_deduplication(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Input has duplicate anilist_id=200
+    items = [
+        {"anilist_id": 200, "title": "First Version"},
+        {"anilist_id": 200, "release_year": 2024, "mal_id": 999},
+        {"anilist_id": 201, "title": "Other Show"},
+    ]
+    mapping = await bulk_upsert_anime(catalog_session, items)
+    assert len(mapping) == 2
+    assert 200 in mapping
+    assert 201 in mapping
+
+    # Check merged attributes
+    m200 = catalog_session.anime_by_anilist[200]
+    assert m200.title == "First Version"
+    assert m200.release_year == 2024
+    assert m200.mal_id == 999
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_all_new_rows(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    items = [AnimeUpsertItem(anilist_id=i, title=f"Anime {i}") for i in range(1, 21)]
+    mapping = await bulk_upsert_anime(catalog_session, items)
+    assert len(mapping) == 20
+    assert len(catalog_session.media) == 20
+    for i in range(1, 21):
+        assert catalog_session.anime_by_anilist[i].data_version == 1
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_partial_existing(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Seed 5 items
+    initial_items = [
+        AnimeUpsertItem(anilist_id=i, title=f"Anime {i}") for i in range(1, 6)
+    ]
+    await bulk_upsert_anime(catalog_session, initial_items)
+
+    # Next batch has 3 existing and 3 new
+    next_batch = [AnimeUpsertItem(anilist_id=i, title=f"Anime {i}") for i in range(4, 9)]
+    mapping = await bulk_upsert_anime(catalog_session, next_batch)
+
+    assert len(mapping) == 5
+    assert len(catalog_session.media) == 8  # 5 + 3 new
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_data_version_bump_on_change(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Initial insert
+    await bulk_upsert_anime(
+        catalog_session, [AnimeUpsertItem(anilist_id=301, title="Old Title")]
+    )
+    m = catalog_session.anime_by_anilist[301]
+    assert m.data_version == 1
+
+    # Update title
+    await bulk_upsert_anime(
+        catalog_session, [AnimeUpsertItem(anilist_id=301, title="New Title")]
+    )
+    assert m.title == "New Title"
+    assert m.data_version == 2
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_no_data_version_bump_on_noop(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    await bulk_upsert_anime(
+        catalog_session, [AnimeUpsertItem(anilist_id=302, title="Same Title")]
+    )
+    m = catalog_session.anime_by_anilist[302]
+    assert m.data_version == 1
+
+    # Re-upsert with same title and None other fields
+    await bulk_upsert_anime(
+        catalog_session, [AnimeUpsertItem(anilist_id=302, title="Same Title")]
+    )
+    assert m.data_version == 1
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_anime_chunking(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    # Test batch chunking with chunk_size=5
+    items = [AnimeUpsertItem(anilist_id=i, title=f"Show {i}") for i in range(1, 16)]
+    mapping = await bulk_upsert_anime(catalog_session, items, chunk_size=5)
+    assert len(mapping) == 15
+    assert len(catalog_session.media) == 15
+
+
+# ===========================================================================
+# 5. Auxiliary CRUD Service Functions Tests
+# ===========================================================================
+
+
+@pytest.mark.asyncio
+async def test_get_media_by_id_found_and_not_found(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    created = await get_or_create(
+        catalog_session, kind="anime", anilist_id=401, title="Solo Leveling"
+    )
+    found = await get_media_by_id(catalog_session, created.id)
+    assert found is not None
+    assert found.id == created.id
+
+    missing = await get_media_by_id(catalog_session, uuid.uuid4())
+    assert missing is None
+
+
+@pytest.mark.asyncio
+async def test_get_media_by_ids_batch(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    m1 = await get_or_create(catalog_session, kind="anime", anilist_id=402)
+    m2 = await get_or_create(catalog_session, kind="anime", anilist_id=403)
+
+    results = await get_media_by_ids(catalog_session, [m1.id, m2.id, uuid.uuid4()])
+    assert len(results) == 2
+    ids = {r.id for r in results}
+    assert m1.id in ids
+    assert m2.id in ids
+
+    assert await get_media_by_ids(catalog_session, []) == []
+
+
+@pytest.mark.asyncio
+async def test_get_media_by_external_id(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    anime = await get_or_create(
+        catalog_session, kind="anime", anilist_id=404, mal_id=4404
+    )
+    movie = await get_or_create(
+        catalog_session, kind="movie", tmdb_id=505, imdb_id="tt0000505"
+    )
+
+    assert (
+        await get_media_by_external_id(catalog_session, kind="anime", anilist_id=404)
+    ) == anime
+    assert (
+        await get_media_by_external_id(catalog_session, kind="anime", mal_id=4404)
+    ) == anime
+    assert (
+        await get_media_by_external_id(catalog_session, kind="movie", tmdb_id=505)
+    ) == movie
+    assert (
+        await get_media_by_external_id(catalog_session, kind="movie", imdb_id="tt0000505")
+    ) == movie
+    assert (
+        await get_media_by_external_id(catalog_session, kind="anime", anilist_id=999999)
+    ) is None
+
+
+@pytest.mark.asyncio
+async def test_update_media_success(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media = await get_or_create(
+        catalog_session, kind="movie", tmdb_id=600, title="Initial"
+    )
+    assert media.data_version == 1
+
+    updated = await update_media(
+        catalog_session,
+        media.id,
+        MediaUpdate(title="Updated Title", imdb_id="tt0000600"),
+    )
+    assert updated.title == "Updated Title"
+    assert updated.imdb_id == "tt0000600"
+    assert updated.data_version == 2
+
+
+@pytest.mark.asyncio
+async def test_update_media_not_found(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    with pytest.raises(MediaNotFoundError):
+        await update_media(catalog_session, uuid.uuid4(), MediaUpdate(title="Fail"))
+
+
+@pytest.mark.asyncio
+async def test_delete_media_success_and_missing(
+    catalog_session: InMemoryCatalogSession,
+) -> None:
+    media = await get_or_create(catalog_session, kind="anime", anilist_id=701)
+    assert await delete_media(catalog_session, media.id) is True
+    assert (await get_media_by_id(catalog_session, media.id)) is None
+
+    # Delete non-existent
+    assert await delete_media(catalog_session, uuid.uuid4()) is False
+
+
+# ===========================================================================
+# 6. Database Model Metadata Constraint Checks
+# ===========================================================================
+
+
+def test_media_db_check_constraints_present() -> None:
+    constraint_names = {c.name for c in Media.__table__.constraints}
+    assert "ck_media_kind_values" in constraint_names
+    assert "ck_media_anime_anilist" in constraint_names
+    assert "ck_media_screen_tmdb" in constraint_names
+
+
+def test_media_db_unique_constraints_present() -> None:
+    constraint_names = {c.name for c in Media.__table__.constraints}
+    assert "uq_media_kind_tmdb_id" in constraint_names
+    assert "uq_media_anilist_id" in constraint_names
+
+
+# ===========================================================================
+# 7. Architectural Boundary and Facade Re-export Compliance
+# ===========================================================================
+
+
+def test_catalog_import_boundaries_ast() -> None:
+    """Verify via AST that catalog modules only import standard lib, sqlalchemy, and app.core."""
+    catalog_dir = Path(__file__).resolve().parent.parent.parent / "app" / "catalog"
+    forbidden_prefixes = (
+        "app.users",
+        "app.ingestion",
+        "app.screen",
+        "app.anime",
+        "app.tracking",
+        "app.imports",
+        "app.discovery",
+        "app.calendar",
+        "app.stats",
+        "app.admin",
+        "app.main",
+        "app.worker",
+    )
+
+    for py_file in catalog_dir.glob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert not alias.name.startswith(forbidden_prefixes), (
+                        f"Forbidden import '{alias.name}' in {py_file}"
+                    )
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                assert not node.module.startswith(forbidden_prefixes), (
+                    f"Forbidden import from '{node.module}' in {py_file}"
+                )
+
+
+def test_catalog_service_facade_reexports() -> None:
+    """Verify that catalog.service re-exports all required models and schemas for consumers."""
+    import app.catalog.service as svc
+
+    assert hasattr(svc, "Media")
+    assert hasattr(svc, "AnimeUpsertItem")
+    assert hasattr(svc, "MediaKind")
+    assert hasattr(svc, "MediaCreate")
+    assert hasattr(svc, "MediaResponse")
+    assert hasattr(svc, "MediaUpdate")
+    assert hasattr(svc, "CatalogError")
+    assert hasattr(svc, "get_or_create")
+    assert hasattr(svc, "bulk_upsert_anime")

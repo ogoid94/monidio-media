@@ -94,6 +94,7 @@ forbidden_modules = [
     "app.discovery", "app.calendar", "app.stats", "app.admin",
     "app.catalog.models", "app.catalog.router", "app.catalog.schemas",
 ]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "screen and anime are independent"

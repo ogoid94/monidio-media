@@ -232,6 +232,7 @@ async def run_anilist_ingest(
     rejected_rows = 0
     json_warnings = 0
     batches_written = 0
+    batch_iter: Any | None = None
 
     try:
         # 1. Clean leftovers first (safe to run twice)
@@ -270,7 +271,11 @@ async def run_anilist_ingest(
             "batches": batches_written,
         }
 
-        # 4. Validate rejection threshold (> 5% rejected -> mark run failed)
+        # 4. Check for empty CSV
+        if total_rows == 0 or upserted_rows == 0:
+            raise ValueError("AniList CSV contained 0 valid anime rows")
+
+        # 5. Validate rejection threshold (> 5% rejected -> mark run failed)
         if total_rows > 0 and (rejected_rows / total_rows) > MAX_REJECTION_RATE:
             rate_pct = (rejected_rows / total_rows) * 100
             raise ValueError(
@@ -305,5 +310,7 @@ async def run_anilist_ingest(
             await session.commit()
         raise
     finally:
-        # 5. Always clean up downloaded dataset files in downloads_dir
+        # 6. Always close iterator and clean up downloaded dataset files in downloads_dir
+        if batch_iter is not None:
+            batch_iter.close()
         await asyncio.to_thread(_clean_anilist_downloads, downloads_dir)

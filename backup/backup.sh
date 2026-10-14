@@ -107,7 +107,6 @@ perform_backup() {
         --exclude-table-data="imdb_*" \
         --exclude-table-data="imdb_tmdb_map" \
         --exclude-table-data="tmdb_external" \
-        --exclude-table-data="jobs" \
         -f "${dump_filepath}" 2>"${stderr_file}"
     pg_dump_exit=$?
 

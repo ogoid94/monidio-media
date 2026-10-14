@@ -191,6 +191,17 @@ def get_cache(name: str) -> BoundedTTLCache:
     return CACHE_REGISTRY[name]
 
 
+def get_or_create_cache(
+    name: str,
+    maxsize: int = 1000,
+    ttl: float = 3600,
+) -> BoundedTTLCache:
+    """Retrieve an existing cache by name or register a new BoundedTTLCache."""
+    if name in CACHE_REGISTRY:
+        return CACHE_REGISTRY[name]
+    return register_cache(BoundedTTLCache(name=name, maxsize=maxsize, ttl=ttl))
+
+
 def get_cache_stats() -> dict[str, CacheMetrics]:
     """Retrieve metrics dictionary for all registered caches."""
     return {name: cache.metrics() for name, cache in CACHE_REGISTRY.items()}
@@ -234,6 +245,7 @@ __all__ = [
     "get_all_cache_stats",
     "get_cache",
     "get_cache_stats",
+    "get_or_create_cache",
     "register_cache",
     "tmdb_details_cache",
     "tmdb_recommendations_cache",

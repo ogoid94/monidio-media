@@ -1,0 +1,242 @@
+"""TMDB API v3 client with bounded caching, retry/backoff on 429/5xx, and AD-1 enforcement."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any, Literal, cast
+
+import httpx
+
+from app.core.cache import get_or_create_cache
+from app.core.config import get_settings
+
+logger = logging.getLogger(__name__)
+
+TMDB_BASE_URL = "https://api.themoviedb.org/3"
+ANIME_KEYWORD_ID = 210024
+ANIMATION_GENRE_ID = 16
+
+TMDB_MOVIE_GENRES: dict[int, str] = {
+    28: "Action",
+    12: "Adventure",
+    16: "Animation",
+    35: "Comedy",
+    80: "Crime",
+    99: "Documentary",
+    18: "Drama",
+    10751: "Family",
+    14: "Fantasy",
+    36: "History",
+    27: "Horror",
+    10402: "Music",
+    9648: "Mystery",
+    10749: "Romance",
+    878: "Science Fiction",
+    10770: "TV Movie",
+    53: "Thriller",
+    10752: "War",
+    37: "Western",
+}
+
+TMDB_TV_GENRES: dict[int, str] = {
+    10759: "Action & Adventure",
+    16: "Animation",
+    35: "Comedy",
+    80: "Crime",
+    99: "Documentary",
+    18: "Drama",
+    10751: "Family",
+    10762: "Kids",
+    9648: "Mystery",
+    10763: "News",
+    10764: "Reality",
+    10765: "Sci-Fi & Fantasy",
+    10766: "Soap",
+    10767: "Talk",
+    10768: "War & Politics",
+    37: "Western",
+}
+
+
+class TmdbApiError(Exception):
+    """Raised when TMDB API requests fail after retries."""
+
+
+class TmdbNotFoundError(TmdbApiError):
+    """Raised when TMDB returns 404 Not Found."""
+
+
+class TmdbApiClient:
+    """Async TMDB v3 client enforcing AD-1 (include_adult=false) and 429/5xx backoff."""
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        *,
+        http_client: httpx.AsyncClient | None = None,
+        max_retries: int = 4,
+        base_backoff_seconds: float = 0.5,
+    ) -> None:
+        settings = get_settings()
+        self.api_key = api_key if api_key is not None else getattr(settings, "tmdb_api_key", "")
+        self._external_client = http_client
+        self.max_retries = max_retries
+        self.base_backoff_seconds = base_backoff_seconds
+
+        # Bounded TTL caches (ARCHITECTURE §6)
+        self._trending_cache = get_or_create_cache("tmdb_trending", maxsize=50, ttl=6 * 3600)
+        self._search_cache = get_or_create_cache("tmdb_search", maxsize=500, ttl=3600)
+        self._details_cache = get_or_create_cache("tmdb_details", maxsize=2000, ttl=86400)
+
+    async def _request(
+        self,
+        path: str,
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        query_params: dict[str, Any] = dict(params or {})
+        if self.api_key:
+            query_params["api_key"] = self.api_key
+        # AD-1: TMDB never returns adult titles
+        query_params["include_adult"] = "false"
+
+        owns_client = self._external_client is None
+        client = self._external_client or httpx.AsyncClient(
+            base_url=TMDB_BASE_URL,
+            timeout=httpx.Timeout(10.0, connect=5.0),
+        )
+        url = path if self._external_client is None else f"{TMDB_BASE_URL}{path}"
+
+        try:
+            for attempt in range(self.max_retries + 1):
+                try:
+                    resp = await client.get(url, params=query_params)
+                except httpx.HTTPError as exc:
+                    if attempt >= self.max_retries:
+                        raise TmdbApiError(f"TMDB network error on {path}: {exc}") from exc
+                    await asyncio.sleep(self.base_backoff_seconds * (2**attempt))
+                    continue
+
+                if resp.status_code == 404:
+                    raise TmdbNotFoundError(f"TMDB resource not found: {path}")
+
+                if resp.status_code == 429 or resp.status_code >= 500:
+                    if attempt >= self.max_retries:
+                        raise TmdbApiError(
+                            f"TMDB HTTP {resp.status_code} on {path} after {attempt + 1} attempts"
+                        )
+                    retry_after = resp.headers.get("Retry-After")
+                    delay = (
+                        float(retry_after)
+                        if retry_after and retry_after.isdigit()
+                        else self.base_backoff_seconds * (2**attempt)
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+
+                if resp.status_code >= 400:
+                    raise TmdbApiError(f"TMDB HTTP {resp.status_code} on {path}")
+
+                data: dict[str, Any] = resp.json()
+                return data
+            raise TmdbApiError(f"Exhausted retries on {path}")
+        finally:
+            if owns_client:
+                await client.aclose()
+
+    async def fetch_upstream_list_page(
+        self,
+        kind: Literal["movie", "tv"],
+        *,
+        query: str | None = None,
+        mode: Literal["discover", "trending", "search"] = "discover",
+        page: int = 1,
+    ) -> dict[str, Any]:
+        """Fetch an upstream TMDB page (search, trending, or discover) with caching."""
+        norm_q = (query or "").strip().lower()
+        effective_mode = "search" if norm_q else mode
+
+        if effective_mode == "trending":
+            cache_key = f"trending:{kind}:week:{page}"
+            cached = self._trending_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+            data = await self._request(f"/trending/{kind}/week", params={"page": page})
+            self._trending_cache.set(cache_key, data)
+            return data
+
+        if effective_mode == "search":
+            cache_key = f"search:{kind}:{norm_q}:{page}"
+            cached = self._search_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+            data = await self._request(
+                f"/search/{kind}",
+                params={"query": query.strip() if query else "", "page": page},
+            )
+            self._search_cache.set(cache_key, data)
+            return data
+
+        cache_key = f"discover:{kind}:{page}"
+        cached = self._search_cache.get(cache_key)
+        if cached is not None:
+            return cast(dict[str, Any], cached)
+        data = await self._request(
+            f"/discover/{kind}",
+            params={"page": page, "sort_by": "popularity.desc"},
+        )
+        self._search_cache.set(cache_key, data)
+        return data
+
+    async def fetch_details(
+        self,
+        kind: Literal["movie", "tv"],
+        tmdb_id: int,
+        *,
+        append_to_response: str = "credits,keywords,external_ids",
+        use_cache: bool = True,
+    ) -> dict[str, Any]:
+        """Fetch TMDB movie or TV details with append_to_response."""
+        cache_key = f"details:{kind}:{tmdb_id}:{append_to_response}"
+        if use_cache:
+            cached = self._details_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+
+        data = await self._request(
+            f"/{kind}/{tmdb_id}",
+            params={"append_to_response": append_to_response},
+        )
+        if use_cache:
+            self._details_cache.set(cache_key, data)
+        return data
+
+    async def fetch_season_details(
+        self,
+        tmdb_id: int,
+        season_number: int,
+        *,
+        use_cache: bool = True,
+    ) -> dict[str, Any]:
+        """Fetch TMDB season details including episodes."""
+        cache_key = f"season:tv:{tmdb_id}:{season_number}"
+        if use_cache:
+            cached = self._details_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+
+        data = await self._request(f"/tv/{tmdb_id}/season/{season_number}")
+        if use_cache:
+            self._details_cache.set(cache_key, data)
+        return data
+
+
+_default_tmdb_client: TmdbApiClient | None = None
+
+
+def get_tmdb_client() -> TmdbApiClient:
+    """Return process-wide singleton TmdbApiClient."""
+    global _default_tmdb_client
+    if _default_tmdb_client is None:
+        _default_tmdb_client = TmdbApiClient()
+    return _default_tmdb_client

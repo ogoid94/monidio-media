@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -28,6 +28,11 @@ from app.core.jobs import (
     JobAlreadyActiveError,
     enqueue_job,
     get_lane_status,
+)
+from app.screen.schemas import (
+    TmdbOverrideCreate,
+    TmdbOverrideItem,
+    TmdbOverridesResponse,
 )
 from app.users.dependencies import get_current_admin
 from app.users.models import User
@@ -252,5 +257,86 @@ async def get_ingestion_runs(
             for r in runs
         ]
     )
+
+
+@router.get("/overrides", response_model=TmdbOverridesResponse)
+async def list_tmdb_overrides(
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> TmdbOverridesResponse:
+    """List all configured TMDB anime segregation overrides (AN-SEG-3)."""
+    from app.screen.models import TmdbOverride
+    from app.screen.schemas import TmdbOverrideItem, TmdbOverridesResponse
+
+    stmt = select(TmdbOverride).order_by(TmdbOverride.updated_at.desc())
+    res = await session.execute(stmt)
+    rows = list(res.scalars().all())
+    return TmdbOverridesResponse(
+        items=[TmdbOverrideItem.model_validate(r) for r in rows]
+    )
+
+
+@router.post(
+    "/overrides",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TmdbOverrideItem,
+)
+async def upsert_tmdb_override(
+    body: TmdbOverrideCreate,
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> TmdbOverrideItem:
+    """Create or update a TMDB anime override (force_show or force_hide)."""
+    from app.screen.models import TmdbOverride
+    from app.screen.schemas import TmdbOverrideItem
+
+    now = datetime.now(UTC)
+    stmt = select(TmdbOverride).where(
+        TmdbOverride.kind == body.kind,
+        TmdbOverride.tmdb_id == body.tmdb_id,
+    )
+    existing = (await session.execute(stmt)).scalar_one_or_none()
+    if existing is not None:
+        existing.action = body.action
+        existing.note = body.note
+        existing.updated_at = now
+        obj = existing
+    else:
+        obj = TmdbOverride(
+            kind=body.kind,
+            tmdb_id=body.tmdb_id,
+            action=body.action,
+            note=body.note,
+            updated_at=now,
+        )
+        session.add(obj)
+
+    await session.commit()
+    return TmdbOverrideItem.model_validate(obj)
+
+
+@router.delete(
+    "/overrides/{kind}/{tmdb_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_tmdb_override(
+    kind: Literal["movie", "tv"],
+    tmdb_id: int,
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    """Delete a TMDB anime override."""
+    from sqlalchemy import delete
+
+    from app.screen.models import TmdbOverride
+
+    await session.execute(
+        delete(TmdbOverride).where(
+            TmdbOverride.kind == kind,
+            TmdbOverride.tmdb_id == tmdb_id,
+        )
+    )
+    await session.commit()
+
 
 

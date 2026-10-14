@@ -1,0 +1,1090 @@
+"""Screen domain service: anime segregation, live page assembly, ensure_stored, and IMDb joins."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import logging
+import time
+import uuid
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from typing import Any, Literal
+
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.catalog.service import get_or_create as catalog_get_or_create
+from app.screen.client import (
+    ANIMATION_GENRE_ID,
+    ANIME_KEYWORD_ID,
+    TMDB_MOVIE_GENRES,
+    TMDB_TV_GENRES,
+    TmdbApiClient,
+    get_tmdb_client,
+)
+from app.screen.models import (
+    Episode,
+    ImdbEpisode,
+    ImdbRating,
+    Movie,
+    Season,
+    Show,
+    TmdbExternal,
+    TmdbOverride,
+)
+from app.screen.schemas import (
+    CastMemberItem,
+    CrewMemberItem,
+    EpisodeItem,
+    MovieDetailResponse,
+    ScreenCardItem,
+    ScreenPageResponse,
+    SeasonDetailResponse,
+    SeasonSummaryItem,
+    ShowDetailResponse,
+)
+
+logger = logging.getLogger(__name__)
+
+LIVE_PAGE_SIZE = 20
+MAX_UPSTREAM_PAGES_PER_REQUEST = 5
+LIVE_PAGE_DEADLINE_SECONDS = 3.0
+MAX_EXTERNAL_CONCURRENCY = 8
+TMDB_EXTERNAL_TTL_DAYS = 30
+
+
+# ===========================================================================
+# 1. Cursor Encoding / Decoding for Server-Side Live List Assembly
+# ===========================================================================
+
+
+def encode_live_cursor(upstream_page: int, index_in_page: int) -> str:
+    """Encode (upstream_page, index_in_page) into an URL-safe base64 cursor."""
+    payload = json.dumps({"p": int(upstream_page), "i": int(index_in_page)}, separators=(",", ":"))
+    return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii")
+
+
+def decode_live_cursor(cursor: str | None) -> tuple[int, int]:
+    """Decode opaque cursor into (upstream_page, index_in_page)."""
+    if not cursor:
+        return (1, 0)
+    try:
+        raw = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+        data = json.loads(raw)
+        page = int(data["p"])
+        idx = int(data["i"])
+        if page < 1 or idx < 0:
+            raise ValueError("Invalid cursor coordinates")
+        return (page, idx)
+    except Exception as exc:
+        raise ValueError("Invalid pagination cursor") from exc
+
+
+# ===========================================================================
+# 2. Anime Segregation (AN-SEG-1, AN-SEG-2, AN-SEG-3)
+# ===========================================================================
+
+
+def extract_keywords_from_details(details: dict[str, Any]) -> tuple[list[str], bool]:
+    """Extract keyword names and determine if the TMDB 'anime' keyword is present."""
+    kw_block = details.get("keywords") or {}
+    raw_list: list[dict[str, Any]] = []
+    if isinstance(kw_block, dict):
+        raw_list = kw_block.get("keywords") or kw_block.get("results") or []
+    elif isinstance(kw_block, list):
+        raw_list = kw_block
+
+    names: list[str] = []
+    has_anime = False
+    for item in raw_list:
+        if isinstance(item, dict):
+            kw_id = item.get("id")
+            kw_name = str(item.get("name") or "").strip()
+            if kw_name:
+                names.append(kw_name)
+            if kw_id == ANIME_KEYWORD_ID or kw_name.lower() == "anime":
+                has_anime = True
+        elif isinstance(item, str):
+            names.append(item)
+            if item.strip().lower() == "anime":
+                has_anime = True
+    return names, has_anime
+
+
+def is_an_seg_2_fallback_anime(item: dict[str, Any]) -> bool:
+    """AN-SEG-2 fallback: True if genre includes Animation AND Japanese language or origin."""
+    genre_ids = item.get("genre_ids") or []
+    genres_objs = item.get("genres") or []
+
+    def _is_animation(g: Any) -> bool:
+        if isinstance(g, dict):
+            return (
+                g.get("id") == ANIMATION_GENRE_ID
+                or str(g.get("name", "")).lower() == "animation"
+            )
+        if isinstance(g, str):
+            return g.lower() == "animation"
+        return False
+
+    has_animation = ANIMATION_GENRE_ID in genre_ids or any(
+        _is_animation(g) for g in genres_objs
+    )
+    if not has_animation:
+        return False
+
+    orig_lang = str(item.get("original_language") or "").strip().lower()
+    if orig_lang == "ja":
+        return True
+
+    origin_countries = item.get("origin_country") or []
+    if isinstance(origin_countries, list) and any(
+        str(c).upper() == "JP" for c in origin_countries
+    ):
+        return True
+
+    prod_countries = item.get("production_countries") or []
+    return bool(
+        isinstance(prod_countries, list)
+        and any(
+            isinstance(c, dict) and str(c.get("iso_3166_1", "")).upper() == "JP"
+            for c in prod_countries
+        )
+    )
+
+
+def filter_anime(
+    item: dict[str, Any],
+    *,
+    override_action: str | None = None,
+    has_anime_keyword: bool | None = None,
+) -> bool:
+    """Return True if the TMDB item should be KEPT (not anime), False if it must be HIDDEN.
+
+    Order of precedence (PRD §4.1 & ARCHITECTURE §6):
+    1. AN-SEG-3: Admin override `force_hide` -> False (drop), `force_show` -> True (keep).
+    2. AN-SEG-2: Animation genre + Japanese original_language/origin_country -> False (drop).
+    3. AN-SEG-1: TMDB 'anime' keyword (`has_anime_keyword=True`) -> False (drop).
+    """
+    if override_action == "force_hide":
+        return False
+    if override_action == "force_show":
+        return True
+
+    if is_an_seg_2_fallback_anime(item):
+        return False
+
+    if has_anime_keyword is True:
+        return False
+
+    _, inline_has_anime = extract_keywords_from_details(item)
+    return not inline_has_anime
+
+
+# ===========================================================================
+# 3. Overrides & tmdb_external Resolution
+# ===========================================================================
+
+
+async def get_overrides_map(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+) -> dict[int, str]:
+    """Return {tmdb_id: action} for the given section kind."""
+    stmt = select(TmdbOverride).where(TmdbOverride.kind == kind)
+    res = await session.execute(stmt)
+    rows = res.scalars().all()
+    return {row.tmdb_id: row.action for row in rows if row.kind == kind}
+
+
+async def _upsert_tmdb_external(
+    session: AsyncSession,
+    *,
+    kind: Literal["movie", "tv"],
+    tmdb_id: int,
+    imdb_id: str | None,
+    has_anime_keyword: bool,
+) -> TmdbExternal:
+    now = datetime.now(UTC)
+    dialect = session.get_bind().dialect.name
+    if dialect == "postgresql":
+        pg_stmt = (
+            pg_insert(TmdbExternal)
+            .values(
+                kind=kind,
+                tmdb_id=tmdb_id,
+                imdb_id=imdb_id,
+                has_anime_keyword=has_anime_keyword,
+                checked_at=now,
+            )
+            .on_conflict_do_update(
+                index_elements=["kind", "tmdb_id"],
+                set_={
+                    "imdb_id": imdb_id,
+                    "has_anime_keyword": has_anime_keyword,
+                    "checked_at": now,
+                },
+            )
+        )
+        await session.execute(pg_stmt)
+        await session.commit()
+        return TmdbExternal(
+            kind=kind,
+            tmdb_id=tmdb_id,
+            imdb_id=imdb_id,
+            has_anime_keyword=has_anime_keyword,
+            checked_at=now,
+        )
+
+    select_stmt = select(TmdbExternal).where(
+        TmdbExternal.kind == kind,
+        TmdbExternal.tmdb_id == tmdb_id,
+    )
+    existing = (await session.execute(select_stmt)).scalar_one_or_none()
+    if existing is not None:
+        existing.imdb_id = imdb_id
+        existing.has_anime_keyword = has_anime_keyword
+        existing.checked_at = now
+        await session.commit()
+        return existing
+
+    obj = TmdbExternal(
+        kind=kind,
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        has_anime_keyword=has_anime_keyword,
+        checked_at=now,
+    )
+    session.add(obj)
+    await session.commit()
+    return obj
+
+
+def _clean_imdb_id(val: Any) -> str | None:
+    if isinstance(val, str):
+        return val.strip() or None
+    return None
+
+
+async def resolve_tmdb_external(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    tmdb_id: int,
+    *,
+    tmdb_client: TmdbApiClient | None = None,
+) -> tuple[str | None, bool]:
+    """Return (imdb_id, has_anime_keyword) from tmdb_external cache or live TMDB details call.
+
+    Rows older than 30 days are re-checked (ARCHITECTURE §6).
+    """
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(days=TMDB_EXTERNAL_TTL_DAYS)
+
+    stmt = select(TmdbExternal).where(
+        TmdbExternal.kind == kind,
+        TmdbExternal.tmdb_id == tmdb_id,
+    )
+    res = await session.execute(stmt)
+    cached = res.scalar_one_or_none()
+    if cached is not None and cached.checked_at is not None:
+        checked_ts = (
+            cached.checked_at
+            if cached.checked_at.tzinfo
+            else cached.checked_at.replace(tzinfo=UTC)
+        )
+        if checked_ts >= cutoff and cached.has_anime_keyword is not None:
+            return cached.imdb_id, bool(cached.has_anime_keyword)
+
+    client = tmdb_client or get_tmdb_client()
+    details = await client.fetch_details(
+        kind,
+        tmdb_id,
+        append_to_response="external_ids,keywords",
+    )
+    ext_ids = details.get("external_ids") or {}
+    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+
+    _, has_anime_kw = extract_keywords_from_details(details)
+    await _upsert_tmdb_external(
+        session,
+        kind=kind,
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        has_anime_keyword=has_anime_kw,
+    )
+    return imdb_id, has_anime_kw
+
+
+# ===========================================================================
+# 4. IMDb Lookups for Movies, Shows, and Episodes
+# ===========================================================================
+
+
+async def get_imdb_ratings_by_tconsts(
+    session: AsyncSession,
+    tconsts: list[str],
+) -> dict[str, tuple[float, int]]:
+    """Batch-fetch (rating, votes) from imdb_ratings for a list of tconsts."""
+    clean_ids = list({tc for tc in tconsts if tc})
+    if not clean_ids:
+        return {}
+    stmt = select(ImdbRating).where(ImdbRating.tconst.in_(clean_ids))
+    res = await session.execute(stmt)
+    rows = res.scalars().all()
+    return {
+        row.tconst: (float(row.rating), int(row.votes))
+        for row in rows
+        if row.tconst in clean_ids
+    }
+
+
+async def get_episode_imdb_ratings(
+    session: AsyncSession,
+    parent_tconst: str | None,
+    season_number: int,
+) -> dict[int, tuple[str, float, int]]:
+    """Return {episode_number: (tconst, rating, votes)} for a show's season."""
+    if not parent_tconst:
+        return {}
+
+    stmt = (
+        select(ImdbEpisode, ImdbRating)
+        .join(ImdbRating, ImdbEpisode.tconst == ImdbRating.tconst)
+        .where(
+            ImdbEpisode.parent_tconst == parent_tconst,
+            ImdbEpisode.season == season_number,
+        )
+    )
+    res = await session.execute(stmt)
+    rows = res.all()
+    out: dict[int, tuple[str, float, int]] = {}
+    for ep_row, rating_row in rows:
+        out[int(ep_row.episode)] = (
+            ep_row.tconst,
+            float(rating_row.rating),
+            int(rating_row.votes),
+        )
+    return out
+
+
+# ===========================================================================
+# 5. Live List Page Assembly (ARCHITECTURE §6)
+# ===========================================================================
+
+
+def _parse_year(date_str: str | None) -> int | None:
+    if not date_str or len(date_str) < 4:
+        return None
+    try:
+        return int(date_str[:4])
+    except ValueError:
+        return None
+
+
+def _map_genre_names(kind: Literal["movie", "tv"], genre_ids: list[int]) -> list[str]:
+    lookup = TMDB_MOVIE_GENRES if kind == "movie" else TMDB_TV_GENRES
+    return [lookup[gid] for gid in genre_ids if gid in lookup]
+
+
+async def assemble_live_page(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    *,
+    query: str | None = None,
+    mode: Literal["discover", "trending", "search"] = "discover",
+    cursor: str | None = None,
+    tmdb_client: TmdbApiClient | None = None,
+    deadline_seconds: float = LIVE_PAGE_DEADLINE_SECONDS,
+) -> ScreenPageResponse:
+    """Assemble a full page of up to 20 non-anime items on the server (ARCHITECTURE §6).
+
+    Rules:
+    - Page size 20.
+    - Cursor encodes (upstream_page, index_in_page).
+    - Reads up to 5 upstream pages per request.
+    - Drops items via overrides / AN-SEG-2 immediately, then resolves tmdb_external
+      (max 8 in flight) and drops items with the 'anime' keyword (AN-SEG-1).
+    - Attaches IMDb rating and votes from imdb_ratings.
+    - Enforces a 3.0s deadline: on timeout, returns kept items so far and a cursor pointing
+      to the first unresolved item so nothing is ever skipped.
+    """
+    start_page, start_idx = decode_live_cursor(cursor)
+    client = tmdb_client or get_tmdb_client()
+    overrides = await get_overrides_map(session, kind)
+    semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
+
+    start_monotonic = time.monotonic()
+
+    def remaining_time() -> float:
+        return deadline_seconds - (time.monotonic() - start_monotonic)
+
+    kept_raw: list[tuple[dict[str, Any], str | None]] = []
+    current_page = start_page
+    current_idx = start_idx
+    pages_fetched = 0
+    next_cursor: str | None = None
+
+    while len(kept_raw) < LIVE_PAGE_SIZE and pages_fetched < MAX_UPSTREAM_PAGES_PER_REQUEST:
+        rem = remaining_time()
+        if rem <= 0:
+            next_cursor = encode_live_cursor(current_page, current_idx)
+            break
+
+        try:
+            upstream_data = await asyncio.wait_for(
+                client.fetch_upstream_list_page(
+                    kind,
+                    query=query,
+                    mode=mode,
+                    page=current_page,
+                ),
+                timeout=rem,
+            )
+        except TimeoutError:
+            next_cursor = encode_live_cursor(current_page, current_idx)
+            break
+
+        pages_fetched += 1
+        results: list[dict[str, Any]] = upstream_data.get("results") or []
+        total_pages = int(upstream_data.get("total_pages") or 1)
+
+        if not results or current_idx >= len(results):
+            if current_page >= total_pages:
+                next_cursor = None
+                break
+            current_page += 1
+            current_idx = 0
+            continue
+
+        # Slice remaining items in this upstream page
+        slice_items = list(enumerate(results[current_idx:], start=current_idx))
+
+        # Pre-resolve external data in parallel batches while preserving exact consumption order
+        # First identify which items in this page pass immediate AN-SEG-3 / AN-SEG-2 checks
+        candidates_to_resolve: list[int] = []
+        for _, item in slice_items:
+            tmdb_id = item.get("id")
+            if not isinstance(tmdb_id, int):
+                continue
+            ov_action = overrides.get(tmdb_id)
+            if filter_anime(item, override_action=ov_action, has_anime_keyword=False):
+                candidates_to_resolve.append(tmdb_id)
+
+        resolved_map: dict[int, tuple[str | None, bool]] = {}
+
+        async def _resolve_one(
+            tid: int,
+            target_map: dict[int, tuple[str | None, bool]],
+        ) -> None:
+            async with semaphore:
+                res_tuple = await resolve_tmdb_external(
+                    session, kind, tid, tmdb_client=client
+                )
+                target_map[tid] = res_tuple
+
+        # Consume items in exact sequence
+        timed_out_in_page = False
+        page_completed = True
+
+        for idx_in_page, item in slice_items:
+            tmdb_id = item.get("id")
+            if not isinstance(tmdb_id, int):
+                current_idx = idx_in_page + 1
+                continue
+
+            ov_action = overrides.get(tmdb_id)
+            # Immediate check (AN-SEG-3 force_hide or AN-SEG-2 Animation+JP)
+            if not filter_anime(item, override_action=ov_action, has_anime_keyword=False):
+                current_idx = idx_in_page + 1
+                continue
+
+            # If force_show, we still want imdb_id if possible, or we resolve tmdb_external
+            if tmdb_id not in resolved_map:
+                rem = remaining_time()
+                if rem <= 0:
+                    timed_out_in_page = True
+                    next_cursor = encode_live_cursor(current_page, idx_in_page)
+                    page_completed = False
+                    break
+                try:
+                    await asyncio.wait_for(_resolve_one(tmdb_id, resolved_map), timeout=rem)
+                except TimeoutError:
+                    timed_out_in_page = True
+                    next_cursor = encode_live_cursor(current_page, idx_in_page)
+                    page_completed = False
+                    break
+
+            imdb_id, has_anime_kw = resolved_map[tmdb_id]
+            current_idx = idx_in_page + 1
+
+            if not filter_anime(
+                item,
+                override_action=ov_action,
+                has_anime_keyword=has_anime_kw,
+            ):
+                continue
+
+            kept_raw.append((item, imdb_id))
+            if len(kept_raw) >= LIVE_PAGE_SIZE:
+                # Position cursor right after this consumed item
+                if current_idx < len(results):
+                    next_cursor = encode_live_cursor(current_page, current_idx)
+                elif current_page < total_pages:
+                    next_cursor = encode_live_cursor(current_page + 1, 0)
+                else:
+                    next_cursor = None
+                page_completed = False
+                break
+
+        if timed_out_in_page or len(kept_raw) >= LIVE_PAGE_SIZE:
+            break
+
+        if page_completed:
+            if current_page >= total_pages:
+                next_cursor = None
+                break
+            current_page += 1
+            current_idx = 0
+            if pages_fetched >= MAX_UPSTREAM_PAGES_PER_REQUEST:
+                next_cursor = encode_live_cursor(current_page, 0)
+                break
+
+    # Batch-attach IMDb ratings for all kept items
+    imdb_ids = [imdb_id for _, imdb_id in kept_raw if imdb_id]
+    imdb_lookup = await get_imdb_ratings_by_tconsts(session, imdb_ids)
+
+    cards: list[ScreenCardItem] = []
+    for item, imdb_id in kept_raw:
+        tmdb_id = int(item["id"])
+        title = str(item.get("title") if kind == "movie" else item.get("name") or "Untitled")
+        date_str = item.get("release_date") if kind == "movie" else item.get("first_air_date")
+        genre_ids = [int(g) for g in (item.get("genre_ids") or []) if isinstance(g, int)]
+        imdb_info = imdb_lookup.get(imdb_id) if imdb_id else None
+
+        cards.append(
+            ScreenCardItem(
+                kind=kind,
+                tmdb_id=tmdb_id,
+                imdb_id=imdb_id,
+                title=title,
+                release_year=_parse_year(date_str),
+                overview=item.get("overview"),
+                poster_path=item.get("poster_path"),
+                backdrop_path=item.get("backdrop_path"),
+                genres=_map_genre_names(kind, genre_ids),
+                tmdb_vote_average=(
+                    float(item["vote_average"])
+                    if item.get("vote_average") is not None
+                    else None
+                ),
+                tmdb_vote_count=(
+                    int(item["vote_count"]) if item.get("vote_count") is not None else None
+                ),
+                imdb_rating=imdb_info[0] if imdb_info else None,
+                imdb_votes=imdb_info[1] if imdb_info else None,
+            )
+        )
+
+    return ScreenPageResponse(items=cards, next_cursor=next_cursor)
+
+
+# ===========================================================================
+# 6. Storage Boundary: ensure_stored() vs Dismissal (R1, R3, ARCHITECTURE §6)
+# ===========================================================================
+
+
+def _parse_iso_date(val: str | None) -> date | None:
+    if not val:
+        return None
+    try:
+        return date.fromisoformat(val[:10])
+    except ValueError:
+        return None
+
+
+async def ensure_dismissal_media(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    tmdb_id: int,
+    *,
+    title: str = "Dismissed Title",
+    release_year: int | None = None,
+) -> uuid.UUID:
+    """Create ONLY media identity for a dismissal without storing Movie/Show (R3)."""
+    media = await catalog_get_or_create(
+        session,
+        kind=kind,
+        tmdb_id=tmdb_id,
+        title=title,
+        release_year=release_year,
+    )
+    await session.commit()
+    return media.id
+
+
+async def ensure_stored(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    tmdb_id: int,
+    *,
+    tmdb_client: TmdbApiClient | None = None,
+) -> uuid.UUID:
+    """Fetch full TMDB details and store Movie or Show (+ Seasons/Episodes) in Postgres (R1, R3).
+
+    Called ONLY when a title enters a user's library, list, rating, or watch history.
+    """
+    client = tmdb_client or get_tmdb_client()
+    details = await client.fetch_details(
+        kind,
+        tmdb_id,
+        append_to_response="credits,keywords,external_ids",
+        use_cache=False,
+    )
+
+    ext_ids = details.get("external_ids") or {}
+    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+
+    keywords_list, has_anime_kw = extract_keywords_from_details(details)
+    genres_list = [
+        str(g["name"]).strip()
+        for g in (details.get("genres") or [])
+        if isinstance(g, dict) and g.get("name")
+    ]
+    credits_raw = details.get("credits") or {}
+    now = datetime.now(UTC)
+
+    if kind == "movie":
+        title = str(details.get("title") or "Untitled")
+        rel_date = _parse_iso_date(details.get("release_date"))
+        rel_year = rel_date.year if rel_date else None
+        countries = [
+            str(c.get("iso_3166_1")).strip()
+            for c in (details.get("production_countries") or [])
+            if isinstance(c, dict) and c.get("iso_3166_1")
+        ]
+
+        media = await catalog_get_or_create(
+            session,
+            kind="movie",
+            tmdb_id=tmdb_id,
+            title=title,
+            release_year=rel_year,
+            imdb_id=imdb_id,
+        )
+        media_id = media.id
+
+        movie_obj = Movie(
+            media_id=media_id,
+            tmdb_id=tmdb_id,
+            imdb_id=imdb_id,
+            title=title,
+            original_language=details.get("original_language"),
+            overview=details.get("overview"),
+            release_date=rel_date,
+            runtime=details.get("runtime"),
+            genres=genres_list,
+            keywords=keywords_list,
+            countries=countries,
+            poster_path=details.get("poster_path"),
+            backdrop_path=details.get("backdrop_path"),
+            vote_average=(
+                Decimal(str(details["vote_average"]))
+                if details.get("vote_average") is not None
+                else None
+            ),
+            vote_count=details.get("vote_count"),
+            credits=credits_raw,
+            fetched_at=now,
+        )
+        session.add(movie_obj)
+        await _upsert_tmdb_external(
+            session,
+            kind="movie",
+            tmdb_id=tmdb_id,
+            imdb_id=imdb_id,
+            has_anime_keyword=has_anime_kw,
+        )
+        await session.commit()
+        return media_id
+
+    # TV Show
+    name = str(details.get("name") or "Untitled")
+    first_air = _parse_iso_date(details.get("first_air_date"))
+    last_air = _parse_iso_date(details.get("last_air_date"))
+    rel_year = first_air.year if first_air else None
+    tvdb_id = ext_ids.get("tvdb_id")
+    origin_country = [str(c) for c in (details.get("origin_country") or []) if c]
+    networks = [
+        str(n["name"]).strip()
+        for n in (details.get("networks") or [])
+        if isinstance(n, dict) and n.get("name")
+    ]
+    next_ep_info = details.get("next_episode_to_air") or {}
+    next_air_date = _parse_iso_date(
+        next_ep_info.get("air_date") if isinstance(next_ep_info, dict) else None
+    )
+
+    media = await catalog_get_or_create(
+        session,
+        kind="tv",
+        tmdb_id=tmdb_id,
+        title=name,
+        release_year=rel_year,
+        imdb_id=imdb_id,
+    )
+    media_id = media.id
+
+    show_obj = Show(
+        media_id=media_id,
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        tvdb_id=int(tvdb_id) if isinstance(tvdb_id, int) else None,
+        name=name,
+        original_language=details.get("original_language"),
+        origin_country=origin_country,
+        overview=details.get("overview"),
+        first_air_date=first_air,
+        last_air_date=last_air,
+        status=details.get("status"),
+        networks=networks,
+        genres=genres_list,
+        keywords=keywords_list,
+        poster_path=details.get("poster_path"),
+        backdrop_path=details.get("backdrop_path"),
+        vote_average=(
+            Decimal(str(details["vote_average"]))
+            if details.get("vote_average") is not None
+            else None
+        ),
+        vote_count=details.get("vote_count"),
+        credits=credits_raw,
+        next_episode_air_date=next_air_date,
+        fetched_at=now,
+    )
+    session.add(show_obj)
+
+    # Store seasons and episodes
+    await session.execute(delete(Episode).where(Episode.show_media_id == media_id))
+    await session.execute(delete(Season).where(Season.show_media_id == media_id))
+
+    seasons_raw = [
+        s
+        for s in (details.get("seasons") or [])
+        if isinstance(s, dict) and s.get("season_number") is not None
+    ]
+    for s_data in seasons_raw:
+        s_num = int(s_data["season_number"])
+        season_obj = Season(
+            show_media_id=media_id,
+            season_number=s_num,
+            name=s_data.get("name"),
+            air_date=_parse_iso_date(s_data.get("air_date")),
+            episode_count=s_data.get("episode_count"),
+            poster_path=s_data.get("poster_path"),
+        )
+        session.add(season_obj)
+
+        if s_num > 0:
+            try:
+                s_detail = await client.fetch_season_details(tmdb_id, s_num, use_cache=False)
+                for ep_data in s_detail.get("episodes") or []:
+                    if not isinstance(ep_data, dict) or ep_data.get("episode_number") is None:
+                        continue
+                    ep_obj = Episode(
+                        show_media_id=media_id,
+                        season_number=s_num,
+                        episode_number=int(ep_data["episode_number"]),
+                        name=ep_data.get("name"),
+                        air_date=_parse_iso_date(ep_data.get("air_date")),
+                        runtime=ep_data.get("runtime"),
+                        vote_average=(
+                            Decimal(str(ep_data["vote_average"]))
+                            if ep_data.get("vote_average") is not None
+                            else None
+                        ),
+                    )
+                    session.add(ep_obj)
+            except Exception as exc:
+                logger.warning(
+                    "Could not fetch season %s for show tmdb_id=%s: %s", s_num, tmdb_id, exc
+                )
+
+    await _upsert_tmdb_external(
+        session,
+        kind="tv",
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        has_anime_keyword=has_anime_kw,
+    )
+    await session.commit()
+    return media_id
+
+
+# ===========================================================================
+# 7. Movie, Show & Season Detail Queries (Live + Stored + IMDb Ratings)
+# ===========================================================================
+
+
+def _extract_cast_and_directors(
+    credits: dict[str, Any],
+) -> tuple[list[CastMemberItem], list[CrewMemberItem]]:
+    cast_items: list[CastMemberItem] = []
+    for c in (credits.get("cast") or [])[:12]:
+        if isinstance(c, dict) and c.get("name"):
+            cast_items.append(
+                CastMemberItem(
+                    id=c.get("id"),
+                    name=str(c["name"]),
+                    character=c.get("character"),
+                    profile_path=c.get("profile_path"),
+                )
+            )
+    directors: list[CrewMemberItem] = []
+    for cr in credits.get("crew") or []:
+        if isinstance(cr, dict) and cr.get("job") == "Director" and cr.get("name"):
+            directors.append(
+                CrewMemberItem(id=cr.get("id"), name=str(cr["name"]), job="Director")
+            )
+    return cast_items, directors
+
+
+async def get_movie_detail(
+    session: AsyncSession,
+    tmdb_id: int,
+    *,
+    tmdb_client: TmdbApiClient | None = None,
+) -> MovieDetailResponse | None:
+    """Return Movie detail (stored if tracked, otherwise live from TMDB) with IMDb ratings."""
+    overrides = await get_overrides_map(session, "movie")
+    ov_action = overrides.get(tmdb_id)
+    if ov_action == "force_hide":
+        return None
+
+    client = tmdb_client or get_tmdb_client()
+    details = await client.fetch_details(
+        "movie",
+        tmdb_id,
+        append_to_response="credits,keywords,external_ids",
+    )
+
+    _, has_anime_kw = extract_keywords_from_details(details)
+    if not filter_anime(details, override_action=ov_action, has_anime_keyword=has_anime_kw):
+        return None
+
+    ext_ids = details.get("external_ids") or {}
+    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+
+    await _upsert_tmdb_external(
+        session,
+        kind="movie",
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        has_anime_keyword=has_anime_kw,
+    )
+
+    imdb_map = await get_imdb_ratings_by_tconsts(session, [imdb_id] if imdb_id else [])
+    imdb_info = imdb_map.get(imdb_id) if imdb_id else None
+
+    cast_items, directors = _extract_cast_and_directors(details.get("credits") or {})
+    rel_date = details.get("release_date") or None
+    genres = [
+        str(g["name"]).strip()
+        for g in (details.get("genres") or [])
+        if isinstance(g, dict) and g.get("name")
+    ]
+    countries = [
+        str(c.get("iso_3166_1")).strip()
+        for c in (details.get("production_countries") or [])
+        if isinstance(c, dict) and c.get("iso_3166_1")
+    ]
+
+    return MovieDetailResponse(
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        title=str(details.get("title") or "Untitled"),
+        original_language=details.get("original_language"),
+        overview=details.get("overview"),
+        release_date=rel_date,
+        release_year=_parse_year(rel_date),
+        runtime=details.get("runtime"),
+        genres=genres,
+        countries=countries,
+        poster_path=details.get("poster_path"),
+        backdrop_path=details.get("backdrop_path"),
+        tmdb_vote_average=(
+            float(details["vote_average"])
+            if details.get("vote_average") is not None
+            else None
+        ),
+        tmdb_vote_count=(
+            int(details["vote_count"]) if details.get("vote_count") is not None else None
+        ),
+        imdb_rating=imdb_info[0] if imdb_info else None,
+        imdb_votes=imdb_info[1] if imdb_info else None,
+        tmdb_url=f"https://www.themoviedb.org/movie/{tmdb_id}",
+        imdb_url=f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+        cast=cast_items,
+        directors=directors,
+    )
+
+
+async def get_show_detail(
+    session: AsyncSession,
+    tmdb_id: int,
+    *,
+    tmdb_client: TmdbApiClient | None = None,
+) -> ShowDetailResponse | None:
+    """Return TV Show detail with seasons list and IMDb rating/votes."""
+    overrides = await get_overrides_map(session, "tv")
+    ov_action = overrides.get(tmdb_id)
+    if ov_action == "force_hide":
+        return None
+
+    client = tmdb_client or get_tmdb_client()
+    details = await client.fetch_details(
+        "tv",
+        tmdb_id,
+        append_to_response="credits,keywords,external_ids",
+    )
+
+    _, has_anime_kw = extract_keywords_from_details(details)
+    if not filter_anime(details, override_action=ov_action, has_anime_keyword=has_anime_kw):
+        return None
+
+    ext_ids = details.get("external_ids") or {}
+    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+
+    await _upsert_tmdb_external(
+        session,
+        kind="tv",
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        has_anime_keyword=has_anime_kw,
+    )
+
+    imdb_map = await get_imdb_ratings_by_tconsts(session, [imdb_id] if imdb_id else [])
+    imdb_info = imdb_map.get(imdb_id) if imdb_id else None
+
+    cast_items, _ = _extract_cast_and_directors(details.get("credits") or {})
+    creators = [
+        CrewMemberItem(id=cr.get("id"), name=str(cr["name"]), job="Creator")
+        for cr in (details.get("created_by") or [])
+        if isinstance(cr, dict) and cr.get("name")
+    ]
+
+    seasons: list[SeasonSummaryItem] = []
+    for s in details.get("seasons") or []:
+        if isinstance(s, dict) and s.get("season_number") is not None:
+            seasons.append(
+                SeasonSummaryItem(
+                    season_number=int(s["season_number"]),
+                    name=str(s.get("name") or f"Season {s['season_number']}"),
+                    air_date=s.get("air_date"),
+                    episode_count=int(s.get("episode_count") or 0),
+                    poster_path=s.get("poster_path"),
+                )
+            )
+
+    first_air = details.get("first_air_date") or None
+    next_ep_info = details.get("next_episode_to_air") or {}
+    next_air = next_ep_info.get("air_date") if isinstance(next_ep_info, dict) else None
+
+    return ShowDetailResponse(
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        tvdb_id=ext_ids.get("tvdb_id"),
+        name=str(details.get("name") or "Untitled"),
+        original_language=details.get("original_language"),
+        origin_country=[str(c) for c in (details.get("origin_country") or []) if c],
+        overview=details.get("overview"),
+        first_air_date=first_air,
+        last_air_date=details.get("last_air_date"),
+        release_year=_parse_year(first_air),
+        status=details.get("status"),
+        networks=[
+            str(n["name"]).strip()
+            for n in (details.get("networks") or [])
+            if isinstance(n, dict) and n.get("name")
+        ],
+        genres=[
+            str(g["name"]).strip()
+            for g in (details.get("genres") or [])
+            if isinstance(g, dict) and g.get("name")
+        ],
+        poster_path=details.get("poster_path"),
+        backdrop_path=details.get("backdrop_path"),
+        tmdb_vote_average=(
+            float(details["vote_average"])
+            if details.get("vote_average") is not None
+            else None
+        ),
+        tmdb_vote_count=(
+            int(details["vote_count"]) if details.get("vote_count") is not None else None
+        ),
+        imdb_rating=imdb_info[0] if imdb_info else None,
+        imdb_votes=imdb_info[1] if imdb_info else None,
+        next_episode_air_date=next_air,
+        tmdb_url=f"https://www.themoviedb.org/tv/{tmdb_id}",
+        imdb_url=f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+        seasons=seasons,
+        cast=cast_items,
+        creators=creators,
+    )
+
+
+async def get_season_detail(
+    session: AsyncSession,
+    tmdb_id: int,
+    season_number: int,
+    *,
+    tmdb_client: TmdbApiClient | None = None,
+) -> SeasonDetailResponse | None:
+    """Return TV Season detail with episode-level TMDB and IMDb ratings & votes (T-13)."""
+    show = await get_show_detail(session, tmdb_id, tmdb_client=tmdb_client)
+    if show is None:
+        return None
+
+    client = tmdb_client or get_tmdb_client()
+    season_data = await client.fetch_season_details(tmdb_id, season_number)
+
+    ep_imdb_map = await get_episode_imdb_ratings(session, show.imdb_id, season_number)
+
+    episodes: list[EpisodeItem] = []
+    for ep in season_data.get("episodes") or []:
+        if not isinstance(ep, dict) or ep.get("episode_number") is None:
+            continue
+        ep_num = int(ep["episode_number"])
+        imdb_ep = ep_imdb_map.get(ep_num)
+
+        episodes.append(
+            EpisodeItem(
+                season_number=season_number,
+                episode_number=ep_num,
+                name=str(ep.get("name") or f"Episode {ep_num}"),
+                air_date=ep.get("air_date"),
+                runtime=ep.get("runtime"),
+                overview=ep.get("overview"),
+                still_path=ep.get("still_path"),
+                tmdb_vote_average=(
+                    float(ep["vote_average"])
+                    if ep.get("vote_average") is not None
+                    else None
+                ),
+                imdb_tconst=imdb_ep[0] if imdb_ep else None,
+                imdb_rating=imdb_ep[1] if imdb_ep else None,
+                imdb_votes=imdb_ep[2] if imdb_ep else None,
+            )
+        )
+
+    return SeasonDetailResponse(
+        tmdb_id=tmdb_id,
+        show_name=show.name,
+        imdb_id=show.imdb_id,
+        season_number=season_number,
+        name=str(season_data.get("name") or f"Season {season_number}"),
+        air_date=season_data.get("air_date"),
+        poster_path=season_data.get("poster_path"),
+        episodes=episodes,
+    )

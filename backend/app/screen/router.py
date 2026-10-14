@@ -1,0 +1,145 @@
+"""FastAPI endpoints for Movies and TV Shows live discovery, search, and detail views."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import get_db_session
+from app.screen.client import TmdbNotFoundError
+from app.screen.schemas import (
+    MovieDetailResponse,
+    ScreenPageResponse,
+    SeasonDetailResponse,
+    ShowDetailResponse,
+)
+from app.screen.service import (
+    assemble_live_page,
+    get_movie_detail,
+    get_season_detail,
+    get_show_detail,
+)
+from app.users.dependencies import get_current_user
+from app.users.models import User
+
+router = APIRouter(tags=["screen"])
+
+
+@router.get("/movies", response_model=ScreenPageResponse)
+async def list_movies(
+    q: str | None = Query(default=None, description="Search query"),
+    mode: Literal["discover", "trending", "search"] = Query(default="discover"),
+    cursor: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ScreenPageResponse:
+    """Return a server-assembled page of up to 20 non-anime Movies with IMDb ratings."""
+    try:
+        return await assemble_live_page(
+            session,
+            "movie",
+            query=q,
+            mode=mode,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get("/movies/{tmdb_id}", response_model=MovieDetailResponse)
+async def get_movie_entry(
+    tmdb_id: int,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> MovieDetailResponse:
+    """Return full Movie details with TMDB and IMDb ratings and attributions."""
+    try:
+        movie = await get_movie_detail(session, tmdb_id)
+    except TmdbNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found.",
+        ) from exc
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found or excluded by anime segregation policy.",
+        )
+    return movie
+
+
+@router.get("/tv", response_model=ScreenPageResponse)
+async def list_tv_shows(
+    q: str | None = Query(default=None, description="Search query"),
+    mode: Literal["discover", "trending", "search"] = Query(default="discover"),
+    cursor: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ScreenPageResponse:
+    """Return a server-assembled page of up to 20 non-anime TV Shows with IMDb ratings."""
+    try:
+        return await assemble_live_page(
+            session,
+            "tv",
+            query=q,
+            mode=mode,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get("/tv/{tmdb_id}", response_model=ShowDetailResponse)
+async def get_tv_show_entry(
+    tmdb_id: int,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ShowDetailResponse:
+    """Return full TV Show details with seasons and TMDB + IMDb ratings."""
+    try:
+        show = await get_show_detail(session, tmdb_id)
+    except TmdbNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="TV show not found.",
+        ) from exc
+
+    if show is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="TV show not found or excluded by anime segregation policy.",
+        )
+    return show
+
+
+@router.get("/tv/{tmdb_id}/season/{season_number}", response_model=SeasonDetailResponse)
+async def get_tv_season_entry(
+    tmdb_id: int,
+    season_number: int,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> SeasonDetailResponse:
+    """Return TV Season details with episode-level TMDB and IMDb ratings & votes."""
+    try:
+        season = await get_season_detail(session, tmdb_id, season_number)
+    except TmdbNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="TV season not found.",
+        ) from exc
+
+    if season is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="TV season not found or show excluded by anime segregation policy.",
+        )
+    return season

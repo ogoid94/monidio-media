@@ -1,0 +1,178 @@
+"""Pydantic v2 schemas for Movies, TV Shows, Seasons, Episodes, and Admin Overrides."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ScreenCardItem(BaseModel):
+    """Finalized Movie or TV card item after server-side anime segregation and IMDb enrichment."""
+
+    kind: Literal["movie", "tv"]
+    tmdb_id: int
+    imdb_id: str | None = None
+    title: str
+    release_year: int | None = None
+    overview: str | None = None
+    poster_path: str | None = None
+    backdrop_path: str | None = None
+    genres: list[str] = Field(default_factory=list)
+    tmdb_vote_average: float | None = None
+    tmdb_vote_count: int | None = None
+    imdb_rating: float | None = None
+    imdb_votes: int | None = None
+
+
+class ScreenPageResponse(BaseModel):
+    """Server-assembled page of up to 20 non-anime Movies or TV Shows."""
+
+    items: list[ScreenCardItem]
+    next_cursor: str | None = None
+
+
+class CastMemberItem(BaseModel):
+    """Cast member summary."""
+
+    id: int | None = None
+    name: str
+    character: str | None = None
+    profile_path: str | None = None
+
+
+class CrewMemberItem(BaseModel):
+    """Director or key crew member summary."""
+
+    id: int | None = None
+    name: str
+    job: str | None = None
+
+
+class MovieDetailResponse(BaseModel):
+    """Full Movie detail response combining TMDB and IMDb community ratings (T-13)."""
+
+    kind: Literal["movie"] = "movie"
+    media_id: UUID | None = None
+    tmdb_id: int
+    imdb_id: str | None = None
+    title: str
+    original_language: str | None = None
+    overview: str | None = None
+    release_date: str | None = None
+    release_year: int | None = None
+    runtime: int | None = None
+    genres: list[str] = Field(default_factory=list)
+    countries: list[str] = Field(default_factory=list)
+    poster_path: str | None = None
+    backdrop_path: str | None = None
+    tmdb_vote_average: float | None = None
+    tmdb_vote_count: int | None = None
+    imdb_rating: float | None = None
+    imdb_votes: int | None = None
+    tmdb_url: str
+    imdb_url: str | None = None
+    cast: list[CastMemberItem] = Field(default_factory=list)
+    directors: list[CrewMemberItem] = Field(default_factory=list)
+
+
+class SeasonSummaryItem(BaseModel):
+    """Season summary item on a TV Show detail page."""
+
+    season_number: int
+    name: str
+    air_date: str | None = None
+    episode_count: int = 0
+    poster_path: str | None = None
+
+
+class EpisodeItem(BaseModel):
+    """TV Episode item with both TMDB and IMDb rating & votes (T-13)."""
+
+    season_number: int
+    episode_number: int
+    name: str
+    air_date: str | None = None
+    runtime: int | None = None
+    overview: str | None = None
+    still_path: str | None = None
+    tmdb_vote_average: float | None = None
+    imdb_tconst: str | None = None
+    imdb_rating: float | None = None
+    imdb_votes: int | None = None
+
+
+class ShowDetailResponse(BaseModel):
+    """Full TV Show detail response combining TMDB and IMDb ratings."""
+
+    kind: Literal["tv"] = "tv"
+    media_id: UUID | None = None
+    tmdb_id: int
+    imdb_id: str | None = None
+    tvdb_id: int | None = None
+    name: str
+    original_language: str | None = None
+    origin_country: list[str] = Field(default_factory=list)
+    overview: str | None = None
+    first_air_date: str | None = None
+    last_air_date: str | None = None
+    release_year: int | None = None
+    status: str | None = None
+    networks: list[str] = Field(default_factory=list)
+    genres: list[str] = Field(default_factory=list)
+    poster_path: str | None = None
+    backdrop_path: str | None = None
+    tmdb_vote_average: float | None = None
+    tmdb_vote_count: int | None = None
+    imdb_rating: float | None = None
+    imdb_votes: int | None = None
+    next_episode_air_date: str | None = None
+    tmdb_url: str
+    imdb_url: str | None = None
+    seasons: list[SeasonSummaryItem] = Field(default_factory=list)
+    cast: list[CastMemberItem] = Field(default_factory=list)
+    creators: list[CrewMemberItem] = Field(default_factory=list)
+
+
+class SeasonDetailResponse(BaseModel):
+    """TV Season detail response with episode-level TMDB and IMDb ratings."""
+
+    tmdb_id: int
+    show_name: str
+    imdb_id: str | None = None
+    season_number: int
+    name: str
+    air_date: str | None = None
+    poster_path: str | None = None
+    episodes: list[EpisodeItem] = Field(default_factory=list)
+
+
+class TmdbOverrideCreate(BaseModel):
+    """Request schema to create or update a TMDB anime override (AN-SEG-3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["movie", "tv"]
+    tmdb_id: int = Field(gt=0)
+    action: Literal["force_show", "force_hide"]
+    note: str | None = None
+
+
+class TmdbOverrideItem(BaseModel):
+    """Response item for a TMDB anime override."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Literal["movie", "tv"]
+    tmdb_id: int
+    action: Literal["force_show", "force_hide"]
+    note: str | None = None
+    updated_at: datetime
+
+
+class TmdbOverridesResponse(BaseModel):
+    """List of TMDB anime overrides."""
+
+    items: list[TmdbOverrideItem]

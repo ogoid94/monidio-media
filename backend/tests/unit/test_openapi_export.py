@@ -25,8 +25,14 @@ def test_openapi_schema_contains_required_endpoints() -> None:
         "/api/v1/admin/cache",
         "/api/v1/admin/backups",
         "/api/v1/admin/ingestion-runs",
+        "/api/v1/admin/overrides",
         "/api/v1/anime",
         "/api/v1/anime/{anilist_id}",
+        "/api/v1/movies",
+        "/api/v1/movies/{tmdb_id}",
+        "/api/v1/tv",
+        "/api/v1/tv/{tmdb_id}",
+        "/api/v1/tv/{tmdb_id}/season/{season_number}",
     ]
     for path in expected_paths:
         assert path in paths, f"Missing path in OpenAPI schema: {path}"
@@ -44,6 +50,14 @@ def test_openapi_schema_contains_required_endpoints() -> None:
         "AnimeCatalogResponse",
         "AnimeDetailResponse",
         "IngestionRunsResponse",
+        "ScreenCardItem",
+        "ScreenPageResponse",
+        "MovieDetailResponse",
+        "ShowDetailResponse",
+        "SeasonDetailResponse",
+        "TmdbOverrideItem",
+        "TmdbOverrideCreate",
+        "TmdbOverridesResponse",
     ]
     for comp in expected_components:
         assert comp in components, f"Missing component in OpenAPI schema: {comp}"

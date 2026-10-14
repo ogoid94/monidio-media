@@ -1,0 +1,636 @@
+"""M2 (TMDB + IMDb) Acceptance, Failure, and Memory Test Suite."""
+
+from __future__ import annotations
+
+import asyncio
+import tracemalloc
+import uuid
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from app.catalog.models import Media
+from app.ingestion.imdb.job import compute_weighted_rating, run_imdb_refresh
+from app.ingestion.models import IngestionRun
+from app.screen.client import ANIMATION_GENRE_ID, TmdbApiClient
+from app.screen.models import (
+    Episode,
+    ImdbEpisode,
+    ImdbRating,
+    Movie,
+    Season,
+    Show,
+    TmdbExternal,
+    TmdbOverride,
+)
+from app.screen.service import (
+    assemble_live_page,
+    decode_live_cursor,
+    ensure_dismissal_media,
+    ensure_stored,
+    filter_anime,
+    get_season_detail,
+    get_show_detail,
+)
+
+
+class InMemoryM2Result:
+    """Result double for InMemoryM2Session."""
+
+    def __init__(self, rows: Any = None) -> None:
+        self._rows = rows
+
+    def scalars(self) -> InMemoryM2Result:
+        return self
+
+    def all(self) -> list[Any]:
+        if isinstance(self._rows, list):
+            return self._rows
+        return [self._rows] if self._rows is not None else []
+
+    def scalar_one_or_none(self) -> Any:
+        if isinstance(self._rows, list):
+            return self._rows[0] if self._rows else None
+        return self._rows
+
+
+class InMemoryM2Session:
+    """In-memory session double supporting M2 Screen and IMDb models."""
+
+    def __init__(self) -> None:
+        self.media: dict[uuid.UUID, Media] = {}
+        self.media_by_tmdb: dict[tuple[str, int], Media] = {}
+        self.movies: dict[int, Movie] = {}
+        self.shows: dict[int, Show] = {}
+        self.seasons: dict[tuple[uuid.UUID, int], Season] = {}
+        self.episodes: dict[tuple[uuid.UUID, int, int], Episode] = {}
+        self.overrides: dict[tuple[str, int], TmdbOverride] = {}
+        self.tmdb_external: dict[tuple[str, int], TmdbExternal] = {}
+        self.imdb_ratings: dict[str, dict[str, Any]] = {}
+        self.imdb_titles: dict[str, dict[str, Any]] = {}
+        self.imdb_episodes: dict[str, dict[str, Any]] = {}
+        self.imdb_ratings_new: dict[str, dict[str, Any]] = {}
+        self.imdb_titles_new: dict[str, dict[str, Any]] = {}
+        self.imdb_episodes_new: dict[str, dict[str, Any]] = {}
+        self.ingestion_runs: dict[uuid.UUID, IngestionRun] = {}
+        self._pending: list[Any] = []
+
+    async def __aenter__(self) -> InMemoryM2Session:
+        return self
+
+    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        pass
+
+    def get_bind(self) -> Any:
+        class _Dialect:
+            name = "sqlite"
+
+        class _Bind:
+            dialect = _Dialect()
+
+        return _Bind()
+
+    def add(self, obj: Any) -> None:
+        self._pending.append(obj)
+
+    async def flush(self) -> None:
+        for obj in list(self._pending):
+            if isinstance(obj, Media):
+                if obj.id is None:
+                    obj.id = uuid.uuid4()
+                self.media[obj.id] = obj
+                if obj.tmdb_id is not None:
+                    self.media_by_tmdb[(obj.kind, obj.tmdb_id)] = obj
+            elif isinstance(obj, Movie):
+                self.movies[obj.tmdb_id] = obj
+            elif isinstance(obj, Show):
+                self.shows[obj.tmdb_id] = obj
+            elif isinstance(obj, Season):
+                self.seasons[(obj.show_media_id, obj.season_number)] = obj
+            elif isinstance(obj, Episode):
+                self.episodes[(obj.show_media_id, obj.season_number, obj.episode_number)] = obj
+            elif isinstance(obj, TmdbOverride):
+                self.overrides[(obj.kind, obj.tmdb_id)] = obj
+            elif isinstance(obj, TmdbExternal):
+                self.tmdb_external[(obj.kind, obj.tmdb_id)] = obj
+            elif isinstance(obj, IngestionRun):
+                self.ingestion_runs[obj.id] = obj
+        self._pending.clear()
+
+    async def commit(self) -> None:
+        await self.flush()
+
+    async def rollback(self) -> None:
+        self._pending.clear()
+
+    async def execute(self, stmt: Any, params: Any = None) -> InMemoryM2Result:
+        await self.flush()
+        stmt_str = str(stmt)
+
+        if "FROM tmdb_overrides" in stmt_str:
+            return InMemoryM2Result(list(self.overrides.values()))
+
+        if "FROM tmdb_external" in stmt_str:
+            compiled = stmt.compile()
+            p = compiled.params
+            kind = p.get("kind_1")
+            tid = p.get("tmdb_id_1")
+            return InMemoryM2Result(self.tmdb_external.get((kind, tid)))
+
+        if "FROM imdb_episodes JOIN imdb_ratings" in stmt_str:
+            compiled = stmt.compile()
+            p = compiled.params
+            parent_tc = p.get("parent_tconst_1")
+            season_num = p.get("season_1")
+            joined: list[tuple[ImdbEpisode, ImdbRating]] = []
+            for ep_d in self.imdb_episodes.values():
+                if ep_d["parent_tconst"] == parent_tc and ep_d["season"] == season_num:
+                    r_d = self.imdb_ratings.get(ep_d["tconst"])
+                    if r_d:
+                        joined.append(
+                            (
+                                ImdbEpisode(**ep_d),
+                                ImdbRating(**r_d),
+                            )
+                        )
+            return InMemoryM2Result(joined)
+
+        if "FROM imdb_ratings" in stmt_str:
+            objs = [ImdbRating(**d) for d in self.imdb_ratings.values()]
+            return InMemoryM2Result(objs)
+
+        if "FROM media" in stmt_str:
+            compiled = stmt.compile()
+            p = compiled.params
+            kind = p.get("kind_1")
+            tid = p.get("tmdb_id_1")
+            if kind and tid is not None:
+                return InMemoryM2Result(self.media_by_tmdb.get((kind, tid)))
+            return InMemoryM2Result(list(self.media.values()))
+
+        return InMemoryM2Result([])
+
+
+@pytest.fixture(autouse=True)
+def clear_caches() -> None:
+    from app.core.cache import clear_all_caches
+    clear_all_caches()
+
+
+@pytest.fixture
+def m2_session() -> InMemoryM2Session:
+    return InMemoryM2Session()
+
+
+@pytest.fixture
+def m2_session_factory(m2_session: InMemoryM2Session) -> Any:
+    def _factory() -> InMemoryM2Session:
+        return m2_session
+
+    return _factory
+
+
+# ===========================================================================
+# 1. Anime Segregation & Overrides Tests (AN-SEG-1, AN-SEG-2, AN-SEG-3)
+# ===========================================================================
+
+
+def test_filter_anime_segregation_rules() -> None:
+    """Verify AN-SEG-1 (keyword), AN-SEG-2 (Animation + JA/JP), and AN-SEG-3 (overrides)."""
+    # Regular western movie -> kept
+    western_movie = {"id": 100, "genre_ids": [28, 12], "original_language": "en"}
+    assert filter_anime(western_movie) is True
+
+    # AN-SEG-2: Animation (16) + Japanese language -> dropped immediately
+    jp_anim = {"id": 101, "genre_ids": [ANIMATION_GENRE_ID], "original_language": "ja"}
+    assert filter_anime(jp_anim) is False
+
+    # AN-SEG-2: Animation (16) + JP origin_country -> dropped immediately
+    jp_tv_anim = {
+        "id": 102,
+        "genre_ids": [ANIMATION_GENRE_ID],
+        "original_language": "en",
+        "origin_country": ["JP"],
+    }
+    assert filter_anime(jp_tv_anim) is False
+
+    # Western Animation (e.g. Pixar) -> kept by AN-SEG-2
+    pixar = {"id": 103, "genre_ids": [ANIMATION_GENRE_ID], "original_language": "en"}
+    assert filter_anime(pixar) is True
+
+    # AN-SEG-1: Item with has_anime_keyword=True -> dropped
+    assert filter_anime(pixar, has_anime_keyword=True) is False
+
+    # AN-SEG-3: force_show overrides AN-SEG-1 and AN-SEG-2
+    assert filter_anime(jp_anim, override_action="force_show", has_anime_keyword=True) is True
+
+    # AN-SEG-3: force_hide drops otherwise valid non-anime
+    assert filter_anime(western_movie, override_action="force_hide") is False
+
+
+# ===========================================================================
+# 2. Server-Side Page Assembly & Failure Tests (Anime-Heavy & Timeout)
+# ===========================================================================
+
+
+@pytest.mark.asyncio
+async def test_live_page_assembly_fills_20_across_anime_heavy_pages(
+    m2_session: InMemoryM2Session,
+) -> None:
+    """FT-M2-4: Page whose upstream items are mostly anime is filled to 20 from later pages."""
+    # Seed IMDb ratings for non-anime movies
+    for i in range(1, 30):
+        m2_session.imdb_ratings[f"tt{i:07d}"] = {
+            "tconst": f"tt{i:07d}",
+            "rating": Decimal("7.8"),
+            "votes": 25000,
+        }
+
+    # Upstream page 1..3: each has 15 anime items and 8 valid movies (24 valid total across 3 pages)
+    def mock_tmdb_handler(request: httpx.Request) -> httpx.Response:
+        # Verify AD-1: include_adult=false is always present
+        assert request.url.params.get("include_adult") == "false"
+        path = request.url.path
+
+        if path == "/3/discover/movie":
+            page = int(request.url.params.get("page", "1"))
+            results: list[dict[str, Any]] = []
+            # 15 AN-SEG-2 anime items per page
+            for a_idx in range(15):
+                results.append(
+                    {
+                        "id": 9000 + page * 100 + a_idx,
+                        "title": f"Anime Movie {page}-{a_idx}",
+                        "genre_ids": [ANIMATION_GENRE_ID],
+                        "original_language": "ja",
+                    }
+                )
+            # 8 non-anime movies per page (with 1 having the anime keyword via details)
+            for m_idx in range(1, 9):
+                movie_num = (page - 1) * 8 + m_idx
+                results.append(
+                    {
+                        "id": movie_num,
+                        "title": f"Cinema Film {movie_num}",
+                        "release_date": "2024-05-01",
+                        "genre_ids": [18, 53],
+                        "original_language": "en",
+                        "vote_average": 7.5,
+                        "vote_count": 400,
+                    }
+                )
+            return httpx.Response(
+                200,
+                json={"page": page, "total_pages": 5, "results": results},
+            )
+
+        if path.startswith("/3/movie/"):
+            tid = int(path.split("/")[-1])
+            # Mark movie #5 as having the 'anime' keyword (AN-SEG-1)
+            kws = [{"id": 210024, "name": "anime"}] if tid == 5 else [{"id": 1, "name": "drama"}]
+            return httpx.Response(
+                200,
+                json={
+                    "id": tid,
+                    "external_ids": {"imdb_id": f"tt{tid:07d}"},
+                    "keywords": {"keywords": kws},
+                },
+            )
+
+        return httpx.Response(404)
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_tmdb_handler))
+    tmdb_client = TmdbApiClient(api_key="test", http_client=http_client)
+
+    page_resp = await assemble_live_page(
+        m2_session,
+        "movie",
+        mode="discover",
+        tmdb_client=tmdb_client,
+    )
+    await http_client.aclose()
+
+    # Exactly 20 valid non-anime movies returned, with movie #5 excluded by AN-SEG-1
+    assert len(page_resp.items) == 20
+    returned_ids = [item.tmdb_id for item in page_resp.items]
+    assert 5 not in returned_ids
+    assert returned_ids[0] == 1
+    assert returned_ids[-1] == 21
+    assert page_resp.items[0].imdb_rating == 7.8
+    assert page_resp.next_cursor is not None
+
+
+@pytest.mark.asyncio
+async def test_live_page_timeout_returns_partial_and_skips_nothing(
+    m2_session: InMemoryM2Session,
+) -> None:
+    """FT-M2-5: A timed-out page returns kept items so far and a cursor that skips nothing."""
+
+    async def slow_tmdb_handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/3/discover/movie":
+            return httpx.Response(
+                200,
+                json={
+                    "page": 1,
+                    "total_pages": 2,
+                    "results": [
+                        {
+                            "id": 1,
+                            "title": "Fast Movie 1",
+                            "genre_ids": [18],
+                            "original_language": "en",
+                        },
+                        {
+                            "id": 2,
+                            "title": "Slow Movie 2",
+                            "genre_ids": [18],
+                            "original_language": "en",
+                        },
+                        {
+                            "id": 3,
+                            "title": "Movie 3",
+                            "genre_ids": [18],
+                            "original_language": "en",
+                        },
+                    ],
+                },
+            )
+        if path == "/3/movie/1":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 1,
+                    "external_ids": {"imdb_id": "tt0000001"},
+                    "keywords": {"keywords": []},
+                },
+            )
+        if path == "/3/movie/2":
+            await asyncio.sleep(0.25)
+            return httpx.Response(
+                200,
+                json={
+                    "id": 2,
+                    "external_ids": {"imdb_id": "tt0000002"},
+                    "keywords": {"keywords": []},
+                },
+            )
+        return httpx.Response(
+            200,
+            json={"id": 3, "external_ids": {}, "keywords": {"keywords": []}},
+        )
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(slow_tmdb_handler))
+    tmdb_client = TmdbApiClient(api_key="test", http_client=http_client)
+
+    # Set short deadline (0.1s) so Movie 1 succeeds and Movie 2 times out
+    partial_resp = await assemble_live_page(
+        m2_session,
+        "movie",
+        tmdb_client=tmdb_client,
+        deadline_seconds=0.1,
+    )
+    await http_client.aclose()
+
+    assert [i.tmdb_id for i in partial_resp.items] == [1]
+    assert partial_resp.next_cursor is not None
+    # Cursor must point to upstream_page=1, index_in_page=1 (Movie 2, NOT skipping Movie 2!)
+    assert decode_live_cursor(partial_resp.next_cursor) == (1, 1)
+
+
+@pytest.mark.asyncio
+async def test_tmdb_client_backoff_on_429_and_503() -> None:
+    """FT-M2-3: TMDB 429/5xx triggers exponential backoff and recovers."""
+    attempts = 0
+
+    def flaky_handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        if attempts == 2:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"page": 1, "total_pages": 1, "results": []})
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(flaky_handler))
+    client = TmdbApiClient(
+        api_key="test",
+        http_client=http_client,
+        base_backoff_seconds=0.001,
+    )
+    data = await client.fetch_upstream_list_page("movie", mode="discover", page=1)
+    await http_client.aclose()
+
+    assert attempts == 3
+    assert data["page"] == 1
+
+
+# ===========================================================================
+# 3. Storage Boundary Tests: ensure_stored() vs Dismissal
+# ===========================================================================
+
+
+@pytest.mark.asyncio
+async def test_ensure_stored_vs_dismissal_boundary(
+    m2_session: InMemoryM2Session,
+) -> None:
+    """Verify dismissal creates only media row while ensure_stored persists Movie/Show details."""
+    # 1. Dismissal -> media row only, no Movie row
+    dismissed_media_id = await ensure_dismissal_media(
+        m2_session, "movie", 550, title="Fight Club", release_year=1999
+    )
+    assert dismissed_media_id in m2_session.media
+    assert 550 not in m2_session.movies
+
+    # 2. ensure_stored -> persists Movie row and updates tmdb_external
+    def detail_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": 550,
+                "title": "Fight Club",
+                "original_language": "en",
+                "overview": "An insomniac office worker...",
+                "release_date": "1999-10-15",
+                "runtime": 139,
+                "genres": [{"id": 18, "name": "Drama"}],
+                "production_countries": [{"iso_3166_1": "US"}],
+                "vote_average": 8.4,
+                "vote_count": 28000,
+                "credits": {
+                    "cast": [
+                        {"id": 819, "name": "Edward Norton", "character": "Narrator"}
+                    ]
+                },
+                "keywords": {"keywords": [{"id": 1, "name": "support group"}]},
+                "external_ids": {"imdb_id": "tt0137523"},
+            },
+        )
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(detail_handler))
+    tmdb_client = TmdbApiClient(api_key="test", http_client=http_client)
+
+    stored_media_id = await ensure_stored(
+        m2_session, "movie", 550, tmdb_client=tmdb_client
+    )
+    await http_client.aclose()
+
+    assert stored_media_id == dismissed_media_id
+    assert 550 in m2_session.movies
+    assert m2_session.movies[550].imdb_id == "tt0137523"
+    assert m2_session.movies[550].runtime == 139
+
+
+# ===========================================================================
+# 4. IMDb Refresh, Weighted Rating, Episode Joins & Crash Recovery Tests
+# ===========================================================================
+
+
+@pytest.mark.asyncio
+async def test_imdb_refresh_swap_and_failure_recovery(
+    m2_session: InMemoryM2Session,
+    m2_session_factory: Any,
+    tmp_path: Path,
+) -> None:
+    """FT-M2-1 & FT-M2-2: Crash mid-imdb_refresh leaves live data intact;
+    next run cleans leftovers and swaps."""
+    ratings_file = tmp_path / "title.ratings.tsv"
+    basics_file = tmp_path / "title.basics.tsv"
+    episodes_file = tmp_path / "title.episode.tsv"
+    downloads_dir = tmp_path / "downloads"
+
+    # Create leftover file in downloads/imdb to verify cleanup
+    leftover = downloads_dir / "imdb" / "stale.tsv.gz"
+    leftover.parent.mkdir(parents=True, exist_ok=True)
+    leftover.write_text("stale", encoding="utf-8")
+
+    # Seed initial live data
+    m2_session.imdb_ratings["tt0000001"] = {
+        "tconst": "tt0000001",
+        "rating": Decimal("9.0"),
+        "votes": 500,
+    }
+
+    ratings_file.write_text(
+        "tconst\taverageRating\tnumVotes\n"
+        "tt0111161\t9.3\t2900000\n"
+        "tt0903747\t9.5\t2200000\n"
+        "tt2301451\t10.0\t230000\n"
+        "tt9999999\t8.0\t45\n",  # < 100 votes -> filtered out
+        encoding="utf-8",
+    )
+    basics_file.write_text(
+        "tconst\ttitleType\tprimaryTitle\toriginalTitle\tisAdult\tstartYear\tendYear\truntimeMinutes\tgenres\n"
+        "tt0111161\tmovie\tThe Shawshank Redemption\t\\N\t0\t1994\t\\N\t142\tDrama\n"
+        "tt0903747\ttvSeries\tBreaking Bad\t\\N\t0\t2008\t2013\t49\tCrime,Drama,Thriller\n"
+        # tvEpisode not in 6 titleTypes
+        "tt2301451\ttvEpisode\tOzymandias\t\\N\t0\t2013\t\\N\t48\tCrime,Drama\n",
+        encoding="utf-8",
+    )
+    episodes_file.write_text(
+        "tconst\tparentTconst\tseasonNumber\tepisodeNumber\n"
+        "tt2301451\ttt0903747\t5\t14\n"
+        "tt2301452\ttt0903747\t\\N\t1\n",
+        encoding="utf-8",
+    )
+
+    # 1. Simulate crash before swap -> live imdb_ratings must still have tt0000001
+    with pytest.raises(RuntimeError, match="Simulated crash before atomic table swap"):
+        await run_imdb_refresh(
+            uuid.uuid4(),
+            {
+                "ratings_path": str(ratings_file),
+                "basics_path": str(basics_file),
+                "episodes_path": str(episodes_file),
+                "downloads_dir": str(downloads_dir),
+                "fail_before_swap": True,
+            },
+            session_factory=m2_session_factory,
+        )
+
+    assert "tt0000001" in m2_session.imdb_ratings
+    assert "tt0111161" not in m2_session.imdb_ratings
+    assert not (downloads_dir / "imdb").exists()
+
+    # 2. Next run drops *_new leftovers and completes atomic swap
+    tracemalloc.start()
+    counts = await run_imdb_refresh(
+        uuid.uuid4(),
+        {
+            "ratings_path": str(ratings_file),
+            "basics_path": str(basics_file),
+            "episodes_path": str(episodes_file),
+            "downloads_dir": str(downloads_dir),
+        },
+        session_factory=m2_session_factory,
+    )
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert counts == {"ratings": 3, "titles": 2, "episodes": 1}
+    assert peak_bytes < 50 * 1024 * 1024  # Well within memory ceiling
+    assert "tt0000001" not in m2_session.imdb_ratings
+    assert "tt9999999" not in m2_session.imdb_ratings
+    assert m2_session.imdb_titles["tt0111161"]["section"] == "movie"
+    assert m2_session.imdb_titles["tt0903747"]["section"] == "tv"
+    assert m2_session.imdb_titles["tt0111161"]["wr"] == compute_weighted_rating(
+        Decimal("9.3"), 2900000, Decimal("9.3"), 1000
+    )
+
+    # 3. Verify TV show and episode detail join with IMDb ratings (T-13)
+    def tv_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/3/tv/1396":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 1396,
+                    "name": "Breaking Bad",
+                    "original_language": "en",
+                    "origin_country": ["US"],
+                    "first_air_date": "2008-01-20",
+                    "vote_average": 8.9,
+                    "vote_count": 14000,
+                    "seasons": [{"season_number": 5, "name": "Season 5", "episode_count": 16}],
+                    "external_ids": {"imdb_id": "tt0903747"},
+                    "keywords": {"results": []},
+                    "credits": {},
+                },
+            )
+        if request.url.path == "/3/tv/1396/season/5":
+            return httpx.Response(
+                200,
+                json={
+                    "name": "Season 5",
+                    "episodes": [
+                        {
+                            "episode_number": 14,
+                            "name": "Ozymandias",
+                            "air_date": "2013-09-15",
+                            "runtime": 48,
+                            "vote_average": 9.8,
+                        }
+                    ],
+                },
+            )
+        return httpx.Response(404)
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(tv_handler))
+    tmdb_client = TmdbApiClient(api_key="test", http_client=http_client)
+
+    show_detail = await get_show_detail(m2_session, 1396, tmdb_client=tmdb_client)
+    assert show_detail is not None
+    assert show_detail.imdb_rating == 9.5
+    assert show_detail.imdb_votes == 2200000
+
+    season_detail = await get_season_detail(m2_session, 1396, 5, tmdb_client=tmdb_client)
+    await http_client.aclose()
+
+    assert season_detail is not None
+    assert len(season_detail.episodes) == 1
+    ep14 = season_detail.episodes[0]
+    assert ep14.imdb_tconst == "tt2301451"
+    assert ep14.imdb_rating == 10.0
+    assert ep14.imdb_votes == 230000

@@ -20,6 +20,18 @@ from app.core.config import get_settings
 from app.core.db import Base
 from app.core.jobs.models import Job
 from app.ingestion.models import IngestionRun
+from app.screen.models import (
+    Episode,
+    ImdbEpisode,
+    ImdbRating,
+    ImdbTitle,
+    ImdbTmdbMap,
+    Movie,
+    Season,
+    Show,
+    TmdbExternal,
+    TmdbOverride,
+)
 from app.tracking.models import LibraryEntry, WatchEvent
 from app.users.models import List, User, UserSettings
 
@@ -35,6 +47,16 @@ _models = (
     Media,
     BackupRun,
     Job,
+    Movie,
+    Show,
+    Season,
+    Episode,
+    TmdbOverride,
+    TmdbExternal,
+    ImdbRating,
+    ImdbTitle,
+    ImdbEpisode,
+    ImdbTmdbMap,
     LibraryEntry,
     WatchEvent,
     List,

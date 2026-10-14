@@ -48,6 +48,16 @@ def test_alembic_offline_sql_generation() -> None:
     assert "CREATE TABLE anime_recommendations" in sql_output
     assert "CREATE TABLE anime_airing_state" in sql_output
     assert "CREATE TABLE mal_stats" in sql_output
+    assert "CREATE TABLE movies" in sql_output
+    assert "CREATE TABLE shows" in sql_output
+    assert "CREATE TABLE seasons" in sql_output
+    assert "CREATE TABLE episodes" in sql_output
+    assert "CREATE TABLE tmdb_overrides" in sql_output
+    assert "CREATE TABLE tmdb_external" in sql_output
+    assert "CREATE TABLE imdb_ratings" in sql_output
+    assert "CREATE TABLE imdb_titles" in sql_output
+    assert "CREATE TABLE imdb_episodes" in sql_output
+    assert "CREATE TABLE imdb_tmdb_map" in sql_output
     assert "CREATE OR REPLACE VIEW anime_view" in sql_output
     assert "ON DELETE CASCADE" in sql_output
 
@@ -92,6 +102,16 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
                 "anime_recommendations",
                 "anime_airing_state",
                 "mal_stats",
+                "movies",
+                "shows",
+                "seasons",
+                "episodes",
+                "tmdb_overrides",
+                "tmdb_external",
+                "imdb_ratings",
+                "imdb_titles",
+                "imdb_episodes",
+                "imdb_tmdb_map",
             }
             assert expected.issubset(tables)
 

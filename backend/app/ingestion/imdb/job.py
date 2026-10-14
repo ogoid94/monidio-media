@@ -6,7 +6,6 @@ import asyncio
 import logging
 import shutil
 import uuid
-from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
@@ -24,7 +23,11 @@ from app.ingestion.imdb.parser import (
     iter_episode_batches,
     parse_ratings_map,
 )
-from app.ingestion.models import IngestionRun
+from app.ingestion.runs import (
+    complete_ingestion_run,
+    fail_ingestion_run,
+    start_ingestion_run,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +105,7 @@ async def _run_postgres_load_and_swap(
     episodes_path: Path,
     *,
     wr_m: int,
+    fail_before_swap: bool = False,
 ) -> dict[str, int]:
     """Create *_new tables, batch-load rows, compute WR, build indexes, and atomically swap."""
     async with session_factory() as session:
@@ -265,7 +269,7 @@ async def _run_postgres_load_and_swap(
         )
         await session.commit()
 
-    # 6. Build PKs, FK, indexes and ANALYZE before swap (INGESTION §3.6.4)
+    # 6. Build PKs, FK, check constraint, indexes and ANALYZE before swap (INGESTION §3.6.4)
     async with session_factory() as session:
         await session.execute(
             text(
@@ -283,6 +287,12 @@ async def _run_postgres_load_and_swap(
             text(
                 "ALTER TABLE imdb_titles_new ADD CONSTRAINT fk_imdb_titles_new_ratings "
                 "FOREIGN KEY (tconst) REFERENCES imdb_ratings_new(tconst) ON DELETE CASCADE"
+            )
+        )
+        await session.execute(
+            text(
+                "ALTER TABLE imdb_titles_new ADD CONSTRAINT ck_imdb_titles_section "
+                "CHECK (section IN ('movie', 'tv'))"
             )
         )
         await session.execute(
@@ -335,6 +345,9 @@ async def _run_postgres_load_and_swap(
         )
         await session.execute(text("ANALYZE imdb_ratings_new, imdb_titles_new, imdb_episodes_new"))
         await session.commit()
+
+    if fail_before_swap:
+        raise RuntimeError("Simulated crash before atomic table swap")
 
     # 7. Atomic short transaction: drop old tables and rename *_new -> live names (INGESTION §3.6.5)
     async with session_factory() as session:
@@ -415,7 +428,6 @@ async def _run_portable_load_and_swap(
     fail_before_swap: bool = False,
 ) -> dict[str, int]:
     """In-memory / SQLite staging and atomic swap implementation for unit tests."""
-    # Clean any leftover *_new buffers on the session double
     session.imdb_ratings_new = {}
     session.imdb_titles_new = {}
     session.imdb_episodes_new = {}
@@ -433,7 +445,6 @@ async def _run_portable_load_and_swap(
     ):
         titles_list.extend(batch)
 
-    # Compute section means C
     sec_sums: dict[str, list[Decimal]] = {"movie": [], "tv": []}
     for row in titles_list:
         sec_sums[row.section].append(row.rating)
@@ -477,7 +488,6 @@ async def _run_portable_load_and_swap(
     if fail_before_swap:
         raise RuntimeError("Simulated crash before atomic table swap")
 
-    # Atomic swap into live dictionaries
     session.imdb_ratings = dict(session.imdb_ratings_new)
     session.imdb_titles = dict(session.imdb_titles_new)
     session.imdb_episodes = dict(session.imdb_episodes_new)
@@ -522,17 +532,12 @@ async def run_imdb_refresh(
     # 1. Clean file leftovers before starting
     await asyncio.to_thread(_clean_imdb_downloads, downloads_dir)
 
-    run_record = IngestionRun(
-        id=uuid.uuid4(),
-        source="imdb",
-        started_at=datetime.now(UTC),
-        status="running",
-        counts={},
-    )
     async with factory() as session:
-        session.add(run_record)
+        run_record = await start_ingestion_run(session, source="imdb")
+        run_id = run_record.id
         await session.commit()
 
+    counts: dict[str, int] = {}
     try:
         if (
             "ratings_path" in payload
@@ -557,13 +562,14 @@ async def run_imdb_refresh(
         # 3. Check dialect and execute staging + atomic swap
         async with factory() as session:
             dialect = session.get_bind().dialect.name
-            if dialect == "postgresql" and not fail_before_swap:
+            if dialect == "postgresql":
                 counts = await _run_postgres_load_and_swap(
                     factory,
                     ratings_map,
                     basics_path,
                     episodes_path,
                     wr_m=wr_m,
+                    fail_before_swap=fail_before_swap,
                 )
             else:
                 counts = await _run_portable_load_and_swap(
@@ -576,14 +582,15 @@ async def run_imdb_refresh(
                 )
 
         async with factory() as session:
-            run_record.status = "done"
-            run_record.finished_at = datetime.now(UTC)
-            run_record.counts = counts
-            run_record.log_tail = (
-                f"IMDb refresh complete: {counts['ratings']} ratings, "
-                f"{counts['titles']} titles, {counts['episodes']} episodes."
+            await complete_ingestion_run(
+                session,
+                run_id,
+                counts=counts,
+                log_tail=(
+                    f"IMDb refresh complete: {counts['ratings']} ratings, "
+                    f"{counts['titles']} titles, {counts['episodes']} episodes."
+                ),
             )
-            session.add(run_record)
             await session.commit()
 
         return counts
@@ -591,10 +598,12 @@ async def run_imdb_refresh(
     except Exception as exc:
         logger.exception("IMDb refresh failed for job %s", job_id)
         async with factory() as session:
-            run_record.status = "failed"
-            run_record.finished_at = datetime.now(UTC)
-            run_record.log_tail = f"Failed: {exc}"
-            session.add(run_record)
+            await fail_ingestion_run(
+                session,
+                run_id,
+                counts=counts,
+                error_log=f"Failed: {exc}",
+            )
             await session.commit()
         raise
     finally:

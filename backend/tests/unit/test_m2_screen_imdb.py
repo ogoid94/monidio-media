@@ -138,7 +138,65 @@ class InMemoryM2Session:
             p = compiled.params
             kind = p.get("kind_1")
             tid = p.get("tmdb_id_1")
-            return InMemoryM2Result(self.tmdb_external.get((kind, tid)))
+            if isinstance(tid, (list, tuple, set)):
+                matched = [
+                    obj
+                    for (k, t_id), obj in self.tmdb_external.items()
+                    if k == kind and t_id in tid
+                ]
+                return InMemoryM2Result(matched)
+            if tid is not None:
+                return InMemoryM2Result(self.tmdb_external.get((kind, tid)))
+            matched = [
+                obj
+                for (k, t_id), obj in self.tmdb_external.items()
+                if k == kind
+            ]
+            return InMemoryM2Result(matched)
+
+        if "FROM ingestion_runs" in stmt_str:
+            compiled = stmt.compile()
+            p = compiled.params
+            run_id = p.get("id_1")
+            if run_id is not None:
+                return InMemoryM2Result(self.ingestion_runs.get(run_id))
+            return InMemoryM2Result(list(self.ingestion_runs.values()))
+
+        if "FROM movies" in stmt_str:
+            compiled = stmt.compile()
+            p = compiled.params
+            mid = p.get("media_id_1")
+            for m in self.movies.values():
+                if m.media_id == mid:
+                    return InMemoryM2Result(m)
+            return InMemoryM2Result(None)
+
+        if "FROM shows" in stmt_str:
+            compiled = stmt.compile()
+            p = compiled.params
+            mid = p.get("media_id_1")
+            for s in self.shows.values():
+                if s.media_id == mid:
+                    return InMemoryM2Result(s)
+            return InMemoryM2Result(None)
+
+        if "DELETE FROM episodes" in stmt_str:
+            compiled = stmt.compile()
+            mid = compiled.params.get("show_media_id_1")
+            if mid:
+                self.episodes = {
+                    k: v for k, v in self.episodes.items() if v.show_media_id != mid
+                }
+            return InMemoryM2Result()
+
+        if "DELETE FROM seasons" in stmt_str:
+            compiled = stmt.compile()
+            mid = compiled.params.get("show_media_id_1")
+            if mid:
+                self.seasons = {
+                    k: v for k, v in self.seasons.items() if v.show_media_id != mid
+                }
+            return InMemoryM2Result()
 
         if "FROM imdb_episodes JOIN imdb_ratings" in stmt_str:
             compiled = stmt.compile()
@@ -476,12 +534,26 @@ async def test_ensure_stored_vs_dismissal_boundary(
     stored_media_id = await ensure_stored(
         m2_session, "movie", 550, tmdb_client=tmdb_client
     )
-    await http_client.aclose()
-
     assert stored_media_id == dismissed_media_id
     assert 550 in m2_session.movies
     assert m2_session.movies[550].imdb_id == "tt0137523"
     assert m2_session.movies[550].runtime == 139
+
+    # 3. Repeated call to ensure_stored -> updates existing row idempotently (no duplicate PK error)
+    stored_media_id_2 = await ensure_stored(
+        m2_session, "movie", 550, tmdb_client=tmdb_client
+    )
+    assert stored_media_id_2 == stored_media_id
+
+    # 4. get_movie_detail populates media_id when movie exists in media catalog
+    from app.screen.service import get_movie_detail
+
+    movie_detail = await get_movie_detail(m2_session, 550, tmdb_client=tmdb_client)
+    await http_client.aclose()
+
+    assert movie_detail is not None
+    assert movie_detail.media_id == stored_media_id
+    assert movie_detail.imdb_id == "tt0137523"
 
 
 # ===========================================================================

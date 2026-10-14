@@ -16,7 +16,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.service import get_or_create as catalog_get_or_create
+from app.catalog.service import (
+    get_media_by_external_id,
+)
+from app.catalog.service import (
+    get_or_create as catalog_get_or_create,
+)
 from app.screen.client import (
     ANIMATION_GENRE_ID,
     ANIME_KEYWORD_ID,
@@ -388,6 +393,39 @@ def _map_genre_names(kind: Literal["movie", "tv"], genre_ids: list[int]) -> list
     return [lookup[gid] for gid in genre_ids if gid in lookup]
 
 
+async def _get_cached_tmdb_externals_map(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    tmdb_ids: list[int],
+) -> dict[int, tuple[str | None, bool]]:
+    """Batch-fetch valid (non-expired) tmdb_external rows in a single SQL query."""
+    if not tmdb_ids:
+        return {}
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(days=TMDB_EXTERNAL_TTL_DAYS)
+
+    stmt = select(TmdbExternal).where(
+        TmdbExternal.kind == kind,
+        TmdbExternal.tmdb_id.in_(tmdb_ids),
+    )
+    res = await session.execute(stmt)
+    rows = res.scalars().all()
+    valid_map: dict[int, tuple[str | None, bool]] = {}
+    for row in rows:
+        if row.kind != kind or row.tmdb_id not in tmdb_ids:
+            continue
+        if row.checked_at is None or row.has_anime_keyword is None:
+            continue
+        checked_ts = (
+            row.checked_at
+            if row.checked_at.tzinfo
+            else row.checked_at.replace(tzinfo=UTC)
+        )
+        if checked_ts >= cutoff:
+            valid_map[row.tmdb_id] = (row.imdb_id, bool(row.has_anime_keyword))
+    return valid_map
+
+
 async def assemble_live_page(
     session: AsyncSession,
     kind: Literal["movie", "tv"],
@@ -398,18 +436,7 @@ async def assemble_live_page(
     tmdb_client: TmdbApiClient | None = None,
     deadline_seconds: float = LIVE_PAGE_DEADLINE_SECONDS,
 ) -> ScreenPageResponse:
-    """Assemble a full page of up to 20 non-anime items on the server (ARCHITECTURE §6).
-
-    Rules:
-    - Page size 20.
-    - Cursor encodes (upstream_page, index_in_page).
-    - Reads up to 5 upstream pages per request.
-    - Drops items via overrides / AN-SEG-2 immediately, then resolves tmdb_external
-      (max 8 in flight) and drops items with the 'anime' keyword (AN-SEG-1).
-    - Attaches IMDb rating and votes from imdb_ratings.
-    - Enforces a 3.0s deadline: on timeout, returns kept items so far and a cursor pointing
-      to the first unresolved item so nothing is ever skipped.
-    """
+    """Assemble a full page of up to 20 non-anime items on the server (ARCHITECTURE §6)."""
     start_page, start_idx = decode_live_cursor(cursor)
     client = tmdb_client or get_tmdb_client()
     overrides = await get_overrides_map(session, kind)
@@ -458,11 +485,9 @@ async def assemble_live_page(
             current_idx = 0
             continue
 
-        # Slice remaining items in this upstream page
         slice_items = list(enumerate(results[current_idx:], start=current_idx))
 
-        # Pre-resolve external data in parallel batches while preserving exact consumption order
-        # First identify which items in this page pass immediate AN-SEG-3 / AN-SEG-2 checks
+        # 1. Identify candidates that pass immediate AN-SEG-3 / AN-SEG-2 checks
         candidates_to_resolve: list[int] = []
         for _, item in slice_items:
             tmdb_id = item.get("id")
@@ -472,71 +497,100 @@ async def assemble_live_page(
             if filter_anime(item, override_action=ov_action, has_anime_keyword=False):
                 candidates_to_resolve.append(tmdb_id)
 
-        resolved_map: dict[int, tuple[str | None, bool]] = {}
+        # 2. Batch-fetch cached tmdb_external rows on session (single query)
+        resolved_map = await _get_cached_tmdb_externals_map(
+            session, kind, candidates_to_resolve
+        )
 
-        async def _resolve_one(
-            tid: int,
-            target_map: dict[int, tuple[str | None, bool]],
-        ) -> None:
+        # 3. Launch concurrent TMDB HTTP calls (max 8 in flight) for cache misses
+        missing_ids = [
+            tid for tid in dict.fromkeys(candidates_to_resolve) if tid not in resolved_map
+        ]
+
+        async def _fetch_external_http(tid: int) -> tuple[str | None, bool]:
             async with semaphore:
-                res_tuple = await resolve_tmdb_external(
-                    session, kind, tid, tmdb_client=client
+                details = await client.fetch_details(
+                    kind,
+                    tid,
+                    append_to_response="external_ids,keywords",
                 )
-                target_map[tid] = res_tuple
+                ext_ids = details.get("external_ids") or {}
+                imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+                _, has_anime_kw = extract_keywords_from_details(details)
+                return imdb_id, has_anime_kw
 
-        # Consume items in exact sequence
+        http_tasks: dict[int, asyncio.Task[tuple[str | None, bool]]] = {
+            tid: asyncio.create_task(_fetch_external_http(tid)) for tid in missing_ids
+        }
+
         timed_out_in_page = False
         page_completed = True
 
-        for idx_in_page, item in slice_items:
-            tmdb_id = item.get("id")
-            if not isinstance(tmdb_id, int):
-                current_idx = idx_in_page + 1
-                continue
+        try:
+            for idx_in_page, item in slice_items:
+                tmdb_id = item.get("id")
+                if not isinstance(tmdb_id, int):
+                    current_idx = idx_in_page + 1
+                    continue
 
-            ov_action = overrides.get(tmdb_id)
-            # Immediate check (AN-SEG-3 force_hide or AN-SEG-2 Animation+JP)
-            if not filter_anime(item, override_action=ov_action, has_anime_keyword=False):
-                current_idx = idx_in_page + 1
-                continue
+                ov_action = overrides.get(tmdb_id)
+                if not filter_anime(item, override_action=ov_action, has_anime_keyword=False):
+                    current_idx = idx_in_page + 1
+                    continue
 
-            # If force_show, we still want imdb_id if possible, or we resolve tmdb_external
-            if tmdb_id not in resolved_map:
-                rem = remaining_time()
-                if rem <= 0:
-                    timed_out_in_page = True
-                    next_cursor = encode_live_cursor(current_page, idx_in_page)
+                if tmdb_id not in resolved_map:
+                    rem = remaining_time()
+                    if rem <= 0:
+                        timed_out_in_page = True
+                        next_cursor = encode_live_cursor(current_page, idx_in_page)
+                        page_completed = False
+                        break
+                    task = http_tasks[tmdb_id]
+                    try:
+                        imdb_id, has_anime_kw = await asyncio.wait_for(
+                            asyncio.shield(task), timeout=rem
+                        )
+                    except TimeoutError:
+                        timed_out_in_page = True
+                        next_cursor = encode_live_cursor(current_page, idx_in_page)
+                        page_completed = False
+                        break
+
+                    await _upsert_tmdb_external(
+                        session,
+                        kind=kind,
+                        tmdb_id=tmdb_id,
+                        imdb_id=imdb_id,
+                        has_anime_keyword=has_anime_kw,
+                    )
+                    resolved_map[tmdb_id] = (imdb_id, has_anime_kw)
+
+                imdb_id, has_anime_kw = resolved_map[tmdb_id]
+                current_idx = idx_in_page + 1
+
+                if not filter_anime(
+                    item,
+                    override_action=ov_action,
+                    has_anime_keyword=has_anime_kw,
+                ):
+                    continue
+
+                kept_raw.append((item, imdb_id))
+                if len(kept_raw) >= LIVE_PAGE_SIZE:
+                    if current_idx < len(results):
+                        next_cursor = encode_live_cursor(current_page, current_idx)
+                    elif current_page < total_pages:
+                        next_cursor = encode_live_cursor(current_page + 1, 0)
+                    else:
+                        next_cursor = None
                     page_completed = False
                     break
-                try:
-                    await asyncio.wait_for(_resolve_one(tmdb_id, resolved_map), timeout=rem)
-                except TimeoutError:
-                    timed_out_in_page = True
-                    next_cursor = encode_live_cursor(current_page, idx_in_page)
-                    page_completed = False
-                    break
-
-            imdb_id, has_anime_kw = resolved_map[tmdb_id]
-            current_idx = idx_in_page + 1
-
-            if not filter_anime(
-                item,
-                override_action=ov_action,
-                has_anime_keyword=has_anime_kw,
-            ):
-                continue
-
-            kept_raw.append((item, imdb_id))
-            if len(kept_raw) >= LIVE_PAGE_SIZE:
-                # Position cursor right after this consumed item
-                if current_idx < len(results):
-                    next_cursor = encode_live_cursor(current_page, current_idx)
-                elif current_page < total_pages:
-                    next_cursor = encode_live_cursor(current_page + 1, 0)
-                else:
-                    next_cursor = None
-                page_completed = False
-                break
+        finally:
+            for t in http_tasks.values():
+                if not t.done():
+                    t.cancel()
+            if http_tasks:
+                await asyncio.gather(*http_tasks.values(), return_exceptions=True)
 
         if timed_out_in_page or len(kept_raw) >= LIVE_PAGE_SIZE:
             break
@@ -551,7 +605,6 @@ async def assemble_live_page(
                 next_cursor = encode_live_cursor(current_page, 0)
                 break
 
-    # Batch-attach IMDb ratings for all kept items
     imdb_ids = [imdb_id for _, imdb_id in kept_raw if imdb_id]
     imdb_lookup = await get_imdb_ratings_by_tconsts(session, imdb_ids)
 
@@ -631,10 +684,7 @@ async def ensure_stored(
     *,
     tmdb_client: TmdbApiClient | None = None,
 ) -> uuid.UUID:
-    """Fetch full TMDB details and store Movie or Show (+ Seasons/Episodes) in Postgres (R1, R3).
-
-    Called ONLY when a title enters a user's library, list, rating, or watch history.
-    """
+    """Fetch full TMDB details and store/update Movie or Show (+ Seasons/Episodes) in Postgres."""
     client = tmdb_client or get_tmdb_client()
     details = await client.fetch_details(
         kind,
@@ -675,30 +725,54 @@ async def ensure_stored(
         )
         media_id = media.id
 
-        movie_obj = Movie(
-            media_id=media_id,
-            tmdb_id=tmdb_id,
-            imdb_id=imdb_id,
-            title=title,
-            original_language=details.get("original_language"),
-            overview=details.get("overview"),
-            release_date=rel_date,
-            runtime=details.get("runtime"),
-            genres=genres_list,
-            keywords=keywords_list,
-            countries=countries,
-            poster_path=details.get("poster_path"),
-            backdrop_path=details.get("backdrop_path"),
-            vote_average=(
-                Decimal(str(details["vote_average"]))
-                if details.get("vote_average") is not None
-                else None
-            ),
-            vote_count=details.get("vote_count"),
-            credits=credits_raw,
-            fetched_at=now,
+        vote_avg = (
+            Decimal(str(details["vote_average"]))
+            if details.get("vote_average") is not None
+            else None
         )
-        session.add(movie_obj)
+        existing_movie = (
+            await session.execute(select(Movie).where(Movie.media_id == media_id))
+        ).scalar_one_or_none()
+
+        if existing_movie is not None:
+            existing_movie.imdb_id = imdb_id
+            existing_movie.title = title
+            existing_movie.original_language = details.get("original_language")
+            existing_movie.overview = details.get("overview")
+            existing_movie.release_date = rel_date
+            existing_movie.runtime = details.get("runtime")
+            existing_movie.genres = genres_list
+            existing_movie.keywords = keywords_list
+            existing_movie.countries = countries
+            existing_movie.poster_path = details.get("poster_path")
+            existing_movie.backdrop_path = details.get("backdrop_path")
+            existing_movie.vote_average = vote_avg
+            existing_movie.vote_count = details.get("vote_count")
+            existing_movie.credits = credits_raw
+            existing_movie.fetched_at = now
+        else:
+            session.add(
+                Movie(
+                    media_id=media_id,
+                    tmdb_id=tmdb_id,
+                    imdb_id=imdb_id,
+                    title=title,
+                    original_language=details.get("original_language"),
+                    overview=details.get("overview"),
+                    release_date=rel_date,
+                    runtime=details.get("runtime"),
+                    genres=genres_list,
+                    keywords=keywords_list,
+                    countries=countries,
+                    poster_path=details.get("poster_path"),
+                    backdrop_path=details.get("backdrop_path"),
+                    vote_average=vote_avg,
+                    vote_count=details.get("vote_count"),
+                    credits=credits_raw,
+                    fetched_at=now,
+                )
+            )
+
         await _upsert_tmdb_external(
             session,
             kind="movie",
@@ -736,36 +810,62 @@ async def ensure_stored(
     )
     media_id = media.id
 
-    show_obj = Show(
-        media_id=media_id,
-        tmdb_id=tmdb_id,
-        imdb_id=imdb_id,
-        tvdb_id=int(tvdb_id) if isinstance(tvdb_id, int) else None,
-        name=name,
-        original_language=details.get("original_language"),
-        origin_country=origin_country,
-        overview=details.get("overview"),
-        first_air_date=first_air,
-        last_air_date=last_air,
-        status=details.get("status"),
-        networks=networks,
-        genres=genres_list,
-        keywords=keywords_list,
-        poster_path=details.get("poster_path"),
-        backdrop_path=details.get("backdrop_path"),
-        vote_average=(
-            Decimal(str(details["vote_average"]))
-            if details.get("vote_average") is not None
-            else None
-        ),
-        vote_count=details.get("vote_count"),
-        credits=credits_raw,
-        next_episode_air_date=next_air_date,
-        fetched_at=now,
+    vote_avg = (
+        Decimal(str(details["vote_average"]))
+        if details.get("vote_average") is not None
+        else None
     )
-    session.add(show_obj)
+    existing_show = (
+        await session.execute(select(Show).where(Show.media_id == media_id))
+    ).scalar_one_or_none()
 
-    # Store seasons and episodes
+    if existing_show is not None:
+        existing_show.imdb_id = imdb_id
+        existing_show.tvdb_id = int(tvdb_id) if isinstance(tvdb_id, int) else None
+        existing_show.name = name
+        existing_show.original_language = details.get("original_language")
+        existing_show.origin_country = origin_country
+        existing_show.overview = details.get("overview")
+        existing_show.first_air_date = first_air
+        existing_show.last_air_date = last_air
+        existing_show.status = details.get("status")
+        existing_show.networks = networks
+        existing_show.genres = genres_list
+        existing_show.keywords = keywords_list
+        existing_show.poster_path = details.get("poster_path")
+        existing_show.backdrop_path = details.get("backdrop_path")
+        existing_show.vote_average = vote_avg
+        existing_show.vote_count = details.get("vote_count")
+        existing_show.credits = credits_raw
+        existing_show.next_episode_air_date = next_air_date
+        existing_show.fetched_at = now
+    else:
+        session.add(
+            Show(
+                media_id=media_id,
+                tmdb_id=tmdb_id,
+                imdb_id=imdb_id,
+                tvdb_id=int(tvdb_id) if isinstance(tvdb_id, int) else None,
+                name=name,
+                original_language=details.get("original_language"),
+                origin_country=origin_country,
+                overview=details.get("overview"),
+                first_air_date=first_air,
+                last_air_date=last_air,
+                status=details.get("status"),
+                networks=networks,
+                genres=genres_list,
+                keywords=keywords_list,
+                poster_path=details.get("poster_path"),
+                backdrop_path=details.get("backdrop_path"),
+                vote_average=vote_avg,
+                vote_count=details.get("vote_count"),
+                credits=credits_raw,
+                next_episode_air_date=next_air_date,
+                fetched_at=now,
+            )
+        )
+
     await session.execute(delete(Episode).where(Episode.show_media_id == media_id))
     await session.execute(delete(Season).where(Season.show_media_id == media_id))
 
@@ -900,7 +1000,10 @@ async def get_movie_detail(
         if isinstance(c, dict) and c.get("iso_3166_1")
     ]
 
+    existing_media = await get_media_by_external_id(session, kind="movie", tmdb_id=tmdb_id)
+
     return MovieDetailResponse(
+        media_id=existing_media.id if existing_media else None,
         tmdb_id=tmdb_id,
         imdb_id=imdb_id,
         title=str(details.get("title") or "Untitled"),
@@ -991,7 +1094,10 @@ async def get_show_detail(
     next_ep_info = details.get("next_episode_to_air") or {}
     next_air = next_ep_info.get("air_date") if isinstance(next_ep_info, dict) else None
 
+    existing_media = await get_media_by_external_id(session, kind="tv", tmdb_id=tmdb_id)
+
     return ShowDetailResponse(
+        media_id=existing_media.id if existing_media else None,
         tmdb_id=tmdb_id,
         imdb_id=imdb_id,
         tvdb_id=ext_ids.get("tvdb_id"),

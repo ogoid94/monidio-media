@@ -492,6 +492,8 @@ def test_anilist_cleaner_html_dates_and_json() -> None:
     assert format_iso_date("2024.0", "4.0", "12.0") == "2024-04-12"
     assert format_iso_date("2024.0", "4.0", "") == "2024-04"
     assert format_iso_date("2024.0", "", "") == "2024"
+    assert format_iso_date("2023.0", "2.0", "31.0") == "2023-02"  # invalid day fallback
+    assert format_iso_date("2023.0", "4.0", "31.0") == "2023-04"  # invalid day fallback
     assert format_iso_date("1800", "", "") is None  # out of valid range
 
     assert parse_int_from_float_str("24.0") == 24

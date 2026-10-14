@@ -22,6 +22,7 @@ export interface User {
   created_at: string;
   last_seen_at: string | null;
   settings: UserSettings;
+  logout_url?: string;
 }
 
 export interface AuthState {

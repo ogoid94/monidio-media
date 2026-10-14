@@ -24,6 +24,9 @@ def test_openapi_schema_contains_required_endpoints() -> None:
         "/api/v1/admin/jobs/lanes",
         "/api/v1/admin/cache",
         "/api/v1/admin/backups",
+        "/api/v1/admin/ingestion-runs",
+        "/api/v1/anime",
+        "/api/v1/anime/{anilist_id}",
     ]
     for path in expected_paths:
         assert path in paths, f"Missing path in OpenAPI schema: {path}"
@@ -38,6 +41,9 @@ def test_openapi_schema_contains_required_endpoints() -> None:
         "BackupHistoryResponse",
         "EnqueueJobRequest",
         "EnqueueJobResponse",
+        "AnimeCatalogResponse",
+        "AnimeDetailResponse",
+        "IngestionRunsResponse",
     ]
     for comp in expected_components:
         assert comp in components, f"Missing component in OpenAPI schema: {comp}"

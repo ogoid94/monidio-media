@@ -9,7 +9,7 @@ import re
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -116,7 +116,11 @@ def format_iso_date(year_raw: Any, month_raw: Any, day_raw: Any) -> str | None:
     day = parse_int_from_float_str(day_raw)
     if month is not None and 1 <= month <= 12:
         if day is not None and 1 <= day <= 31:
-            return f"{year:04d}-{month:02d}-{day:02d}"
+            try:
+                date(year, month, day)
+                return f"{year:04d}-{month:02d}-{day:02d}"
+            except ValueError:
+                return f"{year:04d}-{month:02d}"
         return f"{year:04d}-{month:02d}"
     return f"{year:04d}"
 

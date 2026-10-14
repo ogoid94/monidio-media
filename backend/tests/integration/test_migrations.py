@@ -85,6 +85,13 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
                 "lists",
                 "library_entries",
                 "watch_events",
+                "ingestion_runs",
+                "anime_entries",
+                "anime_tags",
+                "anime_relations",
+                "anime_recommendations",
+                "anime_airing_state",
+                "mal_stats",
             }
             assert expected.issubset(tables)
 

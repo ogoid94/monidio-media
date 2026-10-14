@@ -16,6 +16,8 @@ from app.admin.schemas import (
     BackupSummary,
     EnqueueJobRequest,
     EnqueueJobResponse,
+    IngestionRunItem,
+    IngestionRunsResponse,
     LanesStatusResponse,
 )
 from app.core.backup.models import BackupRun
@@ -223,4 +225,32 @@ async def get_backup_history(
         summary=summary,
         warnings=warnings,
     )
+
+
+@router.get("/ingestion-runs", response_model=IngestionRunsResponse)
+async def get_ingestion_runs(
+    limit: int = Query(50, ge=1, le=200),
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> IngestionRunsResponse:
+    """Return recent catalog ingestion runs (AniList, MAL, IMDb, AniList Airing)."""
+    from app.ingestion.runs import list_ingestion_runs
+
+    runs = await list_ingestion_runs(session, limit=limit)
+    return IngestionRunsResponse(
+        items=[
+            IngestionRunItem(
+                id=r.id,
+                source=r.source,
+                started_at=r.started_at,
+                finished_at=r.finished_at,
+                status=r.status,
+                counts=r.counts or {},
+                log_tail=r.log_tail,
+                started_by=r.started_by,
+            )
+            for r in runs
+        ]
+    )
+
 

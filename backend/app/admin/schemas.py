@@ -88,3 +88,23 @@ class BackupHistoryResponse(BaseModel):
     items: list[BackupRunItem]
     summary: BackupSummary
     warnings: list[str] = Field(default_factory=list)
+
+
+class IngestionRunItem(BaseModel):
+    """Serialized representation of an ingestion_runs row."""
+
+    id: UUID
+    source: str
+    started_at: datetime
+    finished_at: datetime | None = None
+    status: str
+    counts: dict[str, Any] = Field(default_factory=dict)
+    log_tail: str | None = None
+    started_by: UUID | None = None
+
+
+class IngestionRunsResponse(BaseModel):
+    """Response schema for ingestion run history."""
+
+    items: list[IngestionRunItem]
+

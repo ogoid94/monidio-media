@@ -3,6 +3,7 @@
     api,
     type LanesStatusResponse,
     type BackupHistoryResponse,
+    type IngestionRunsResponse,
     type CacheMetrics
   } from '$lib/api';
   import { isAdmin, authLoading } from '$lib/stores/auth';
@@ -10,6 +11,7 @@
   let lanes: LanesStatusResponse | null = null;
   let caches: Record<string, CacheMetrics> = {};
   let backups: BackupHistoryResponse | null = null;
+  let ingestionRuns: IngestionRunsResponse | null = null;
   let loadingData = false;
   let jobMessage: string | null = null;
   let jobError: string | null = null;
@@ -24,14 +26,16 @@
 
   async function loadAdminStatus() {
     loadingData = true;
-    const [lanesRes, cacheRes, backupsRes] = await Promise.all([
+    const [lanesRes, cacheRes, backupsRes, ingestionRes] = await Promise.all([
       api.GET('/api/v1/admin/jobs/lanes'),
       api.GET('/api/v1/admin/cache'),
-      api.GET('/api/v1/admin/backups', { params: { query: { limit: 20 } } })
+      api.GET('/api/v1/admin/backups', { params: { query: { limit: 20 } } }),
+      api.GET('/api/v1/admin/ingestion-runs', { params: { query: { limit: 20 } } })
     ]);
     if (lanesRes.data) lanes = lanesRes.data;
     if (cacheRes.data) caches = cacheRes.data;
     if (backupsRes.data) backups = backupsRes.data;
+    if (ingestionRes.data) ingestionRuns = ingestionRes.data;
     loadingData = false;
   }
 
@@ -186,6 +190,40 @@
           </div>
         {:else}
           <p class="text-xs text-neutral-500">No backup runs recorded yet.</p>
+        {/if}
+      </div>
+    {/if}
+
+    <!-- Ingestion Runs History (M1) -->
+    {#if ingestionRuns}
+      <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 space-y-3">
+        <h3 class="text-base font-semibold text-neutral-200">Catalog Ingestion Runs</h3>
+        {#if ingestionRuns.items.length}
+          <div class="space-y-2">
+            {#each ingestionRuns.items as run}
+              <div class="p-3 rounded-lg bg-neutral-950 border border-neutral-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold uppercase px-1.5 py-0.5 rounded text-[10px] {run.status === 'done' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/50' : run.status === 'failed' ? 'bg-rose-950 text-rose-400 border border-rose-800/50' : 'bg-amber-950 text-amber-400 border border-amber-800/50'}">
+                      {run.status}
+                    </span>
+                    <span class="font-semibold text-neutral-200">{run.source.toUpperCase()}</span>
+                    {#if run.counts && Object.keys(run.counts).length > 0}
+                      <span class="text-neutral-400">({JSON.stringify(run.counts)})</span>
+                    {/if}
+                  </div>
+                  {#if run.log_tail}
+                    <p class="text-[11px] text-neutral-400 truncate max-w-xl">{run.log_tail}</p>
+                  {/if}
+                </div>
+                <div class="text-[11px] text-neutral-500 whitespace-nowrap">
+                  {run.started_at}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <p class="text-xs text-neutral-500">No catalog ingestion runs recorded yet.</p>
         {/if}
       </div>
     {/if}

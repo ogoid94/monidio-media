@@ -10,5 +10,12 @@ export type {
   EnqueueJobRequest,
   EnqueueJobResponse,
   HealthResponse,
-  CacheMetrics
+  CacheMetrics,
+  AnimeCardItem,
+  AnimeCatalogResponse,
+  AnimeDetailResponse,
+  AnimeTagItem,
+  RelatedAnimeItem,
+  IngestionRunItem,
+  IngestionRunsResponse
 } from './client';

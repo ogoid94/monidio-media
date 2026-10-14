@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ingestion-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ingestion Runs
+         * @description Return recent catalog ingestion runs (AniList, MAL, IMDb, AniList Airing).
+         */
+        get: operations["get_ingestion_runs_api_v1_admin_ingestion_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/jobs": {
         parameters: {
             query?: never;
@@ -79,6 +99,46 @@ export interface paths {
          * @description Inspect active execution lane concurrency and queue depths.
          */
         get: operations["get_job_lanes_status_api_v1_admin_jobs_lanes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/anime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Anime Catalog
+         * @description Browse and search the local AniList + MAL anime catalog.
+         */
+        get: operations["get_anime_catalog_api_v1_anime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/anime/{anilist_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Anime Entry
+         * @description Return full standalone anime entry details, scores, tags, and related anime links.
+         */
+        get: operations["get_anime_entry_api_v1_anime__anilist_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -152,6 +212,154 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AnimeCardItem
+         * @description Summary card representation of an anime entry from anime_view.
+         */
+        AnimeCardItem: {
+            /** Anilist Average Score */
+            anilist_average_score?: number | null;
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Popularity */
+            anilist_popularity?: number | null;
+            /** Anilist Url */
+            anilist_url: string;
+            /** Cover Color */
+            cover_color?: string | null;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title: string;
+            /** Episodes */
+            episodes?: number | null;
+            /** Format */
+            format?: string | null;
+            /** Genres */
+            genres?: string[];
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /** Mal Id */
+            mal_id?: number | null;
+            /** Mal Members */
+            mal_members?: number | null;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Mal Url */
+            mal_url?: string | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Season */
+            season?: string | null;
+            /** Season Year */
+            season_year?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Studios */
+            studios?: string[];
+            /** Title English */
+            title_english?: string | null;
+            /** Title Romaji */
+            title_romaji?: string | null;
+        };
+        /**
+         * AnimeCatalogResponse
+         * @description Keyset-paginated anime catalog response.
+         */
+        AnimeCatalogResponse: {
+            /** Items */
+            items: components["schemas"]["AnimeCardItem"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * AnimeDetailResponse
+         * @description Full standalone anime entry detail representation.
+         */
+        AnimeDetailResponse: {
+            /** Anilist Average Score */
+            anilist_average_score?: number | null;
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Popularity */
+            anilist_popularity?: number | null;
+            /** Anilist Url */
+            anilist_url: string;
+            /** Banner Image */
+            banner_image?: string | null;
+            /** Country Of Origin */
+            country_of_origin?: string | null;
+            /** Cover Color */
+            cover_color?: string | null;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title: string;
+            /** Duration Min */
+            duration_min?: number | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Episodes */
+            episodes?: number | null;
+            /** Format */
+            format?: string | null;
+            /** Genres */
+            genres?: string[];
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /** Mal Id */
+            mal_id?: number | null;
+            /** Mal Members */
+            mal_members?: number | null;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Mal Url */
+            mal_url?: string | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Next Airing At */
+            next_airing_at?: string | null;
+            /** Next Airing Episode */
+            next_airing_episode?: number | null;
+            /** Relations */
+            relations?: components["schemas"]["RelatedAnimeItem"][];
+            /** Season */
+            season?: string | null;
+            /** Season Year */
+            season_year?: number | null;
+            /** Source */
+            source?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Studios */
+            studios?: string[];
+            /** Synonyms */
+            synonyms?: string[];
+            /** Synopsis */
+            synopsis?: string | null;
+            /** Tags */
+            tags?: components["schemas"]["AnimeTagItem"][];
+            /** Title English */
+            title_english?: string | null;
+            /** Title Native */
+            title_native?: string | null;
+            /** Title Romaji */
+            title_romaji?: string | null;
+        };
+        /**
          * AnimePreferences
          * @description Preferences for anime catalog filtering and recommendations.
          */
@@ -170,6 +378,23 @@ export interface components {
             year_from?: number | null;
             /** Year To */
             year_to?: number | null;
+        };
+        /**
+         * AnimeTagItem
+         * @description Tag metadata attached to an anime entry.
+         */
+        AnimeTagItem: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Is Spoiler
+             * @default false
+             */
+            is_spoiler: boolean;
+            /** Rank */
+            rank?: number | null;
+            /** Tag */
+            tag: string;
         };
         /**
          * BackupHistoryResponse
@@ -310,6 +535,44 @@ export interface components {
             status: string;
         };
         /**
+         * IngestionRunItem
+         * @description Serialized representation of an ingestion_runs row.
+         */
+        IngestionRunItem: {
+            /** Counts */
+            counts?: {
+                [key: string]: unknown;
+            };
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Log Tail */
+            log_tail?: string | null;
+            /** Source */
+            source: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Started By */
+            started_by?: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * IngestionRunsResponse
+         * @description Response schema for ingestion run history.
+         */
+        IngestionRunsResponse: {
+            /** Items */
+            items: components["schemas"]["IngestionRunItem"][];
+        };
+        /**
          * LaneJobItem
          * @description Operational item representation for an active job in a lane.
          */
@@ -360,6 +623,37 @@ export interface components {
         LanesStatusResponse: {
             bulk: components["schemas"]["LaneStatusItem"];
             other: components["schemas"]["LaneStatusItem"];
+        };
+        /**
+         * RelatedAnimeItem
+         * @description Related anime entry link representation (T-3).
+         */
+        RelatedAnimeItem: {
+            /** Anilist Id */
+            anilist_id: number;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title?: string | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /** Media Id */
+            media_id?: string | null;
+            /** Relation Type */
+            relation_type: string;
+            /** Season Year */
+            season_year?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Title English */
+            title_english?: string | null;
+            /** Title Romaji */
+            title_romaji?: string | null;
         };
         /**
          * SectionPreferences
@@ -548,6 +842,37 @@ export interface operations {
             };
         };
     };
+    get_ingestion_runs_api_v1_admin_ingestion_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionRunsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trigger_job_api_v1_admin_jobs_post: {
         parameters: {
             query?: never;
@@ -597,6 +922,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LanesStatusResponse"];
+                };
+            };
+        };
+    };
+    get_anime_catalog_api_v1_anime_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                season?: string | null;
+                season_year?: number | null;
+                format?: string | null;
+                status?: string | null;
+                genre?: string | null;
+                studio?: string | null;
+                sort?: "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year";
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeCatalogResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_anime_entry_api_v1_anime__anilist_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anilist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

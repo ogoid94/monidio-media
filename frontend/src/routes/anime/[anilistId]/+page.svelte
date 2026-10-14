@@ -1,0 +1,206 @@
+<script lang="ts">
+  import { page } from '$app/stores';
+  import { api, type AnimeDetailResponse } from '$lib/api';
+
+  let anime: AnimeDetailResponse | null = null;
+  let loading = true;
+  let error: string | null = null;
+  let showSpoilers = false;
+
+  $: anilistId = Number($page.params.anilistId);
+  $: if (anilistId) {
+    loadDetail(anilistId);
+  }
+
+  async function loadDetail(id: number) {
+    loading = true;
+    error = null;
+    const { data, error: apiErr } = await api.GET('/api/v1/anime/{anilist_id}', {
+      params: { path: { anilist_id: id } }
+    });
+    if (apiErr || !data) {
+      error = 'Anime entry not found.';
+      anime = null;
+    } else {
+      anime = data;
+    }
+    loading = false;
+  }
+</script>
+
+<svelte:head>
+  <title>{anime ? `${anime.display_title} — Monidio Media` : 'Anime — Monidio Media'}</title>
+</svelte:head>
+
+{#if loading}
+  <div class="p-8 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-sm text-neutral-400">
+    Loading anime details...
+  </div>
+{:else if error || !anime}
+  <div class="p-8 rounded-xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">
+    {error ?? 'Not found'}
+  </div>
+{:else}
+  <article class="space-y-8">
+    <!-- Header Card -->
+    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col md:flex-row gap-6">
+      {#if anime.cover_image}
+        <img
+          src={anime.cover_image}
+          alt={anime.display_title}
+          class="w-44 md:w-52 rounded-xl object-cover self-center md:self-start border border-neutral-800"
+        />
+      {/if}
+
+      <div class="flex-1 space-y-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-bold text-neutral-100">{anime.display_title}</h1>
+            {#if anime.is_adult}
+              <span class="px-2 py-0.5 rounded bg-rose-600 text-xs font-bold text-white">18+</span>
+            {/if}
+          </div>
+          {#if anime.title_romaji && anime.title_romaji !== anime.display_title}
+            <p class="text-sm text-neutral-400 mt-0.5">{anime.title_romaji}</p>
+          {/if}
+        </div>
+
+        <!-- Community Ratings & External Links (T-12) -->
+        <div class="flex flex-wrap gap-3">
+          <a
+            href={anime.anilist_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 text-xs flex items-center gap-2"
+          >
+            <span class="font-semibold text-indigo-400">AniList</span>
+            <span class="text-neutral-200">
+              {anime.anilist_average_score != null ? `${(anime.anilist_average_score / 10).toFixed(1)} / 10` : 'N/A'}
+            </span>
+            {#if anime.anilist_popularity != null}
+              <span class="text-neutral-400">({anime.anilist_popularity.toLocaleString()} pop)</span>
+            {/if}
+          </a>
+
+          {#if anime.mal_url}
+            <a
+              href={anime.mal_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 text-xs flex items-center gap-2"
+            >
+              <span class="font-semibold text-sky-400">MAL</span>
+              <span class="text-neutral-200">
+                {anime.mal_score != null ? `${anime.mal_score.toFixed(2)} / 10` : 'N/A'}
+              </span>
+              {#if anime.mal_members != null}
+                <span class="text-neutral-400">({anime.mal_members.toLocaleString()} members)</span>
+              {/if}
+            </a>
+          {/if}
+        </div>
+
+        <!-- Metadata Pills -->
+        <div class="flex flex-wrap gap-2 text-xs text-neutral-300">
+          {#if anime.format}
+            <span class="px-2.5 py-1 rounded bg-neutral-800">{anime.format}</span>
+          {/if}
+          {#if anime.status}
+            <span class="px-2.5 py-1 rounded bg-neutral-800">{anime.status}</span>
+          {/if}
+          {#if anime.episodes != null}
+            <span class="px-2.5 py-1 rounded bg-neutral-800">{anime.episodes} eps</span>
+          {/if}
+          {#if anime.duration_min != null}
+            <span class="px-2.5 py-1 rounded bg-neutral-800">{anime.duration_min} min</span>
+          {/if}
+          {#if anime.season || anime.season_year}
+            <span class="px-2.5 py-1 rounded bg-neutral-800">
+              {anime.season ?? ''} {anime.season_year ?? ''}
+            </span>
+          {/if}
+        </div>
+
+        <!-- Genres & Studios -->
+        {#if anime.genres && anime.genres.length > 0}
+          <div class="flex flex-wrap gap-1.5">
+            {#each anime.genres as g}
+              <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs">
+                {g}
+              </span>
+            {/each}
+          </div>
+        {/if}
+
+        {#if anime.studios && anime.studios.length > 0}
+          <p class="text-xs text-neutral-400">
+            <span class="font-semibold text-neutral-300">Studios:</span> {anime.studios.join(', ')}
+          </p>
+        {/if}
+
+        {#if anime.synopsis}
+          <p class="text-sm text-neutral-300 whitespace-pre-line leading-relaxed pt-2">
+            {anime.synopsis}
+          </p>
+        {/if}
+      </div>
+    </div>
+
+    <!-- Related Entries (T-3) -->
+    {#if anime.relations && anime.relations.length > 0}
+      <div class="space-y-3">
+        <h2 class="text-lg font-semibold text-neutral-100">Related Entries</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          {#each anime.relations as rel}
+            <a
+              href="/anime/{rel.anilist_id}"
+              class="p-3 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-indigo-500/50 flex items-center gap-3 transition-colors"
+            >
+              {#if rel.cover_image}
+                <img src={rel.cover_image} alt={rel.display_title ?? ''} class="w-12 h-16 rounded object-cover" />
+              {/if}
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+                  {rel.relation_type}
+                </span>
+                <p class="text-xs font-semibold text-neutral-200 truncate">
+                  {rel.display_title ?? `AniList #${rel.anilist_id}`}
+                </p>
+                <p class="text-[11px] text-neutral-400">
+                  {rel.format ?? 'ANIME'} {rel.season_year ? `· ${rel.season_year}` : ''}
+                </p>
+              </div>
+            </a>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- Tags -->
+    {#if anime.tags && anime.tags.length > 0}
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-semibold text-neutral-100">Tags</h2>
+          <button
+            type="button"
+            on:click={() => (showSpoilers = !showSpoilers)}
+            class="text-xs text-neutral-400 hover:text-neutral-200"
+          >
+            {showSpoilers ? 'Hide Spoilers' : 'Show Spoilers'}
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          {#each anime.tags.filter((t) => showSpoilers || !t.is_spoiler) as t}
+            <span
+              class="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-xs {t.is_spoiler
+                ? 'text-amber-300 border-amber-700/40'
+                : 'text-neutral-300'}"
+            >
+              {t.tag} {t.rank != null ? `(${t.rank}%)` : ''}
+            </span>
+          {/each}
+        </div>
+      </div>
+    {/if}
+  </article>
+{/if}

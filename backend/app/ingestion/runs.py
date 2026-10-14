@@ -1,0 +1,80 @@
+"""Lifecycle management for ingestion_runs rows."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ingestion.models import IngestionRun
+
+
+async def start_ingestion_run(
+    session: AsyncSession,
+    source: str,
+    started_by: uuid.UUID | None = None,
+) -> IngestionRun:
+    """Create and flush a new running IngestionRun entry."""
+    run = IngestionRun(
+        id=uuid.uuid4(),
+        source=source,
+        started_at=datetime.now(UTC),
+        status="running",
+        counts={},
+        started_by=started_by,
+    )
+    session.add(run)
+    await session.flush()
+    return run
+
+
+async def complete_ingestion_run(
+    session: AsyncSession,
+    run_id: uuid.UUID,
+    counts: dict[str, Any],
+    log_tail: str | None = None,
+) -> None:
+    """Mark an IngestionRun as done with final counts."""
+    stmt = select(IngestionRun).where(IngestionRun.id == run_id)
+    run = (await session.execute(stmt)).scalar_one_or_none()
+    if run is not None:
+        run.status = "done"
+        run.finished_at = datetime.now(UTC)
+        run.counts = counts
+        if log_tail is not None:
+            run.log_tail = log_tail[-2048:]
+        await session.flush()
+
+
+async def fail_ingestion_run(
+    session: AsyncSession,
+    run_id: uuid.UUID,
+    counts: dict[str, Any],
+    error_log: str,
+) -> None:
+    """Mark an IngestionRun as failed with diagnostic error tail."""
+    stmt = select(IngestionRun).where(IngestionRun.id == run_id)
+    run = (await session.execute(stmt)).scalar_one_or_none()
+    if run is not None:
+        run.status = "failed"
+        run.finished_at = datetime.now(UTC)
+        run.counts = counts
+        run.log_tail = error_log[-2048:]
+        await session.flush()
+
+
+async def list_ingestion_runs(
+    session: AsyncSession,
+    limit: int = 50,
+) -> list[IngestionRun]:
+    """Return the most recent ingestion_runs ordered by started_at DESC."""
+    stmt = (
+        select(IngestionRun)
+        .order_by(IngestionRun.started_at.desc())
+        .limit(limit)
+    )
+    res = await session.execute(stmt)
+    return list(res.scalars().all())

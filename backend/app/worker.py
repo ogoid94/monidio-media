@@ -42,6 +42,7 @@ from app.core.jobs import (
     update_heartbeat,
 )
 from app.ingestion.anilist.job import run_anilist_ingest
+from app.ingestion.imdb.job import run_imdb_refresh
 from app.ingestion.mal.job import run_mal_sync
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,7 @@ def register_handler(
 
 register_handler(JobType.ANILIST_INGEST, run_anilist_ingest)
 register_handler(JobType.MAL_SYNC, run_mal_sync)
+register_handler(JobType.IMDB_REFRESH, run_imdb_refresh)
 
 
 async def default_placeholder_handler(job_id: uuid.UUID, payload: dict[str, Any]) -> None:

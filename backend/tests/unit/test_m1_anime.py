@@ -22,6 +22,7 @@ from app.ingestion.anilist.cleaner import (
     clean_csv_row,
     clean_description,
     format_iso_date,
+    iter_csv_batches,
     parse_bool_field,
     parse_int_from_float_str,
 )
@@ -555,6 +556,65 @@ def test_anilist_cleaner_filtering_and_rejection() -> None:
     assert r3 is None
 
 
+def test_anilist_cleaner_malformed_json_resilience() -> None:
+    """Verify that corrupt JSON strings in tags, studios, genres, and relations do not crash."""
+    status, row = clean_csv_row(
+        {
+            "id": "500",
+            "type": "ANIME",
+            "title_romaji": "Resilience Test",
+            "genres": "not a json list [",
+            "studios": "{corrupt json",
+            "tags": "12345",
+            "relations": "[{invalid",
+            "recommendations": "{not a dict",
+            "isAdult": "False",
+        }
+    )
+    assert status == "ok"
+    assert row is not None
+    assert row.anilist_id == 500
+    assert row.genres == []
+    assert row.studios == []
+    assert row.tags == []
+    assert row.relations == []
+    assert row.recommendations == []
+    assert row.json_warnings >= 4
+
+
+def test_iter_csv_batches_streaming_chunking(tmp_path: Path) -> None:
+    """Verify that iter_csv_batches chunks rows without accumulating all rows in memory."""
+    csv_file = tmp_path / "streaming_test.csv"
+    lines = ["id,type,title_english,title_romaji"]
+    # 120 valid anime rows
+    for i in range(1, 121):
+        lines.append(f"{i},ANIME,Title {i},Romaji {i}")
+    # 5 non-anime rows
+    for j in range(200, 205):
+        lines.append(f"{j},MANGA,Manga {j},Manga Romaji {j}")
+    # 5 rejected rows
+    for k in range(300, 305):
+        lines.append(f"{k},ANIME,,")
+
+    csv_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    batches: list[list[Any]] = []
+    total_valid = 0
+    total_rejected = 0
+
+    for batch, _batch_total, batch_rejected, _ in iter_csv_batches(csv_file, batch_size=50):
+        batches.append(batch)
+        total_valid += len(batch)
+        total_rejected += batch_rejected
+
+    assert len(batches) == 3
+    assert len(batches[0]) == 50
+    assert len(batches[1]) == 50
+    assert len(batches[2]) == 20
+    assert total_valid == 120
+    assert total_rejected == 5
+
+
 def test_cursor_encoding_and_decoding() -> None:
     """Test pagination cursor encoding, decoding, and error handling."""
     cursor = encode_cursor(85.5, 12345)
@@ -749,6 +809,46 @@ async def test_mal_sync_and_5_consecutive_failures_abort(
         )
     await fail_http.aclose()
     assert call_count == 5
+
+
+@pytest.mark.asyncio
+async def test_mal_client_retry_and_recovery_on_transient_error() -> None:
+    """Verify MAL API client retries on transient 429/500 and resets consecutive failures on 200."""
+    call_count = 0
+
+    def transient_handler(request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        if call_count <= 2:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"node": {"id": 10, "mean": 8.5, "num_list_users": 100000}},
+                ],
+            },
+        )
+
+    transient_http = httpx.AsyncClient(
+        transport=httpx.MockTransport(transient_handler),
+        base_url="https://api.myanimelist.net/v2",
+    )
+    client = MalApiClient(
+        client_id="test_client",
+        http_client=transient_http,
+        pace_seconds=0.0,
+        base_backoff_seconds=0.001,
+    )
+
+    items = await client.fetch_season(2025, "winter")
+    await transient_http.aclose()
+
+    assert call_count == 3
+    assert client.consecutive_failures == 0
+    assert len(items) == 1
+    assert items[0]["mal_id"] == 10
+    assert items[0]["score"] == Decimal("8.5")
 
 
 # ===========================================================================

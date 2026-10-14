@@ -617,10 +617,17 @@ def test_iter_csv_batches_streaming_chunking(tmp_path: Path) -> None:
 
 def test_cursor_encoding_and_decoding() -> None:
     """Test pagination cursor encoding, decoding, and error handling."""
-    cursor = encode_cursor(85.5, 12345)
-    sort_val, anilist_id = decode_cursor(cursor)
-    assert sort_val == 85.5
-    assert anilist_id == 12345
+    # Decimal precision cursor for mal_score (Numeric 4, 2)
+    cursor_dec = encode_cursor(Decimal("8.38"), 12345)
+    sort_dec, anilist_id_dec = decode_cursor(cursor_dec, is_decimal=True)
+    assert sort_dec == Decimal("8.38")
+    assert anilist_id_dec == 12345
+
+    # Integer cursor for popularity, scores, year
+    cursor_int = encode_cursor(300000, 54321)
+    sort_int, anilist_id_int = decode_cursor(cursor_int)
+    assert sort_int == 300000
+    assert anilist_id_int == 54321
 
     cursor_null = encode_cursor(None, 999)
     val_null, id_null = decode_cursor(cursor_null)
@@ -737,6 +744,28 @@ async def test_anilist_ingest_fails_above_5_percent_rejection(
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="threshold"):
+        await run_anilist_ingest(
+            uuid.uuid4(),
+            {"csv_path": str(csv_file), "downloads_dir": str(tmp_path / "dl")},
+            session_factory=mock_anime_session_maker,
+        )
+
+    runs = list(mock_anime_session.ingestion_runs.values())
+    assert len(runs) > 0
+    assert runs[-1].status == "failed"
+
+
+@pytest.mark.asyncio
+async def test_anilist_ingest_fails_on_empty_csv(
+    mock_anime_session_maker: async_sessionmaker[AsyncSession],
+    mock_anime_session: InMemoryAnimeSession,
+    tmp_path: Path,
+) -> None:
+    """Verify CSV with only headers (0 anime rows) marks ingestion_runs failed."""
+    csv_file = tmp_path / "empty_anilist.csv"
+    csv_file.write_text("id,type,title_english,title_romaji\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="0 valid anime rows"):
         await run_anilist_ingest(
             uuid.uuid4(),
             {"csv_path": str(csv_file), "downloads_dir": str(tmp_path / "dl")},

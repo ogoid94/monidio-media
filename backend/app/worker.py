@@ -41,6 +41,8 @@ from app.core.jobs import (
     reap_stale_jobs,
     update_heartbeat,
 )
+from app.ingestion.anilist.job import run_anilist_ingest
+from app.ingestion.mal.job import run_mal_sync
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +66,10 @@ def register_handler(
     """Register an execution handler for a specific background job type."""
     key = job_type.value if isinstance(job_type, JobType) else str(job_type)
     JOB_HANDLERS[key] = handler
+
+
+register_handler(JobType.ANILIST_INGEST, run_anilist_ingest)
+register_handler(JobType.MAL_SYNC, run_mal_sync)
 
 
 async def default_placeholder_handler(job_id: uuid.UUID, payload: dict[str, Any]) -> None:

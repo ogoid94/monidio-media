@@ -41,6 +41,14 @@ def test_alembic_offline_sql_generation() -> None:
     assert "CREATE TABLE lists" in sql_output
     assert "CREATE TABLE library_entries" in sql_output
     assert "CREATE TABLE watch_events" in sql_output
+    assert "CREATE TABLE ingestion_runs" in sql_output
+    assert "CREATE TABLE anime_entries" in sql_output
+    assert "CREATE TABLE anime_tags" in sql_output
+    assert "CREATE TABLE anime_relations" in sql_output
+    assert "CREATE TABLE anime_recommendations" in sql_output
+    assert "CREATE TABLE anime_airing_state" in sql_output
+    assert "CREATE TABLE mal_stats" in sql_output
+    assert "CREATE OR REPLACE VIEW anime_view" in sql_output
     assert "ON DELETE CASCADE" in sql_output
 
 

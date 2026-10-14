@@ -6,18 +6,41 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
-
-# Import all model modules so Base.metadata is fully populated
+from app.anime.models import (
+    AnimeAiringState,
+    AnimeEntry,
+    AnimeRecommendation,
+    AnimeRelation,
+    AnimeTag,
+    MalStat,
+)
 from app.catalog.models import Media
 from app.core.backup.models import BackupRun
 from app.core.config import get_settings
 from app.core.db import Base
 from app.core.jobs.models import Job
+from app.ingestion.models import IngestionRun
 from app.tracking.models import LibraryEntry, WatchEvent
 from app.users.models import List, User, UserSettings
 
 # Explicitly reference imported models to populate Base.metadata
-_models = (Media, BackupRun, Job, LibraryEntry, WatchEvent, List, User, UserSettings)
+_models = (
+    AnimeAiringState,
+    AnimeEntry,
+    AnimeRecommendation,
+    AnimeRelation,
+    AnimeTag,
+    MalStat,
+    IngestionRun,
+    Media,
+    BackupRun,
+    Job,
+    LibraryEntry,
+    WatchEvent,
+    List,
+    User,
+    UserSettings,
+)
 
 config = context.config
 

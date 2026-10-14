@@ -679,6 +679,8 @@ export interface components {
             anime?: components["schemas"]["AnimePreferences"];
             movie?: components["schemas"]["SectionPreferences"];
             tv?: components["schemas"]["SectionPreferences"];
+        } & {
+            [key: string]: unknown;
         };
         /**
          * UserResponse

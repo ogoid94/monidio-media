@@ -5,7 +5,6 @@
   let anime: AnimeDetailResponse | null = null;
   let loading = true;
   let error: string | null = null;
-  let showSpoilers = false;
 
   $: anilistId = Number($page.params.anilistId);
   $: if (anilistId) {
@@ -171,33 +170,6 @@
                 </p>
               </div>
             </a>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Tags -->
-    {#if anime.tags && anime.tags.length > 0}
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-neutral-100">Tags</h2>
-          <button
-            type="button"
-            on:click={() => (showSpoilers = !showSpoilers)}
-            class="text-xs text-neutral-400 hover:text-neutral-200"
-          >
-            {showSpoilers ? 'Hide Spoilers' : 'Show Spoilers'}
-          </button>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          {#each anime.tags.filter((t) => showSpoilers || !t.is_spoiler) as t}
-            <span
-              class="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-xs {t.is_spoiler
-                ? 'text-amber-300 border-amber-700/40'
-                : 'text-neutral-300'}"
-            >
-              {t.tag} {t.rank != null ? `(${t.rank}%)` : ''}
-            </span>
           {/each}
         </div>
       </div>

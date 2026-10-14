@@ -1399,6 +1399,7 @@
         "type": "object"
       },
       "UserPreferences": {
+        "additionalProperties": true,
         "description": "Structured preferences document stored in user_settings.preferences JSONB.",
         "properties": {
           "anime": {

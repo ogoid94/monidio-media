@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+from decimal import Decimal
 from typing import Any
 
 import sqlalchemy as sa
@@ -64,21 +65,25 @@ anime_view_table = sa.table(
 def encode_cursor(sort_val: Any, anilist_id: int) -> str:
     """Encode keyset pagination cursor `(sort_value, anilist_id)`."""
     payload = {
-        "v": float(sort_val) if sort_val is not None else None,
+        "v": str(sort_val) if sort_val is not None else None,
         "id": anilist_id,
     }
     raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     return base64.urlsafe_b64encode(raw).decode("ascii")
 
 
-def decode_cursor(cursor: str) -> tuple[float | None, int]:
+def decode_cursor(
+    cursor: str, *, is_decimal: bool = False
+) -> tuple[Decimal | int | None, int]:
     """Decode keyset pagination cursor `(sort_value, anilist_id)`."""
     try:
         raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
         data = json.loads(raw.decode("utf-8"))
         val = data.get("v")
         anilist_id = int(data["id"])
-        return (float(val) if val is not None else None, anilist_id)
+        if val is None:
+            return None, anilist_id
+        return (Decimal(str(val)) if is_decimal else int(Decimal(str(val)))), anilist_id
     except Exception as exc:
         raise ValueError(f"Invalid pagination cursor: {cursor}") from exc
 
@@ -167,7 +172,7 @@ async def list_anime(
     sort_col = sort_col_map.get(sort, v.anilist_popularity)
 
     if cursor:
-        cursor_val, cursor_id = decode_cursor(cursor)
+        cursor_val, cursor_id = decode_cursor(cursor, is_decimal=(sort == "mal_score"))
         if cursor_val is None:
             stmt = stmt.where(and_(sort_col.is_(None), v.anilist_id > cursor_id))
         else:

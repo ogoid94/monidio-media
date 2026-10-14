@@ -17,5 +17,15 @@ export type {
   AnimeTagItem,
   RelatedAnimeItem,
   IngestionRunItem,
-  IngestionRunsResponse
+  IngestionRunsResponse,
+  ScreenCardItem,
+  ScreenPageResponse,
+  MovieDetailResponse,
+  ShowDetailResponse,
+  SeasonSummaryItem,
+  SeasonDetailResponse,
+  EpisodeItem,
+  TmdbOverrideItem,
+  TmdbOverrideCreate,
+  TmdbOverridesResponse
 } from './client';

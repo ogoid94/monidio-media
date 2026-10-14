@@ -915,6 +915,89 @@
         "title": "CacheMetrics",
         "type": "object"
       },
+      "CastMemberItem": {
+        "description": "Cast member summary.",
+        "properties": {
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "profile_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Path"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CastMemberItem",
+        "type": "object"
+      },
+      "CrewMemberItem": {
+        "description": "Director or key crew member summary.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CrewMemberItem",
+        "type": "object"
+      },
       "EnqueueJobRequest": {
         "additionalProperties": false,
         "description": "Payload schema for administrative job enqueue trigger.",
@@ -981,6 +1064,118 @@
           "created_at"
         ],
         "title": "EnqueueJobResponse",
+        "type": "object"
+      },
+      "EpisodeItem": {
+        "description": "TV Episode item with both TMDB and IMDb rating & votes (T-13).",
+        "properties": {
+          "air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Air Date"
+          },
+          "episode_number": {
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_tconst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Tconst"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime"
+          },
+          "season_number": {
+            "title": "Season Number",
+            "type": "integer"
+          },
+          "still_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Path"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          }
+        },
+        "required": [
+          "season_number",
+          "episode_number",
+          "name"
+        ],
+        "title": "EpisodeItem",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1225,6 +1420,219 @@
         "title": "LanesStatusResponse",
         "type": "object"
       },
+      "MovieDetailResponse": {
+        "description": "Full Movie detail response combining TMDB and IMDb community ratings (T-13).",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "cast": {
+            "items": {
+              "$ref": "#/components/schemas/CastMemberItem"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "directors": {
+            "items": {
+              "$ref": "#/components/schemas/CrewMemberItem"
+            },
+            "title": "Directors",
+            "type": "array"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Url"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "kind": {
+            "const": "movie",
+            "default": "movie",
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "original_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Language"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_url": {
+            "title": "Tmdb Url",
+            "type": "string"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
+          "tmdb_vote_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Count"
+          }
+        },
+        "required": [
+          "tmdb_id",
+          "title",
+          "tmdb_url"
+        ],
+        "title": "MovieDetailResponse",
+        "type": "object"
+      },
       "RelatedAnimeItem": {
         "description": "Related anime entry link representation (T-3).",
         "properties": {
@@ -1338,6 +1746,283 @@
         "title": "RelatedAnimeItem",
         "type": "object"
       },
+      "ScreenCardItem": {
+        "description": "Finalized Movie or TV card item after server-side anime segregation and IMDb enrichment.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
+          "tmdb_vote_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Count"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdb_id",
+          "title"
+        ],
+        "title": "ScreenCardItem",
+        "type": "object"
+      },
+      "ScreenPageResponse": {
+        "description": "Server-assembled page of up to 20 non-anime Movies or TV Shows.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenCardItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ScreenPageResponse",
+        "type": "object"
+      },
+      "SeasonDetailResponse": {
+        "description": "TV Season detail response with episode-level TMDB and IMDb ratings.",
+        "properties": {
+          "air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Air Date"
+          },
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeItem"
+            },
+            "title": "Episodes",
+            "type": "array"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "season_number": {
+            "title": "Season Number",
+            "type": "integer"
+          },
+          "show_name": {
+            "title": "Show Name",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tmdb_id",
+          "show_name",
+          "season_number",
+          "name"
+        ],
+        "title": "SeasonDetailResponse",
+        "type": "object"
+      },
+      "SeasonSummaryItem": {
+        "description": "Season summary item on a TV Show detail page.",
+        "properties": {
+          "air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Air Date"
+          },
+          "episode_count": {
+            "default": 0,
+            "title": "Episode Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "season_number": {
+            "title": "Season Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season_number",
+          "name"
+        ],
+        "title": "SeasonSummaryItem",
+        "type": "object"
+      },
       "SectionPreferences": {
         "description": "Preferences for movies or TV shows (genres, score filters).",
         "properties": {
@@ -1396,6 +2081,377 @@
           }
         },
         "title": "SectionPreferences",
+        "type": "object"
+      },
+      "ShowDetailResponse": {
+        "description": "Full TV Show detail response combining TMDB and IMDb ratings.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "cast": {
+            "items": {
+              "$ref": "#/components/schemas/CastMemberItem"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "creators": {
+            "items": {
+              "$ref": "#/components/schemas/CrewMemberItem"
+            },
+            "title": "Creators",
+            "type": "array"
+          },
+          "first_air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Air Date"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Url"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "kind": {
+            "const": "tv",
+            "default": "tv",
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Air Date"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "networks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Networks",
+            "type": "array"
+          },
+          "next_episode_air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Episode Air Date"
+          },
+          "origin_country": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Origin Country",
+            "type": "array"
+          },
+          "original_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Language"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/SeasonSummaryItem"
+            },
+            "title": "Seasons",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_url": {
+            "title": "Tmdb Url",
+            "type": "string"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
+          "tmdb_vote_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Count"
+          },
+          "tvdb_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tvdb Id"
+          }
+        },
+        "required": [
+          "tmdb_id",
+          "name",
+          "tmdb_url"
+        ],
+        "title": "ShowDetailResponse",
+        "type": "object"
+      },
+      "TmdbOverrideCreate": {
+        "additionalProperties": false,
+        "description": "Request schema to create or update a TMDB anime override (AN-SEG-3).",
+        "properties": {
+          "action": {
+            "enum": [
+              "force_show",
+              "force_hide"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "tmdb_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Tmdb Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdb_id",
+          "action"
+        ],
+        "title": "TmdbOverrideCreate",
+        "type": "object"
+      },
+      "TmdbOverrideItem": {
+        "description": "Response item for a TMDB anime override.",
+        "properties": {
+          "action": {
+            "enum": [
+              "force_show",
+              "force_hide"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdb_id",
+          "action",
+          "updated_at"
+        ],
+        "title": "TmdbOverrideItem",
+        "type": "object"
+      },
+      "TmdbOverridesResponse": {
+        "description": "List of TMDB anime overrides.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TmdbOverrideItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TmdbOverridesResponse",
         "type": "object"
       },
       "UserPreferences": {
@@ -1827,6 +2883,117 @@
         ]
       }
     },
+    "/api/v1/admin/overrides": {
+      "get": {
+        "description": "List all configured TMDB anime segregation overrides (AN-SEG-3).",
+        "operationId": "list_tmdb_overrides_api_v1_admin_overrides_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbOverridesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tmdb Overrides",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Create or update a TMDB anime override (force_show or force_hide).",
+        "operationId": "upsert_tmdb_override_api_v1_admin_overrides_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TmdbOverrideCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbOverrideItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Tmdb Override",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/overrides/{kind}/{tmdb_id}": {
+      "delete": {
+        "description": "Delete a TMDB anime override.",
+        "operationId": "delete_tmdb_override_api_v1_admin_overrides__kind___tmdb_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "movie",
+                "tv"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tmdb_id",
+            "required": true,
+            "schema": {
+              "title": "Tmdb Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tmdb Override",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/anime": {
       "get": {
         "description": "Browse and search the local AniList + MAL anime catalog.",
@@ -2125,6 +3292,310 @@
         "summary": "Update My Settings",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/movies": {
+      "get": {
+        "description": "Return a server-assembled page of up to 20 non-anime Movies with IMDb ratings.",
+        "operationId": "list_movies_api_v1_movies_get",
+        "parameters": [
+          {
+            "description": "Search query",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search query",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "discover",
+              "enum": [
+                "discover",
+                "trending",
+                "search"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Movies",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/v1/movies/{tmdb_id}": {
+      "get": {
+        "description": "Return full Movie details with TMDB and IMDb ratings and attributions.",
+        "operationId": "get_movie_entry_api_v1_movies__tmdb_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tmdb_id",
+            "required": true,
+            "schema": {
+              "title": "Tmdb Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovieDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Movie Entry",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/v1/tv": {
+      "get": {
+        "description": "Return a server-assembled page of up to 20 non-anime TV Shows with IMDb ratings.",
+        "operationId": "list_tv_shows_api_v1_tv_get",
+        "parameters": [
+          {
+            "description": "Search query",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search query",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "discover",
+              "enum": [
+                "discover",
+                "trending",
+                "search"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tv Shows",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/v1/tv/{tmdb_id}": {
+      "get": {
+        "description": "Return full TV Show details with seasons and TMDB + IMDb ratings.",
+        "operationId": "get_tv_show_entry_api_v1_tv__tmdb_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tmdb_id",
+            "required": true,
+            "schema": {
+              "title": "Tmdb Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tv Show Entry",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/v1/tv/{tmdb_id}/season/{season_number}": {
+      "get": {
+        "description": "Return TV Season details with episode-level TMDB and IMDb ratings & votes.",
+        "operationId": "get_tv_season_entry_api_v1_tv__tmdb_id__season__season_number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tmdb_id",
+            "required": true,
+            "schema": {
+              "title": "Tmdb Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "season_number",
+            "required": true,
+            "schema": {
+              "title": "Season Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tv Season Entry",
+        "tags": [
+          "screen"
         ]
       }
     },

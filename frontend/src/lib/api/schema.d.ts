@@ -107,6 +107,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tmdb Overrides
+         * @description List all configured TMDB anime segregation overrides (AN-SEG-3).
+         */
+        get: operations["list_tmdb_overrides_api_v1_admin_overrides_get"];
+        put?: never;
+        /**
+         * Upsert Tmdb Override
+         * @description Create or update a TMDB anime override (force_show or force_hide).
+         */
+        post: operations["upsert_tmdb_override_api_v1_admin_overrides_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/overrides/{kind}/{tmdb_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Tmdb Override
+         * @description Delete a TMDB anime override.
+         */
+        delete: operations["delete_tmdb_override_api_v1_admin_overrides__kind___tmdb_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/anime": {
         parameters: {
             query?: never;
@@ -185,6 +229,106 @@ export interface paths {
          * @description Update settings for the currently authenticated user and increment data_version.
          */
         patch: operations["update_my_settings_api_v1_me_settings_patch"];
+        trace?: never;
+    };
+    "/api/v1/movies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Movies
+         * @description Return a server-assembled page of up to 20 non-anime Movies with IMDb ratings.
+         */
+        get: operations["list_movies_api_v1_movies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/movies/{tmdb_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Movie Entry
+         * @description Return full Movie details with TMDB and IMDb ratings and attributions.
+         */
+        get: operations["get_movie_entry_api_v1_movies__tmdb_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tv Shows
+         * @description Return a server-assembled page of up to 20 non-anime TV Shows with IMDb ratings.
+         */
+        get: operations["list_tv_shows_api_v1_tv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/{tmdb_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tv Show Entry
+         * @description Return full TV Show details with seasons and TMDB + IMDb ratings.
+         */
+        get: operations["get_tv_show_entry_api_v1_tv__tmdb_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/{tmdb_id}/season/{season_number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tv Season Entry
+         * @description Return TV Season details with episode-level TMDB and IMDb ratings & votes.
+         */
+        get: operations["get_tv_season_entry_api_v1_tv__tmdb_id__season__season_number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/healthz": {
@@ -479,6 +623,32 @@ export interface components {
             ttl: number;
         };
         /**
+         * CastMemberItem
+         * @description Cast member summary.
+         */
+        CastMemberItem: {
+            /** Character */
+            character?: string | null;
+            /** Id */
+            id?: number | null;
+            /** Name */
+            name: string;
+            /** Profile Path */
+            profile_path?: string | null;
+        };
+        /**
+         * CrewMemberItem
+         * @description Director or key crew member summary.
+         */
+        CrewMemberItem: {
+            /** Id */
+            id?: number | null;
+            /** Job */
+            job?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
          * EnqueueJobRequest
          * @description Payload schema for administrative job enqueue trigger.
          */
@@ -516,6 +686,34 @@ export interface components {
             status: string;
             /** Type */
             type: string;
+        };
+        /**
+         * EpisodeItem
+         * @description TV Episode item with both TMDB and IMDb rating & votes (T-13).
+         */
+        EpisodeItem: {
+            /** Air Date */
+            air_date?: string | null;
+            /** Episode Number */
+            episode_number: number;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Tconst */
+            imdb_tconst?: string | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /** Name */
+            name: string;
+            /** Overview */
+            overview?: string | null;
+            /** Runtime */
+            runtime?: number | null;
+            /** Season Number */
+            season_number: number;
+            /** Still Path */
+            still_path?: string | null;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -625,6 +823,60 @@ export interface components {
             other: components["schemas"]["LaneStatusItem"];
         };
         /**
+         * MovieDetailResponse
+         * @description Full Movie detail response combining TMDB and IMDb community ratings (T-13).
+         */
+        MovieDetailResponse: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Cast */
+            cast?: components["schemas"]["CastMemberItem"][];
+            /** Countries */
+            countries?: string[];
+            /** Directors */
+            directors?: components["schemas"]["CrewMemberItem"][];
+            /** Genres */
+            genres?: string[];
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Url */
+            imdb_url?: string | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /**
+             * Kind
+             * @default movie
+             * @constant
+             */
+            kind: "movie";
+            /** Media Id */
+            media_id?: string | null;
+            /** Original Language */
+            original_language?: string | null;
+            /** Overview */
+            overview?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Date */
+            release_date?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Runtime */
+            runtime?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Url */
+            tmdb_url: string;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+            /** Tmdb Vote Count */
+            tmdb_vote_count?: number | null;
+        };
+        /**
          * RelatedAnimeItem
          * @description Related anime entry link representation (T-3).
          */
@@ -656,6 +908,92 @@ export interface components {
             title_romaji?: string | null;
         };
         /**
+         * ScreenCardItem
+         * @description Finalized Movie or TV card item after server-side anime segregation and IMDb enrichment.
+         */
+        ScreenCardItem: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Genres */
+            genres?: string[];
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv";
+            /** Overview */
+            overview?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+            /** Tmdb Vote Count */
+            tmdb_vote_count?: number | null;
+        };
+        /**
+         * ScreenPageResponse
+         * @description Server-assembled page of up to 20 non-anime Movies or TV Shows.
+         */
+        ScreenPageResponse: {
+            /** Items */
+            items: components["schemas"]["ScreenCardItem"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * SeasonDetailResponse
+         * @description TV Season detail response with episode-level TMDB and IMDb ratings.
+         */
+        SeasonDetailResponse: {
+            /** Air Date */
+            air_date?: string | null;
+            /** Episodes */
+            episodes?: components["schemas"]["EpisodeItem"][];
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Name */
+            name: string;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Season Number */
+            season_number: number;
+            /** Show Name */
+            show_name: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+        };
+        /**
+         * SeasonSummaryItem
+         * @description Season summary item on a TV Show detail page.
+         */
+        SeasonSummaryItem: {
+            /** Air Date */
+            air_date?: string | null;
+            /**
+             * Episode Count
+             * @default 0
+             */
+            episode_count: number;
+            /** Name */
+            name: string;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Season Number */
+            season_number: number;
+        };
+        /**
          * SectionPreferences
          * @description Preferences for movies or TV shows (genres, score filters).
          */
@@ -670,6 +1008,123 @@ export interface components {
             year_from?: number | null;
             /** Year To */
             year_to?: number | null;
+        };
+        /**
+         * ShowDetailResponse
+         * @description Full TV Show detail response combining TMDB and IMDb ratings.
+         */
+        ShowDetailResponse: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Cast */
+            cast?: components["schemas"]["CastMemberItem"][];
+            /** Creators */
+            creators?: components["schemas"]["CrewMemberItem"][];
+            /** First Air Date */
+            first_air_date?: string | null;
+            /** Genres */
+            genres?: string[];
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Url */
+            imdb_url?: string | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /**
+             * Kind
+             * @default tv
+             * @constant
+             */
+            kind: "tv";
+            /** Last Air Date */
+            last_air_date?: string | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Name */
+            name: string;
+            /** Networks */
+            networks?: string[];
+            /** Next Episode Air Date */
+            next_episode_air_date?: string | null;
+            /** Origin Country */
+            origin_country?: string[];
+            /** Original Language */
+            original_language?: string | null;
+            /** Overview */
+            overview?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Seasons */
+            seasons?: components["schemas"]["SeasonSummaryItem"][];
+            /** Status */
+            status?: string | null;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Url */
+            tmdb_url: string;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+            /** Tmdb Vote Count */
+            tmdb_vote_count?: number | null;
+            /** Tvdb Id */
+            tvdb_id?: number | null;
+        };
+        /**
+         * TmdbOverrideCreate
+         * @description Request schema to create or update a TMDB anime override (AN-SEG-3).
+         */
+        TmdbOverrideCreate: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "force_show" | "force_hide";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv";
+            /** Note */
+            note?: string | null;
+            /** Tmdb Id */
+            tmdb_id: number;
+        };
+        /**
+         * TmdbOverrideItem
+         * @description Response item for a TMDB anime override.
+         */
+        TmdbOverrideItem: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "force_show" | "force_hide";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv";
+            /** Note */
+            note?: string | null;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * TmdbOverridesResponse
+         * @description List of TMDB anime overrides.
+         */
+        TmdbOverridesResponse: {
+            /** Items */
+            items: components["schemas"]["TmdbOverrideItem"][];
         };
         /**
          * UserPreferences
@@ -928,6 +1383,89 @@ export interface operations {
             };
         };
     };
+    list_tmdb_overrides_api_v1_admin_overrides_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbOverridesResponse"];
+                };
+            };
+        };
+    };
+    upsert_tmdb_override_api_v1_admin_overrides_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TmdbOverrideCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbOverrideItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tmdb_override_api_v1_admin_overrides__kind___tmdb_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "movie" | "tv";
+                tmdb_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_anime_catalog_api_v1_anime_get: {
         parameters: {
             query?: {
@@ -1039,6 +1577,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_movies_api_v1_movies_get: {
+        parameters: {
+            query?: {
+                /** @description Search query */
+                q?: string | null;
+                mode?: "discover" | "trending" | "search";
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_movie_entry_api_v1_movies__tmdb_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdb_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tv_shows_api_v1_tv_get: {
+        parameters: {
+            query?: {
+                /** @description Search query */
+                q?: string | null;
+                mode?: "discover" | "trending" | "search";
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tv_show_entry_api_v1_tv__tmdb_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdb_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tv_season_entry_api_v1_tv__tmdb_id__season__season_number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdb_id: number;
+                season_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonDetailResponse"];
                 };
             };
             /** @description Validation Error */

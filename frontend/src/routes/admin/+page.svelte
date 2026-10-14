@@ -4,7 +4,8 @@
     type LanesStatusResponse,
     type BackupHistoryResponse,
     type IngestionRunsResponse,
-    type CacheMetrics
+    type CacheMetrics,
+    type TmdbOverrideItem
   } from '$lib/api';
   import { isAdmin, authLoading } from '$lib/stores/auth';
 
@@ -12,9 +13,17 @@
   let caches: Record<string, CacheMetrics> = {};
   let backups: BackupHistoryResponse | null = null;
   let ingestionRuns: IngestionRunsResponse | null = null;
+  let overrides: TmdbOverrideItem[] = [];
   let loadingData = false;
   let jobMessage: string | null = null;
   let jobError: string | null = null;
+  let overrideMessage: string | null = null;
+  let overrideError: string | null = null;
+
+  let newKind: 'movie' | 'tv' = 'movie';
+  let newTmdbId: number | '' = '';
+  let newAction: 'force_show' | 'force_hide' = 'force_hide';
+  let newNote = '';
 
   const JOB_TYPES = [
     { type: 'anilist_ingest', label: 'AniList Ingest' },
@@ -26,17 +35,60 @@
 
   async function loadAdminStatus() {
     loadingData = true;
-    const [lanesRes, cacheRes, backupsRes, ingestionRes] = await Promise.all([
+    const [lanesRes, cacheRes, backupsRes, ingestionRes, overridesRes] = await Promise.all([
       api.GET('/api/v1/admin/jobs/lanes'),
       api.GET('/api/v1/admin/cache'),
       api.GET('/api/v1/admin/backups', { params: { query: { limit: 20 } } }),
-      api.GET('/api/v1/admin/ingestion-runs', { params: { query: { limit: 20 } } })
+      api.GET('/api/v1/admin/ingestion-runs', { params: { query: { limit: 20 } } }),
+      api.GET('/api/v1/admin/overrides')
     ]);
     if (lanesRes.data) lanes = lanesRes.data;
     if (cacheRes.data) caches = cacheRes.data;
     if (backupsRes.data) backups = backupsRes.data;
     if (ingestionRes.data) ingestionRuns = ingestionRes.data;
+    if (overridesRes.data) overrides = overridesRes.data.items;
     loadingData = false;
+  }
+
+  async function saveOverride() {
+    overrideMessage = null;
+    overrideError = null;
+    if (!newTmdbId || typeof newTmdbId !== 'number') {
+      overrideError = 'Please provide a valid TMDB ID.';
+      return;
+    }
+    const { data, response } = await api.POST('/api/v1/admin/overrides', {
+      body: {
+        kind: newKind,
+        tmdb_id: newTmdbId,
+        action: newAction,
+        note: newNote.trim() || undefined
+      }
+    });
+    if (!response.ok || !data) {
+      overrideError = `Failed to save override (${response.status}).`;
+    } else {
+      overrideMessage = `Successfully saved ${data.kind} #${data.tmdb_id} as ${data.action}.`;
+      newTmdbId = '';
+      newNote = '';
+      const updated = await api.GET('/api/v1/admin/overrides');
+      if (updated.data) overrides = updated.data.items;
+    }
+  }
+
+  async function removeOverride(kind: 'movie' | 'tv', tmdbId: number) {
+    overrideMessage = null;
+    overrideError = null;
+    const { response } = await api.DELETE('/api/v1/admin/overrides/{kind}/{tmdb_id}', {
+      params: { path: { kind, tmdb_id: tmdbId } }
+    });
+    if (!response.ok) {
+      overrideError = `Failed to delete override (${response.status}).`;
+    } else {
+      overrideMessage = `Deleted override for ${kind} #${tmdbId}.`;
+      const updated = await api.GET('/api/v1/admin/overrides');
+      if (updated.data) overrides = updated.data.items;
+    }
   }
 
   async function triggerJob(type: string) {
@@ -227,5 +279,129 @@
         {/if}
       </div>
     {/if}
+
+    <!-- TMDB Anime Overrides (AN-SEG-3) -->
+    <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-semibold text-neutral-200">TMDB Anime Overrides (AN-SEG-3)</h3>
+          <p class="text-xs text-neutral-400 mt-0.5">
+            Force-hide anime leaking into movies/TV, or force-show false positives.
+          </p>
+        </div>
+      </div>
+
+      {#if overrideMessage}
+        <div class="p-3 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-xs text-emerald-300">
+          {overrideMessage}
+        </div>
+      {/if}
+      {#if overrideError}
+        <div class="p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-xs text-rose-300">
+          {overrideError}
+        </div>
+      {/if}
+
+      <!-- Add Override Form -->
+      <form
+        on:submit|preventDefault={saveOverride}
+        class="p-4 rounded-lg bg-neutral-950 border border-neutral-800 grid grid-cols-1 sm:grid-cols-4 md:grid-cols-5 gap-3"
+      >
+        <div>
+          <label for="override-kind" class="block text-xs font-medium text-neutral-400 mb-1">Kind</label>
+          <select
+            id="override-kind"
+            bind:value={newKind}
+            class="w-full rounded-lg bg-neutral-900 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
+          >
+            <option value="movie">Movie</option>
+            <option value="tv">TV</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="override-tmdb-id" class="block text-xs font-medium text-neutral-400 mb-1">TMDB ID</label>
+          <input
+            id="override-tmdb-id"
+            type="number"
+            min="1"
+            required
+            bind:value={newTmdbId}
+            placeholder="e.g. 550"
+            class="w-full rounded-lg bg-neutral-900 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
+          />
+        </div>
+
+        <div>
+          <label for="override-action" class="block text-xs font-medium text-neutral-400 mb-1">Action</label>
+          <select
+            id="override-action"
+            bind:value={newAction}
+            class="w-full rounded-lg bg-neutral-900 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
+          >
+            <option value="force_hide">Force Hide (Anime)</option>
+            <option value="force_show">Force Show (Not Anime)</option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label for="override-note" class="block text-xs font-medium text-neutral-400 mb-1">Note (Optional)</label>
+          <div class="flex gap-2">
+            <input
+              id="override-note"
+              type="text"
+              bind:value={newNote}
+              placeholder="e.g. False positive keyword"
+              class="w-full rounded-lg bg-neutral-900 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
+            />
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white whitespace-nowrap transition-colors"
+            >
+              Add Override
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Overrides Table / List -->
+      {#if overrides.length > 0}
+        <div class="space-y-2">
+          {#each overrides as ov (ov.kind + '-' + ov.tmdb_id)}
+            <div class="p-3 rounded-lg bg-neutral-950 border border-neutral-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold uppercase px-1.5 py-0.5 rounded text-[10px] bg-neutral-800 text-neutral-300">
+                    {ov.kind}
+                  </span>
+                  <span class="font-semibold text-neutral-200">#{ov.tmdb_id}</span>
+                  <span class="font-bold uppercase px-1.5 py-0.5 rounded text-[10px] {ov.action === 'force_hide' ? 'bg-rose-950 text-rose-400 border border-rose-800/50' : 'bg-emerald-950 text-emerald-400 border border-emerald-800/50'}">
+                    {ov.action}
+                  </span>
+                  {#if ov.note}
+                    <span class="text-neutral-400 italic">"{ov.note}"</span>
+                  {/if}
+                </div>
+                <div class="text-[10px] text-neutral-500">
+                  Updated: {ov.updated_at}
+                </div>
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  on:click={() => removeOverride(ov.kind, ov.tmdb_id)}
+                  class="px-2.5 py-1 rounded bg-rose-950/30 hover:bg-rose-900/50 border border-rose-800/50 text-[11px] font-medium text-rose-300 transition-colors"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <p class="text-xs text-neutral-500">No TMDB anime segregation overrides configured.</p>
+      {/if}
+    </div>
   {/if}
 </section>

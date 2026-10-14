@@ -1,16 +1,205 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { api, type ScreenCardItem } from '$lib/api';
+
+  let items: ScreenCardItem[] = [];
+  let nextCursor: string | null = null;
+  let loading = false;
+  let error: string | null = null;
+
+  let mode: 'discover' | 'trending' | 'search' = 'discover';
+  let q = '';
+
+  async function fetchMovies(reset = false) {
+    loading = true;
+    error = null;
+    if (reset) {
+      items = [];
+      nextCursor = null;
+    }
+
+    const trimmedQuery = q.trim();
+    const effectiveMode = trimmedQuery ? 'search' : mode;
+
+    const { data, error: apiErr } = await api.GET('/api/v1/movies', {
+      params: {
+        query: {
+          mode: effectiveMode,
+          q: effectiveMode === 'search' ? trimmedQuery : undefined,
+          cursor: reset ? undefined : (nextCursor ?? undefined)
+        }
+      }
+    });
+
+    if (apiErr || !data) {
+      error = 'Failed to load movies.';
+    } else {
+      items = reset ? data.items : [...items, ...data.items];
+      nextCursor = data.next_cursor ?? null;
+    }
+    loading = false;
+  }
+
+  function handleModeChange(newMode: 'discover' | 'trending') {
+    if (mode === newMode && !q) return;
+    mode = newMode;
+    q = '';
+    fetchMovies(true);
+  }
+
+  function handleSearch() {
+    if (!q.trim()) {
+      mode = 'discover';
+    } else {
+      mode = 'search';
+    }
+    fetchMovies(true);
+  }
+
+  onMount(() => {
+    fetchMovies(true);
+  });
+</script>
+
 <svelte:head>
   <title>Movies — Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-6">
-  <div>
-    <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Movies</h1>
-    <p class="text-sm text-neutral-400 mt-1">
-      Browse movies, manage watchlist, and track watched films.
-    </p>
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Movies</h1>
+      <p class="text-sm text-neutral-400 mt-1">
+        Browse and discover movies powered by TMDB and IMDb ratings.
+      </p>
+    </div>
+
+    <!-- Mode Selector -->
+    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-900 border border-neutral-800 self-start sm:self-auto">
+      <button
+        type="button"
+        on:click={() => handleModeChange('discover')}
+        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'discover' && !q ? 'bg-indigo-600 text-white shadow' : 'text-neutral-400 hover:text-neutral-200'}"
+      >
+        Discover
+      </button>
+      <button
+        type="button"
+        on:click={() => handleModeChange('trending')}
+        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'trending' && !q ? 'bg-indigo-600 text-white shadow' : 'text-neutral-400 hover:text-neutral-200'}"
+      >
+        Trending
+      </button>
+    </div>
   </div>
 
-  <div class="p-8 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
-    <p class="text-neutral-400 text-sm">Movie catalog and discovery view will appear here.</p>
-  </div>
+  <!-- Search Bar -->
+  <form
+    on:submit|preventDefault={handleSearch}
+    class="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex gap-2"
+  >
+    <div class="relative flex-1">
+      <input
+        type="search"
+        bind:value={q}
+        placeholder="Search movies by title..."
+        class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3.5 py-2 text-xs text-neutral-100 placeholder:text-neutral-500 focus:outline-none focus:border-indigo-500"
+      />
+    </div>
+    <button
+      type="submit"
+      class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
+    >
+      Search
+    </button>
+    {#if q}
+      <button
+        type="button"
+        on:click={() => { q = ''; mode = 'discover'; fetchMovies(true); }}
+        class="px-3 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs font-medium text-neutral-300 transition-colors"
+      >
+        Clear
+      </button>
+    {/if}
+  </form>
+
+  {#if error}
+    <div class="p-4 rounded-xl bg-rose-950/30 border border-rose-800/50 text-xs text-rose-300">
+      {error}
+    </div>
+  {/if}
+
+  <!-- Media Grid -->
+  {#if items.length > 0}
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      {#each items as item (item.tmdb_id)}
+        <a
+          href="/movies/{item.tmdb_id}"
+          class="group rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden hover:border-indigo-500/50 transition-colors flex flex-col"
+        >
+          <div class="aspect-[2/3] bg-neutral-950 relative overflow-hidden">
+            {#if item.poster_path}
+              <img
+                src="https://image.tmdb.org/t/p/w500{item.poster_path}"
+                alt={item.title}
+                loading="lazy"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+              />
+            {:else}
+              <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
+                No Poster
+              </div>
+            {/if}
+          </div>
+
+          <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
+            <div>
+              <h3 class="text-xs font-semibold text-neutral-100 line-clamp-2 group-hover:text-indigo-400">
+                {item.title}
+              </h3>
+              <p class="text-[11px] text-neutral-400 mt-0.5">
+                {item.release_year ?? 'TBA'}
+              </p>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-neutral-300 pt-1 border-t border-neutral-800/80">
+              <span title="TMDB Vote Average" class="flex items-center gap-1">
+                <span class="text-emerald-400 font-semibold">TMDB</span>
+                <span>{item.tmdb_vote_average != null ? item.tmdb_vote_average.toFixed(1) : '—'}</span>
+              </span>
+              <span title="IMDb Rating" class="flex items-center gap-1">
+                <span class="text-amber-400 font-semibold">IMDb</span>
+                <span>{item.imdb_rating != null ? item.imdb_rating.toFixed(1) : '—'}</span>
+              </span>
+            </div>
+          </div>
+        </a>
+      {/each}
+    </div>
+  {:else if !loading}
+    <div class="p-8 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+      <p class="text-neutral-400 text-sm">
+        No movies found matching the current criteria.
+      </p>
+    </div>
+  {/if}
+
+  {#if nextCursor}
+    <div class="flex justify-center pt-4">
+      <button
+        type="button"
+        disabled={loading}
+        on:click={() => fetchMovies(false)}
+        class="px-5 py-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-xs font-semibold text-neutral-200 transition-colors"
+      >
+        {loading ? 'Loading...' : 'Load More'}
+      </button>
+    </div>
+  {/if}
+
+  <!-- TMDB & IMDb Attribution (PRD §11) -->
+  <footer class="pt-8 border-t border-neutral-900 text-center text-[11px] text-neutral-500 space-y-1">
+    <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    <p>Ratings and vote counts are enriched with IMDb datasets.</p>
+  </footer>
 </section>

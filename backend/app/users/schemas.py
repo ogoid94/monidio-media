@@ -38,7 +38,7 @@ class AnimePreferences(BaseModel):
 class UserPreferences(BaseModel):
     """Structured preferences document stored in user_settings.preferences JSONB."""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="allow")
 
     anime: AnimePreferences = Field(default_factory=AnimePreferences)
     movie: SectionPreferences = Field(default_factory=SectionPreferences)

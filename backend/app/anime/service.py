@@ -388,3 +388,38 @@ async def get_anime_summaries_by_media_ids(
         }
     return out
 
+
+async def resolve_anime_by_mal_id(
+    session: AsyncSession,
+    mal_id: int,
+) -> list[dict[str, Any]]:
+    """Return all anime catalog entries matching `mal_id` (ignores show_adult per AD-3)."""
+    if mal_id <= 0:
+        return []
+    v = anime_view_table.c
+    stmt = (
+        select(
+            v.media_id,
+            v.anilist_id,
+            v.mal_id,
+            v.display_title,
+            v.episodes,
+            v.is_adult,
+        )
+        .where(v.mal_id == mal_id)
+        .order_by(v.anilist_id.asc())
+    )
+    rows = (await session.execute(stmt)).fetchall()
+    return [
+        {
+            "media_id": r._mapping["media_id"],
+            "anilist_id": int(r._mapping["anilist_id"]),
+            "mal_id": int(r._mapping["mal_id"]),
+            "title": r._mapping["display_title"] or f"Anime #{r._mapping['anilist_id']}",
+            "episodes": r._mapping["episodes"],
+            "is_adult": bool(r._mapping["is_adult"]),
+        }
+        for r in rows
+    ]
+
+

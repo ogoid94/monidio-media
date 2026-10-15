@@ -230,6 +230,29 @@ class TmdbApiClient:
             self._details_cache.set(cache_key, data)
         return data
 
+    async def find_by_external_id(
+        self,
+        external_id: str | int,
+        *,
+        external_source: Literal["imdb_id", "tvdb_id"] = "imdb_id",
+        use_cache: bool = True,
+    ) -> dict[str, Any]:
+        """Query TMDB /find/{external_id} for an IMDb or TVDB identifier."""
+        ext_str = str(external_id).strip()
+        cache_key = f"find:{external_source}:{ext_str}"
+        if use_cache:
+            cached = self._details_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+
+        data = await self._request(
+            f"/find/{ext_str}",
+            params={"external_source": external_source},
+        )
+        if use_cache:
+            self._details_cache.set(cache_key, data)
+        return data
+
 
 _default_tmdb_client: TmdbApiClient | None = None
 

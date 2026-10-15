@@ -25,8 +25,10 @@ from app.screen.client import (
     ANIME_KEYWORD_ID,
     TMDB_MOVIE_GENRES,
     TMDB_TV_GENRES,
-    TmdbApiClient,
     get_tmdb_client,
+)
+from app.screen.client import (
+    TmdbApiClient as TmdbApiClient,
 )
 from app.screen.models import (
     Episode,
@@ -1362,3 +1364,94 @@ async def get_screen_summaries_by_media_ids(
         }
 
     return out
+
+
+async def find_tmdb_by_external_id(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    *,
+    imdb_id: str | None = None,
+    tvdb_id: int | None = None,
+    tmdb_client: TmdbApiClient | None = None,
+) -> int | None:
+    """Resolve a TMDB ID of matching kind via local cache or TMDB /find (INGESTION §3 & §5)."""
+    if imdb_id:
+        clean_imdb = imdb_id.strip()
+        if kind == "movie":
+            local_tid = (
+                await session.execute(
+                    select(Movie.tmdb_id).where(Movie.imdb_id == clean_imdb).limit(1)
+                )
+            ).scalar_one_or_none()
+        else:
+            local_tid = (
+                await session.execute(
+                    select(Show.tmdb_id).where(Show.imdb_id == clean_imdb).limit(1)
+                )
+            ).scalar_one_or_none()
+        if local_tid is not None:
+            return int(local_tid)
+
+        ext_tid = (
+            await session.execute(
+                select(TmdbExternal.tmdb_id)
+                .where(TmdbExternal.kind == kind, TmdbExternal.imdb_id == clean_imdb)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if ext_tid is not None:
+            return int(ext_tid)
+
+    if tvdb_id is not None and kind == "tv":
+        local_tvdb_tid = (
+            await session.execute(
+                select(Show.tmdb_id).where(Show.tvdb_id == tvdb_id).limit(1)
+            )
+        ).scalar_one_or_none()
+        if local_tvdb_tid is not None:
+            return int(local_tvdb_tid)
+
+    client = tmdb_client or get_tmdb_client()
+    result_key = "movie_results" if kind == "movie" else "tv_results"
+
+    if imdb_id:
+        find_data = await client.find_by_external_id(
+            imdb_id.strip(), external_source="imdb_id"
+        )
+        matches = find_data.get(result_key) or []
+        if matches and isinstance(matches[0], dict) and isinstance(matches[0].get("id"), int):
+            return int(matches[0]["id"])
+
+    if tvdb_id is not None and kind == "tv":
+        find_data = await client.find_by_external_id(
+            tvdb_id, external_source="tvdb_id"
+        )
+        matches = find_data.get("tv_results") or []
+        if matches and isinstance(matches[0], dict) and isinstance(matches[0].get("id"), int):
+            return int(matches[0]["id"])
+
+    return None
+
+
+async def get_stored_aired_episode_positions(
+    session: AsyncSession,
+    show_media_id: uuid.UUID,
+    *,
+    as_of: date | None = None,
+) -> set[tuple[int, int]]:
+    """Return {(season_number, episode_number)} for aired regular episodes of a stored TV show."""
+    cutoff = as_of or datetime.now(UTC).date()
+    rows = (
+        await session.execute(
+            select(Episode.season_number, Episode.episode_number, Episode.air_date).where(
+                Episode.show_media_id == show_media_id,
+                Episode.season_number > 0,
+            )
+        )
+    ).all()
+    aired: set[tuple[int, int]] = set()
+    for s_num, e_num, air_dt in rows:
+        if air_dt is None or air_dt <= cutoff:
+            aired.add((int(s_num), int(e_num)))
+    return aired
+

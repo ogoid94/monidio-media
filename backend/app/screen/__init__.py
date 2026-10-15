@@ -6,9 +6,11 @@ from app.screen.service import (
     ensure_dismissal_media,
     ensure_stored,
     filter_anime,
+    find_tmdb_by_external_id,
     get_movie_detail,
     get_season_detail,
     get_show_detail,
+    get_stored_aired_episode_positions,
     resolve_tmdb_external,
 )
 
@@ -17,9 +19,11 @@ __all__ = [
     "ensure_dismissal_media",
     "ensure_stored",
     "filter_anime",
+    "find_tmdb_by_external_id",
     "get_movie_detail",
     "get_season_detail",
     "get_show_detail",
+    "get_stored_aired_episode_positions",
     "resolve_tmdb_external",
     "screen_router",
 ]

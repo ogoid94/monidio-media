@@ -1,8 +1,15 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { api, type SeasonDetailResponse } from '$lib/api';
+  import {
+    api,
+    type SeasonDetailResponse,
+    type MediaTrackingStateResponse
+  } from '$lib/api';
+  import RatingInput from '$lib/components/tracking/RatingInput.svelte';
+  import EpisodeGrid from '$lib/components/tracking/EpisodeGrid.svelte';
 
   let season: SeasonDetailResponse | null = null;
+  let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
   let error: string | null = null;
 
@@ -11,6 +18,24 @@
   $: if (tmdbId && !isNaN(seasonNumber)) {
     loadSeason(tmdbId, seasonNumber);
   }
+
+  $: seasonRating = (tracking?.season_ratings ?? []).find(
+    (r) => r.season_number === seasonNumber
+  )?.rating ?? null;
+
+  $: watchedCounts = (tracking?.watch_events ?? []).reduce<Record<number, number>>((acc, ev) => {
+    if (ev.season_number === seasonNumber && ev.episode_number != null) {
+      acc[ev.episode_number] = (acc[ev.episode_number] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
+  $: epRatings = (tracking?.episode_ratings ?? []).reduce<Record<number, number>>((acc, r) => {
+    if (r.season_number === seasonNumber && r.episode_number != null) {
+      acc[r.episode_number] = r.rating;
+    }
+    return acc;
+  }, {});
 
   async function loadSeason(id: number, sNum: number) {
     loading = true;
@@ -28,8 +53,18 @@
       season = null;
     } else {
       season = data;
+      await loadTracking(season.media_id);
     }
     loading = false;
+  }
+
+  async function loadTracking(mediaId: string) {
+    const { data } = await api.GET('/api/v1/tracking/{media_id}', {
+      params: { path: { media_id: mediaId } }
+    });
+    if (data) {
+      tracking = data;
+    }
   }
 </script>
 
@@ -89,83 +124,77 @@
             {season.episodes?.length ?? 0} Episodes
           </p>
         </div>
+
+        <!-- Season Rating Control -->
+        <div class="pt-2">
+          <RatingInput
+            mediaId={season.media_id}
+            seasonNumber={season.season_number}
+            rating={seasonRating}
+            label="Rate Season"
+            on:change={() => season && loadTracking(season.media_id)}
+          />
+        </div>
       </div>
     </div>
 
-    <!-- Episodes List -->
+    <!-- Episode Progress Grid -->
+    {#if season.episodes && season.episodes.length > 0}
+      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
+        <h2 class="text-lg font-semibold text-neutral-100">Progress Grid</h2>
+        <EpisodeGrid
+          mediaId={season.media_id}
+          seasonNumber={season.season_number}
+          totalEpisodes={season.episodes.length}
+          {watchedCounts}
+          episodeRatings={epRatings}
+          on:updated={() => season && loadTracking(season.media_id)}
+        />
+      </div>
+    {/if}
+
+    <!-- Episodes Detailed List with IMDb and TMDB scores -->
     <div class="space-y-4">
-      <h2 class="text-lg font-semibold text-neutral-100">Episodes</h2>
+      <h2 class="text-lg font-semibold text-neutral-100">Episode Details</h2>
 
       {#if season.episodes && season.episodes.length > 0}
         <div class="space-y-3">
-          {#each season.episodes as ep (ep.episode_number)}
-            <div class="p-4 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col sm:flex-row gap-4 hover:border-neutral-700 transition-colors">
+          {#each season.episodes as ep}
+            <div class="p-4 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col md:flex-row gap-4">
               {#if ep.still_path}
                 <img
                   src="https://image.tmdb.org/t/p/w300{ep.still_path}"
                   alt={ep.name}
-                  loading="lazy"
-                  class="w-full sm:w-48 aspect-video rounded-lg object-cover border border-neutral-800 shrink-0 self-start"
+                  class="w-full md:w-48 aspect-video rounded-lg object-cover border border-neutral-800"
                 />
-              {:else}
-                <div class="w-full sm:w-48 aspect-video rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 shrink-0 self-start">
-                  Episode {ep.episode_number}
-                </div>
               {/if}
 
-              <div class="flex-1 min-w-0 space-y-2">
-                <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+              <div class="flex-1 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <h3 class="text-sm font-semibold text-neutral-100">
-                    <span class="text-indigo-400 mr-1.5">{ep.episode_number}.</span>
-                    {ep.name || `Episode ${ep.episode_number}`}
+                    <span class="text-indigo-400 font-mono">E{ep.episode_number}</span> · {ep.name}
                   </h3>
-                  <div class="text-[11px] text-neutral-400">
-                    {#if ep.air_date}{ep.air_date}{/if}
-                    {#if ep.runtime} · {ep.runtime}m{/if}
+                  <div class="flex items-center gap-2">
+                    {#if ep.tmdb_vote_average != null}
+                      <span class="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/50 text-emerald-300 text-[11px] font-medium">
+                        TMDB {ep.tmdb_vote_average.toFixed(1)}
+                      </span>
+                    {/if}
+                    {#if ep.imdb_rating != null}
+                      <span class="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-800/50 text-amber-300 text-[11px] font-medium">
+                        IMDb {ep.imdb_rating.toFixed(1)} ({ep.imdb_votes?.toLocaleString()})
+                      </span>
+                    {/if}
                   </div>
                 </div>
 
-                <!-- Episode Ratings: TMDB & IMDb (T-13) -->
-                <div class="flex flex-wrap items-center gap-3 text-xs">
-                  <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-950 border border-neutral-800" title="TMDB Vote Average">
-                    <span class="text-emerald-400 font-semibold text-[11px]">TMDB</span>
-                    <span class="text-neutral-200">{ep.tmdb_vote_average != null ? ep.tmdb_vote_average.toFixed(1) : '—'}</span>
-                  </span>
-
-                  {#if ep.imdb_rating != null}
-                    {#if ep.imdb_tconst}
-                      <a
-                        href="https://www.imdb.com/title/{ep.imdb_tconst}/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-950 border border-neutral-800 hover:border-amber-500/50 transition-colors"
-                        title="IMDb Episode Rating"
-                      >
-                        <span class="text-amber-400 font-semibold text-[11px]">IMDb</span>
-                        <span class="text-neutral-200 font-medium">{ep.imdb_rating.toFixed(1)}</span>
-                        {#if ep.imdb_votes != null}
-                          <span class="text-neutral-500 text-[10px]">({ep.imdb_votes.toLocaleString()})</span>
-                        {/if}
-                      </a>
-                    {:else}
-                      <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-950 border border-neutral-800" title="IMDb Episode Rating">
-                        <span class="text-amber-400 font-semibold text-[11px]">IMDb</span>
-                        <span class="text-neutral-200 font-medium">{ep.imdb_rating.toFixed(1)}</span>
-                        {#if ep.imdb_votes != null}
-                          <span class="text-neutral-500 text-[10px]">({ep.imdb_votes.toLocaleString()})</span>
-                        {/if}
-                      </span>
-                    {/if}
-                  {:else}
-                    <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-950 border border-neutral-800 text-neutral-500" title="No IMDb Episode Rating">
-                      <span class="text-amber-400/50 font-semibold text-[11px]">IMDb</span>
-                      <span>—</span>
-                    </span>
-                  {/if}
-                </div>
+                <p class="text-xs text-neutral-400">
+                  {#if ep.air_date}{ep.air_date}{/if}
+                  {#if ep.runtime} · {ep.runtime} min{/if}
+                </p>
 
                 {#if ep.overview}
-                  <p class="text-xs text-neutral-300 leading-relaxed pt-1 line-clamp-3">
+                  <p class="text-xs text-neutral-300 leading-relaxed line-clamp-2 md:line-clamp-none">
                     {ep.overview}
                   </p>
                 {/if}
@@ -175,15 +204,9 @@
         </div>
       {:else}
         <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-xs text-neutral-500">
-          No episodes recorded for this season.
+          No episode details available for this season.
         </div>
       {/if}
     </div>
-
-    <!-- TMDB Attribution Footer -->
-    <footer class="pt-6 border-t border-neutral-900 text-center text-[11px] text-neutral-500 space-y-1">
-      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-      <p>Ratings and vote counts are enriched with IMDb datasets.</p>
-    </footer>
   </article>
 {/if}

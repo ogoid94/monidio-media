@@ -1,15 +1,28 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { api, type MovieDetailResponse } from '$lib/api';
+  import {
+    api,
+    type MovieDetailResponse,
+    type MediaTrackingStateResponse
+  } from '$lib/api';
+  import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
+  import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
+  import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
+  import RatingInput from '$lib/components/tracking/RatingInput.svelte';
+  import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
 
   let movie: MovieDetailResponse | null = null;
+  let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
   let error: string | null = null;
+  let loggingWatch = false;
 
   $: tmdbId = Number($page.params.id);
   $: if (tmdbId) {
     loadMovie(tmdbId);
   }
+
+  $: watchCount = (tracking?.watch_events ?? []).length;
 
   async function loadMovie(id: number) {
     loading = true;
@@ -22,8 +35,28 @@
       movie = null;
     } else {
       movie = data;
+      await loadTracking(movie.media_id);
     }
     loading = false;
+  }
+
+  async function loadTracking(mediaId: string) {
+    const { data } = await api.GET('/api/v1/tracking/{media_id}', {
+      params: { path: { media_id: mediaId } }
+    });
+    if (data) {
+      tracking = data;
+    }
+  }
+
+  async function logMovieWatch() {
+    if (!movie) return;
+    loggingWatch = true;
+    await api.POST('/api/v1/watch-events', {
+      body: { media_id: movie.media_id }
+    });
+    await loadTracking(movie.media_id);
+    loggingWatch = false;
   }
 </script>
 
@@ -77,6 +110,41 @@
           </p>
         </div>
 
+        <!-- Tracking Controls -->
+        <div class="p-4 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-wrap items-center gap-4">
+          <StatusPicker
+            mediaId={movie.media_id}
+            status={tracking?.library_entry?.status ?? null}
+            on:change={() => movie && loadTracking(movie.media_id)}
+          />
+          <FollowToggle
+            mediaId={movie.media_id}
+            isFollowed={tracking?.library_entry?.is_followed ?? false}
+            on:change={() => movie && loadTracking(movie.media_id)}
+          />
+          <FavouriteButton
+            mediaId={movie.media_id}
+            isFavourite={tracking?.is_favourite ?? false}
+            on:change={() => movie && loadTracking(movie.media_id)}
+          />
+          <RatingInput
+            mediaId={movie.media_id}
+            rating={tracking?.title_rating ?? null}
+            label="Score"
+            on:change={() => movie && loadTracking(movie.media_id)}
+          />
+          <button
+            type="button"
+            disabled={loggingWatch}
+            on:click={logMovieWatch}
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 {watchCount > 0
+              ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
+              : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+          >
+            {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
+          </button>
+        </div>
+
         <!-- Community Ratings & External Links (T-13) -->
         <div class="flex flex-wrap gap-3">
           <a
@@ -112,62 +180,62 @@
           {/if}
         </div>
 
-        <!-- Genres & Countries -->
+        <!-- Genres & Details -->
         {#if movie.genres && movie.genres.length > 0}
           <div class="flex flex-wrap gap-1.5">
-            {#each movie.genres as genre}
-              <span class="px-2.5 py-1 rounded-full bg-neutral-800 text-neutral-300 text-xs border border-neutral-700/60">
-                {genre}
+            {#each movie.genres as g}
+              <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs">
+                {g}
               </span>
             {/each}
           </div>
         {/if}
 
+        {#if movie.overview}
+          <p class="text-sm text-neutral-300 leading-relaxed pt-2">
+            {movie.overview}
+          </p>
+        {/if}
+
         {#if movie.directors && movie.directors.length > 0}
           <p class="text-xs text-neutral-400">
-            <span class="font-semibold text-neutral-300">Directed by:</span>
-            {movie.directors.map(d => d.name).join(', ')}
-          </p>
-        {/if}
-
-        {#if movie.countries && movie.countries.length > 0}
-          <p class="text-xs text-neutral-400">
-            <span class="font-semibold text-neutral-300">Countries:</span>
-            {movie.countries.join(', ')}
-          </p>
-        {/if}
-
-        {#if movie.overview}
-          <p class="text-sm text-neutral-300 leading-relaxed pt-2 border-t border-neutral-800/80">
-            {movie.overview}
+            <span class="font-semibold text-neutral-300">Directed by:</span> {movie.directors.map(d => d.name).join(', ')}
           </p>
         {/if}
       </div>
     </div>
 
-    <!-- Cast Members -->
+    <!-- Personal Notes Editor -->
+    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
+      <NotesEditor
+        mediaId={movie.media_id}
+        notes={tracking?.library_entry?.notes ?? null}
+        on:saved={() => movie && loadTracking(movie.media_id)}
+      />
+    </div>
+
+    <!-- Cast Section -->
     {#if movie.cast && movie.cast.length > 0}
-      <div class="space-y-3">
-        <h2 class="text-lg font-semibold text-neutral-100">Top Cast</h2>
+      <div class="space-y-4">
+        <h2 class="text-lg font-semibold text-neutral-100">Cast</h2>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {#each movie.cast.slice(0, 12) as actor}
-            <div class="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center gap-2.5">
-              {#if actor.profile_path}
+          {#each movie.cast as c}
+            <div class="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col items-center text-center gap-2">
+              {#if c.profile_path}
                 <img
-                  src="https://image.tmdb.org/t/p/w185{actor.profile_path}"
-                  alt={actor.name}
-                  loading="lazy"
-                  class="w-10 h-10 rounded-full object-cover shrink-0 border border-neutral-800"
+                  src="https://image.tmdb.org/t/p/w185{c.profile_path}"
+                  alt={c.name}
+                  class="w-20 h-20 rounded-full object-cover border border-neutral-800"
                 />
               {:else}
-                <div class="w-10 h-10 rounded-full bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-500 shrink-0">
-                  N/A
+                <div class="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center text-xs text-neutral-500">
+                  No Pic
                 </div>
               {/if}
-              <div class="min-w-0 flex-1">
-                <p class="text-xs font-semibold text-neutral-200 truncate">{actor.name}</p>
-                {#if actor.character}
-                  <p class="text-[11px] text-neutral-400 truncate">{actor.character}</p>
+              <div>
+                <p class="text-xs font-semibold text-neutral-200 line-clamp-1">{c.name}</p>
+                {#if c.character}
+                  <p class="text-[11px] text-neutral-400 line-clamp-1">{c.character}</p>
                 {/if}
               </div>
             </div>
@@ -175,11 +243,5 @@
         </div>
       </div>
     {/if}
-
-    <!-- TMDB Attribution Footer -->
-    <footer class="pt-6 border-t border-neutral-900 text-center text-[11px] text-neutral-500 space-y-1">
-      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-      <p>Ratings and vote counts are enriched with IMDb datasets.</p>
-    </footer>
   </article>
 {/if}

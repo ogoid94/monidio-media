@@ -27,5 +27,14 @@ export type {
   EpisodeItem,
   TmdbOverrideItem,
   TmdbOverrideCreate,
-  TmdbOverridesResponse
+  TmdbOverridesResponse,
+  LibraryEntryResponse,
+  LibraryPageResponse,
+  WatchEventResponse,
+  WatchEventsPageResponse,
+  RatingResponse,
+  ListSummaryResponse,
+  ListItemResponse,
+  ListItemsPageResponse,
+  MediaTrackingStateResponse
 } from './client';

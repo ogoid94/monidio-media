@@ -1,8 +1,19 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { api, type AnimeDetailResponse } from '$lib/api';
+  import {
+    api,
+    type AnimeDetailResponse,
+    type MediaTrackingStateResponse
+  } from '$lib/api';
+  import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
+  import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
+  import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
+  import RatingInput from '$lib/components/tracking/RatingInput.svelte';
+  import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
+  import EpisodeGrid from '$lib/components/tracking/EpisodeGrid.svelte';
 
   let anime: AnimeDetailResponse | null = null;
+  let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
   let error: string | null = null;
 
@@ -10,6 +21,20 @@
   $: if (anilistId) {
     loadDetail(anilistId);
   }
+
+  $: watchedCounts = (tracking?.watch_events ?? []).reduce<Record<number, number>>((acc, ev) => {
+    if (ev.episode_number != null) {
+      acc[ev.episode_number] = (acc[ev.episode_number] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
+  $: epRatings = (tracking?.episode_ratings ?? []).reduce<Record<number, number>>((acc, r) => {
+    if (r.episode_number != null) {
+      acc[r.episode_number] = r.rating;
+    }
+    return acc;
+  }, {});
 
   async function loadDetail(id: number) {
     loading = true;
@@ -22,8 +47,18 @@
       anime = null;
     } else {
       anime = data;
+      await loadTracking(anime.media_id);
     }
     loading = false;
+  }
+
+  async function loadTracking(mediaId: string) {
+    const { data } = await api.GET('/api/v1/tracking/{media_id}', {
+      params: { path: { media_id: mediaId } }
+    });
+    if (data) {
+      tracking = data;
+    }
   }
 </script>
 
@@ -62,6 +97,31 @@
           {#if anime.title_romaji && anime.title_romaji !== anime.display_title}
             <p class="text-sm text-neutral-400 mt-0.5">{anime.title_romaji}</p>
           {/if}
+        </div>
+
+        <!-- Tracking Bar (Status, Follow, Favourite, Score) -->
+        <div class="p-4 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-wrap items-center gap-4">
+          <StatusPicker
+            mediaId={anime.media_id}
+            status={tracking?.library_entry?.status ?? null}
+            on:change={() => anime && loadTracking(anime.media_id)}
+          />
+          <FollowToggle
+            mediaId={anime.media_id}
+            isFollowed={tracking?.library_entry?.is_followed ?? false}
+            on:change={() => anime && loadTracking(anime.media_id)}
+          />
+          <FavouriteButton
+            mediaId={anime.media_id}
+            isFavourite={tracking?.is_favourite ?? false}
+            on:change={() => anime && loadTracking(anime.media_id)}
+          />
+          <RatingInput
+            mediaId={anime.media_id}
+            rating={tracking?.title_rating ?? null}
+            label="Score"
+            on:change={() => anime && loadTracking(anime.media_id)}
+          />
         </div>
 
         <!-- Community Ratings & External Links (T-12) -->
@@ -144,6 +204,29 @@
         {/if}
       </div>
     </div>
+
+    <!-- Personal Notes Editor -->
+    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
+      <NotesEditor
+        mediaId={anime.media_id}
+        notes={tracking?.library_entry?.notes ?? null}
+        on:saved={() => anime && loadTracking(anime.media_id)}
+      />
+    </div>
+
+    <!-- Episode Progress Grid (T-3) -->
+    {#if anime.episodes && anime.episodes > 1}
+      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
+        <h2 class="text-lg font-semibold text-neutral-100">Episodes & Progress</h2>
+        <EpisodeGrid
+          mediaId={anime.media_id}
+          totalEpisodes={anime.episodes}
+          {watchedCounts}
+          episodeRatings={epRatings}
+          on:updated={() => anime && loadTracking(anime.media_id)}
+        />
+      </div>
+    {/if}
 
     <!-- Related Entries (T-3) -->
     {#if anime.relations && anime.relations.length > 0}

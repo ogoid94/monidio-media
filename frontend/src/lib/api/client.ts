@@ -40,3 +40,13 @@ export type EpisodeItem = components['schemas']['EpisodeItem'];
 export type TmdbOverrideItem = components['schemas']['TmdbOverrideItem'];
 export type TmdbOverrideCreate = components['schemas']['TmdbOverrideCreate'];
 export type TmdbOverridesResponse = components['schemas']['TmdbOverridesResponse'];
+export type LibraryEntryResponse = components['schemas']['LibraryEntryResponse'];
+export type LibraryPageResponse = components['schemas']['LibraryPageResponse'];
+export type WatchEventResponse = components['schemas']['WatchEventResponse'];
+export type WatchEventsPageResponse = components['schemas']['WatchEventsPageResponse'];
+export type RatingResponse = components['schemas']['RatingResponse'];
+export type ListSummaryResponse = components['schemas']['ListSummaryResponse'];
+export type ListItemResponse = components['schemas']['ListItemResponse'];
+export type ListItemsPageResponse = components['schemas']['ListItemsPageResponse'];
+export type MediaTrackingStateResponse = components['schemas']['MediaTrackingStateResponse'];
+

@@ -1,0 +1,86 @@
+<script lang="ts">
+  import { onMount, createEventDispatcher } from 'svelte';
+  import { api, type ListSummaryResponse } from '$lib/api';
+
+  export let mediaId: string;
+  export let listIds: string[] = [];
+
+  const dispatch = createEventDispatcher<{ change: { listIds: string[] } }>();
+
+  let lists: ListSummaryResponse[] = [];
+  let open = false;
+  let busyListId: string | null = null;
+
+  async function loadLists() {
+    const { data } = await api.GET('/api/v1/lists');
+    if (data) {
+      lists = data.filter((l) => l.kind === 'custom');
+    }
+  }
+
+  async function toggleList(listId: string) {
+    busyListId = listId;
+    const inList = listIds.includes(listId);
+    if (inList) {
+      const { response } = await api.DELETE('/api/v1/lists/{list_id}/items/{media_id}', {
+        params: { path: { list_id: listId, media_id: mediaId } }
+      });
+      if (response.ok) {
+        listIds = listIds.filter((id) => id !== listId);
+        dispatch('change', { listIds });
+      }
+    } else {
+      const { data } = await api.POST('/api/v1/lists/{list_id}/items', {
+        params: { path: { list_id: listId } },
+        body: { media_id: mediaId }
+      });
+      if (data) {
+        listIds = [...listIds, listId];
+        dispatch('change', { listIds });
+      }
+    }
+    busyListId = null;
+  }
+
+  onMount(loadLists);
+</script>
+
+<div class="relative inline-block text-left">
+  <button
+    type="button"
+    on:click={() => (open = !open)}
+    class="px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-950 hover:bg-neutral-900 text-xs font-medium text-neutral-300 transition-colors flex items-center gap-1.5"
+    aria-expanded={open}
+  >
+    <span>Add to List</span>
+    <span class="text-[10px]">▾</span>
+  </button>
+
+  {#if open}
+    <div
+      class="absolute right-0 mt-1.5 w-52 rounded-xl bg-neutral-900 border border-neutral-800 p-2 shadow-2xl z-30 space-y-1"
+    >
+      <div class="px-2 py-1 text-[11px] font-semibold text-neutral-400 border-b border-neutral-800">
+        Custom Lists
+      </div>
+      {#if lists.length > 0}
+        {#each lists as lst (lst.id)}
+          {@const inList = listIds.includes(lst.id)}
+          <button
+            type="button"
+            disabled={busyListId === lst.id}
+            on:click={() => toggleList(lst.id)}
+            class="w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors {inList
+              ? 'bg-indigo-600/20 text-indigo-300'
+              : 'text-neutral-300 hover:bg-neutral-800'}"
+          >
+            <span class="truncate">{lst.name}</span>
+            <span>{inList ? '✓' : '+'}</span>
+          </button>
+        {/each}
+      {:else}
+        <div class="p-2 text-xs text-neutral-500 text-center">No custom lists yet</div>
+      {/if}
+    </div>
+  {/if}
+</div>

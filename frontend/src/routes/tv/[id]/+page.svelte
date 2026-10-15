@@ -1,8 +1,18 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { api, type ShowDetailResponse } from '$lib/api';
+  import {
+    api,
+    type ShowDetailResponse,
+    type MediaTrackingStateResponse
+  } from '$lib/api';
+  import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
+  import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
+  import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
+  import RatingInput from '$lib/components/tracking/RatingInput.svelte';
+  import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
 
   let show: ShowDetailResponse | null = null;
+  let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
   let error: string | null = null;
 
@@ -22,8 +32,18 @@
       show = null;
     } else {
       show = data;
+      await loadTracking(show.media_id);
     }
     loading = false;
+  }
+
+  async function loadTracking(mediaId: string) {
+    const { data } = await api.GET('/api/v1/tracking/{media_id}', {
+      params: { path: { media_id: mediaId } }
+    });
+    if (data) {
+      tracking = data;
+    }
   }
 </script>
 
@@ -77,6 +97,31 @@
           </p>
         </div>
 
+        <!-- Tracking Controls -->
+        <div class="p-4 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-wrap items-center gap-4">
+          <StatusPicker
+            mediaId={show.media_id}
+            status={tracking?.library_entry?.status ?? null}
+            on:change={() => show && loadTracking(show.media_id)}
+          />
+          <FollowToggle
+            mediaId={show.media_id}
+            isFollowed={tracking?.library_entry?.is_followed ?? false}
+            on:change={() => show && loadTracking(show.media_id)}
+          />
+          <FavouriteButton
+            mediaId={show.media_id}
+            isFavourite={tracking?.is_favourite ?? false}
+            on:change={() => show && loadTracking(show.media_id)}
+          />
+          <RatingInput
+            mediaId={show.media_id}
+            rating={tracking?.title_rating ?? null}
+            label="Series Rating"
+            on:change={() => show && loadTracking(show.media_id)}
+          />
+        </div>
+
         <!-- Community Ratings & External Links (T-13) -->
         <div class="flex flex-wrap gap-3">
           <a
@@ -112,115 +157,55 @@
           {/if}
         </div>
 
-        <!-- Genres -->
+        <!-- Genres & Overview -->
         {#if show.genres && show.genres.length > 0}
           <div class="flex flex-wrap gap-1.5">
-            {#each show.genres as genre}
-              <span class="px-2.5 py-1 rounded-full bg-neutral-800 text-neutral-300 text-xs border border-neutral-700/60">
-                {genre}
+            {#each show.genres as g}
+              <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs">
+                {g}
               </span>
             {/each}
           </div>
         {/if}
 
-        {#if show.creators && show.creators.length > 0}
-          <p class="text-xs text-neutral-400">
-            <span class="font-semibold text-neutral-300">Created by:</span>
-            {show.creators.map(c => c.name).join(', ')}
-          </p>
-        {/if}
-
         {#if show.overview}
-          <p class="text-sm text-neutral-300 leading-relaxed pt-2 border-t border-neutral-800/80">
+          <p class="text-sm text-neutral-300 leading-relaxed pt-2">
             {show.overview}
           </p>
         {/if}
       </div>
     </div>
 
+    <!-- Personal Notes Editor -->
+    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
+      <NotesEditor
+        mediaId={show.media_id}
+        notes={tracking?.library_entry?.notes ?? null}
+        on:saved={() => show && loadTracking(show.media_id)}
+      />
+    </div>
+
     <!-- Seasons List -->
     {#if show.seasons && show.seasons.length > 0}
       <div class="space-y-4">
-        <h2 class="text-lg font-semibold text-neutral-100">Seasons ({show.seasons.length})</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {#each show.seasons as season (season.season_number)}
+        <h2 class="text-lg font-semibold text-neutral-100">Seasons</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          {#each show.seasons as s}
             <a
-              href="/tv/{show.tmdb_id}/season/{season.season_number}"
-              class="group p-3 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-indigo-500/50 flex gap-3 transition-colors"
+              href="/tv/{show.tmdb_id}/season/{s.season_number}"
+              class="p-4 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-indigo-500/50 flex items-center justify-between transition-colors"
             >
-              {#if season.poster_path}
-                <img
-                  src="https://image.tmdb.org/t/p/w185{season.poster_path}"
-                  alt={season.name}
-                  loading="lazy"
-                  class="w-16 h-24 rounded-lg object-cover border border-neutral-800 shrink-0 group-hover:scale-102 transition-transform"
-                />
-              {:else}
-                <div class="w-16 h-24 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-500 shrink-0">
-                  S{season.season_number}
-                </div>
-              {/if}
-
-              <div class="min-w-0 flex-1 flex flex-col justify-center">
-                <h3 class="text-xs font-semibold text-neutral-100 truncate group-hover:text-indigo-400">
-                  {season.name || `Season ${season.season_number}`}
-                </h3>
-                <p class="text-[11px] text-neutral-400 mt-1">
-                  {season.episode_count} episodes
+              <div>
+                <p class="text-xs font-semibold text-neutral-100">{s.name}</p>
+                <p class="text-[11px] text-neutral-400 mt-0.5">
+                  {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}
                 </p>
-                {#if season.air_date}
-                  <p class="text-[10px] text-neutral-500 mt-0.5">
-                    {season.air_date}
-                  </p>
-                {/if}
-                <span class="text-[11px] text-indigo-400 mt-2 font-medium flex items-center gap-1">
-                  View Episodes
-                  <svg class="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                  </svg>
-                </span>
               </div>
+              <span class="text-xs text-indigo-400 font-semibold">View →</span>
             </a>
           {/each}
         </div>
       </div>
     {/if}
-
-    <!-- Cast Members -->
-    {#if show.cast && show.cast.length > 0}
-      <div class="space-y-3">
-        <h2 class="text-lg font-semibold text-neutral-100">Series Cast</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {#each show.cast.slice(0, 12) as actor}
-            <div class="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center gap-2.5">
-              {#if actor.profile_path}
-                <img
-                  src="https://image.tmdb.org/t/p/w185{actor.profile_path}"
-                  alt={actor.name}
-                  loading="lazy"
-                  class="w-10 h-10 rounded-full object-cover shrink-0 border border-neutral-800"
-                />
-              {:else}
-                <div class="w-10 h-10 rounded-full bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-500 shrink-0">
-                  N/A
-                </div>
-              {/if}
-              <div class="min-w-0 flex-1">
-                <p class="text-xs font-semibold text-neutral-200 truncate">{actor.name}</p>
-                {#if actor.character}
-                  <p class="text-[11px] text-neutral-400 truncate">{actor.character}</p>
-                {/if}
-              </div>
-            </div>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    <!-- TMDB Attribution Footer -->
-    <footer class="pt-6 border-t border-neutral-900 text-center text-[11px] text-neutral-500 space-y-1">
-      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-      <p>Ratings and vote counts are enriched with IMDb datasets.</p>
-    </footer>
   </article>
 {/if}

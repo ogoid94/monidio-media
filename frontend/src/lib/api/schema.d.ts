@@ -191,6 +191,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/favourites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Favourite
+         * @description Add a media item to the built-in Favourites list.
+         */
+        post: operations["post_favourite_api_v1_favourites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/favourites/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Favourite
+         * @description Remove a media item from the built-in Favourites list.
+         */
+        delete: operations["remove_favourite_api_v1_favourites__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Library
+         * @description List current user's library entries with keyset pagination.
+         */
+        get: operations["get_library_api_v1_library_get"];
+        /**
+         * Put Library Entry
+         * @description Create or update a library entry for a media_id.
+         */
+        put: operations["put_library_entry_api_v1_library_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Library Entry
+         * @description Remove a media item from the current user's library.
+         */
+        delete: operations["remove_library_entry_api_v1_library__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Lists
+         * @description Return all lists owned by the current user (Favourites first).
+         */
+        get: operations["get_lists_api_v1_lists_get"];
+        put?: never;
+        /**
+         * Post List
+         * @description Create a custom list.
+         */
+        post: operations["post_list_api_v1_lists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{list_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove List
+         * @description Delete a custom list.
+         */
+        delete: operations["remove_list_api_v1_lists__list_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch List
+         * @description Rename or update description of a custom list.
+         */
+        patch: operations["patch_list_api_v1_lists__list_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/lists/{list_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get List Items
+         * @description Return keyset-paginated items in a user list.
+         */
+        get: operations["get_list_items_api_v1_lists__list_id__items_get"];
+        put?: never;
+        /**
+         * Post List Item
+         * @description Add a media item to a list.
+         */
+        post: operations["post_list_item_api_v1_lists__list_id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{list_id}/items/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove List Item
+         * @description Remove a media item from a list.
+         */
+        delete: operations["remove_list_item_api_v1_lists__list_id__items__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{list_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put List Order
+         * @description Reorder items in a custom list.
+         */
+        put: operations["put_list_order_api_v1_lists__list_id__order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -271,6 +467,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Rating
+         * @description Upsert a 1..10 rating at title, season (TV), or episode level.
+         */
+        put: operations["put_rating_api_v1_ratings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ratings/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Rating
+         * @description Delete a rating at the specified position.
+         */
+        delete: operations["remove_rating_api_v1_ratings__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tracking/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tracking State
+         * @description Return full user tracking state for a single media_id.
+         */
+        get: operations["get_tracking_state_api_v1_tracking__media_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv": {
         parameters: {
             query?: never;
@@ -329,6 +585,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/watch-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Watch Events
+         * @description List current user's watch history with keyset pagination.
+         */
+        get: operations["get_watch_events_api_v1_watch_events_get"];
+        put?: never;
+        /**
+         * Post Watch Event
+         * @description Log a new watch event (creates library entry if untracked).
+         */
+        post: operations["post_watch_event_api_v1_watch_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/watch-events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Watch Event
+         * @description Delete a watch event owned by the current user.
+         */
+        delete: operations["remove_watch_event_api_v1_watch_events__event_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Watch Event
+         * @description Edit the watched_at timestamp on a watch event (PRD T-6).
+         */
+        patch: operations["patch_watch_event_api_v1_watch_events__event_id__patch"];
         trace?: never;
     };
     "/healthz": {
@@ -715,6 +1019,16 @@ export interface components {
             /** Tmdb Vote Average */
             tmdb_vote_average?: number | null;
         };
+        /**
+         * EpisodePosition
+         * @description Next-episode coordinate for TV or Anime progress.
+         */
+        EpisodePosition: {
+            /** Episode Number */
+            episode_number: number;
+            /** Season Number */
+            season_number?: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -823,6 +1137,271 @@ export interface components {
             other: components["schemas"]["LaneStatusItem"];
         };
         /**
+         * LibraryEntryResponse
+         * @description Hydrated library entry returned to the client.
+         */
+        LibraryEntryResponse: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Episodes Watched
+             * @default 0
+             */
+            episodes_watched: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /** Is Followed */
+            is_followed: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            next_episode?: components["schemas"]["EpisodePosition"] | null;
+            /** Notes */
+            notes?: string | null;
+            /** Notes Updated At */
+            notes_updated_at?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "watching" | "completed" | "plan_to_watch" | "dropped";
+            /**
+             * Status Updated At
+             * Format: date-time
+             */
+            status_updated_at: string;
+            /** Title */
+            title: string;
+            /** Title Rating */
+            title_rating?: number | null;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+            /** Total Episodes */
+            total_episodes?: number | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * LibraryEntryUpsertRequest
+         * @description Create or update a library entry by media_id.
+         */
+        LibraryEntryUpsertRequest: {
+            /** Is Followed */
+            is_followed?: boolean | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Notes */
+            notes?: string | null;
+            /** Status */
+            status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
+        };
+        /**
+         * LibraryPageResponse
+         * @description Keyset-paginated library entries.
+         */
+        LibraryPageResponse: {
+            /** Items */
+            items: components["schemas"]["LibraryEntryResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ListCreateRequest
+         * @description Create a custom list.
+         */
+        ListCreateRequest: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ListItemAddRequest
+         * @description Add a media_id to a list or Favourites.
+         */
+        ListItemAddRequest: {
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Position */
+            position?: number | null;
+        };
+        /**
+         * ListItemResponse
+         * @description Serialized item in a user list.
+         */
+        ListItemResponse: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Position */
+            position: number;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+        };
+        /**
+         * ListItemsPageResponse
+         * @description Keyset-paginated list items.
+         */
+        ListItemsPageResponse: {
+            /** Items */
+            items: components["schemas"]["ListItemResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ListReorderRequest
+         * @description Reorder media_ids in a custom list (PRD T-8).
+         */
+        ListReorderRequest: {
+            /** Media Ids */
+            media_ids: string[];
+        };
+        /**
+         * ListSummaryResponse
+         * @description Summary of a user list (custom or Favourites).
+         */
+        ListSummaryResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Count
+             * @default 0
+             */
+            item_count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "custom" | "favourites";
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * ListUpdateRequest
+         * @description Update custom list name or description.
+         */
+        ListUpdateRequest: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * MediaTrackingStateResponse
+         * @description Complete tracking state for a single media_id on detail pages.
+         */
+        MediaTrackingStateResponse: {
+            /** Episode Ratings */
+            episode_ratings?: components["schemas"]["RatingResponse"][];
+            /**
+             * Is Favourite
+             * @default false
+             */
+            is_favourite: boolean;
+            library_entry?: components["schemas"]["LibraryEntryResponse"] | null;
+            /** List Ids */
+            list_ids?: string[];
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Season Ratings */
+            season_ratings?: components["schemas"]["RatingResponse"][];
+            /** Title Rating */
+            title_rating?: number | null;
+            /** Watch Events */
+            watch_events?: components["schemas"]["WatchEventResponse"][];
+        };
+        /**
          * MovieDetailResponse
          * @description Full Movie detail response combining TMDB and IMDb community ratings (T-13).
          */
@@ -851,8 +1430,11 @@ export interface components {
              * @constant
              */
             kind: "movie";
-            /** Media Id */
-            media_id?: string | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
             /** Original Language */
             original_language?: string | null;
             /** Overview */
@@ -875,6 +1457,70 @@ export interface components {
             tmdb_vote_average?: number | null;
             /** Tmdb Vote Count */
             tmdb_vote_count?: number | null;
+        };
+        /**
+         * RatingResponse
+         * @description Serialized rating row.
+         */
+        RatingResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Episode Number */
+            episode_number?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /**
+             * Rated At
+             * Format: date-time
+             */
+            rated_at: string;
+            /** Rating */
+            rating: number;
+            /** Season Number */
+            season_number?: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "app" | "trakt" | "mal";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * RatingUpsertRequest
+         * @description Create or update a 1..10 rating at title, season (TV), or episode level (PRD T-4).
+         */
+        RatingUpsertRequest: {
+            /** Episode Number */
+            episode_number?: number | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Rating */
+            rating: number;
+            /** Season Number */
+            season_number?: number | null;
         };
         /**
          * RelatedAnimeItem
@@ -963,6 +1609,11 @@ export interface components {
             episodes?: components["schemas"]["EpisodeItem"][];
             /** Imdb Id */
             imdb_id?: string | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
             /** Name */
             name: string;
             /** Poster Path */
@@ -1040,8 +1691,11 @@ export interface components {
             kind: "tv";
             /** Last Air Date */
             last_air_date?: string | null;
-            /** Media Id */
-            media_id?: string | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
             /** Name */
             name: string;
             /** Networks */
@@ -1236,6 +1890,93 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WatchEventCreateRequest
+         * @description Log a watch event (supports rewatches and optional timestamps).
+         */
+        WatchEventCreateRequest: {
+            /** Episode Number */
+            episode_number?: number | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Season Number */
+            season_number?: number | null;
+            /** Watched At */
+            watched_at?: string | null;
+        };
+        /**
+         * WatchEventResponse
+         * @description Serialized watch history event.
+         */
+        WatchEventResponse: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Episode Number */
+            episode_number?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Play Index */
+            play_index: number;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Season Number */
+            season_number?: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "app" | "trakt" | "mal";
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Watched At */
+            watched_at?: string | null;
+        };
+        /**
+         * WatchEventUpdateRequest
+         * @description Edit watch date on an existing watch event (PRD T-6).
+         */
+        WatchEventUpdateRequest: {
+            /** Watched At */
+            watched_at?: string | null;
+        };
+        /**
+         * WatchEventsPageResponse
+         * @description Keyset-paginated watch history.
+         */
+        WatchEventsPageResponse: {
+            /** Items */
+            items: components["schemas"]["WatchEventResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
     };
     responses: never;
@@ -1537,6 +2278,416 @@ export interface operations {
             };
         };
     };
+    post_favourite_api_v1_favourites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListItemAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_favourite_api_v1_favourites__media_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_library_api_v1_library_get: {
+        parameters: {
+            query?: {
+                kind?: ("movie" | "tv" | "anime") | null;
+                status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
+                is_followed?: boolean | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_library_entry_api_v1_library_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryEntryUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_library_entry_api_v1_library__media_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lists_api_v1_lists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSummaryResponse"][];
+                };
+            };
+        };
+    };
+    post_list_api_v1_lists_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_list_api_v1_lists__list_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_list_api_v1_lists__list_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_list_items_api_v1_lists__list_id__items_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItemsPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_list_item_api_v1_lists__list_id__items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListItemAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_list_item_api_v1_lists__list_id__items__media_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_list_order_api_v1_lists__list_id__order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItemResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_my_profile_api_v1_me_get: {
         parameters: {
             query?: never;
@@ -1655,6 +2806,102 @@ export interface operations {
             };
         };
     };
+    put_rating_api_v1_ratings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_rating_api_v1_ratings__media_id__delete: {
+        parameters: {
+            query?: {
+                season_number?: number | null;
+                episode_number?: number | null;
+            };
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tracking_state_api_v1_tracking__media_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaTrackingStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tv_shows_api_v1_tv_get: {
         parameters: {
             query?: {
@@ -1739,6 +2986,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeasonDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_watch_events_api_v1_watch_events_get: {
+        parameters: {
+            query?: {
+                media_id?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchEventsPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_watch_event_api_v1_watch_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchEventCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_watch_event_api_v1_watch_events__event_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_watch_event_api_v1_watch_events__event_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchEventUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchEventResponse"];
                 };
             };
             /** @description Validation Error */

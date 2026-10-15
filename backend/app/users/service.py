@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -76,6 +76,7 @@ async def get_or_create_user(
         if user.is_disabled:
             raise UserDisabledError(f"User account '{normalized_email}' is disabled.")
 
+        now = datetime.now(UTC)
         modified = False
         if cf_sub and user.cf_sub != cf_sub:
             logger.info(
@@ -87,8 +88,9 @@ async def get_or_create_user(
             user.cf_sub = cf_sub
             modified = True
 
-        user.last_seen_at = datetime.now(UTC)
-        modified = True
+        if user.last_seen_at is None or (now - user.last_seen_at) > timedelta(minutes=15):
+            user.last_seen_at = now
+            modified = True
 
         if modified:
             await session.commit()
@@ -205,7 +207,6 @@ async def bump_user_data_version(
         .returning(User.data_version)
     )
     result = await session.execute(stmt)
-    await session.commit()
     return int(result.scalar_one())
 
 

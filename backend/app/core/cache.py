@@ -176,19 +176,22 @@ class BoundedTTLCache:
         return self.metrics()
 
 
-# Global registry of active caches
+# Global registry of active caches protected by a thread-safe RLock
+_CACHE_REGISTRY_LOCK = threading.RLock()
 CACHE_REGISTRY: dict[str, BoundedTTLCache] = {}
 
 
 def register_cache(cache: BoundedTTLCache) -> BoundedTTLCache:
     """Register a BoundedTTLCache instance in the global registry."""
-    CACHE_REGISTRY[cache.name] = cache
-    return cache
+    with _CACHE_REGISTRY_LOCK:
+        CACHE_REGISTRY[cache.name] = cache
+        return cache
 
 
 def get_cache(name: str) -> BoundedTTLCache:
     """Retrieve a cache from the global registry by name."""
-    return CACHE_REGISTRY[name]
+    with _CACHE_REGISTRY_LOCK:
+        return CACHE_REGISTRY[name]
 
 
 def get_or_create_cache(
@@ -197,14 +200,19 @@ def get_or_create_cache(
     ttl: float = 3600,
 ) -> BoundedTTLCache:
     """Retrieve an existing cache by name or register a new BoundedTTLCache."""
-    if name in CACHE_REGISTRY:
-        return CACHE_REGISTRY[name]
-    return register_cache(BoundedTTLCache(name=name, maxsize=maxsize, ttl=ttl))
+    with _CACHE_REGISTRY_LOCK:
+        if name in CACHE_REGISTRY:
+            return CACHE_REGISTRY[name]
+        cache = BoundedTTLCache(name=name, maxsize=maxsize, ttl=ttl)
+        CACHE_REGISTRY[name] = cache
+        return cache
 
 
 def get_cache_stats() -> dict[str, CacheMetrics]:
     """Retrieve metrics dictionary for all registered caches."""
-    return {name: cache.metrics() for name, cache in CACHE_REGISTRY.items()}
+    with _CACHE_REGISTRY_LOCK:
+        caches = list(CACHE_REGISTRY.values())
+    return {cache.name: cache.metrics() for cache in caches}
 
 
 get_all_cache_stats = get_cache_stats
@@ -212,7 +220,9 @@ get_all_cache_stats = get_cache_stats
 
 def clear_all_caches() -> None:
     """Evict all entries across all registered caches."""
-    for cache in CACHE_REGISTRY.values():
+    with _CACHE_REGISTRY_LOCK:
+        caches = list(CACHE_REGISTRY.values())
+    for cache in caches:
         cache.clear()
 
 

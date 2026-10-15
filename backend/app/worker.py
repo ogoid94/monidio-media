@@ -74,11 +74,6 @@ register_handler(JobType.MAL_SYNC, run_mal_sync)
 register_handler(JobType.IMDB_REFRESH, run_imdb_refresh)
 
 
-async def default_placeholder_handler(job_id: uuid.UUID, payload: dict[str, Any]) -> None:
-    """Default no-op handler for scaffold jobs."""
-    logger.info("Executing job %s with payload %s", job_id, payload)
-
-
 # APScheduler instance configured for Swiss timezone (Europe/Zurich)
 scheduler = AsyncIOScheduler(timezone="Europe/Zurich")
 
@@ -195,10 +190,13 @@ async def execute_job(
     if abort_event.is_set():
         raise asyncio.CancelledError("Execution aborted before start due to lost lease")
 
-    handler = JOB_HANDLERS.get(job_type, default_placeholder_handler)
+    if job_type not in JOB_HANDLERS:
+        raise RuntimeError(f"No handler registered for job type '{job_type}'")
+
+    handler = JOB_HANDLERS[job_type]
 
     if asyncio.iscoroutinefunction(handler):
-        coro = handler(job_id, payload)  # type: ignore[no-untyped-call]
+        coro = handler(job_id, payload)
         if asyncio.iscoroutine(coro):
             await coro
     else:

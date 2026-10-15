@@ -509,12 +509,9 @@ async def reconcile_mal_export(
         media_id: uuid.UUID = match["media_id"]
         catalog_title: str = match["title"] or item.title
 
-        # Timestamp for status/rating/notes conflict rule
-        status_ts = (
-            item.finish_date
-            if item.status == "completed" and item.finish_date is not None
-            else (item.finish_date or item.start_date)
-        )
+        # Timestamp for status/rating/notes conflict rule (DATA_MODEL §8:
+        # MAL finish date for Completed; otherwise no timestamp -> use last_import_at rule)
+        status_ts = item.finish_date if item.status == "completed" else None
 
         # 1. Reconcile LibraryEntry (status + notes)
         lib_changed = await _reconcile_library_entry(
@@ -614,13 +611,8 @@ async def reconcile_trakt_export(
     tmdb_client: TmdbApiClient | None = None,
 ) -> tuple[ImportCounts, ImportReport]:
     """Reconcile a parsed Trakt export inside a per-user advisory-locked transaction."""
-    await _acquire_user_import_lock(session, user_id)
-    now = datetime.now(UTC)
-    last_import_at = await _get_last_import_at(session, user_id, "trakt")
-
     counts = ImportCounts()
     report = ImportReport()
-    user_data_changed = False
 
     # Cache resolved TraktMediaRef -> media_id (or "anime" / "unmatched")
     resolved_cache: dict[tuple[str, int | None, str | None, int | None], uuid.UUID | str] = {}
@@ -667,11 +659,9 @@ async def reconcile_trakt_export(
                 tmdb_id,
                 tmdb_client=tmdb_client,
             )
-            await _acquire_user_import_lock(session, user_id)
             resolved_cache[key] = media_id
             return media_id
         except AnimeSegregationError:
-            await _acquire_user_import_lock(session, user_id)
             resolved_cache[key] = "anime"
             counts.anime_skipped += 1
             if ref.title not in anime_titles_seen:
@@ -686,7 +676,6 @@ async def reconcile_trakt_export(
             )
             return None
         except Exception as exc:
-            await _acquire_user_import_lock(session, user_id)
             resolved_cache[key] = "unmatched"
             counts.unmatched += 1
             report.unmatched.append(
@@ -697,6 +686,59 @@ async def reconcile_trakt_export(
                 )
             )
             return None
+
+    # Pre-resolve and store all referenced TMDB titles BEFORE taking the per-user
+    # reconciliation lock so ensure_stored()'s commits never release the advisory lock.
+    all_refs: list[TraktMediaRef] = []
+    all_refs.extend(w.media for w in parsed.watches)
+    all_refs.extend(ws.media for ws in parsed.watched_summaries)
+    all_refs.extend(r.media for r in parsed.ratings)
+    all_refs.extend(wl.media for wl in parsed.watchlist)
+    for cl in parsed.lists:
+        all_refs.extend(li.media for li in cl.items)
+
+    unique_refs: dict[tuple[str, int | None, str | None, int | None], TraktMediaRef] = {}
+    for ref in all_refs:
+        unique_refs.setdefault((ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id), ref)
+    for ref in unique_refs.values():
+        await _resolve_trakt_media(ref)
+
+    # Reset per-occurrence counters so the reconciliation pass counts accurately
+    counts.anime_skipped = 0
+    counts.unmatched = 0
+    report.unmatched.clear()
+    report.skipped.clear()
+
+    async def _lookup_resolved_media(ref: TraktMediaRef) -> uuid.UUID | None:
+        key = (ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id)
+        cached = resolved_cache.get(key)
+        if cached == "anime":
+            counts.anime_skipped += 1
+            report.skipped.append(
+                ImportDecisionEntry(
+                    title=ref.title,
+                    external_id=ref.tmdb_id or ref.imdb_id or ref.tvdb_id,
+                    reason="Skipped anime item in Trakt import (use MAL import for anime)",
+                )
+            )
+            return None
+        if cached == "unmatched" or cached is None:
+            counts.unmatched += 1
+            report.unmatched.append(
+                ImportDecisionEntry(
+                    title=ref.title,
+                    external_id=ref.tmdb_id or ref.imdb_id or ref.tvdb_id,
+                    reason="Could not resolve TMDB ID for Trakt item",
+                )
+            )
+            return None
+        return cached  # type: ignore[return-value]
+
+    # Now start the atomic reconciliation transaction and acquire the advisory lock first
+    await _acquire_user_import_lock(session, user_id)
+    now = datetime.now(UTC)
+    last_import_at = await _get_last_import_at(session, user_id, "trakt")
+    user_data_changed = False
 
     # Track touched movies and shows to derive library status after events
     touched_movies: dict[uuid.UUID, tuple[str, datetime | None]] = {}
@@ -718,7 +760,7 @@ async def reconcile_trakt_export(
 
     # 1. Reconcile history watch events
     for w in parsed.watches:
-        media_id = await _resolve_trakt_media(w.media)
+        media_id = await _lookup_resolved_media(w.media)
         if media_id is None:
             continue
         ev_changed = await _reconcile_watch_event(
@@ -743,7 +785,7 @@ async def reconcile_trakt_export(
 
     # 2. Reconcile watched-* summaries (fallback when history is incomplete)
     for ws in parsed.watched_summaries:
-        media_id = await _resolve_trakt_media(ws.media)
+        media_id = await _lookup_resolved_media(ws.media)
         if media_id is None:
             continue
         if ws.media.kind == "movie":
@@ -864,7 +906,7 @@ async def reconcile_trakt_export(
 
     # 4. Reconcile ratings (movies, shows, seasons, episodes)
     for r in parsed.ratings:
-        media_id = await _resolve_trakt_media(r.media)
+        media_id = await _lookup_resolved_media(r.media)
         if media_id is None:
             continue
         default_status = "completed" if r.media.kind == "movie" else "watching"
@@ -905,8 +947,20 @@ async def reconcile_trakt_export(
 
     # 5. Reconcile watchlist -> status 'plan_to_watch'
     for wl in parsed.watchlist:
-        media_id = await _resolve_trakt_media(wl.media)
+        media_id = await _lookup_resolved_media(wl.media)
         if media_id is None:
+            continue
+        if (media_id in touched_movies or media_id in touched_shows) and wl.listed_at is None:
+            counts.skipped += 1
+            report.skipped.append(
+                ImportDecisionEntry(
+                    title=wl.media.title,
+                    field="status",
+                    reason=(
+                        "Skipped undated watchlist status because title has watch history in export"
+                    ),
+                )
+            )
             continue
         lib_changed = await _reconcile_library_entry(
             session,
@@ -946,7 +1000,7 @@ async def reconcile_trakt_export(
             await session.flush()
 
         for idx, list_item in enumerate(cl.items, start=1):
-            media_id = await _resolve_trakt_media(list_item.media)
+            media_id = await _lookup_resolved_media(list_item.media)
             if media_id is None:
                 continue
             existing_li = (

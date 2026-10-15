@@ -1174,6 +1174,16 @@ async def test_trakt_import_dedupe_1h_anime_warning_and_concurrent_imports(
                 ]
             ),
         )
+        zf.writestr(
+            "watchlist.json",
+            json.dumps(
+                [
+                    {
+                        "movie": {"title": "Movie #550", "ids": {"tmdb": 550}},
+                    }
+                ]
+            ),
+        )
 
     trakt_zip_2 = tmp_path / "trakt_export_concurrent.zip"
     trakt_zip_2.write_bytes(trakt_zip.read_bytes())
@@ -1237,7 +1247,18 @@ async def test_trakt_import_dedupe_1h_anime_warning_and_concurrent_imports(
         ).scalars().all()
         assert len(m550_plays) == 2
 
-        # Check Trakt anime warning in report
+        # Verify Movie #550 was NOT downgraded to plan_to_watch by undated watchlist entry
+        m550_lib = (
+            await session.execute(
+                select(LibraryEntry).where(
+                    LibraryEntry.user_id == user_id,
+                    LibraryEntry.media_id == m550_id,
+                )
+            )
+        ).scalar_one()
+        assert m550_lib.status == "completed"
+
+        # Check Trakt anime warning in report and watchlist skip decision
         r1_db = (
             await session.execute(
                 select(ImportRun).where(ImportRun.id == r1_id)
@@ -1246,6 +1267,10 @@ async def test_trakt_import_dedupe_1h_anime_warning_and_concurrent_imports(
         assert r1_db.report["anime_skipped_count"] == 1
         assert "Spirited Away" in r1_db.report["anime_skipped_titles"]
         assert any("MyAnimeList" in w for w in r1_db.report["warnings"])
+        assert any(
+            "Skipped undated watchlist status" in str(s.get("reason"))
+            for s in r1_db.report.get("skipped", [])
+        )
 
 
 @pytest.mark.asyncio

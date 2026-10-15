@@ -76,17 +76,20 @@
       uploadError = 'Please choose a file to upload.';
       return;
     }
+    const fileToUpload = selectedFile;
     uploading = true;
     uploadError = null;
     uploadSuccess = null;
 
     try {
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-
-      const response = await fetch(`/api/v1/imports/${importSource}`, {
-        method: 'POST',
-        body: formData
+      const { data, error: apiErr, response } = await api.POST('/api/v1/imports/{source}', {
+        params: { path: { source: importSource } },
+        body: { file: fileToUpload as unknown as string },
+        bodySerializer() {
+          const formData = new FormData();
+          formData.append('file', fileToUpload);
+          return formData;
+        }
       });
 
       if (response.status === 413) {
@@ -94,13 +97,16 @@
         return;
       }
 
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        uploadError = payload?.detail ?? `Upload rejected (${response.status}).`;
+      if (!response.ok || apiErr || !data) {
+        const detail =
+          apiErr && typeof apiErr === 'object' && 'detail' in apiErr
+            ? String((apiErr as { detail?: unknown }).detail)
+            : null;
+        uploadError = detail || `Upload rejected (${response.status}).`;
         return;
       }
 
-      uploadSuccess = `Uploaded "${selectedFile.name}". Import job queued.`;
+      uploadSuccess = `Uploaded "${fileToUpload.name}". Import job queued.`;
       selectedFile = null;
       await loadImports();
     } catch {

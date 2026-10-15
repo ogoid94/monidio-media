@@ -231,6 +231,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Imports
+         * @description List recent import runs for the authenticated user.
+         */
+        get: operations["list_imports_api_v1_imports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Import Detail
+         * @description Retrieve a specific import run and its detailed report.
+         */
+        get: operations["get_import_detail_api_v1_imports__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Import File
+         * @description Stream-validate an uploaded Trakt or MAL file and enqueue an `import_file` job.
+         */
+        post: operations["upload_import_file_api_v1_imports__source__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -904,6 +964,11 @@ export interface components {
             /** Total Runs */
             total_runs: number;
         };
+        /** Body_upload_import_file_api_v1_imports__source__post */
+        Body_upload_import_file_api_v1_imports__source__post: {
+            /** File */
+            file: string;
+        };
         /**
          * CacheMetrics
          * @description Pydantic model representing operational cache metrics.
@@ -1045,6 +1110,136 @@ export interface components {
             migration: string;
             /** Status */
             status: string;
+        };
+        /**
+         * ImportCounts
+         * @description Summary counters for an import run.
+         */
+        ImportCounts: {
+            /**
+             * Ambiguous
+             * @default 0
+             */
+            ambiguous: number;
+            /**
+             * Anime Skipped
+             * @default 0
+             */
+            anime_skipped: number;
+            /**
+             * Imported
+             * @default 0
+             */
+            imported: number;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Unmatched
+             * @default 0
+             */
+            unmatched: number;
+            /**
+             * Updated
+             * @default 0
+             */
+            updated: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * ImportDecisionEntry
+         * @description Single item decision logged in the import report.
+         */
+        ImportDecisionEntry: {
+            /** External Id */
+            external_id?: string | number | null;
+            /** Field */
+            field?: string | null;
+            /** Matching Anilist Ids */
+            matching_anilist_ids?: number[];
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ImportReport
+         * @description Structured report stored in `import_runs.report`.
+         */
+        ImportReport: {
+            /** Ambiguous */
+            ambiguous?: components["schemas"]["ImportDecisionEntry"][];
+            /**
+             * Anime Skipped Count
+             * @default 0
+             */
+            anime_skipped_count: number;
+            /** Anime Skipped Titles */
+            anime_skipped_titles?: string[];
+            /** Error */
+            error?: string | null;
+            /** Imported */
+            imported?: components["schemas"]["ImportDecisionEntry"][];
+            /** Skipped */
+            skipped?: components["schemas"]["ImportDecisionEntry"][];
+            /** Unmatched */
+            unmatched?: components["schemas"]["ImportDecisionEntry"][];
+            /** Updated */
+            updated?: components["schemas"]["ImportDecisionEntry"][];
+            /** Warnings */
+            warnings?: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * ImportRunResponse
+         * @description Serialized representation of an `import_runs` row.
+         */
+        ImportRunResponse: {
+            counts?: components["schemas"]["ImportCounts"];
+            /** File Name */
+            file_name: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id?: string | null;
+            report?: components["schemas"]["ImportReport"];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "trakt" | "mal";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * ImportRunsListResponse
+         * @description List of import runs for the current user.
+         */
+        ImportRunsListResponse: {
+            /** Items */
+            items: components["schemas"]["ImportRunResponse"][];
         };
         /**
          * IngestionRunItem
@@ -2344,6 +2539,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_imports_api_v1_imports_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRunsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_import_detail_api_v1_imports__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_import_file_api_v1_imports__source__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: "trakt" | "mal";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_import_file_api_v1_imports__source__post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRunResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

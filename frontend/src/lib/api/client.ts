@@ -49,4 +49,9 @@ export type ListSummaryResponse = components['schemas']['ListSummaryResponse'];
 export type ListItemResponse = components['schemas']['ListItemResponse'];
 export type ListItemsPageResponse = components['schemas']['ListItemsPageResponse'];
 export type MediaTrackingStateResponse = components['schemas']['MediaTrackingStateResponse'];
+export type ImportRunResponse = components['schemas']['ImportRunResponse'];
+export type ImportRunsListResponse = components['schemas']['ImportRunsListResponse'];
+export type ImportCounts = components['schemas']['ImportCounts'];
+export type ImportReport = components['schemas']['ImportReport'];
+export type ImportDecisionEntry = components['schemas']['ImportDecisionEntry'];
 

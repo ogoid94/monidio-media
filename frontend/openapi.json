@@ -865,6 +865,20 @@
         "title": "BackupSummary",
         "type": "object"
       },
+      "Body_upload_import_file_api_v1_imports__source__post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_import_file_api_v1_imports__source__post",
+        "type": "object"
+      },
       "CacheMetrics": {
         "description": "Pydantic model representing operational cache metrics.",
         "properties": {
@@ -1238,6 +1252,267 @@
           "migration"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "ImportCounts": {
+        "additionalProperties": true,
+        "description": "Summary counters for an import run.",
+        "properties": {
+          "ambiguous": {
+            "default": 0,
+            "title": "Ambiguous",
+            "type": "integer"
+          },
+          "anime_skipped": {
+            "default": 0,
+            "title": "Anime Skipped",
+            "type": "integer"
+          },
+          "imported": {
+            "default": 0,
+            "title": "Imported",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "unmatched": {
+            "default": 0,
+            "title": "Unmatched",
+            "type": "integer"
+          },
+          "updated": {
+            "default": 0,
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "title": "ImportCounts",
+        "type": "object"
+      },
+      "ImportDecisionEntry": {
+        "description": "Single item decision logged in the import report.",
+        "properties": {
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "matching_anilist_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Matching Anilist Ids",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "reason"
+        ],
+        "title": "ImportDecisionEntry",
+        "type": "object"
+      },
+      "ImportReport": {
+        "additionalProperties": true,
+        "description": "Structured report stored in `import_runs.report`.",
+        "properties": {
+          "ambiguous": {
+            "items": {
+              "$ref": "#/components/schemas/ImportDecisionEntry"
+            },
+            "title": "Ambiguous",
+            "type": "array"
+          },
+          "anime_skipped_count": {
+            "default": 0,
+            "title": "Anime Skipped Count",
+            "type": "integer"
+          },
+          "anime_skipped_titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Anime Skipped Titles",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "imported": {
+            "items": {
+              "$ref": "#/components/schemas/ImportDecisionEntry"
+            },
+            "title": "Imported",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/ImportDecisionEntry"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "unmatched": {
+            "items": {
+              "$ref": "#/components/schemas/ImportDecisionEntry"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          },
+          "updated": {
+            "items": {
+              "$ref": "#/components/schemas/ImportDecisionEntry"
+            },
+            "title": "Updated",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "ImportReport",
+        "type": "object"
+      },
+      "ImportRunResponse": {
+        "description": "Serialized representation of an `import_runs` row.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ImportCounts"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ImportReport"
+          },
+          "source": {
+            "enum": [
+              "trakt",
+              "mal"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "source",
+          "file_name",
+          "started_at",
+          "status"
+        ],
+        "title": "ImportRunResponse",
+        "type": "object"
+      },
+      "ImportRunsListResponse": {
+        "description": "List of import runs for the current user.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRunResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ImportRunsListResponse",
         "type": "object"
       },
       "IngestionRunItem": {
@@ -4376,6 +4651,153 @@
         "summary": "Remove Favourite",
         "tags": [
           "tracking"
+        ]
+      }
+    },
+    "/api/v1/imports": {
+      "get": {
+        "description": "List recent import runs for the authenticated user.",
+        "operationId": "list_imports_api_v1_imports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Imports",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{run_id}": {
+      "get": {
+        "description": "Retrieve a specific import run and its detailed report.",
+        "operationId": "get_import_detail_api_v1_imports__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Import Detail",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{source}": {
+      "post": {
+        "description": "Stream-validate an uploaded Trakt or MAL file and enqueue an `import_file` job.",
+        "operationId": "upload_import_file_api_v1_imports__source__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "enum": [
+                "trakt",
+                "mal"
+              ],
+              "title": "Source",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_import_file_api_v1_imports__source__post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Import File",
+        "tags": [
+          "imports"
         ]
       }
     },

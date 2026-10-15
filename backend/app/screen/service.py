@@ -17,9 +17,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.service import (
-    get_media_by_external_id,
-)
-from app.catalog.service import (
     get_or_create as catalog_get_or_create,
 )
 from app.screen.client import (
@@ -1000,10 +997,19 @@ async def get_movie_detail(
         if isinstance(c, dict) and c.get("iso_3166_1")
     ]
 
-    existing_media = await get_media_by_external_id(session, kind="movie", tmdb_id=tmdb_id)
+    rel_year = _parse_year(rel_date)
+    media_row = await catalog_get_or_create(
+        session,
+        kind="movie",
+        tmdb_id=tmdb_id,
+        title=str(details.get("title") or "Untitled"),
+        release_year=rel_year,
+        imdb_id=imdb_id,
+    )
+    await session.commit()
 
     return MovieDetailResponse(
-        media_id=existing_media.id if existing_media else None,
+        media_id=media_row.id,
         tmdb_id=tmdb_id,
         imdb_id=imdb_id,
         title=str(details.get("title") or "Untitled"),
@@ -1094,10 +1100,19 @@ async def get_show_detail(
     next_ep_info = details.get("next_episode_to_air") or {}
     next_air = next_ep_info.get("air_date") if isinstance(next_ep_info, dict) else None
 
-    existing_media = await get_media_by_external_id(session, kind="tv", tmdb_id=tmdb_id)
+    rel_year = _parse_year(first_air)
+    media_row = await catalog_get_or_create(
+        session,
+        kind="tv",
+        tmdb_id=tmdb_id,
+        title=str(details.get("name") or "Untitled"),
+        release_year=rel_year,
+        imdb_id=imdb_id,
+    )
+    await session.commit()
 
     return ShowDetailResponse(
-        media_id=existing_media.id if existing_media else None,
+        media_id=media_row.id,
         tmdb_id=tmdb_id,
         imdb_id=imdb_id,
         tvdb_id=ext_ids.get("tvdb_id"),
@@ -1185,6 +1200,7 @@ async def get_season_detail(
         )
 
     return SeasonDetailResponse(
+        media_id=show.media_id,
         tmdb_id=tmdb_id,
         show_name=show.name,
         imdb_id=show.imdb_id,
@@ -1194,3 +1210,68 @@ async def get_season_detail(
         poster_path=season_data.get("poster_path"),
         episodes=episodes,
     )
+
+
+async def is_screen_media_stored(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    media_id: uuid.UUID,
+) -> bool:
+    """Return True if the Movie or Show row is already stored in Postgres."""
+    if kind == "movie":
+        stmt = select(Movie.media_id).where(Movie.media_id == media_id)
+    else:
+        stmt = select(Show.media_id).where(Show.media_id == media_id)
+    return (await session.execute(stmt)).scalar_one_or_none() is not None
+
+
+async def get_screen_summaries_by_media_ids(
+    session: AsyncSession,
+    media_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """Return stored Movie/Show metadata and episode lists keyed by media_id."""
+    if not media_ids:
+        return {}
+
+    out: dict[uuid.UUID, dict[str, Any]] = {}
+    movies = (
+        await session.execute(select(Movie).where(Movie.media_id.in_(media_ids)))
+    ).scalars().all()
+    for m in movies:
+        out[m.media_id] = {
+            "tmdb_id": m.tmdb_id,
+            "title": m.title,
+            "release_year": m.release_date.year if m.release_date else None,
+            "poster_path": m.poster_path,
+            "total_episodes": None,
+            "episodes": [],
+        }
+
+    shows = (
+        await session.execute(select(Show).where(Show.media_id.in_(media_ids)))
+    ).scalars().all()
+    show_ids = [s.media_id for s in shows]
+    episodes_by_show: dict[uuid.UUID, list[tuple[int, int]]] = {sid: [] for sid in show_ids}
+    if show_ids:
+        ep_rows = (
+            await session.execute(
+                select(Episode.show_media_id, Episode.season_number, Episode.episode_number)
+                .where(Episode.show_media_id.in_(show_ids), Episode.season_number > 0)
+                .order_by(Episode.season_number.asc(), Episode.episode_number.asc())
+            )
+        ).all()
+        for sid, s_num, e_num in ep_rows:
+            episodes_by_show.setdefault(sid, []).append((int(s_num), int(e_num)))
+
+    for s in shows:
+        ep_list = episodes_by_show.get(s.media_id, [])
+        out[s.media_id] = {
+            "tmdb_id": s.tmdb_id,
+            "title": s.name,
+            "release_year": s.first_air_date.year if s.first_air_date else None,
+            "poster_path": s.poster_path,
+            "total_episodes": len(ep_list) if ep_list else None,
+            "episodes": ep_list,
+        }
+
+    return out

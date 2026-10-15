@@ -55,7 +55,7 @@ class MovieDetailResponse(BaseModel):
     """Full Movie detail response combining TMDB and IMDb community ratings (T-13)."""
 
     kind: Literal["movie"] = "movie"
-    media_id: UUID | None = None
+    media_id: UUID
     tmdb_id: int
     imdb_id: str | None = None
     title: str
@@ -108,7 +108,7 @@ class ShowDetailResponse(BaseModel):
     """Full TV Show detail response combining TMDB and IMDb ratings."""
 
     kind: Literal["tv"] = "tv"
-    media_id: UUID | None = None
+    media_id: UUID
     tmdb_id: int
     imdb_id: str | None = None
     tvdb_id: int | None = None
@@ -139,6 +139,7 @@ class ShowDetailResponse(BaseModel):
 class SeasonDetailResponse(BaseModel):
     """TV Season detail response with episode-level TMDB and IMDb ratings."""
 
+    media_id: UUID
     tmdb_id: int
     show_name: str
     imdb_id: str | None = None

@@ -284,3 +284,38 @@ async def get_anime_detail(
         tags=[AnimeTagItem.model_validate(t) for t in tags_rows],
         relations=relations,
     )
+
+
+async def get_anime_summaries_by_media_ids(
+    session: AsyncSession,
+    media_ids: list[Any],
+) -> dict[Any, dict[str, Any]]:
+    """Return summary metadata keyed by media_id for tracking hydration (no model imports)."""
+    if not media_ids:
+        return {}
+    v = anime_view_table.c
+    stmt = select(
+        v.media_id,
+        v.anilist_id,
+        v.display_title,
+        v.season_year,
+        v.cover_image,
+        v.episodes,
+        v.duration_min,
+        v.is_adult,
+    ).where(v.media_id.in_(media_ids))
+    rows = (await session.execute(stmt)).fetchall()
+    out: dict[Any, dict[str, Any]] = {}
+    for r in rows:
+        m = r._mapping
+        out[m["media_id"]] = {
+            "anilist_id": m["anilist_id"],
+            "title": m["display_title"],
+            "release_year": m["season_year"],
+            "poster_path": m["cover_image"],
+            "episodes": m["episodes"],
+            "duration_min": m["duration_min"],
+            "is_adult": bool(m["is_adult"]),
+        }
+    return out
+

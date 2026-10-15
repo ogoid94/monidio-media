@@ -19,6 +19,7 @@ from app.core.backup.models import BackupRun
 from app.core.config import get_settings
 from app.core.db import Base
 from app.core.jobs.models import Job
+from app.imports.models import ImportRun, UserSourceSync
 from app.ingestion.models import IngestionRun
 from app.screen.models import (
     Episode,
@@ -64,6 +65,8 @@ _models = (
     List,
     User,
     UserSettings,
+    ImportRun,
+    UserSourceSync,
 )
 
 config = context.config

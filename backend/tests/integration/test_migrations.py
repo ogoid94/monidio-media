@@ -58,6 +58,8 @@ def test_alembic_offline_sql_generation() -> None:
     assert "CREATE TABLE imdb_titles" in sql_output
     assert "CREATE TABLE imdb_episodes" in sql_output
     assert "CREATE TABLE imdb_tmdb_map" in sql_output
+    assert "CREATE TABLE import_runs" in sql_output
+    assert "CREATE TABLE user_source_sync" in sql_output
     assert "CREATE OR REPLACE VIEW anime_view" in sql_output
     assert "ON DELETE CASCADE" in sql_output
 

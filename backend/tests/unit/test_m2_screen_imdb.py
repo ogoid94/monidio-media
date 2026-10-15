@@ -239,7 +239,7 @@ def clear_caches() -> None:
 
 
 @pytest.fixture
-def m2_session() -> InMemoryM2Session:
+def m2_session() -> Any:
     return InMemoryM2Session()
 
 
@@ -296,7 +296,7 @@ def test_filter_anime_segregation_rules() -> None:
 
 @pytest.mark.asyncio
 async def test_live_page_assembly_fills_20_across_anime_heavy_pages(
-    m2_session: InMemoryM2Session,
+    m2_session: Any,
 ) -> None:
     """FT-M2-4: Page whose upstream items are mostly anime is filled to 20 from later pages."""
     # Seed IMDb ratings for non-anime movies
@@ -383,7 +383,7 @@ async def test_live_page_assembly_fills_20_across_anime_heavy_pages(
 
 @pytest.mark.asyncio
 async def test_live_page_timeout_returns_partial_and_skips_nothing(
-    m2_session: InMemoryM2Session,
+    m2_session: Any,
 ) -> None:
     """FT-M2-5: A timed-out page returns kept items so far and a cursor that skips nothing."""
 
@@ -493,7 +493,7 @@ async def test_tmdb_client_backoff_on_429_and_503() -> None:
 
 @pytest.mark.asyncio
 async def test_ensure_stored_vs_dismissal_boundary(
-    m2_session: InMemoryM2Session,
+    m2_session: Any,
 ) -> None:
     """Verify dismissal creates only media row while ensure_stored persists Movie/Show details."""
     # 1. Dismissal -> media row only, no Movie row
@@ -563,7 +563,7 @@ async def test_ensure_stored_vs_dismissal_boundary(
 
 @pytest.mark.asyncio
 async def test_imdb_refresh_swap_and_failure_recovery(
-    m2_session: InMemoryM2Session,
+    m2_session: Any,
     m2_session_factory: Any,
     tmp_path: Path,
 ) -> None:

@@ -12,8 +12,7 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
-from app.catalog.models import Media
-from app.catalog.service import get_media_by_id, get_media_by_ids
+from app.catalog.service import Media, get_media_by_id, get_media_by_ids
 from app.screen.service import (
     ensure_stored,
     get_screen_summaries_by_media_ids,

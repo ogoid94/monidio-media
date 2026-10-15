@@ -173,6 +173,7 @@
             isAdult={item.is_adult}
             episodesWatched={item.episodes_watched}
             totalEpisodes={item.total_episodes}
+            nextEpisode={item.next_episode ?? null}
           />
         {/each}
       </div>

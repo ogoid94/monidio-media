@@ -10,6 +10,7 @@
   import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
+  import ListPicker from '$lib/components/tracking/ListPicker.svelte';
 
   let show: ShowDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -120,7 +121,42 @@
             label="Series Rating"
             on:change={() => show && loadTracking(show.media_id)}
           />
+          <ListPicker
+            mediaId={show.media_id}
+            listIds={tracking?.list_ids ?? []}
+            on:change={() => show && loadTracking(show.media_id)}
+          />
         </div>
+
+        {#if tracking?.library_entry?.next_episode}
+          {@const nextEp = tracking.library_entry.next_episode}
+          <div class="p-3 rounded-xl bg-indigo-950/30 border border-indigo-800/40 flex items-center justify-between gap-3">
+            <div class="text-xs text-neutral-200">
+              <span class="font-semibold text-indigo-400">Next Episode:</span>
+              S{nextEp.season_number ?? 1}E{nextEp.episode_number}
+              <span class="text-neutral-400 ml-2">
+                ({tracking.library_entry.episodes_watched} / {tracking.library_entry.total_episodes ?? '—'} watched)
+              </span>
+            </div>
+            <button
+              type="button"
+              on:click={async () => {
+                if (!show) return;
+                await api.POST('/api/v1/watch-events', {
+                  body: {
+                    media_id: show.media_id,
+                    season_number: nextEp.season_number ?? 1,
+                    episode_number: nextEp.episode_number
+                  }
+                });
+                await loadTracking(show.media_id);
+              }}
+              class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
+            >
+              Mark S{nextEp.season_number ?? 1}E{nextEp.episode_number} Watched
+            </button>
+          </div>
+        {/if}
 
         <!-- Community Ratings & External Links (T-13) -->
         <div class="flex flex-wrap gap-3">

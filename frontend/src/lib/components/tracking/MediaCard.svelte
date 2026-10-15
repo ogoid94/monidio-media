@@ -11,6 +11,7 @@
   export let isAdult = false;
   export let episodesWatched = 0;
   export let totalEpisodes: number | null = null;
+  export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
 
   $: href =
     kind === 'anime' && anilistId
@@ -101,7 +102,11 @@
         <span class="text-neutral-500">Unrated</span>
       {/if}
 
-      {#if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
+      {#if nextEpisode}
+        <span class="text-indigo-400 font-mono text-[10px]">
+          Next: {nextEpisode.season_number != null ? `S${nextEpisode.season_number}E${nextEpisode.episode_number}` : `Ep ${nextEpisode.episode_number}`}
+        </span>
+      {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
         <span class="text-neutral-400 font-mono text-[10px]">
           {episodesWatched} / {totalEpisodes ?? '—'} eps
         </span>

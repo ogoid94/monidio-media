@@ -10,6 +10,7 @@
   import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
+  import ListPicker from '$lib/components/tracking/ListPicker.svelte';
 
   let movie: MovieDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -131,6 +132,11 @@
             mediaId={movie.media_id}
             rating={tracking?.title_rating ?? null}
             label="Score"
+            on:change={() => movie && loadTracking(movie.media_id)}
+          />
+          <ListPicker
+            mediaId={movie.media_id}
+            listIds={tracking?.list_ids ?? []}
             on:change={() => movie && loadTracking(movie.media_id)}
           />
           <button

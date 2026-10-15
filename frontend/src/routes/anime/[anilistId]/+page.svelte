@@ -11,6 +11,7 @@
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import EpisodeGrid from '$lib/components/tracking/EpisodeGrid.svelte';
+  import ListPicker from '$lib/components/tracking/ListPicker.svelte';
 
   let anime: AnimeDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -122,6 +123,11 @@
             label="Score"
             on:change={() => anime && loadTracking(anime.media_id)}
           />
+          <ListPicker
+            mediaId={anime.media_id}
+            listIds={tracking?.list_ids ?? []}
+            on:change={() => anime && loadTracking(anime.media_id)}
+          />
         </div>
 
         <!-- Community Ratings & External Links (T-12) -->
@@ -215,12 +221,12 @@
     </div>
 
     <!-- Episode Progress Grid (T-3) -->
-    {#if anime.episodes && anime.episodes > 1}
+    {#if (anime.episodes ?? 1) >= 1}
       <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
         <h2 class="text-lg font-semibold text-neutral-100">Episodes & Progress</h2>
         <EpisodeGrid
           mediaId={anime.media_id}
-          totalEpisodes={anime.episodes}
+          totalEpisodes={anime.episodes ?? 1}
           {watchedCounts}
           episodeRatings={epRatings}
           on:updated={() => anime && loadTracking(anime.media_id)}

@@ -321,7 +321,9 @@ def clean_csv_row(row: dict[str, Any]) -> tuple[str, CleanedAnimeRow | None]:
         - ("ok", CleanedAnimeRow) if valid
     """
     row_type = clean_str(row.get("type"))
-    if row_type is not None and row_type.upper() != "ANIME":
+    if row_type is None:
+        return "rejected", None
+    if row_type.upper() != "ANIME":
         return "non_anime", None
 
     anilist_id = parse_int_from_float_str(row.get("id"))

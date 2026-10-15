@@ -13,7 +13,7 @@ import httpx
 import pytest
 from sqlalchemy.dialects.postgresql.dml import Insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.sql.dml import Delete
+from sqlalchemy.sql.dml import Delete, Update
 
 from app.anime.models import AnimeAiringState, AnimeEntry, AnimeTag, MalStat
 from app.anime.service import decode_cursor, encode_cursor, get_anime_detail, list_anime
@@ -43,6 +43,9 @@ class InMemoryResult:
 
     def __init__(self, value: Any = None) -> None:
         self._value = value
+
+    def scalar(self) -> Any:
+        return self.scalar_one_or_none()
 
     def scalar_one_or_none(self) -> Any:
         if isinstance(self._value, list):
@@ -210,7 +213,38 @@ class InMemoryAnimeSession:
                 self.anime_recommendations.clear()
             return InMemoryResult()
 
+        # 2b. Handle UPDATE statements
+        if isinstance(stmt, Update):
+            target_name = getattr(stmt.table, "name", "")
+            is_ingestion_run = (
+                target_name == "ingestion_runs"
+                or getattr(getattr(stmt, "entity_description", None), "name", "") == "IngestionRun"
+            )
+            if is_ingestion_run:
+                vals = {
+                    (k.name if hasattr(k, "name") else str(k)): getattr(v, "value", v)
+                    for k, v in stmt._values.items()
+                }
+                for run in self.ingestion_runs.values():
+                    if run.status == "running":
+                        if "status" in vals:
+                            run.status = vals["status"]
+                        if "finished_at" in vals:
+                            run.finished_at = vals["finished_at"]
+                        if "log_tail" in vals:
+                            run.log_tail = vals["log_tail"]
+                return InMemoryResult()
+
         # 3. Handle SELECT statements
+        stmt_sql = str(stmt).lower()
+        if (
+            "library_entries" in stmt_sql
+            or "watch_events" in stmt_sql
+            or "ratings" in stmt_sql
+            or "list_items" in stmt_sql
+        ):
+            return InMemoryResult(getattr(self, "_tracked_scalar_result", None))
+
         target_entity = None
         if hasattr(stmt, "_raw_columns") and stmt._raw_columns:
             target_entity = stmt._raw_columns[0]

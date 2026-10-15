@@ -297,7 +297,7 @@ async def run_anilist_ingest(
 
         return counts
 
-    except Exception as exc:
+    except (Exception, asyncio.CancelledError) as exc:
         counts = {
             "total_rows": total_rows,
             "upserted": upserted_rows,

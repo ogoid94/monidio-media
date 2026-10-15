@@ -91,11 +91,16 @@
     }
   }
 
+  let malFullHistory = false;
+
   async function triggerJob(type: string) {
     jobMessage = null;
     jobError = null;
     const { data, response } = await api.POST('/api/v1/admin/jobs', {
-      body: { type }
+      body: {
+        type,
+        payload: type === 'mal_sync' ? { full_history: malFullHistory } : undefined
+      }
     });
     if (response.status === 409) {
       jobError = `Job '${type}' is already queued or running (409 Conflict).`;
@@ -158,15 +163,27 @@
     <!-- Trigger Jobs -->
     <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 space-y-3">
       <h3 class="text-base font-semibold text-neutral-200">Trigger Background Jobs</h3>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap items-center gap-3">
         {#each JOB_TYPES as job}
-          <button
-            type="button"
-            on:click={() => triggerJob(job.type)}
-            class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white"
-          >
-            Run {job.label}
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              on:click={() => triggerJob(job.type)}
+              class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white"
+            >
+              Run {job.label}
+            </button>
+            {#if job.type === 'mal_sync'}
+              <label class="flex items-center gap-1.5 text-xs text-neutral-300 select-none cursor-pointer">
+                <input
+                  type="checkbox"
+                  bind:checked={malFullHistory}
+                  class="rounded bg-neutral-950 border-neutral-700 text-indigo-600 focus:ring-indigo-500"
+                />
+                Full history (1965→now)
+              </label>
+            {/if}
+          </div>
         {/each}
       </div>
       {#if jobMessage}

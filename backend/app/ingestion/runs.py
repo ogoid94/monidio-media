@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ingestion.models import IngestionRun
@@ -18,10 +18,25 @@ async def start_ingestion_run(
     started_by: uuid.UUID | None = None,
 ) -> IngestionRun:
     """Create and flush a new running IngestionRun entry."""
+    now = datetime.now(UTC)
+    cleanup_stmt = (
+        update(IngestionRun)
+        .where(
+            (IngestionRun.source == source)
+            & (IngestionRun.status == "running")
+        )
+        .values(
+            status="failed",
+            finished_at=now,
+            log_tail="Interrupted by worker crash or lease loss",
+        )
+    )
+    await session.execute(cleanup_stmt)
+
     run = IngestionRun(
         id=uuid.uuid4(),
         source=source,
-        started_at=datetime.now(UTC),
+        started_at=now,
         status="running",
         counts={},
         started_by=started_by,

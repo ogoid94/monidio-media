@@ -61,7 +61,12 @@ async def get_anime_entry(
 ) -> AnimeDetailResponse:
     """Return full standalone anime entry details, scores, tags, and related anime links."""
     show_adult = bool(current_user.settings and current_user.settings.show_adult)
-    detail = await get_anime_detail(session, anilist_id, show_adult=show_adult)
+    detail = await get_anime_detail(
+        session,
+        anilist_id,
+        show_adult=show_adult,
+        user_id=current_user.id,
+    )
     if detail is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

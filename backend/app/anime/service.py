@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import uuid
 from decimal import Decimal
 from typing import Any
 
@@ -20,6 +21,33 @@ from app.anime.schemas import (
     AnimeSortField,
     AnimeTagItem,
     RelatedAnimeItem,
+)
+
+# Lightweight sa.table constructs to query user tracking tables without importing app.tracking
+_library_entries_table = sa.table(
+    "library_entries",
+    sa.column("user_id", UUID(as_uuid=True)),
+    sa.column("media_id", UUID(as_uuid=True)),
+)
+_watch_events_table = sa.table(
+    "watch_events",
+    sa.column("user_id", UUID(as_uuid=True)),
+    sa.column("media_id", UUID(as_uuid=True)),
+)
+_ratings_table = sa.table(
+    "ratings",
+    sa.column("user_id", UUID(as_uuid=True)),
+    sa.column("media_id", UUID(as_uuid=True)),
+)
+_lists_table = sa.table(
+    "lists",
+    sa.column("id", UUID(as_uuid=True)),
+    sa.column("user_id", UUID(as_uuid=True)),
+)
+_list_items_table = sa.table(
+    "list_items",
+    sa.column("list_id", UUID(as_uuid=True)),
+    sa.column("media_id", UUID(as_uuid=True)),
 )
 
 # SQLAlchemy table representation of the anime_view SQL view
@@ -206,6 +234,7 @@ async def get_anime_detail(
     anilist_id: int,
     *,
     show_adult: bool = False,
+    user_id: uuid.UUID | None = None,
 ) -> AnimeDetailResponse | None:
     """Retrieve full standalone anime entry from anime_view with tags and related entries."""
     v = anime_view_table.c
@@ -215,6 +244,46 @@ async def get_anime_detail(
         return None
 
     m = row._mapping
+    is_adult = bool(m["is_adult"]) if m["is_adult"] is not None else False
+    if is_adult and not show_adult:
+        if user_id is None:
+            return None
+        media_id = m["media_id"]
+        # Check if the user has a row for media_id in library_entries, watch_events, ratings,
+        # or list_items (joined with lists on user_id)
+        tracked_query = (
+            select(sa.literal(1))
+            .where(
+                (_library_entries_table.c.user_id == user_id)
+                & (_library_entries_table.c.media_id == media_id)
+            )
+            .union(
+                select(sa.literal(1)).where(
+                    (_watch_events_table.c.user_id == user_id)
+                    & (_watch_events_table.c.media_id == media_id)
+                ),
+                select(sa.literal(1)).where(
+                    (_ratings_table.c.user_id == user_id)
+                    & (_ratings_table.c.media_id == media_id)
+                ),
+                select(sa.literal(1))
+                .select_from(
+                    _list_items_table.join(
+                        _lists_table,
+                        _list_items_table.c.list_id == _lists_table.c.id,
+                    )
+                )
+                .where(
+                    (_lists_table.c.user_id == user_id)
+                    & (_list_items_table.c.media_id == media_id)
+                ),
+            )
+            .limit(1)
+        )
+        is_tracked = (await session.execute(tracked_query)).scalar() is not None
+        if not is_tracked:
+            return None
+
     tags_stmt = (
         select(AnimeTag)
         .where(AnimeTag.anilist_id == anilist_id)

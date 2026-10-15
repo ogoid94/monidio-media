@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -133,7 +134,7 @@ async def run_mal_sync(
             await session.commit()
         return counts
 
-    except Exception as exc:
+    except (Exception, asyncio.CancelledError) as exc:
         counts = {
             "seasons_fetched": seasons_fetched,
             "upserted": upserted_total,

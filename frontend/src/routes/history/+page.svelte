@@ -25,18 +25,26 @@
     loading = false;
   }
 
+  export function toDatetimeLocalValue(isoString: string | null | undefined): string {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   function startEdit(ev: WatchEventResponse) {
     editingId = ev.id;
-    editDateVal = ev.watched_at ? ev.watched_at.slice(0, 16) : '';
+    editDateVal = toDatetimeLocalValue(ev.watched_at);
   }
 
   async function saveDate(eventId: string) {
     const iso = editDateVal ? new Date(editDateVal).toISOString() : null;
-    const { data } = await api.PATCH('/api/v1/watch-events/{event_id}', {
+    const { data, response } = await api.PATCH('/api/v1/watch-events/{event_id}', {
       params: { path: { event_id: eventId } },
       body: { watched_at: iso }
     });
-    if (data) {
+    if (response.ok && data) {
       items = items.map((i) => (i.id === eventId ? data : i));
       editingId = null;
     }

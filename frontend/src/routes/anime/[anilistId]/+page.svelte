@@ -23,12 +23,19 @@
     loadDetail(anilistId);
   }
 
-  $: watchedCounts = (tracking?.watch_events ?? []).reduce<Record<number, number>>((acc, ev) => {
-    if (ev.episode_number != null) {
-      acc[ev.episode_number] = (acc[ev.episode_number] || 0) + 1;
+  $: watchedCounts = (tracking?.watched_counts ?? []).reduce<Record<number, number>>((acc, c) => {
+    if (c.episode_number != null) {
+      acc[c.episode_number] = c.count;
     }
     return acc;
   }, {});
+
+  $: maxWatchedEp = Object.keys(watchedCounts).reduce(
+    (max, k) => Math.max(max, Number(k)),
+    0
+  );
+  $: nextEpNumber = tracking?.library_entry?.next_episode?.episode_number ?? maxWatchedEp + 1;
+  $: effectiveTotalEpisodes = anime?.episodes ?? Math.max(maxWatchedEp + 1, nextEpNumber, 12);
 
   $: epRatings = (tracking?.episode_ratings ?? []).reduce<Record<number, number>>((acc, r) => {
     if (r.episode_number != null) {
@@ -221,18 +228,39 @@
     </div>
 
     <!-- Episode Progress Grid (T-3) -->
-    {#if (anime.episodes ?? 1) >= 1}
-      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
-        <h2 class="text-lg font-semibold text-neutral-100">Episodes & Progress</h2>
-        <EpisodeGrid
-          mediaId={anime.media_id}
-          totalEpisodes={anime.episodes ?? 1}
-          {watchedCounts}
-          episodeRatings={epRatings}
-          on:updated={() => anime && loadTracking(anime.media_id)}
-        />
+    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold text-neutral-100">Episodes & Progress</h2>
+          <p class="text-xs text-neutral-400">
+            Watched {tracking?.library_entry?.episodes_watched ?? 0} of {anime.episodes ?? '?'} episodes
+          </p>
+        </div>
+        {#if anime.episodes == null || nextEpNumber <= anime.episodes}
+          <button
+            type="button"
+            on:click={async () => {
+              if (!anime) return;
+              await api.POST('/api/v1/watch-events', {
+                body: { media_id: anime.media_id, episode_number: nextEpNumber }
+              });
+              await loadTracking(anime.media_id);
+            }}
+            class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
+          >
+            + Mark Ep {nextEpNumber} Watched
+          </button>
+        {/if}
       </div>
-    {/if}
+
+      <EpisodeGrid
+        mediaId={anime.media_id}
+        totalEpisodes={effectiveTotalEpisodes}
+        {watchedCounts}
+        episodeRatings={epRatings}
+        on:updated={() => anime && loadTracking(anime.media_id)}
+      />
+    </div>
 
     <!-- Related Entries (T-3) -->
     {#if anime.relations && anime.relations.length > 0}

@@ -10,6 +10,7 @@
   let lists: ListSummaryResponse[] = [];
   let open = false;
   let busyListId: string | null = null;
+  let errorMsg: string | null = null;
 
   async function loadLists() {
     const { data } = await api.GET('/api/v1/lists');
@@ -20,26 +21,36 @@
 
   async function toggleList(listId: string) {
     busyListId = listId;
+    errorMsg = null;
     const inList = listIds.includes(listId);
-    if (inList) {
-      const { response } = await api.DELETE('/api/v1/lists/{list_id}/items/{media_id}', {
-        params: { path: { list_id: listId, media_id: mediaId } }
-      });
-      if (response.ok) {
-        listIds = listIds.filter((id) => id !== listId);
-        dispatch('change', { listIds });
+    try {
+      if (inList) {
+        const { response } = await api.DELETE('/api/v1/lists/{list_id}/items/{media_id}', {
+          params: { path: { list_id: listId, media_id: mediaId } }
+        });
+        if (response.ok) {
+          listIds = listIds.filter((id) => id !== listId);
+          dispatch('change', { listIds });
+        } else {
+          errorMsg = `Failed to remove from list (${response.status}).`;
+        }
+      } else {
+        const { data, response } = await api.POST('/api/v1/lists/{list_id}/items', {
+          params: { path: { list_id: listId } },
+          body: { media_id: mediaId }
+        });
+        if (response.ok && data) {
+          listIds = [...listIds, listId];
+          dispatch('change', { listIds });
+        } else {
+          errorMsg = `Failed to add to list (${response.status}).`;
+        }
       }
-    } else {
-      const { data } = await api.POST('/api/v1/lists/{list_id}/items', {
-        params: { path: { list_id: listId } },
-        body: { media_id: mediaId }
-      });
-      if (data) {
-        listIds = [...listIds, listId];
-        dispatch('change', { listIds });
-      }
+    } catch {
+      errorMsg = 'Network error while updating list.';
+    } finally {
+      busyListId = null;
     }
-    busyListId = null;
   }
 
   onMount(loadLists);
@@ -63,6 +74,9 @@
       <div class="px-2 py-1 text-[11px] font-semibold text-neutral-400 border-b border-neutral-800">
         Custom Lists
       </div>
+      {#if errorMsg}
+        <div class="p-1 text-xs text-rose-400">{errorMsg}</div>
+      {/if}
       {#if lists.length > 0}
         {#each lists as lst (lst.id)}
           {@const inList = listIds.includes(lst.id)}

@@ -2074,6 +2074,13 @@
             },
             "title": "Watch Events",
             "type": "array"
+          },
+          "watched_counts": {
+            "items": {
+              "$ref": "#/components/schemas/PositionWatchCount"
+            },
+            "title": "Watched Counts",
+            "type": "array"
           }
         },
         "required": [
@@ -2287,6 +2294,42 @@
           "tmdb_url"
         ],
         "title": "MovieDetailResponse",
+        "type": "object"
+      },
+      "PositionWatchCount": {
+        "description": "Aggregated play count for a specific (season_number, episode_number) position.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "episode_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Number"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "PositionWatchCount",
         "type": "object"
       },
       "RatingResponse": {
@@ -3509,6 +3552,17 @@
               }
             ],
             "title": "Season Number"
+          },
+          "unknown_date": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown Date"
           },
           "watched_at": {
             "anyOf": [

@@ -1400,6 +1400,8 @@ export interface components {
             title_rating?: number | null;
             /** Watch Events */
             watch_events?: components["schemas"]["WatchEventResponse"][];
+            /** Watched Counts */
+            watched_counts?: components["schemas"]["PositionWatchCount"][];
         };
         /**
          * MovieDetailResponse
@@ -1457,6 +1459,18 @@ export interface components {
             tmdb_vote_average?: number | null;
             /** Tmdb Vote Count */
             tmdb_vote_count?: number | null;
+        };
+        /**
+         * PositionWatchCount
+         * @description Aggregated play count for a specific (season_number, episode_number) position.
+         */
+        PositionWatchCount: {
+            /** Count */
+            count: number;
+            /** Episode Number */
+            episode_number?: number | null;
+            /** Season Number */
+            season_number?: number | null;
         };
         /**
          * RatingResponse
@@ -1905,6 +1919,8 @@ export interface components {
             media_id: string;
             /** Season Number */
             season_number?: number | null;
+            /** Unknown Date */
+            unknown_date?: boolean | null;
             /** Watched At */
             watched_at?: string | null;
         };

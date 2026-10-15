@@ -74,6 +74,7 @@ class WatchEventCreateRequest(BaseModel):
     season_number: int | None = Field(default=None, ge=0)
     episode_number: int | None = Field(default=None, ge=1)
     watched_at: datetime | None = None
+    unknown_date: bool | None = None
 
 
 class WatchEventUpdateRequest(BaseModel):
@@ -213,6 +214,14 @@ class ListSummaryResponse(BaseModel):
     updated_at: datetime
 
 
+class PositionWatchCount(BaseModel):
+    """Aggregated play count for a specific (season_number, episode_number) position."""
+
+    season_number: int | None = None
+    episode_number: int | None = None
+    count: int
+
+
 class MediaTrackingStateResponse(BaseModel):
     """Complete tracking state for a single media_id on detail pages."""
 
@@ -223,4 +232,5 @@ class MediaTrackingStateResponse(BaseModel):
     season_ratings: list[RatingResponse] = Field(default_factory=list)
     episode_ratings: list[RatingResponse] = Field(default_factory=list)
     watch_events: list[WatchEventResponse] = Field(default_factory=list)
+    watched_counts: list[PositionWatchCount] = Field(default_factory=list)
     list_ids: list[uuid.UUID] = Field(default_factory=list)

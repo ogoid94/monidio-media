@@ -23,9 +23,9 @@
     (r) => r.season_number === seasonNumber
   )?.rating ?? null;
 
-  $: watchedCounts = (tracking?.watch_events ?? []).reduce<Record<number, number>>((acc, ev) => {
-    if (ev.season_number === seasonNumber && ev.episode_number != null) {
-      acc[ev.episode_number] = (acc[ev.episode_number] || 0) + 1;
+  $: watchedCounts = (tracking?.watched_counts ?? []).reduce<Record<number, number>>((acc, c) => {
+    if (c.season_number === seasonNumber && c.episode_number != null) {
+      acc[c.episode_number] = c.count;
     }
     return acc;
   }, {});

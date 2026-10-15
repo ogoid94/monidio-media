@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import and_, delete, func, or_, select, update
@@ -37,6 +37,7 @@ from app.tracking.schemas import (
     ListSummaryResponse,
     ListUpdateRequest,
     MediaTrackingStateResponse,
+    PositionWatchCount,
     RatingResponse,
     RatingUpsertRequest,
     WatchEventCreateRequest,
@@ -363,9 +364,9 @@ async def upsert_library_entry(
     entry = (await session.execute(stmt)).scalar_one_or_none()
 
     if entry is None:
-        effective_status = req.status or (
-            "completed" if media.kind == "movie" else "watching"
-        )
+        # Follow/Notes without an explicit status defaults to 'plan_to_watch'
+        # (Auto-library from watch/rating uses _ensure_auto_library_entry instead)
+        effective_status = req.status or "plan_to_watch"
         entry = LibraryEntry(
             user_id=user_id,
             media_id=media.id,
@@ -488,16 +489,33 @@ async def record_watch_event(
 
     await _ensure_auto_library_entry(session, user_id, media, now)
 
-    watched_at = req.watched_at if req.watched_at is not None else now
-
-    # Compute play_index for rewatches at the same position
-    max_play_stmt = select(func.coalesce(func.max(WatchEvent.play_index), 0)).where(
-        WatchEvent.user_id == user_id,
-        WatchEvent.media_id == media.id,
-        WatchEvent.season_number.is_not_distinct_from(req.season_number),
-        WatchEvent.episode_number.is_not_distinct_from(req.episode_number),
-    )
-    max_play = int((await session.execute(max_play_stmt)).scalar_one() or 0)
+    if req.unknown_date:
+        watched_at: datetime | None = None
+        max_play_stmt = select(func.coalesce(func.max(WatchEvent.play_index), 0)).where(
+            WatchEvent.user_id == user_id,
+            WatchEvent.media_id == media.id,
+            WatchEvent.season_number.is_not_distinct_from(req.season_number),
+            WatchEvent.episode_number.is_not_distinct_from(req.episode_number),
+            WatchEvent.watched_at.is_(None),
+            WatchEvent.source == "app",
+        )
+        max_play = int((await session.execute(max_play_stmt)).scalar_one() or 0)
+        play_index = max_play + 1
+    else:
+        watched_at = req.watched_at if req.watched_at is not None else now
+        play_index = 1
+        if req.watched_at is None:
+            collision = await session.execute(
+                select(WatchEvent.id).where(
+                    WatchEvent.user_id == user_id,
+                    WatchEvent.media_id == media.id,
+                    WatchEvent.season_number.is_not_distinct_from(req.season_number),
+                    WatchEvent.episode_number.is_not_distinct_from(req.episode_number),
+                    WatchEvent.watched_at == watched_at,
+                )
+            )
+            if collision.first() is not None:
+                watched_at = watched_at + timedelta(milliseconds=1)
 
     event = WatchEvent(
         user_id=user_id,
@@ -505,7 +523,7 @@ async def record_watch_event(
         season_number=req.season_number,
         episode_number=req.episode_number,
         watched_at=watched_at,
-        play_index=max_play + 1,
+        play_index=play_index,
         source="app",
         created_at=now,
     )
@@ -1128,6 +1146,24 @@ async def get_media_tracking_state(
         session, user_id, media_id=media_id, limit=100
     )
 
+    counts_stmt = (
+        select(
+            WatchEvent.season_number,
+            WatchEvent.episode_number,
+            func.count(WatchEvent.id),
+        )
+        .where(WatchEvent.user_id == user_id, WatchEvent.media_id == media_id)
+        .group_by(WatchEvent.season_number, WatchEvent.episode_number)
+    )
+    watched_counts = [
+        PositionWatchCount(
+            season_number=s_num,
+            episode_number=e_num,
+            count=int(cnt),
+        )
+        for s_num, e_num, cnt in (await session.execute(counts_stmt)).all()
+    ]
+
     list_rows = (
         await session.execute(
             select(ListItem.list_id, List.kind)
@@ -1146,5 +1182,6 @@ async def get_media_tracking_state(
         season_ratings=season_ratings,
         episode_ratings=episode_ratings,
         watch_events=events_page.items,
+        watched_counts=watched_counts,
         list_ids=list_ids,
     )

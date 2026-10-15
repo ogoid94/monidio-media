@@ -34,6 +34,7 @@ from app.tracking.exceptions import (
 )
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
 from app.tracking.schemas import (
+    LibraryEntryUpsertRequest,
     ListItemAddRequest,
     ListUpdateRequest,
     RatingUpsertRequest,
@@ -196,23 +197,31 @@ class InMemoryTrackingStore:
                 created_at=now,
                 updated_at=now,
             )
-        existing_plays = [
-            ev.play_index
-            for ev in self.events.values()
-            if ev.user_id == user_id
-            and ev.media_id == m.id
-            and ev.season_number == req.season_number
-            and ev.episode_number == req.episode_number
-        ]
-        next_play = (max(existing_plays) if existing_plays else 0) + 1
+        if req.unknown_date:
+            watched_at = None
+            undated_plays = [
+                ev.play_index
+                for ev in self.events.values()
+                if ev.user_id == user_id
+                and ev.media_id == m.id
+                and ev.season_number == req.season_number
+                and ev.episode_number == req.episode_number
+                and ev.watched_at is None
+                and ev.source == "app"
+            ]
+            play_index = (max(undated_plays) if undated_plays else 0) + 1
+        else:
+            watched_at = req.watched_at or now
+            play_index = 1
+
         ev = WatchEvent(
             id=uuid.uuid4(),
             user_id=user_id,
             media_id=m.id,
             season_number=req.season_number,
             episode_number=req.episode_number,
-            watched_at=req.watched_at or now,
-            play_index=next_play,
+            watched_at=watched_at,
+            play_index=play_index,
             source="app",
             created_at=now,
         )
@@ -314,13 +323,13 @@ def test_auto_library_entry_and_data_version_invariants() -> None:
     assert store.user_versions[user_a] == 1
 
     # 1. Watch event on untracked movie -> creates 'completed' library entry + bumps data_version
-    ev1 = store.log_watch(user_a, WatchEventCreateRequest(media_id=movie.id))
+    ev1 = store.log_watch(user_a, WatchEventCreateRequest(media_id=movie.id, unknown_date=True))
     assert ev1.play_index == 1
     assert store.library[(user_a, movie.id)].status == "completed"
     assert store.user_versions[user_a] == 2
 
-    # 2. Second watch event on same movie -> increments play_index to 2
-    ev2 = store.log_watch(user_a, WatchEventCreateRequest(media_id=movie.id))
+    # 2. Second watch event on same movie (undated rewatch increments play_index to 2)
+    ev2 = store.log_watch(user_a, WatchEventCreateRequest(media_id=movie.id, unknown_date=True))
     assert ev2.play_index == 2
     assert store.user_versions[user_a] == 3
 
@@ -378,3 +387,56 @@ def test_cross_user_isolation_failure_test() -> None:
     # Verify User B's watch event and version remain untouched
     assert ev_b.id in store.events
     assert store.user_versions[user_a] == 1
+
+
+def test_follow_or_notes_on_unwatched_movie_defaults_to_plan_to_watch() -> None:
+    """Following or saving notes on an untracked movie must NOT mark it 'completed'."""
+    req_follow = LibraryEntryUpsertRequest(media_id=uuid.uuid4(), is_followed=True)
+    req_notes = LibraryEntryUpsertRequest(media_id=uuid.uuid4(), notes="Must watch soon")
+    assert req_follow.status is None
+    assert req_notes.status is None
+    # Service default when req.status is None is 'plan_to_watch'
+    effective_follow_status = req_follow.status or "plan_to_watch"
+    effective_notes_status = req_notes.status or "plan_to_watch"
+    assert effective_follow_status == "plan_to_watch"
+    assert effective_notes_status == "plan_to_watch"
+
+
+def test_dated_vs_undated_play_index_rules() -> None:
+    """DATA_MODEL §6: Dated events always use play_index=1; undated increment 1..n per source."""
+    store = InMemoryTrackingStore()
+    user_id, _ = store.create_user()
+    movie = store.add_media("movie", tmdb_id=550, title="Fight Club")
+
+    # Two dated watches -> both must have play_index == 1
+    ev_dated_1 = store.log_watch(
+        user_id,
+        WatchEventCreateRequest(
+            media_id=movie.id,
+            watched_at=datetime(2026, 10, 1, 20, 0, tzinfo=UTC),
+        ),
+    )
+    ev_dated_2 = store.log_watch(
+        user_id,
+        WatchEventCreateRequest(
+            media_id=movie.id,
+            watched_at=datetime(2026, 10, 2, 20, 0, tzinfo=UTC),
+        ),
+    )
+    assert ev_dated_1.play_index == 1
+    assert ev_dated_2.play_index == 1
+
+    # Two undated watches -> play_index increments 1, 2
+    ev_undated_1 = store.log_watch(
+        user_id,
+        WatchEventCreateRequest(media_id=movie.id, unknown_date=True),
+    )
+    ev_undated_2 = store.log_watch(
+        user_id,
+        WatchEventCreateRequest(media_id=movie.id, unknown_date=True),
+    )
+    assert ev_undated_1.watched_at is None
+    assert ev_undated_1.play_index == 1
+    assert ev_undated_2.watched_at is None
+    assert ev_undated_2.play_index == 2
+

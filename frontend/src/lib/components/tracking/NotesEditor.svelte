@@ -18,18 +18,25 @@
     saving = true;
     statusMsg = null;
     const trimmed = draft.trim() || null;
-    const { data } = await api.PUT('/api/v1/library', {
-      body: {
-        media_id: mediaId,
-        notes: trimmed
+    try {
+      const { data, response } = await api.PUT('/api/v1/library', {
+        body: {
+          media_id: mediaId,
+          notes: trimmed
+        }
+      });
+      if (response.ok && data) {
+        notes = data.notes ?? null;
+        statusMsg = 'Saved';
+        dispatch('saved', { notes });
+      } else {
+        statusMsg = `Failed to save notes (${response.status}).`;
       }
-    });
-    if (data) {
-      notes = data.notes ?? null;
-      statusMsg = 'Saved';
-      dispatch('saved', { notes });
+    } catch {
+      statusMsg = 'Network error while saving notes.';
+    } finally {
+      saving = false;
     }
-    saving = false;
   }
 </script>
 
@@ -39,7 +46,7 @@
       Personal Notes
     </label>
     {#if statusMsg}
-      <span class="text-[11px] text-emerald-400">{statusMsg}</span>
+      <span class="text-[11px] {statusMsg === 'Saved' ? 'text-emerald-400' : 'text-rose-400'}">{statusMsg}</span>
     {/if}
   </div>
   <textarea

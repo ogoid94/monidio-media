@@ -11,24 +11,38 @@
 
   const dispatch = createEventDispatcher<{ updated: void }>();
   let busyEp: number | null = null;
+  let errorMsg: string | null = null;
 
   $: episodes = Array.from({ length: Math.max(0, totalEpisodes) }, (_, i) => i + 1);
 
   async function logEpisodeWatch(epNum: number) {
     busyEp = epNum;
-    await api.POST('/api/v1/watch-events', {
-      body: {
-        media_id: mediaId,
-        season_number: seasonNumber,
-        episode_number: epNum
+    errorMsg = null;
+    try {
+      const { response } = await api.POST('/api/v1/watch-events', {
+        body: {
+          media_id: mediaId,
+          season_number: seasonNumber,
+          episode_number: epNum
+        }
+      });
+      if (!response.ok) {
+        errorMsg = `Failed to log episode ${epNum} (${response.status}).`;
+        return;
       }
-    });
-    busyEp = null;
-    dispatch('updated');
+      dispatch('updated');
+    } catch {
+      errorMsg = 'Network error while logging watch event.';
+    } finally {
+      busyEp = null;
+    }
   }
 </script>
 
 <div class="space-y-3" role="region" aria-label="Episode progress grid">
+  {#if errorMsg}
+    <p class="text-xs text-rose-400">{errorMsg}</p>
+  {/if}
   <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
     {#each episodes as ep (ep)}
       {@const count = watchedCounts[ep] ?? 0}

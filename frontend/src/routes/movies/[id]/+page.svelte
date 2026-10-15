@@ -23,7 +23,10 @@
     loadMovie(tmdbId);
   }
 
-  $: watchCount = (tracking?.watch_events ?? []).length;
+  $: watchCount = (tracking?.watched_counts ?? []).reduce(
+    (sum, c) => (c.season_number == null && c.episode_number == null ? sum + c.count : sum),
+    0
+  );
 
   async function loadMovie(id: number) {
     loading = true;

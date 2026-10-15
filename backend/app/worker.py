@@ -41,6 +41,8 @@ from app.core.jobs import (
     reap_stale_jobs,
     update_heartbeat,
 )
+from app.core.uploads import sweep_abandoned_uploads
+from app.imports.service import run_import_file_job
 from app.ingestion.anilist.job import run_anilist_ingest
 from app.ingestion.imdb.job import run_imdb_refresh
 from app.ingestion.mal.job import run_mal_sync
@@ -72,6 +74,7 @@ def register_handler(
 register_handler(JobType.ANILIST_INGEST, run_anilist_ingest)
 register_handler(JobType.MAL_SYNC, run_mal_sync)
 register_handler(JobType.IMDB_REFRESH, run_imdb_refresh)
+register_handler(JobType.IMPORT_FILE, run_import_file_job)
 
 
 # APScheduler instance configured for Swiss timezone (Europe/Zurich)
@@ -405,9 +408,15 @@ async def run_reaper_loop(
                     session,
                     stale_threshold_seconds=stale_threshold_seconds,
                 )
+                swept = await sweep_abandoned_uploads(session)
                 await session.commit()
-                if requeued > 0 or failed > 0:
-                    logger.info("Reaper pass complete: requeued=%d, failed=%d", requeued, failed)
+                if requeued > 0 or failed > 0 or swept > 0:
+                    logger.info(
+                        "Reaper pass complete: requeued=%d, failed=%d, swept_uploads=%d",
+                        requeued,
+                        failed,
+                        swept,
+                    )
         except Exception as exc:
             logger.error("Error in reaper loop: %s", exc)
 

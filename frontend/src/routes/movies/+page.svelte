@@ -13,7 +13,10 @@
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
   let q = '';
 
+  let activeRequestId = 0;
+
   async function fetchMovies(reset = false) {
+    const reqId = ++activeRequestId;
     loading = true;
     error = null;
     if (reset) {
@@ -34,6 +37,8 @@
       }
     });
 
+    if (reqId !== activeRequestId) return;
+
     if (apiErr || !data) {
       error = 'Failed to load movies.';
     } else {
@@ -44,6 +49,7 @@
   }
 
   async function fetchLibrary(reset = false) {
+    const reqId = ++activeRequestId;
     loading = true;
     error = null;
     if (reset) {
@@ -60,6 +66,8 @@
         }
       }
     });
+
+    if (reqId !== activeRequestId) return;
 
     if (apiErr || !data) {
       error = 'Failed to load library.';

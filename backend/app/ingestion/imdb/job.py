@@ -6,6 +6,7 @@ import asyncio
 import logging
 import shutil
 import uuid
+from collections.abc import Iterator
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,14 @@ IMDB_FILES = (
     "title.basics.tsv.gz",
     "title.episode.tsv.gz",
 )
+
+
+def _next_batch_sync(iterator: Any) -> Any:
+    """Advance batch iterator inside worker thread so event loop never blocks."""
+    try:
+        return next(iterator)
+    except StopIteration:
+        return None
 
 
 def _clean_imdb_downloads(downloads_dir: Path) -> None:
@@ -158,89 +167,109 @@ async def _run_postgres_load_and_swap(
         )
         await session.commit()
 
-    # 2. Batch insert ratings
-    ratings_items = list(ratings_map.items())
+    # 2. Batch insert ratings using COPY
     batch_size = 5000
+
+    def _ratings_batch_iter() -> Iterator[list[tuple[str, Decimal, int]]]:
+        chunk: list[tuple[str, Decimal, int]] = []
+        for tc, (r, v) in ratings_map.items():
+            chunk.append((tc, r, v))
+            if len(chunk) >= batch_size:
+                yield chunk
+                chunk = []
+        if chunk:
+            yield chunk
+
+    ratings_iter = _ratings_batch_iter()
     async with session_factory() as session:
-        for i in range(0, len(ratings_items), batch_size):
-            chunk = [
-                {"tconst": tc, "rating": r, "votes": v}
-                for tc, (r, v) in ratings_items[i : i + batch_size]
-            ]
-            await session.execute(
-                text(
-                    "INSERT INTO imdb_ratings_new (tconst, rating, votes) "
-                    "VALUES (:tconst, :rating, :votes)"
-                ),
-                chunk,
+        conn = await session.connection()
+        raw_conn = await conn.get_raw_connection()
+        driver_conn: Any = getattr(raw_conn, "driver_connection", None)
+        if driver_conn is None:
+            raise RuntimeError("Underlying driver_connection not available for COPY")
+        while True:
+            r_batch = await asyncio.to_thread(_next_batch_sync, ratings_iter)
+            if r_batch is None:
+                break
+            await driver_conn.copy_records_to_table(
+                "imdb_ratings_new",
+                records=r_batch,
+                columns=["tconst", "rating", "votes"],
             )
         await session.commit()
 
-    # 3. Stream & batch insert basics -> imdb_titles_new
+    # 3. Stream & batch insert basics -> imdb_titles_new using COPY
     titles_count = 0
-    basics_batches = await asyncio.to_thread(
-        lambda: list(iter_basics_batches(basics_path, ratings_map, batch_size=batch_size))
-    )
+    basics_iter = iter_basics_batches(basics_path, ratings_map, batch_size=batch_size)
     async with session_factory() as session:
-        for t_batch in basics_batches:
-            payload = [
-                {
-                    "tconst": row.tconst,
-                    "section": row.section,
-                    "title_type": row.title_type,
-                    "primary_title": row.primary_title,
-                    "original_title": row.original_title,
-                    "start_year": row.start_year,
-                    "end_year": row.end_year,
-                    "runtime_min": row.runtime_min,
-                    "genres": row.genres,
-                    "is_adult": row.is_adult,
-                    "rating": row.rating,
-                    "votes": row.votes,
-                }
+        conn = await session.connection()
+        raw_conn = await conn.get_raw_connection()
+        driver_conn = getattr(raw_conn, "driver_connection", None)
+        if driver_conn is None:
+            raise RuntimeError("Underlying driver_connection not available for COPY")
+        while True:
+            t_batch = await asyncio.to_thread(_next_batch_sync, basics_iter)
+            if t_batch is None:
+                break
+            title_records = [
+                (
+                    row.tconst,
+                    row.section,
+                    row.title_type,
+                    row.primary_title,
+                    row.original_title,
+                    row.start_year,
+                    row.end_year,
+                    row.runtime_min,
+                    row.genres,
+                    row.is_adult,
+                    row.rating,
+                    row.votes,
+                )
                 for row in t_batch
             ]
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO imdb_titles_new (
-                        tconst, section, title_type, primary_title, original_title,
-                        start_year, end_year, runtime_min, genres, is_adult, rating, votes
-                    ) VALUES (
-                        :tconst, :section, :title_type, :primary_title, :original_title,
-                        :start_year, :end_year, :runtime_min, :genres, :is_adult, :rating, :votes
-                    )
-                    """
-                ),
-                payload,
+            await driver_conn.copy_records_to_table(
+                "imdb_titles_new",
+                records=title_records,
+                columns=[
+                    "tconst",
+                    "section",
+                    "title_type",
+                    "primary_title",
+                    "original_title",
+                    "start_year",
+                    "end_year",
+                    "runtime_min",
+                    "genres",
+                    "is_adult",
+                    "rating",
+                    "votes",
+                ],
             )
             titles_count += len(t_batch)
         await session.commit()
 
-    # 4. Stream & batch insert episodes -> imdb_episodes_new
+    # 4. Stream & batch insert episodes -> imdb_episodes_new using COPY
     episodes_count = 0
-    ep_batches = await asyncio.to_thread(
-        lambda: list(iter_episode_batches(episodes_path, ratings_map, batch_size=batch_size))
-    )
+    ep_iter = iter_episode_batches(episodes_path, ratings_map, batch_size=batch_size)
     async with session_factory() as session:
-        for e_batch in ep_batches:
-            payload = [
-                {
-                    "tconst": row.tconst,
-                    "parent_tconst": row.parent_tconst,
-                    "season": row.season,
-                    "episode": row.episode,
-                }
+        conn = await session.connection()
+        raw_conn = await conn.get_raw_connection()
+        driver_conn = getattr(raw_conn, "driver_connection", None)
+        if driver_conn is None:
+            raise RuntimeError("Underlying driver_connection not available for COPY")
+        while True:
+            e_batch = await asyncio.to_thread(_next_batch_sync, ep_iter)
+            if e_batch is None:
+                break
+            ep_records = [
+                (row.tconst, row.parent_tconst, row.season, row.episode)
                 for row in e_batch
             ]
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO imdb_episodes_new (tconst, parent_tconst, season, episode)
-                    VALUES (:tconst, :parent_tconst, :season, :episode)
-                    """
-                ),
-                payload,
+            await driver_conn.copy_records_to_table(
+                "imdb_episodes_new",
+                records=ep_records,
+                columns=["tconst", "parent_tconst", "season", "episode"],
             )
             episodes_count += len(e_batch)
         await session.commit()
@@ -595,7 +624,7 @@ async def run_imdb_refresh(
 
         return counts
 
-    except Exception as exc:
+    except (Exception, asyncio.CancelledError) as exc:
         logger.exception("IMDb refresh failed for job %s", job_id)
         async with factory() as session:
             await fail_ingestion_run(

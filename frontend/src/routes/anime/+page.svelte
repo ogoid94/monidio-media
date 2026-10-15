@@ -18,7 +18,10 @@
   let format = '';
   let sort: 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' = 'popularity';
 
+  let activeRequestId = 0;
+
   async function fetchCatalog(reset = false) {
+    const reqId = ++activeRequestId;
     loading = true;
     error = null;
     if (reset) {
@@ -40,6 +43,8 @@
       }
     });
 
+    if (reqId !== activeRequestId) return;
+
     if (apiErr || !data) {
       error = 'Failed to load anime catalog.';
     } else {
@@ -50,6 +55,7 @@
   }
 
   async function fetchLibrary(reset = false) {
+    const reqId = ++activeRequestId;
     loading = true;
     error = null;
     if (reset) {
@@ -66,6 +72,8 @@
         }
       }
     });
+
+    if (reqId !== activeRequestId) return;
 
     if (apiErr || !data) {
       error = 'Failed to load library.';

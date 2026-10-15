@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.exceptions import AnimeSegregationError
 from app.catalog.service import (
     get_or_create as catalog_get_or_create,
 )
@@ -264,6 +265,69 @@ async def _upsert_tmdb_external(
     return obj
 
 
+async def _batch_upsert_tmdb_externals(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    items: list[tuple[int, str | None, bool]],
+) -> None:
+    """Batch-upsert newly resolved external IDs and commit once per page."""
+    if not items:
+        return
+    now = datetime.now(UTC)
+    dialect = session.get_bind().dialect.name
+    if dialect == "postgresql":
+        pg_stmt = (
+            pg_insert(TmdbExternal)
+            .values(
+                [
+                    {
+                        "kind": kind,
+                        "tmdb_id": tmdb_id,
+                        "imdb_id": imdb_id,
+                        "has_anime_keyword": has_anime_kw,
+                        "checked_at": now,
+                    }
+                    for tmdb_id, imdb_id, has_anime_kw in items
+                ]
+            )
+            .on_conflict_do_update(
+                index_elements=["kind", "tmdb_id"],
+                set_={
+                    "imdb_id": pg_insert(TmdbExternal).excluded.imdb_id,
+                    "has_anime_keyword": pg_insert(TmdbExternal).excluded.has_anime_keyword,
+                    "checked_at": now,
+                },
+            )
+        )
+        await session.execute(pg_stmt)
+        await session.commit()
+    else:
+        for tmdb_id, imdb_id, has_anime_kw in items:
+            existing = (
+                await session.execute(
+                    select(TmdbExternal).where(
+                        TmdbExternal.kind == kind,
+                        TmdbExternal.tmdb_id == tmdb_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing is not None:
+                existing.imdb_id = imdb_id
+                existing.has_anime_keyword = has_anime_kw
+                existing.checked_at = now
+            else:
+                session.add(
+                    TmdbExternal(
+                        kind=kind,
+                        tmdb_id=tmdb_id,
+                        imdb_id=imdb_id,
+                        has_anime_keyword=has_anime_kw,
+                        checked_at=now,
+                    )
+                )
+        await session.commit()
+
+
 def _clean_imdb_id(val: Any) -> str | None:
     if isinstance(val, str):
         return val.strip() or None
@@ -434,12 +498,11 @@ async def assemble_live_page(
     deadline_seconds: float = LIVE_PAGE_DEADLINE_SECONDS,
 ) -> ScreenPageResponse:
     """Assemble a full page of up to 20 non-anime items on the server (ARCHITECTURE §6)."""
+    start_monotonic = time.monotonic()
     start_page, start_idx = decode_live_cursor(cursor)
     client = tmdb_client or get_tmdb_client()
     overrides = await get_overrides_map(session, kind)
     semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
-
-    start_monotonic = time.monotonic()
 
     def remaining_time() -> float:
         return deadline_seconds - (time.monotonic() - start_monotonic)
@@ -522,6 +585,7 @@ async def assemble_live_page(
 
         timed_out_in_page = False
         page_completed = True
+        newly_resolved: list[tuple[int, str | None, bool]] = []
 
         try:
             for idx_in_page, item in slice_items:
@@ -553,14 +617,8 @@ async def assemble_live_page(
                         page_completed = False
                         break
 
-                    await _upsert_tmdb_external(
-                        session,
-                        kind=kind,
-                        tmdb_id=tmdb_id,
-                        imdb_id=imdb_id,
-                        has_anime_keyword=has_anime_kw,
-                    )
                     resolved_map[tmdb_id] = (imdb_id, has_anime_kw)
+                    newly_resolved.append((tmdb_id, imdb_id, has_anime_kw))
 
                 imdb_id, has_anime_kw = resolved_map[tmdb_id]
                 current_idx = idx_in_page + 1
@@ -588,6 +646,8 @@ async def assemble_live_page(
                     t.cancel()
             if http_tasks:
                 await asyncio.gather(*http_tasks.values(), return_exceptions=True)
+            if newly_resolved:
+                await _batch_upsert_tmdb_externals(session, kind, newly_resolved)
 
         if timed_out_in_page or len(kept_raw) >= LIVE_PAGE_SIZE:
             break
@@ -603,7 +663,17 @@ async def assemble_live_page(
                 break
 
     imdb_ids = [imdb_id for _, imdb_id in kept_raw if imdb_id]
-    imdb_lookup = await get_imdb_ratings_by_tconsts(session, imdb_ids)
+    imdb_lookup: dict[str, tuple[float, int]] = {}
+    if imdb_ids:
+        rem = remaining_time()
+        if rem > 0:
+            try:
+                imdb_lookup = await asyncio.wait_for(
+                    get_imdb_ratings_by_tconsts(session, imdb_ids),
+                    timeout=rem,
+                )
+            except TimeoutError:
+                imdb_lookup = {}
 
     cards: list[ScreenCardItem] = []
     for item, imdb_id in kept_raw:
@@ -694,6 +764,23 @@ async def ensure_stored(
     imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
 
     keywords_list, has_anime_kw = extract_keywords_from_details(details)
+
+    overrides = await get_overrides_map(session, kind)
+    ov_action = overrides.get(tmdb_id)
+
+    if not filter_anime(details, override_action=ov_action, has_anime_keyword=has_anime_kw):
+        await _upsert_tmdb_external(
+            session,
+            kind=kind,
+            tmdb_id=tmdb_id,
+            imdb_id=imdb_id,
+            has_anime_keyword=has_anime_kw,
+        )
+        raise AnimeSegregationError(
+            f"Cannot store {kind} #{tmdb_id}: item is identified as anime and "
+            "belongs in the Anime catalog."
+        )
+
     genres_list = [
         str(g["name"]).strip()
         for g in (details.get("genres") or [])

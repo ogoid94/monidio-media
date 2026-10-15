@@ -32,7 +32,7 @@ from app.screen.models import (
     TmdbExternal,
     TmdbOverride,
 )
-from app.tracking.models import LibraryEntry, WatchEvent
+from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
 from app.users.models import List, User, UserSettings
 
 # Explicitly reference imported models to populate Base.metadata
@@ -59,6 +59,8 @@ _models = (
     ImdbTmdbMap,
     LibraryEntry,
     WatchEvent,
+    Rating,
+    ListItem,
     List,
     User,
     UserSettings,

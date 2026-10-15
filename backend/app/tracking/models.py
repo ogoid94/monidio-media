@@ -1,4 +1,6 @@
-"""Tracking domain models for user library entries and watch history events."""
+"""Tracking domain models for library entries, watch events, ratings, and list items."""
+
+from __future__ import annotations
 
 import uuid
 from datetime import datetime
@@ -10,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    PrimaryKeyConstraint,
     SmallInteger,
     String,
     Text,
@@ -25,7 +28,7 @@ from app.users.models import List
 
 
 class LibraryEntry(Base):
-    """User library entry recording status and follow preference for a media title."""
+    """User library entry recording status, follow toggle, and notes for a media title."""
 
     __tablename__ = "library_entries"
     __table_args__ = (
@@ -62,20 +65,14 @@ class LibraryEntry(Base):
         ForeignKey("media.id", ondelete="CASCADE"),
         nullable=False,
     )
-    status: Mapped[str] = mapped_column(
-        String,
-        nullable=False,
-    )
+    status: Mapped[str] = mapped_column(String, nullable=False)
     is_followed: Mapped[bool] = mapped_column(
         Boolean,
         server_default=text("false"),
         nullable=False,
         default=False,
     )
-    notes: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     status_updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -99,7 +96,7 @@ class LibraryEntry(Base):
 
 
 class WatchEvent(Base):
-    """Additive, immutable play history event supporting granular tracking and rewatches."""
+    """Additive play history event supporting granular episode tracking and rewatches."""
 
     __tablename__ = "watch_events"
     __table_args__ = (
@@ -140,14 +137,8 @@ class WatchEvent(Base):
         ForeignKey("media.id", ondelete="CASCADE"),
         nullable=False,
     )
-    season_number: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True,
-    )
-    episode_number: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True,
-    )
+    season_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    episode_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     watched_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
@@ -171,4 +162,98 @@ class WatchEvent(Base):
     )
 
 
-__all__ = ["LibraryEntry", "List", "WatchEvent"]
+class Rating(Base):
+    """User 1..10 rating at title, season (TV only), or episode level (DATA_MODEL §6)."""
+
+    __tablename__ = "ratings"
+    __table_args__ = (
+        CheckConstraint("rating BETWEEN 1 AND 10", name="ck_ratings_rating_range"),
+        CheckConstraint(
+            "source IN ('app', 'trakt', 'mal')",
+            name="ck_ratings_source",
+        ),
+        UniqueConstraint(
+            "user_id",
+            "media_id",
+            "season_number",
+            "episode_number",
+            name="uq_ratings_user_media_position",
+            postgresql_nulls_not_distinct=True,
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=func.gen_random_uuid(),
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    media_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("media.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    season_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    episode_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rating: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    rated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    source: Mapped[str] = mapped_column(
+        String,
+        server_default=text("'app'"),
+        nullable=False,
+        default="app",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class ListItem(Base):
+    """Media item belonging to a custom ordered list or built-in Favourites (DATA_MODEL §6)."""
+
+    __tablename__ = "list_items"
+    __table_args__ = (
+        PrimaryKeyConstraint("list_id", "media_id", name="pk_list_items"),
+        Index("ix_list_items_list_position", "list_id", "position", "added_at"),
+    )
+
+    list_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("lists.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    media_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("media.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    position: Mapped[int] = mapped_column(
+        Integer,
+        server_default=text("0"),
+        nullable=False,
+        default=0,
+    )
+    added_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+__all__ = ["LibraryEntry", "List", "ListItem", "Rating", "WatchEvent"]

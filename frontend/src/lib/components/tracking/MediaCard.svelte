@@ -1,5 +1,5 @@
 <script lang="ts">
-  export let mediaId: string;
+  export let mediaId: string | null = null;
   export let kind: 'movie' | 'tv' | 'anime';
   export let title: string;
   export let releaseYear: number | null = null;
@@ -48,7 +48,7 @@
 <a
   {href}
   class="group rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden hover:border-indigo-500/50 transition-colors flex flex-col"
-  data-media-id={mediaId}
+  data-media-id={mediaId ?? undefined}
 >
   <div class="aspect-[2/3] bg-neutral-950 relative overflow-hidden">
     {#if posterUrl}

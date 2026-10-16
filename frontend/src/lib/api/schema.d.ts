@@ -171,6 +171,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/anime/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Anime Trending
+         * @description Return current season anime ranked by MAL members (fallback AniList popularity) (D-5).
+         */
+        get: operations["get_anime_trending_api_v1_anime_trending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/anime/{anilist_id}": {
         parameters: {
             query?: never;
@@ -226,6 +246,66 @@ export interface paths {
          * @description Remove a media item from the built-in Favourites list.
          */
         delete: operations["remove_favourite_api_v1_favourites__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imdb/posters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Imdb Posters
+         * @description Resolve posters for up to 50 visible IMDb tconsts via `imdb_tmdb_map` and TMDB `/find`.
+         */
+        get: operations["get_imdb_posters_api_v1_imdb_posters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imdb/{section}/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Imdb Discover
+         * @description Browse and filter local IMDb catalog (`imdb_titles`) with keyset pagination (D-8).
+         */
+        get: operations["get_imdb_discover_api_v1_imdb__section__discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imdb/{tconst}/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Imdb To Library
+         * @description Resolve an IMDb title to TMDB of the matching kind and add it to the user's library.
+         */
+        post: operations["post_imdb_to_library_api_v1_imdb__tconst__library_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -777,13 +857,17 @@ export interface components {
         };
         /**
          * AnimeCatalogResponse
-         * @description Keyset-paginated anime catalog response.
+         * @description Keyset-paginated anime catalog or trending response.
          */
         AnimeCatalogResponse: {
             /** Items */
             items: components["schemas"]["AnimeCardItem"][];
             /** Next Cursor */
             next_cursor?: string | null;
+            /** Season */
+            season?: string | null;
+            /** Season Year */
+            season_year?: number | null;
         };
         /**
          * AnimeDetailResponse
@@ -1110,6 +1194,113 @@ export interface components {
             migration: string;
             /** Status */
             status: string;
+        };
+        /**
+         * ImdbAddToLibraryRequest
+         * @description Request body for adding an IMDb Discover item to the user's library via TMDB mapping.
+         */
+        ImdbAddToLibraryRequest: {
+            /**
+             * Status
+             * @default plan_to_watch
+             * @enum {string}
+             */
+            status: "watching" | "completed" | "plan_to_watch" | "dropped";
+        };
+        /**
+         * ImdbDiscoverCardItem
+         * @description Single item in IMDb Discover results (PRD D-8, D-9, D-10).
+         */
+        ImdbDiscoverCardItem: {
+            /** End Year */
+            end_year?: number | null;
+            /** Genres */
+            genres?: string[];
+            /** Imdb Url */
+            imdb_url: string;
+            /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /**
+             * Is Dismissed
+             * @default false
+             */
+            is_dismissed: boolean;
+            /** Library Status */
+            library_status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
+            /** Original Title */
+            original_title?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Primary Title */
+            primary_title: string;
+            /** Rating */
+            rating: number;
+            /** Runtime Min */
+            runtime_min?: number | null;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "movie" | "tv";
+            /** Start Year */
+            start_year?: number | null;
+            /** Tconst */
+            tconst: string;
+            /** Title Type */
+            title_type: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+            /** Votes */
+            votes: number;
+            /** Wr */
+            wr?: number | null;
+        };
+        /**
+         * ImdbDiscoverPageResponse
+         * @description Keyset-paginated IMDb Discover response.
+         */
+        ImdbDiscoverPageResponse: {
+            /** Items */
+            items: components["schemas"]["ImdbDiscoverCardItem"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ImdbPosterItem
+         * @description Resolved TMDB poster and mapping metadata for a single IMDb tconst.
+         */
+        ImdbPosterItem: {
+            /**
+             * Is Anime
+             * @default false
+             */
+            is_anime: boolean;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Tconst */
+            tconst: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+            /** Tmdb Kind */
+            tmdb_kind?: ("movie" | "tv") | null;
+        };
+        /**
+         * ImdbPostersResponse
+         * @description Batch response for /api/v1/imdb/posters.
+         */
+        ImdbPostersResponse: {
+            /** Posters */
+            posters: {
+                [key: string]: components["schemas"]["ImdbPosterItem"];
+            };
         };
         /**
          * ImportCounts
@@ -2424,11 +2615,49 @@ export interface operations {
                 q?: string | null;
                 season?: string | null;
                 season_year?: number | null;
+                year_from?: number | null;
+                year_to?: number | null;
                 format?: string | null;
                 status?: string | null;
                 genre?: string | null;
                 studio?: string | null;
-                sort?: "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year";
+                min_score?: number | null;
+                sort?: "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year" | "title";
+                sort_dir?: "asc" | "desc";
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeCatalogResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_anime_trending_api_v1_anime_trending_get: {
+        parameters: {
+            query?: {
+                season?: string | null;
+                season_year?: number | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -2539,6 +2768,122 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_imdb_posters_api_v1_imdb_posters_get: {
+        parameters: {
+            query?: {
+                tconst?: string[];
+                section?: ("movie" | "tv") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImdbPostersResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_imdb_discover_api_v1_imdb__section__discover_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                year_from?: number | null;
+                year_to?: number | null;
+                /** @description IMDb genre filter(s) */
+                genre?: string[] | null;
+                min_rating?: number | null;
+                min_votes?: number | null;
+                title_type?: string | null;
+                runtime_min?: number | null;
+                runtime_max?: number | null;
+                hide_tracked?: boolean;
+                sort?: "wr" | "votes" | "rating" | "year" | "title" | "runtime";
+                sort_dir?: "asc" | "desc";
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                section: "movie" | "tv";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImdbDiscoverPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_imdb_to_library_api_v1_imdb__tconst__library_post: {
+        parameters: {
+            query?: {
+                section?: ("movie" | "tv") | null;
+            };
+            header?: never;
+            path: {
+                tconst: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImdbAddToLibraryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntryResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3055,6 +3400,13 @@ export interface operations {
                 /** @description Search query */
                 q?: string | null;
                 mode?: "discover" | "trending" | "search";
+                /** @description TMDB genre name or ID */
+                genre?: string | null;
+                year_from?: number | null;
+                year_to?: number | null;
+                min_rating?: number | null;
+                min_votes?: number | null;
+                sort_by?: string | null;
                 cursor?: string | null;
             };
             header?: never;
@@ -3216,6 +3568,13 @@ export interface operations {
                 /** @description Search query */
                 q?: string | null;
                 mode?: "discover" | "trending" | "search";
+                /** @description TMDB genre name or ID */
+                genre?: string | null;
+                year_from?: number | null;
+                year_to?: number | null;
+                min_rating?: number | null;
+                min_votes?: number | null;
+                sort_by?: string | null;
                 cursor?: string | null;
             };
             header?: never;

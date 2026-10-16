@@ -41,5 +41,10 @@ export type {
   ImportRunsListResponse,
   ImportCounts,
   ImportReport,
-  ImportDecisionEntry
+  ImportDecisionEntry,
+  ImdbAddToLibraryRequest,
+  ImdbDiscoverCardItem,
+  ImdbDiscoverPageResponse,
+  ImdbPosterItem,
+  ImdbPostersResponse
 } from './client';

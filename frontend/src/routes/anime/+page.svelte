@@ -2,61 +2,59 @@
   import { onMount } from 'svelte';
   import { api, type AnimeCardItem, type LibraryEntryResponse } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
 
-  let items: AnimeCardItem[] = [];
-  let libraryItems: LibraryEntryResponse[] = [];
-  let nextCursor: string | null = null;
-  let loading = false;
-  let error: string | null = null;
+  // Mode: library | trending | discover
+  let mode: 'library' | 'trending' | 'discover' = 'trending';
 
-  let mode: 'catalog' | 'library' = 'catalog';
+  // Library State
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
+  let libraryItems: LibraryEntryResponse[] = [];
 
+  // Trending State
+  let trendingItems: AnimeCardItem[] = [];
+  let trendingSeason: string | null = null;
+  let trendingYear: number | null = null;
+
+  // Discover State
+  let discoverItems: AnimeCardItem[] = [];
   let q = '';
   let season = '';
   let seasonYear = '';
+  let yearFrom = '';
+  let yearTo = '';
   let format = '';
-  let sort: 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' = 'popularity';
+  let status = '';
+  let genre = '';
+  let studio = '';
+  let minScore = '';
+  let sort: 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' | 'title' =
+    'popularity';
+  let sortDir: 'desc' | 'asc' = 'desc';
 
+  // Shared Pagination & Async State
+  let nextCursor: string | null = null;
+  let loading = false;
+  let loadingMore = false;
+  let error: string | null = null;
   let activeRequestId = 0;
 
-  async function fetchCatalog(reset = false) {
-    const reqId = ++activeRequestId;
-    loading = true;
-    error = null;
-    if (reset) {
-      items = [];
-      nextCursor = null;
-    }
-
-    const { data, error: apiErr } = await api.GET('/api/v1/anime', {
-      params: {
-        query: {
-          q: q.trim() || undefined,
-          season: season || undefined,
-          season_year: seasonYear ? Number(seasonYear) : undefined,
-          format: format || undefined,
-          sort,
-          limit: 24,
-          cursor: reset ? undefined : (nextCursor ?? undefined)
-        }
-      }
-    });
-
-    if (reqId !== activeRequestId) return;
-
-    if (apiErr || !data) {
-      error = 'Failed to load anime catalog.';
-    } else {
-      items = reset ? data.items : [...items, ...data.items];
-      nextCursor = data.next_cursor ?? null;
-    }
-    loading = false;
-  }
+  $: activeDiscoverFiltersCount =
+    (season ? 1 : 0) +
+    (seasonYear ? 1 : 0) +
+    (yearFrom ? 1 : 0) +
+    (yearTo ? 1 : 0) +
+    (format ? 1 : 0) +
+    (status ? 1 : 0) +
+    (genre ? 1 : 0) +
+    (studio ? 1 : 0) +
+    (minScore ? 1 : 0) +
+    (sort !== 'popularity' || sortDir !== 'desc' ? 1 : 0);
 
   async function fetchLibrary(reset = false) {
     const reqId = ++activeRequestId;
-    loading = true;
+    loading = reset;
+    loadingMore = !reset;
     error = null;
     if (reset) {
       libraryItems = [];
@@ -74,28 +72,125 @@
     });
 
     if (reqId !== activeRequestId) return;
+    loading = false;
+    loadingMore = false;
 
     if (apiErr || !data) {
-      error = 'Failed to load library.';
+      error = 'Failed to load anime library.';
     } else {
       libraryItems = reset ? data.items : [...libraryItems, ...data.items];
       nextCursor = data.next_cursor ?? null;
     }
-    loading = false;
   }
 
-  function handleModeChange(newMode: 'catalog' | 'library') {
-    if (mode === newMode) return;
-    mode = newMode;
-    if (mode === 'library') {
-      fetchLibrary(true);
+  async function fetchTrending(reset = false) {
+    const reqId = ++activeRequestId;
+    loading = reset;
+    loadingMore = !reset;
+    error = null;
+    if (reset) {
+      trendingItems = [];
+      nextCursor = null;
+    }
+
+    const { data, error: apiErr } = await api.GET('/api/v1/anime/trending', {
+      params: {
+        query: {
+          limit: 24,
+          cursor: reset ? undefined : (nextCursor ?? undefined)
+        }
+      }
+    });
+
+    if (reqId !== activeRequestId) return;
+    loading = false;
+    loadingMore = false;
+
+    if (apiErr || !data) {
+      error = 'Failed to load seasonal trending anime.';
     } else {
-      fetchCatalog(true);
+      trendingItems = reset ? data.items : [...trendingItems, ...data.items];
+      nextCursor = data.next_cursor ?? null;
+      trendingSeason = data.season ?? null;
+      trendingYear = data.season_year ?? null;
     }
   }
 
+  async function fetchDiscover(reset = false) {
+    const reqId = ++activeRequestId;
+    loading = reset;
+    loadingMore = !reset;
+    error = null;
+    if (reset) {
+      discoverItems = [];
+      nextCursor = null;
+    }
+
+    const { data, error: apiErr } = await api.GET('/api/v1/anime', {
+      params: {
+        query: {
+          q: q.trim() || undefined,
+          season: season || undefined,
+          season_year: seasonYear ? Number(seasonYear) : undefined,
+          year_from: yearFrom ? Number(yearFrom) : undefined,
+          year_to: yearTo ? Number(yearTo) : undefined,
+          format: format || undefined,
+          status: status || undefined,
+          genre: genre.trim() || undefined,
+          studio: studio.trim() || undefined,
+          min_score: minScore ? Number(minScore) : undefined,
+          sort,
+          sort_dir: sortDir,
+          limit: 24,
+          cursor: reset ? undefined : (nextCursor ?? undefined)
+        }
+      }
+    });
+
+    if (reqId !== activeRequestId) return;
+    loading = false;
+    loadingMore = false;
+
+    if (apiErr || !data) {
+      error = 'Failed to load anime catalog.';
+    } else {
+      discoverItems = reset ? data.items : [...discoverItems, ...data.items];
+      nextCursor = data.next_cursor ?? null;
+    }
+  }
+
+  function handleModeChange(newMode: 'library' | 'trending' | 'discover') {
+    if (mode === newMode) return;
+    mode = newMode;
+    nextCursor = null;
+
+    if (mode === 'library') {
+      fetchLibrary(true);
+    } else if (mode === 'trending') {
+      fetchTrending(true);
+    } else {
+      fetchDiscover(true);
+    }
+  }
+
+  function resetDiscoverFilters() {
+    q = '';
+    season = '';
+    seasonYear = '';
+    yearFrom = '';
+    yearTo = '';
+    format = '';
+    status = '';
+    genre = '';
+    studio = '';
+    minScore = '';
+    sort = 'popularity';
+    sortDir = 'desc';
+    fetchDiscover(true);
+  }
+
   onMount(() => {
-    fetchCatalog(true);
+    fetchTrending(true);
   });
 </script>
 
@@ -104,35 +199,49 @@
 </svelte:head>
 
 <section class="space-y-6">
+  <!-- Header & Mode Switcher -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Anime</h1>
       <p class="text-sm text-neutral-400 mt-1">
-        Browse, track, and discover anime powered by AniList and MAL.
+        Browse, track, and discover anime powered by AniList and MyAnimeList.
       </p>
     </div>
 
-    <!-- Mode Selector -->
+    <!-- Mode Selector Tabs -->
     <div class="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-900 border border-neutral-800 self-start sm:self-auto">
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'library' ? 'bg-indigo-600 text-white shadow' : 'text-neutral-400 hover:text-neutral-200'}"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'library'
+          ? 'bg-indigo-600 text-white shadow'
+          : 'text-neutral-400 hover:text-neutral-200'}"
       >
         Library
       </button>
       <button
         type="button"
-        on:click={() => handleModeChange('catalog')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'catalog' ? 'bg-indigo-600 text-white shadow' : 'text-neutral-400 hover:text-neutral-200'}"
+        on:click={() => handleModeChange('trending')}
+        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'trending'
+          ? 'bg-indigo-600 text-white shadow'
+          : 'text-neutral-400 hover:text-neutral-200'}"
       >
-        Catalog
+        Seasonal Trending
+      </button>
+      <button
+        type="button"
+        on:click={() => handleModeChange('discover')}
+        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'discover'
+          ? 'bg-indigo-600 text-white shadow'
+          : 'text-neutral-400 hover:text-neutral-200'}"
+      >
+        Discover
       </button>
     </div>
   </div>
 
   {#if mode === 'library'}
-    <!-- Library Status Filter -->
+    <!-- Library Status Filters -->
     <div class="flex flex-wrap items-center gap-2">
       {#each [
         { label: 'All', value: '' },
@@ -143,7 +252,10 @@
       ] as opt}
         <button
           type="button"
-          on:click={() => { libraryStatus = opt.value as any; fetchLibrary(true); }}
+          on:click={() => {
+            libraryStatus = opt.value as any;
+            fetchLibrary(true);
+          }}
           class="px-3 py-1 rounded-lg text-xs font-medium transition-colors {libraryStatus === opt.value
             ? 'bg-neutral-800 text-white border border-neutral-700'
             : 'text-neutral-400 hover:text-neutral-200 bg-neutral-950 border border-neutral-900'}"
@@ -154,211 +266,362 @@
     </div>
 
     <!-- Library Grid -->
-    {#if libraryItems.length > 0}
+    {#if loading && libraryItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
+        {#each Array(12) as _}
+          <div class="aspect-[2/3] rounded-xl bg-neutral-900 border border-neutral-800"></div>
+        {/each}
+      </div>
+    {:else if error}
+      <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+        <p class="text-sm text-rose-400">{error}</p>
+        <button
+          type="button"
+          on:click={() => fetchLibrary(true)}
+          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+        >
+          Try Again
+        </button>
+      </div>
+    {:else if libraryItems.length === 0}
+      <div class="p-12 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+        <p class="text-sm font-medium">No anime in this library view yet.</p>
+        <button
+          type="button"
+          on:click={() => handleModeChange('trending')}
+          class="mt-4 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500"
+        >
+          Check Current Season
+        </button>
+      </div>
+    {:else}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {#each libraryItems as item (item.id)}
+        {#each libraryItems as item (item.media_id)}
           <MediaCard
             mediaId={item.media_id}
-            kind={item.kind}
-            title={item.title}
-            releaseYear={item.release_year}
-            posterPath={item.poster_path}
-            tmdbId={item.tmdb_id}
-            anilistId={item.anilist_id}
+            kind="anime"
+            title={item.title ?? 'Untitled Anime'}
+            releaseYear={item.release_year ?? null}
+            posterPath={item.poster_path ?? null}
+            anilistId={item.anilist_id ?? null}
             status={item.status}
-            rating={item.title_rating}
-            isAdult={item.is_adult}
-            episodesWatched={item.episodes_watched}
-            totalEpisodes={item.total_episodes}
-            nextEpisode={item.next_episode ?? null}
+            isAdult={item.is_adult ?? false}
           />
         {/each}
       </div>
-    {:else if !loading}
-      <div class="p-8 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
-        <p class="text-neutral-400 text-sm">
-          No anime entries found in your library for this status.
+
+      {#if nextCursor}
+        <div class="flex justify-center pt-4">
+          <button
+            type="button"
+            on:click={() => fetchLibrary(false)}
+            disabled={loadingMore}
+            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+          >
+            {loadingMore ? 'Loading...' : 'Load More'}
+          </button>
+        </div>
+      {/if}
+    {/if}
+
+  {:else if mode === 'trending'}
+    <!-- Seasonal Trending Header (D-5) -->
+    <div class="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-indigo-950/60 to-purple-950/40 border border-indigo-900/40">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-indigo-600 text-white">
+            Current Season
+          </span>
+          <h2 class="text-base font-bold text-neutral-100">
+            {trendingSeason ? `${trendingSeason.charAt(0) + trendingSeason.slice(1).toLowerCase()} ${trendingYear ?? ''}` : 'Seasonal Trending'}
+          </h2>
+        </div>
+        <p class="text-xs text-neutral-400 mt-1">
+          Ranked by MyAnimeList member count with AniList popularity fallback.
         </p>
       </div>
-    {/if}
+      <span class="text-xs text-neutral-400 hidden sm:inline">
+        {trendingItems.length} shows loaded
+      </span>
+    </div>
 
-    {#if nextCursor}
-      <div class="flex justify-center pt-4">
-        <button
-          type="button"
-          disabled={loading}
-          on:click={() => fetchLibrary(false)}
-          class="px-5 py-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-xs font-semibold text-neutral-200 transition-colors"
-        >
-          {loading ? 'Loading...' : 'Load More'}
-        </button>
-      </div>
-    {/if}
-  {:else}
-    <!-- Filter Panel -->
-    <form
-      on:submit|preventDefault={() => fetchCatalog(true)}
-      class="p-4 rounded-xl bg-neutral-900 border border-neutral-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3"
-    >
-      <div class="sm:col-span-2">
-        <label for="anime-search" class="block text-xs font-medium text-neutral-400 mb-1">Search Title</label>
-        <input
-          id="anime-search"
-          type="search"
-          bind:value={q}
-          placeholder="English or Romaji title..."
-          class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
-        />
-      </div>
-
-      <div>
-        <label for="anime-season" class="block text-xs font-medium text-neutral-400 mb-1">Season</label>
-        <select
-          id="anime-season"
-          bind:value={season}
-          class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
-        >
-          <option value="">All Seasons</option>
-          <option value="WINTER">Winter</option>
-          <option value="SPRING">Spring</option>
-          <option value="SUMMER">Summer</option>
-          <option value="FALL">Fall</option>
-        </select>
-      </div>
-
-      <div>
-        <label for="anime-year" class="block text-xs font-medium text-neutral-400 mb-1">Year</label>
-        <input
-          id="anime-year"
-          type="number"
-          min="1960"
-          max="2100"
-          bind:value={seasonYear}
-          placeholder="e.g. 2025"
-          class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
-        />
-      </div>
-
-      <div>
-        <label for="anime-format" class="block text-xs font-medium text-neutral-400 mb-1">Format</label>
-        <select
-          id="anime-format"
-          bind:value={format}
-          class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
-        >
-          <option value="">All Formats</option>
-          <option value="TV">TV</option>
-          <option value="MOVIE">Movie</option>
-          <option value="OVA">OVA</option>
-          <option value="ONA">ONA</option>
-          <option value="SPECIAL">Special</option>
-        </select>
-      </div>
-
-      <div>
-        <label for="anime-sort" class="block text-xs font-medium text-neutral-400 mb-1">Sort By</label>
-        <select
-          id="anime-sort"
-          bind:value={sort}
-          class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
-        >
-          <option value="popularity">AniList Popularity</option>
-          <option value="anilist_score">AniList Score</option>
-          <option value="mal_score">MAL Score</option>
-          <option value="mal_members">MAL Members</option>
-          <option value="season_year">Year (Newest)</option>
-        </select>
-      </div>
-
-      <div class="sm:col-span-2 md:col-span-6 flex justify-end gap-2 pt-2 border-t border-neutral-800">
-        <button
-          type="button"
-          on:click={() => { q = ''; season = ''; seasonYear = ''; format = ''; sort = 'popularity'; fetchCatalog(true); }}
-          class="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs font-medium text-neutral-300 transition-colors"
-        >
-          Reset
-        </button>
-        <button
-          type="submit"
-          class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
-        >
-          Apply Filters
-        </button>
-      </div>
-    </form>
-
-    <!-- Results Grid -->
-    {#if items.length > 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {#each items as item (item.anilist_id)}
-          <a
-            href="/anime/{item.anilist_id}"
-            class="group rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden hover:border-indigo-500/50 transition-colors flex flex-col"
-          >
-            <div class="aspect-[2/3] bg-neutral-950 relative overflow-hidden">
-              {#if item.cover_image}
-                <img
-                  src={item.cover_image}
-                  alt={item.display_title}
-                  loading="lazy"
-                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                />
-              {:else}
-                <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
-                  No Image
-                </div>
-              {/if}
-
-              {#if item.is_adult}
-                <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-rose-600/90 text-[10px] font-bold text-white shadow">
-                  18+
-                </span>
-              {/if}
-            </div>
-
-            <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
-              <div>
-                <h3 class="text-xs font-semibold text-neutral-100 line-clamp-2 group-hover:text-indigo-400">
-                  {item.display_title}
-                </h3>
-                <p class="text-[11px] text-neutral-400 mt-0.5">
-                  {item.format ?? 'ANIME'} {item.season_year ? `· ${item.season_year}` : ''}
-                </p>
-              </div>
-
-              <div class="flex items-center justify-between text-[11px] text-neutral-300 pt-1 border-t border-neutral-800/80">
-                <span title="AniList Score" class="flex items-center gap-1">
-                  <span class="text-indigo-400 font-semibold">AL</span>
-                  <span>{item.anilist_average_score != null ? `${(item.anilist_average_score / 10).toFixed(1)}` : '—'}</span>
-                </span>
-                <span title="MAL Score" class="flex items-center gap-1">
-                  <span class="text-sky-400 font-semibold">MAL</span>
-                  <span>{item.mal_score != null ? Number(item.mal_score).toFixed(1) : '—'}</span>
-                </span>
-              </div>
-            </div>
-          </a>
+    <!-- Trending Items Grid -->
+    {#if loading && trendingItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
+        {#each Array(12) as _}
+          <div class="aspect-[2/3] rounded-xl bg-neutral-900 border border-neutral-800"></div>
         {/each}
       </div>
-    {:else if !loading}
-      <div class="p-8 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
-        <p class="text-neutral-400 text-sm">
-          No anime entries found matching the current filters.
-        </p>
-      </div>
-    {/if}
-
-    {#if nextCursor}
-      <div class="flex justify-center pt-4">
+    {:else if error}
+      <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+        <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
-          disabled={loading}
-          on:click={() => fetchCatalog(false)}
-          class="px-5 py-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-xs font-semibold text-neutral-200 transition-colors"
+          on:click={() => fetchTrending(true)}
+          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
         >
-          {loading ? 'Loading...' : 'Load More'}
+          Try Again
         </button>
       </div>
+    {:else if trendingItems.length === 0}
+      <div class="p-12 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+        <p class="text-sm font-medium">No anime found for the current season.</p>
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {#each trendingItems as item, idx (item.anilist_id)}
+          <div class="relative group">
+            <MediaCard
+              mediaId={item.media_id}
+              kind="anime"
+              title={item.display_title}
+              releaseYear={item.season_year ?? null}
+              posterPath={item.cover_image ?? null}
+              anilistId={item.anilist_id}
+              rating={item.mal_score != null ? item.mal_score : item.anilist_average_score != null ? item.anilist_average_score / 10 : null}
+              isAdult={item.is_adult}
+            />
+            <!-- Rank Badge -->
+            <span class="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[11px] font-black bg-neutral-900/90 text-indigo-300 border border-indigo-500/40 shadow backdrop-blur-sm">
+              #{idx + 1}
+            </span>
+          </div>
+        {/each}
+      </div>
+
+      {#if nextCursor}
+        <div class="flex justify-center pt-4">
+          <button
+            type="button"
+            on:click={() => fetchTrending(false)}
+            disabled={loadingMore}
+            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+          >
+            {loadingMore ? 'Loading...' : 'Load More Season Anime'}
+          </button>
+        </div>
+      {/if}
+    {/if}
+
+  {:else if mode === 'discover'}
+    <!-- Search Bar & Discover Filters (D-6) -->
+    <div class="space-y-4">
+      <div class="relative">
+        <input
+          type="text"
+          bind:value={q}
+          on:keydown={(e) => e.key === 'Enter' && fetchDiscover(true)}
+          placeholder="Search full anime catalog by title, English name, or romaji..."
+          class="w-full px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-indigo-500"
+        />
+        <button
+          type="button"
+          on:click={() => fetchDiscover(true)}
+          class="absolute right-2.5 top-2.5 px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500"
+        >
+          Search
+        </button>
+      </div>
+
+      <!-- Filter Panel -->
+      <FilterPanel
+        activeCount={activeDiscoverFiltersCount}
+        on:apply={() => fetchDiscover(true)}
+        on:reset={resetDiscoverFilters}
+      >
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div>
+            <label for="anime-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Field</label>
+            <select
+              id="anime-sort"
+              bind:value={sort}
+              class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            >
+              <option value="popularity">Popularity (AniList)</option>
+              <option value="mal_members">MAL Members</option>
+              <option value="mal_score">MAL Score</option>
+              <option value="anilist_score">AniList Score</option>
+              <option value="season_year">Release Year</option>
+              <option value="title">Title</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="anime-sort-dir" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Order</label>
+            <select
+              id="anime-sort-dir"
+              bind:value={sortDir}
+              class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            >
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="anime-format" class="block text-[11px] font-medium text-neutral-400 mb-1">Format</label>
+            <select
+              id="anime-format"
+              bind:value={format}
+              class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            >
+              <option value="">All Formats</option>
+              <option value="TV">TV Series</option>
+              <option value="TV_SHORT">TV Short</option>
+              <option value="MOVIE">Movie</option>
+              <option value="SPECIAL">Special</option>
+              <option value="OVA">OVA</option>
+              <option value="ONA">ONA</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="anime-status" class="block text-[11px] font-medium text-neutral-400 mb-1">Status</label>
+            <select
+              id="anime-status"
+              bind:value={status}
+              class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            >
+              <option value="">All Statuses</option>
+              <option value="FINISHED">Finished</option>
+              <option value="RELEASING">Releasing</option>
+              <option value="NOT_YET_RELEASED">Not Yet Released</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="anime-season" class="block text-[11px] font-medium text-neutral-400 mb-1">Season</label>
+            <div class="flex items-center gap-1.5">
+              <select
+                id="anime-season"
+                bind:value={season}
+                class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+              >
+                <option value="">All</option>
+                <option value="WINTER">Winter</option>
+                <option value="SPRING">Spring</option>
+                <option value="SUMMER">Summer</option>
+                <option value="FALL">Fall</option>
+              </select>
+              <input
+                type="number"
+                bind:value={seasonYear}
+                placeholder="Year"
+                class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="anime-year-from" class="block text-[11px] font-medium text-neutral-400 mb-1">Year Span</label>
+            <div class="flex items-center gap-1.5">
+              <input
+                id="anime-year-from"
+                type="number"
+                bind:value={yearFrom}
+                placeholder="From"
+                class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+              />
+              <span class="text-neutral-500 text-xs">–</span>
+              <input
+                type="number"
+                bind:value={yearTo}
+                placeholder="To"
+                class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="anime-genre" class="block text-[11px] font-medium text-neutral-400 mb-1">Genre</label>
+            <input
+              id="anime-genre"
+              type="text"
+              bind:value={genre}
+              placeholder="e.g. Action, Sci-Fi"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            />
+          </div>
+
+          <div>
+            <label for="anime-studio" class="block text-[11px] font-medium text-neutral-400 mb-1">Studio</label>
+            <input
+              id="anime-studio"
+              type="text"
+              bind:value={studio}
+              placeholder="e.g. Bones, Mappa"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            />
+          </div>
+
+          <div>
+            <label for="anime-min-score" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Score (0-10)</label>
+            <input
+              id="anime-min-score"
+              type="number"
+              step="0.1"
+              min="0"
+              max="10"
+              bind:value={minScore}
+              placeholder="e.g. 7.5"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            />
+          </div>
+        </div>
+      </FilterPanel>
+    </div>
+
+    <!-- Discover Items Grid -->
+    {#if loading && discoverItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
+        {#each Array(12) as _}
+          <div class="aspect-[2/3] rounded-xl bg-neutral-900 border border-neutral-800"></div>
+        {/each}
+      </div>
+    {:else if error}
+      <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+        <p class="text-sm text-rose-400">{error}</p>
+        <button
+          type="button"
+          on:click={() => fetchDiscover(true)}
+          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+        >
+          Try Again
+        </button>
+      </div>
+    {:else if discoverItems.length === 0}
+      <div class="p-12 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+        <p class="text-sm font-medium">No anime match your search criteria or filters.</p>
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {#each discoverItems as item (item.anilist_id)}
+          <MediaCard
+            mediaId={item.media_id}
+            kind="anime"
+            title={item.display_title}
+            releaseYear={item.season_year ?? null}
+            posterPath={item.cover_image ?? null}
+            anilistId={item.anilist_id}
+            rating={item.mal_score != null ? item.mal_score : item.anilist_average_score != null ? item.anilist_average_score / 10 : null}
+            isAdult={item.is_adult}
+          />
+        {/each}
+      </div>
+
+      {#if nextCursor}
+        <div class="flex justify-center pt-4">
+          <button
+            type="button"
+            on:click={() => fetchDiscover(false)}
+            disabled={loadingMore}
+            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+          >
+            {loadingMore ? 'Loading...' : 'Load More'}
+          </button>
+        </div>
+      {/if}
     {/if}
   {/if}
 </section>

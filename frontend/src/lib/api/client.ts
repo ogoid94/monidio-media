@@ -54,4 +54,9 @@ export type ImportRunsListResponse = components['schemas']['ImportRunsListRespon
 export type ImportCounts = components['schemas']['ImportCounts'];
 export type ImportReport = components['schemas']['ImportReport'];
 export type ImportDecisionEntry = components['schemas']['ImportDecisionEntry'];
+export type ImdbAddToLibraryRequest = components['schemas']['ImdbAddToLibraryRequest'];
+export type ImdbDiscoverCardItem = components['schemas']['ImdbDiscoverCardItem'];
+export type ImdbDiscoverPageResponse = components['schemas']['ImdbDiscoverPageResponse'];
+export type ImdbPosterItem = components['schemas']['ImdbPosterItem'];
+export type ImdbPostersResponse = components['schemas']['ImdbPostersResponse'];
 

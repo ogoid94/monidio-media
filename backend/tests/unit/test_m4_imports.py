@@ -260,10 +260,11 @@ class InMemoryImportsSession:
             if hasattr(stmt, "table") and stmt.table.name == "jobs":
                 compiled = stmt.compile()
                 p = compiled.params
+                job_id = p.get("id") or uuid.uuid4()
                 j = Job(
-                    id=p.get("id", uuid.uuid4()),
+                    id=job_id,
                     type=p.get("type", "import_file"),
-                    lane=p.get("lane", "sync"),
+                    lane=p.get("lane", "other"),
                     payload=p.get("payload", {}),
                     status=p.get("status", "queued"),
                     run_after=p.get("run_after", datetime.now(UTC)),
@@ -277,6 +278,24 @@ class InMemoryImportsSession:
         if isinstance(stmt, Update):
             compiled = stmt.compile()
             p = compiled.params
+            if hasattr(stmt, "table") and stmt.table.name == "jobs":
+                target_id = next((v for k, v in p.items() if "id" in k), None)
+                target_lease = next((v for k, v in p.items() if "lease_token" in k), None)
+                for j in self.db.jobs.values():
+                    if (target_id is None or j.id == target_id) and (
+                        target_lease is None or j.lease_token == target_lease
+                    ):
+                        if "status" in p:
+                            j.status = p["status"]
+                        if "heartbeat_at" in p:
+                            j.heartbeat_at = p["heartbeat_at"]
+                        if "finished_at" in p:
+                            j.finished_at = p["finished_at"]
+                        if "error" in p:
+                            j.error = p["error"]
+                        if "attempts" in p:
+                            j.attempts = p["attempts"]
+                return InMemoryResult([], rowcount=1)
             uid = next((v for k, v in p.items() if "id" in k or "user_id" in k), None)
             if uid and uid in self.db.users:
                 self.db.users[uid].data_version += 1
@@ -469,13 +488,54 @@ class InMemoryImportsSession:
 
         # 11. jobs
         if "FROM jobs" in sql_str:
-            payloads = [
-                j.payload
+            compiled = stmt.compile()
+            p = compiled.params
+            if "count(" in sql_str.lower():
+                lane_val = next((v for k, v in p.items() if "lane" in k), None)
+                status_val = next((v for k, v in p.items() if "status" in k), None)
+                target_lane = getattr(lane_val, "value", lane_val)
+                target_status = getattr(status_val, "value", status_val)
+                cnt = sum(
+                    1
+                    for j in self.db.jobs.values()
+                    if (target_lane is None or j.lane == target_lane)
+                    and (target_status is None or j.status == target_status)
+                )
+                return InMemoryResult([cnt])
+            if sql_str.strip().startswith("SELECT jobs.payload"):
+                payloads = [
+                    j.payload
+                    for j in self.db.jobs.values()
+                    if j.type == JobType.IMPORT_FILE.value
+                    and j.status in (JobStatus.QUEUED.value, JobStatus.RUNNING.value)
+                ]
+                return InMemoryResult(payloads)
+            if "coalesce" in sql_str.lower():
+                stale_jobs = [
+                    j for j in self.db.jobs.values()
+                    if j.status == JobStatus.RUNNING.value
+                ]
+                return InMemoryResult(stale_jobs)
+            jid_raw = next((v for k, v in p.items() if "id" in k or "id_1" in k), None)
+            if jid_raw is not None:
+                try:
+                    jid_uuid = uuid.UUID(str(jid_raw))
+                    if jid_uuid in self.db.jobs:
+                        return InMemoryResult([self.db.jobs[jid_uuid]])
+                except (ValueError, TypeError):
+                    pass
+            lane_val = next((v for k, v in p.items() if "lane" in k), None)
+            status_val = next((v for k, v in p.items() if "status" in k), None)
+            target_lane = getattr(lane_val, "value", lane_val)
+            target_status = getattr(status_val, "value", status_val)
+            candidates = [
+                j
                 for j in self.db.jobs.values()
-                if j.type == JobType.IMPORT_FILE.value
-                and j.status in (JobStatus.QUEUED.value, JobStatus.RUNNING.value)
+                if (target_lane is None or j.lane == target_lane)
+                and (target_status is None or j.status == target_status)
             ]
-            return InMemoryResult(payloads)
+            candidates.sort(key=lambda j: (j.run_after, str(j.id)))
+            return InMemoryResult(candidates)
 
         # 12. media
         if "FROM media" in sql_str:
@@ -1328,3 +1388,163 @@ async def test_failed_import_deletes_input_and_reaper_sweeps_abandoned_uploads(
 
     assert not abandoned_file.exists()
     assert fresh_file.exists()
+
+
+@pytest.mark.asyncio
+async def test_lease_loss_cancellation_preserves_file_for_second_worker(
+    db_session_maker: Any,
+    tmp_path: Path,
+) -> None:
+    """Finding 1: Cancelled attempt on lease loss must not delete input file or corrupt retry."""
+    from app.core.jobs import JobType, claim_next_job, enqueue_job, reap_stale_jobs
+
+    async with db_session_maker() as session:
+        user = await get_or_create_user(session, email="leaseloss@example.com")
+        user_id = user.id
+        await _seed_anime_catalog(session)
+
+    xml_content = """<?xml version="1.0" encoding="UTF-8" ?>
+    <myanimelist>
+      <anime>
+        <series_animedb_id>52991</series_animedb_id>
+        <series_title>Frieren</series_title>
+        <my_watched_episodes>2</my_watched_episodes>
+        <my_status>Watching</my_status>
+      </anime>
+    </myanimelist>
+    """
+    stored_file = tmp_path / "lease_retry.xml"
+    stored_file.write_text(xml_content, encoding="utf-8")
+
+    async with db_session_maker() as session:
+        run_row = ImportRun(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            source="mal",
+            file_name="lease_retry.xml",
+            status="queued",
+        )
+        session.add(run_row)
+        await session.flush()
+        job = await enqueue_job(
+            session,
+            JobType.IMPORT_FILE,
+            payload={
+                "import_run_id": str(run_row.id),
+                "user_id": str(user_id),
+                "source": "mal",
+                "stored_path": str(stored_file),
+                "file_name": "lease_retry.xml",
+            },
+            created_by=user_id,
+        )
+        await session.commit()
+        run_id = run_row.id
+        job_id = job.id
+
+    # Worker 1 claims the job, then gets cancelled (simulating lease loss)
+    async with db_session_maker() as session:
+        claimed_1 = await claim_next_job(session, "other")
+        assert claimed_1 is not None and claimed_1.id == job_id
+        await session.commit()
+
+    async def _cancelled_attempt() -> None:
+        task = asyncio.create_task(
+            run_import_file_job(
+                job_id,
+                {
+                    "import_run_id": str(run_id),
+                    "user_id": str(user_id),
+                    "source": "mal",
+                    "stored_path": str(stored_file),
+                    "file_name": "lease_retry.xml",
+                },
+                session_factory=db_session_maker,
+            )
+        )
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    await _cancelled_attempt()
+
+    # Input file MUST still exist for Worker 2!
+    assert stored_file.exists()
+
+    # Reaper requeues stale job and Worker 2 claims and completes it
+    async with db_session_maker() as session:
+        await reap_stale_jobs(
+            session,
+            stale_threshold_seconds=0,
+            now=datetime.now(UTC) + timedelta(minutes=15),
+        )
+        claimed_2 = await claim_next_job(session, "other")
+        assert claimed_2 is not None and claimed_2.id == job_id
+        await session.commit()
+
+    counts = await run_import_file_job(
+        job_id,
+        {
+            "import_run_id": str(run_id),
+            "user_id": str(user_id),
+            "source": "mal",
+            "stored_path": str(stored_file),
+            "file_name": "lease_retry.xml",
+        },
+        session_factory=db_session_maker,
+    )
+    assert counts["imported"] == 3  # 1 library_entry + 2 watch_events
+    assert not stored_file.exists()
+
+
+@pytest.mark.asyncio
+async def test_mal_excessive_counters_rejected_safely(
+    db_session_maker: Any,
+    tmp_path: Path,
+) -> None:
+    """Finding 2: Excessive watched_episodes or times_watched are skipped and reported."""
+    async with db_session_maker() as session:
+        user = await get_or_create_user(session, email="malbounds@example.com")
+        user_id = user.id
+        await _seed_anime_catalog(session)
+
+    xml_abusive = """<?xml version="1.0" encoding="UTF-8" ?>
+    <myanimelist>
+      <anime>
+        <series_animedb_id>52991</series_animedb_id>
+        <series_title>Frieren</series_title>
+        <my_watched_episodes>999999</my_watched_episodes>
+        <my_times_watched>50000</my_times_watched>
+        <my_status>Completed</my_status>
+      </anime>
+    </myanimelist>
+    """
+    xml_file = tmp_path / "abusive.xml"
+    xml_file.write_text(xml_abusive, encoding="utf-8")
+
+    async with db_session_maker() as session:
+        run_row = ImportRun(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            source="mal",
+            file_name="abusive.xml",
+            status="queued",
+        )
+        session.add(run_row)
+        await session.commit()
+        run_id = run_row.id
+
+    counts = await run_import_file_job(
+        uuid.uuid4(),
+        {
+            "import_run_id": str(run_id),
+            "user_id": str(user_id),
+            "source": "mal",
+            "stored_path": str(xml_file),
+            "file_name": "abusive.xml",
+        },
+        session_factory=db_session_maker,
+    )
+    assert counts["imported"] == 0
+    assert counts["skipped"] == 1

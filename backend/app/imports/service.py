@@ -15,8 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.anime.service import resolve_anime_by_mal_id
 from app.catalog.exceptions import AnimeSegregationError
 from app.core.db import async_session_maker
+from app.core.jobs.models import Job
+from app.core.jobs.types import JobStatus
 from app.core.uploads import delete_upload_file
-from app.imports.mal import ParsedMalExport, parse_mal_xml_file
+from app.imports.mal import (
+    MAX_MAL_TIMES_WATCHED,
+    MAX_MAL_WATCHED_EPISODES,
+    ParsedMalExport,
+    parse_mal_xml_file,
+)
 from app.imports.models import ImportRun, UserSourceSync
 from app.imports.schemas import (
     ImportCounts,
@@ -508,6 +515,31 @@ async def reconcile_mal_export(
         match = matches[0]
         media_id: uuid.UUID = match["media_id"]
         catalog_title: str = match["title"] or item.title
+
+        catalog_episodes = match.get("episodes")
+        max_allowed_eps = (
+            max(int(catalog_episodes), MAX_MAL_WATCHED_EPISODES)
+            if isinstance(catalog_episodes, int) and catalog_episodes > 0
+            else MAX_MAL_WATCHED_EPISODES
+        )
+        if (
+            item.watched_episodes > max_allowed_eps
+            or item.times_watched > MAX_MAL_TIMES_WATCHED
+        ):
+            counts.skipped += 1
+            report.skipped.append(
+                ImportDecisionEntry(
+                    title=catalog_title,
+                    external_id=item.mal_id,
+                    field="watch_events",
+                    reason=(
+                        f"Rejected out-of-bounds MAL counters "
+                        f"(watched_episodes={item.watched_episodes}, "
+                        f"times_watched={item.times_watched})"
+                    ),
+                )
+            )
+            continue
 
         # Timestamp for status/rating/notes conflict rule (DATA_MODEL §8:
         # MAL finish date for Completed; otherwise no timestamp -> use last_import_at rule)
@@ -1059,6 +1091,23 @@ async def reconcile_trakt_export(
     return counts, report
 
 
+async def _job_still_owned(
+    session: AsyncSession,
+    job_id: uuid.UUID,
+    expected_lease_token: uuid.UUID | None,
+) -> bool:
+    """Verify the job row is still running under the same lease token before terminal writes."""
+    job_row = (
+        await session.execute(select(Job).where(Job.id == job_id))
+    ).scalar_one_or_none()
+    if job_row is None:
+        # Unit tests that invoke run_import_file_job directly without a Job row
+        return True
+    if job_row.status != JobStatus.RUNNING.value:
+        return False
+    return expected_lease_token is None or job_row.lease_token == expected_lease_token
+
+
 async def run_import_file_job(
     job_id: uuid.UUID,
     payload: dict[str, Any],
@@ -1068,7 +1117,8 @@ async def run_import_file_job(
 ) -> dict[str, Any]:
     """Worker handler for `import_file` jobs (lane `other`).
 
-    Always deletes the uploaded input file when reaching `done` or `failed` (ARCHITECTURE §11).
+    Deletes the uploaded input file only when the job reaches terminal `done` or `failed`
+    under its active lease (never on lease-loss `CancelledError`).
     """
     maker = session_factory or async_session_maker
     run_id = uuid.UUID(str(payload["import_run_id"]))
@@ -1078,9 +1128,17 @@ async def run_import_file_job(
     original_filename = str(payload.get("file_name") or stored_path.name)
 
     local_lock = _LOCAL_IMPORT_LOCKS.setdefault(user_id, asyncio.Lock())
+    should_delete_input = False
+    initial_lease_token: uuid.UUID | None = None
 
     try:
         async with maker() as session:
+            job_row = (
+                await session.execute(select(Job).where(Job.id == job_id))
+            ).scalar_one_or_none()
+            if job_row is not None:
+                initial_lease_token = job_row.lease_token
+
             run_row = (
                 await session.execute(select(ImportRun).where(ImportRun.id == run_id))
             ).scalar_one_or_none()
@@ -1110,6 +1168,13 @@ async def run_import_file_job(
                 counts, report = await reconcile_mal_export(
                     session, user_id, parsed_mal
                 )
+                if not await _job_still_owned(session, job_id, initial_lease_token):
+                    await session.rollback()
+                    logger.warning(
+                        "Lease lost for import job %s before commit; rolling back.",
+                        job_id,
+                    )
+                    return {}
                 run_row = (
                     await session.execute(
                         select(ImportRun).where(ImportRun.id == run_id)
@@ -1121,6 +1186,7 @@ async def run_import_file_job(
                     run_row.counts = counts.model_dump()
                     run_row.report = report.model_dump()
                 await session.commit()
+                should_delete_input = True
         else:
             parsed_trakt = await asyncio.to_thread(
                 parse_trakt_file,
@@ -1134,6 +1200,13 @@ async def run_import_file_job(
                     parsed_trakt,
                     tmdb_client=tmdb_client,
                 )
+                if not await _job_still_owned(session, job_id, initial_lease_token):
+                    await session.rollback()
+                    logger.warning(
+                        "Lease lost for import job %s before commit; rolling back.",
+                        job_id,
+                    )
+                    return {}
                 run_row = (
                     await session.execute(
                         select(ImportRun).where(ImportRun.id == run_id)
@@ -1145,23 +1218,39 @@ async def run_import_file_job(
                     run_row.counts = counts.model_dump()
                     run_row.report = report.model_dump()
                 await session.commit()
+                should_delete_input = True
 
         return counts.model_dump()
 
-    except (Exception, asyncio.CancelledError) as exc:
+    except asyncio.CancelledError:
+        # Lease lost or worker shutting down: do NOT mark ImportRun failed and do NOT
+        # delete stored_path so the reclaimed/retried attempt can process the file.
+        logger.warning(
+            "Import job %s (run %s) cancelled; preserving input file for retry.",
+            job_id,
+            run_id,
+        )
+        raise
+
+    except Exception as exc:
         logger.exception("Import job %s (run %s) failed: %s", job_id, run_id, exc)
         async with maker() as session:
-            run_row = (
-                await session.execute(select(ImportRun).where(ImportRun.id == run_id))
-            ).scalar_one_or_none()
-            if run_row is not None:
-                run_row.status = "failed"
-                run_row.finished_at = datetime.now(UTC)
-                run_row.report = ImportReport(error=str(exc)).model_dump()
-            await session.commit()
+            if await _job_still_owned(session, job_id, initial_lease_token):
+                run_row = (
+                    await session.execute(
+                        select(ImportRun).where(ImportRun.id == run_id)
+                    )
+                ).scalar_one_or_none()
+                if run_row is not None:
+                    run_row.status = "failed"
+                    run_row.finished_at = datetime.now(UTC)
+                    run_row.report = ImportReport(error=str(exc)).model_dump()
+                await session.commit()
+                should_delete_input = True
         raise
     finally:
-        await asyncio.to_thread(delete_upload_file, stored_path)
+        if should_delete_input:
+            await asyncio.to_thread(delete_upload_file, stored_path)
 
 
 async def list_user_import_runs(

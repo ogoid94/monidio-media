@@ -5,18 +5,21 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import gzip
+import io
 import json
 import logging
 import ntpath
 import os
 import posixpath
+import re
 import stat
 import uuid
 import zipfile
+import zlib
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import IO, Literal
 
 from fastapi import UploadFile
 from sqlalchemy import select
@@ -34,6 +37,8 @@ MAX_ZIP_FILES = 1000
 STREAM_CHUNK_BYTES = 64 * 1024  # 64 KB
 ABANDONED_UPLOAD_MAX_AGE_HOURS = 24
 
+_DOCTYPE_ENTITY_RE = re.compile(rb"<!ENTITY\b", re.IGNORECASE)
+
 ALLOWED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "trakt": (".zip", ".json"),
     "mal": (".xml", ".xml.gz"),
@@ -50,6 +55,66 @@ class UploadTooLargeError(UploadError):
 
 class InvalidUploadArchiveError(UploadError):
     """Raised when an upload has an invalid extension, unsafe ZIP path, or decompression bomb."""
+
+
+class BoundedBinaryReader(io.RawIOBase):
+    """File-like binary stream wrapper enforcing max decompressed budget and XXE check."""
+
+    def __init__(
+        self,
+        raw_stream: IO[bytes] | gzip.GzipFile,
+        *,
+        max_bytes: int = MAX_DECOMPRESSED_BYTES,
+        forbid_xml_entities: bool = False,
+    ) -> None:
+        self._stream = raw_stream
+        self._max_bytes = max_bytes
+        self._forbid_xml_entities = forbid_xml_entities
+        self.total_read = 0
+        self._tail = b""
+
+    def readable(self) -> bool:
+        return True
+
+    def read(self, size: int = -1) -> bytes:
+        read_size = STREAM_CHUNK_BYTES if size is None or size < 0 else size
+        try:
+            chunk = self._stream.read(read_size)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise InvalidUploadArchiveError(
+                f"Corrupted compressed stream: {exc}"
+            ) from exc
+
+        if not chunk:
+            return b""
+
+        self.total_read += len(chunk)
+        if self.total_read > self._max_bytes:
+            raise InvalidUploadArchiveError(
+                f"Decompressed data exceeds maximum allowed size of "
+                f"{self._max_bytes // (1024 * 1024)} MB."
+            )
+
+        if self._forbid_xml_entities:
+            window = self._tail + chunk
+            if _DOCTYPE_ENTITY_RE.search(window):
+                raise InvalidUploadArchiveError(
+                    "XML entity declarations (<!ENTITY ...>) are forbidden."
+                )
+            self._tail = window[-32:]
+
+        return chunk
+
+    def readinto(self, b: bytearray | memoryview) -> int:  # type: ignore[override]
+        data = self.read(len(b))
+        n = len(data)
+        b[:n] = data
+        return n
+
+    def close(self) -> None:
+        with contextlib.suppress(Exception):
+            self._stream.close()
+        super().close()
 
 
 def validate_upload_filename(source: Literal["trakt", "mal"], filename: str) -> str:
@@ -109,7 +174,10 @@ def read_bounded_stream(
         raise TypeError("Stream does not support read()")
 
     while True:
-        chunk = read_fn(STREAM_CHUNK_BYTES)
+        try:
+            chunk = read_fn(STREAM_CHUNK_BYTES)
+        except (OSError, EOFError, zlib.error, zipfile.BadZipFile) as exc:
+            raise InvalidUploadArchiveError(f"Corrupted archive stream: {exc}") from exc
         if not chunk:
             break
         if not isinstance(chunk, bytes):
@@ -144,44 +212,49 @@ def validate_archive_on_disk(
     if source == "trakt" and lower_name.endswith(".zip"):
         if not zipfile.is_zipfile(path):
             raise InvalidUploadArchiveError("Uploaded .zip file is not a valid ZIP archive.")
-        with zipfile.ZipFile(path, "r") as zf:
-            infos = zf.infolist()
-            file_entries = [i for i in infos if not i.is_dir()]
-            if len(file_entries) > limit_files:
-                raise InvalidUploadArchiveError(
-                    f"ZIP archive contains {len(file_entries)} files "
-                    f"(maximum allowed is {limit_files})."
-                )
-            declared_total = 0
-            actual_total = 0
-            for info in infos:
-                if is_zip_info_symlink(info):
+        try:
+            with zipfile.ZipFile(path, "r") as zf:
+                infos = zf.infolist()
+                file_entries = [i for i in infos if not i.is_dir()]
+                if len(file_entries) > limit_files:
                     raise InvalidUploadArchiveError(
-                        f"ZIP archive contains forbidden symlink entry: {info.filename!r}."
+                        f"ZIP archive contains {len(file_entries)} files "
+                        f"(maximum allowed is {limit_files})."
                     )
-                if not is_safe_zip_member_name(info.filename):
-                    raise InvalidUploadArchiveError(
-                        f"ZIP archive contains unsafe path entry: {info.filename!r}."
-                    )
-                if info.is_dir():
-                    continue
-                declared_total += max(0, info.file_size)
-                if declared_total > limit_decomp:
-                    raise InvalidUploadArchiveError(
-                        f"ZIP archive declared uncompressed size exceeds "
-                        f"{limit_decomp // (1024 * 1024)} MB."
-                    )
-                with zf.open(info, "r") as member_stream:
-                    while True:
-                        chunk = member_stream.read(STREAM_CHUNK_BYTES)
-                        if not chunk:
-                            break
-                        actual_total += len(chunk)
-                        if actual_total > limit_decomp:
-                            raise InvalidUploadArchiveError(
-                                f"ZIP archive decompressed size exceeds "
-                                f"{limit_decomp // (1024 * 1024)} MB."
-                            )
+                declared_total = 0
+                actual_total = 0
+                for info in infos:
+                    if is_zip_info_symlink(info):
+                        raise InvalidUploadArchiveError(
+                            f"ZIP archive contains forbidden symlink entry: {info.filename!r}."
+                        )
+                    if not is_safe_zip_member_name(info.filename):
+                        raise InvalidUploadArchiveError(
+                            f"ZIP archive contains unsafe path entry: {info.filename!r}."
+                        )
+                    if info.is_dir():
+                        continue
+                    declared_total += max(0, info.file_size)
+                    if declared_total > limit_decomp:
+                        raise InvalidUploadArchiveError(
+                            f"ZIP archive declared uncompressed size exceeds "
+                            f"{limit_decomp // (1024 * 1024)} MB."
+                        )
+                    with zf.open(info, "r") as member_stream:
+                        while True:
+                            chunk = member_stream.read(STREAM_CHUNK_BYTES)
+                            if not chunk:
+                                break
+                            actual_total += len(chunk)
+                            if actual_total > limit_decomp:
+                                raise InvalidUploadArchiveError(
+                                    f"ZIP archive decompressed size exceeds "
+                                    f"{limit_decomp // (1024 * 1024)} MB."
+                                )
+        except InvalidUploadArchiveError:
+            raise
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError) as exc:
+            raise InvalidUploadArchiveError(f"Corrupted ZIP archive: {exc}") from exc
         return
 
     if source == "mal" and lower_name.endswith(".xml.gz"):
@@ -200,7 +273,7 @@ def validate_archive_on_disk(
                         )
         except InvalidUploadArchiveError:
             raise
-        except OSError as exc:
+        except (OSError, EOFError, zlib.error) as exc:
             raise InvalidUploadArchiveError(f"Invalid .xml.gz archive: {exc}") from exc
 
 
@@ -217,28 +290,33 @@ def iter_zip_json_members(
         else MAX_DECOMPRESSED_BYTES
     )
     limit_files = max_zip_files if max_zip_files is not None else MAX_ZIP_FILES
-    with zipfile.ZipFile(path, "r") as zf:
-        infos = zf.infolist()
-        file_entries = [i for i in infos if not i.is_dir()]
-        if len(file_entries) > limit_files:
-            raise InvalidUploadArchiveError(
-                f"ZIP archive exceeds {limit_files} files limit."
-            )
-        running_total = 0
-        for info in infos:
-            if is_zip_info_symlink(info) or not is_safe_zip_member_name(info.filename):
+    try:
+        with zipfile.ZipFile(path, "r") as zf:
+            infos = zf.infolist()
+            file_entries = [i for i in infos if not i.is_dir()]
+            if len(file_entries) > limit_files:
                 raise InvalidUploadArchiveError(
-                    f"Unsafe ZIP entry: {info.filename!r}."
+                    f"ZIP archive exceeds {limit_files} files limit."
                 )
-            if info.is_dir() or not info.filename.lower().endswith(".json"):
-                continue
-            with zf.open(info, "r") as stream:
-                content, running_total = read_bounded_stream(
-                    stream,
-                    max_bytes=limit_decomp,
-                    initial_total=running_total,
-                )
-                yield info.filename, content
+            running_total = 0
+            for info in infos:
+                if is_zip_info_symlink(info) or not is_safe_zip_member_name(info.filename):
+                    raise InvalidUploadArchiveError(
+                        f"Unsafe ZIP entry: {info.filename!r}."
+                    )
+                if info.is_dir() or not info.filename.lower().endswith(".json"):
+                    continue
+                with zf.open(info, "r") as stream:
+                    content, running_total = read_bounded_stream(
+                        stream,
+                        max_bytes=limit_decomp,
+                        initial_total=running_total,
+                    )
+                    yield info.filename, content
+    except InvalidUploadArchiveError:
+        raise
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError) as exc:
+        raise InvalidUploadArchiveError(f"Corrupted ZIP archive: {exc}") from exc
 
 
 async def save_streamed_upload(
@@ -267,7 +345,7 @@ async def save_streamed_upload(
     settings = get_settings()
     base_dir = Path(uploads_dir if uploads_dir is not None else settings.uploads_dir)
     user_dir = base_dir / str(user_id)
-    user_dir.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(user_dir.mkdir, parents=True, exist_ok=True)
 
     stored_path = user_dir / str(uuid.uuid4())
     bytes_written = 0
@@ -284,12 +362,14 @@ async def save_streamed_upload(
                         f"Upload exceeds maximum size of "
                         f"{limit_upload // (1024 * 1024)} MB."
                     )
-                out_file.write(chunk)
+                await asyncio.to_thread(out_file.write, chunk)
 
         if bytes_written == 0:
             raise InvalidUploadArchiveError("Uploaded file is empty.")
 
-        validate_archive_on_disk(
+        # Offload synchronous archive decompression & validation to worker thread (Finding 5)
+        await asyncio.to_thread(
+            validate_archive_on_disk,
             stored_path,
             source=source,
             original_filename=original_filename,
@@ -298,7 +378,7 @@ async def save_streamed_upload(
         )
         return stored_path, original_filename
     except Exception:
-        delete_upload_file(stored_path)
+        await asyncio.to_thread(delete_upload_file, stored_path)
         raise
 
 

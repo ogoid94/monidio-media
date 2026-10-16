@@ -1,23 +1,27 @@
-"""Secure lxml parser for MAL XML (.xml and .xml.gz) anime list exports (INGESTION §5)."""
+"""Secure streaming lxml parser for MAL XML (.xml and .xml.gz) exports (INGESTION §5)."""
 
 from __future__ import annotations
 
+import contextlib
 import gzip
-import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import IO
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from lxml import etree
 
 from app.core.uploads import (
     MAX_DECOMPRESSED_BYTES,
+    BoundedBinaryReader,
     InvalidUploadArchiveError,
-    read_bounded_stream,
 )
 
-_DOCTYPE_ENTITY_RE = re.compile(rb"<!ENTITY\b", re.IGNORECASE)
+# Defensive upper bounds for untrusted MAL XML counters (Finding 2)
+MAX_MAL_WATCHED_EPISODES = 5000
+MAX_MAL_TIMES_WATCHED = 100
 
 MAL_STATUS_MAP: dict[str, str] = {
     "watching": "watching",
@@ -88,31 +92,32 @@ def parse_mal_date_to_utc(
         return None
 
 
-def _read_mal_xml_bytes(
+@contextlib.contextmanager
+def _open_bounded_mal_stream(
     path: Path,
     *,
     max_decompressed_bytes: int = MAX_DECOMPRESSED_BYTES,
-) -> bytes:
-    with path.open("rb") as fh:
-        magic = fh.read(2)
+) -> Iterator[BoundedBinaryReader]:
+    """Open a `.xml` or `.xml.gz` file as a bounded stream with XXE entity rejection."""
+    with path.open("rb") as probe:
+        magic = probe.read(2)
 
-    if magic == b"\x1f\x8b" or path.name.lower().endswith(".gz"):
-        try:
-            with gzip.open(path, "rb") as gz_stream:
-                raw_bytes, _ = read_bounded_stream(
-                    gz_stream, max_bytes=max_decompressed_bytes
-                )
-                return raw_bytes
-        except InvalidUploadArchiveError:
-            raise
-        except OSError as exc:
-            raise InvalidUploadArchiveError(f"Invalid gzip XML file: {exc}") from exc
+    try:
+        with contextlib.ExitStack() as stack:
+            raw_stream: IO[bytes] | gzip.GzipFile
+            if magic == b"\x1f\x8b" or path.name.lower().endswith(".gz"):
+                raw_stream = stack.enter_context(gzip.open(path, "rb"))
+            else:
+                raw_stream = stack.enter_context(path.open("rb"))
 
-    with path.open("rb") as raw_stream:
-        raw_bytes, _ = read_bounded_stream(
-            raw_stream, max_bytes=max_decompressed_bytes
-        )
-        return raw_bytes
+            reader = BoundedBinaryReader(
+                raw_stream,
+                max_bytes=max_decompressed_bytes,
+                forbid_xml_entities=True,
+            )
+            yield reader
+    except OSError as exc:
+        raise InvalidUploadArchiveError(f"Unable to open MAL XML file: {exc}") from exc
 
 
 def parse_mal_xml_file(
@@ -121,76 +126,92 @@ def parse_mal_xml_file(
     user_timezone: str = "Europe/Zurich",
     max_decompressed_bytes: int = MAX_DECOMPRESSED_BYTES,
 ) -> ParsedMalExport:
-    """Parse MAL XML file using lxml with entity resolution and network access disabled."""
-    raw_xml = _read_mal_xml_bytes(path, max_decompressed_bytes=max_decompressed_bytes)
-    if _DOCTYPE_ENTITY_RE.search(raw_xml):
-        raise InvalidUploadArchiveError(
-            "XML entity declarations (<!ENTITY ...>) are forbidden."
-        )
-
-    parser = etree.XMLParser(
-        resolve_entities=False,
-        no_network=True,
-        dtd_validation=False,
-        load_dtd=False,
-        huge_tree=False,
-    )
-    try:
-        root = etree.fromstring(raw_xml, parser=parser)
-    except etree.XMLSyntaxError as exc:
-        raise InvalidUploadArchiveError(f"Invalid MAL XML syntax: {exc}") from exc
-
+    """Stream-parse MAL XML file using lxml.etree.iterparse with entity/network disabled."""
     items: list[ParsedMalAnimeItem] = []
-    for anime_el in root.findall(".//anime"):
-        def _text(tag: str, el: etree._Element = anime_el) -> str:
-            child = el.find(tag)
-            if child is None or child.text is None:
-                return ""
-            return child.text.strip()
 
-        raw_id = _text("series_animedb_id")
+    with _open_bounded_mal_stream(
+        path, max_decompressed_bytes=max_decompressed_bytes
+    ) as xml_stream:
         try:
-            mal_id = int(raw_id)
-        except ValueError:
-            continue
-        if mal_id <= 0:
-            continue
-
-        title = _text("series_title") or f"MAL #{mal_id}"
-        raw_status = _text("my_status").lower()
-        status = MAL_STATUS_MAP.get(raw_status)
-
-        raw_score = _text("my_score")
-        score: int | None = None
-        if raw_score.isdigit():
-            val = int(raw_score)
-            if 1 <= val <= 10:
-                score = val
-
-        raw_eps = _text("my_watched_episodes")
-        watched_episodes = int(raw_eps) if raw_eps.isdigit() else 0
-
-        raw_times = _text("my_times_watched")
-        times_watched = int(raw_times) if raw_times.isdigit() else 0
-
-        start_date = parse_mal_date_to_utc(_text("my_start_date"), user_timezone)
-        finish_date = parse_mal_date_to_utc(_text("my_finish_date"), user_timezone)
-
-        raw_comments = _text("my_comments")
-        notes = raw_comments if raw_comments else None
-
-        items.append(
-            ParsedMalAnimeItem(
-                mal_id=mal_id,
-                title=title,
-                status=status,
-                score=score,
-                watched_episodes=max(0, watched_episodes),
-                times_watched=max(0, times_watched),
-                start_date=start_date,
-                finish_date=finish_date,
-                notes=notes,
+            context = etree.iterparse(
+                xml_stream,
+                events=("end",),
+                resolve_entities=False,
+                no_network=True,
+                dtd_validation=False,
+                load_dtd=False,
+                huge_tree=False,
             )
-        )
+            for _event, elem in context:
+                if elem.tag != "anime":
+                    continue
+
+                def _text(tag: str, el: etree._Element = elem) -> str:
+                    child = el.find(tag)
+                    if child is None or child.text is None:
+                        return ""
+                    return child.text.strip()
+
+                raw_id = _text("series_animedb_id")
+                try:
+                    mal_id = int(raw_id)
+                except ValueError:
+                    mal_id = 0
+
+                if mal_id > 0:
+                    title = _text("series_title") or f"MAL #{mal_id}"
+                    raw_status = _text("my_status").lower()
+                    status = MAL_STATUS_MAP.get(raw_status)
+
+                    raw_score = _text("my_score")
+                    score: int | None = None
+                    if raw_score.isdigit():
+                        val = int(raw_score)
+                        if 1 <= val <= 10:
+                            score = val
+
+                    raw_eps = _text("my_watched_episodes")
+                    try:
+                        watched_episodes = max(0, int(raw_eps)) if raw_eps else 0
+                    except ValueError:
+                        watched_episodes = 0
+
+                    raw_times = _text("my_times_watched")
+                    try:
+                        times_watched = max(0, int(raw_times)) if raw_times else 0
+                    except ValueError:
+                        times_watched = 0
+
+                    start_date = parse_mal_date_to_utc(_text("my_start_date"), user_timezone)
+                    finish_date = parse_mal_date_to_utc(_text("my_finish_date"), user_timezone)
+
+                    raw_comments = _text("my_comments")
+                    notes = raw_comments if raw_comments else None
+
+                    items.append(
+                        ParsedMalAnimeItem(
+                            mal_id=mal_id,
+                            title=title,
+                            status=status,
+                            score=score,
+                            watched_episodes=watched_episodes,
+                            times_watched=times_watched,
+                            start_date=start_date,
+                            finish_date=finish_date,
+                            notes=notes,
+                        )
+                    )
+
+                # Clear processed <anime> subtree and preceding siblings to bound memory O(1)
+                elem.clear(keep_tail=False)
+                parent = elem.getparent()
+                if parent is not None:
+                    while elem.getprevious() is not None:
+                        del parent[0]
+
+        except InvalidUploadArchiveError:
+            raise
+        except etree.XMLSyntaxError as exc:
+            raise InvalidUploadArchiveError(f"Invalid MAL XML syntax: {exc}") from exc
 
     return ParsedMalExport(items=items)

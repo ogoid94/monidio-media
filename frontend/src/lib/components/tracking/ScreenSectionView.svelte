@@ -180,7 +180,7 @@
           title_type: imdbTitleType || undefined,
           year_from: imdbYearFrom ? Number(imdbYearFrom) : undefined,
           year_to: imdbYearTo ? Number(imdbYearTo) : undefined,
-          genres: imdbGenre ? [imdbGenre] : undefined,
+          genre: imdbGenre ? [imdbGenre] : undefined,
           min_rating: imdbMinRating ? Number(imdbMinRating) : undefined,
           min_votes: imdbMinVotes ? Number(imdbMinVotes) : undefined,
           runtime_min: imdbRuntimeMin ? Number(imdbRuntimeMin) : undefined,
@@ -216,7 +216,7 @@
     const { data } = await api.GET('/api/v1/imdb/posters', {
       params: {
         query: {
-          tconsts: missing.slice(0, 50),
+          tconst: missing.slice(0, 50),
           section
         }
       }
@@ -243,7 +243,10 @@
     actionMessage = null;
 
     const { data, error: apiErr } = await api.POST('/api/v1/imdb/{tconst}/library', {
-      params: { path: { tconst } },
+      params: {
+        path: { tconst },
+        query: { section }
+      },
       body: { status, section }
     });
 
@@ -449,12 +452,18 @@
         {#each libraryItems as item (item.media_id)}
           <MediaCard
             mediaId={item.media_id}
-            kind={section}
+            kind={item.kind}
             title={item.title ?? 'Untitled'}
             releaseYear={item.release_year ?? null}
             posterPath={item.poster_path ?? null}
             tmdbId={item.tmdb_id ?? null}
+            anilistId={item.anilist_id ?? null}
             status={item.status}
+            rating={item.title_rating ?? null}
+            isAdult={item.is_adult ?? false}
+            episodesWatched={item.episodes_watched}
+            totalEpisodes={item.total_episodes ?? null}
+            nextEpisode={item.next_episode ?? null}
           />
         {/each}
       </div>
@@ -511,7 +520,8 @@
             releaseYear={item.release_year ?? null}
             posterPath={item.poster_path ?? null}
             tmdbId={item.tmdb_id}
-            rating={item.imdb_rating ?? item.tmdb_vote_average ?? null}
+            tmdbRating={item.tmdb_vote_average ?? null}
+            imdbRating={item.imdb_rating ?? null}
           />
         {/each}
       </div>
@@ -695,7 +705,8 @@
               releaseYear={item.release_year ?? null}
               posterPath={item.poster_path ?? null}
               tmdbId={item.tmdb_id}
-              rating={item.imdb_rating ?? item.tmdb_vote_average ?? null}
+              tmdbRating={item.tmdb_vote_average ?? null}
+              imdbRating={item.imdb_rating ?? null}
             />
           {/each}
         </div>
@@ -781,6 +792,7 @@
                   <option value="movie">Movie</option>
                   <option value="tvMovie">TV Movie</option>
                   <option value="short">Short Film</option>
+                  <option value="tvSpecial">TV Special</option>
                 {:else}
                   <option value="tvSeries">TV Series</option>
                   <option value="tvMiniSeries">TV Mini-Series</option>

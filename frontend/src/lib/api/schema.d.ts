@@ -1200,6 +1200,8 @@ export interface components {
          * @description Request body for adding an IMDb Discover item to the user's library via TMDB mapping.
          */
         ImdbAddToLibraryRequest: {
+            /** Section */
+            section?: ("movie" | "tv") | null;
             /**
              * Status
              * @default plan_to_watch

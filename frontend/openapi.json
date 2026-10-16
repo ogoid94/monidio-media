@@ -1280,6 +1280,21 @@
         "additionalProperties": false,
         "description": "Request body for adding an IMDb Discover item to the user's library via TMDB mapping.",
         "properties": {
+          "section": {
+            "anyOf": [
+              {
+                "enum": [
+                  "movie",
+                  "tv"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
           "status": {
             "default": "plan_to_watch",
             "enum": [

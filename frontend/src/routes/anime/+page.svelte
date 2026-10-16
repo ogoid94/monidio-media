@@ -305,7 +305,11 @@
             posterPath={item.poster_path ?? null}
             anilistId={item.anilist_id ?? null}
             status={item.status}
+            rating={item.title_rating ?? null}
             isAdult={item.is_adult ?? false}
+            episodesWatched={item.episodes_watched}
+            totalEpisodes={item.total_episodes ?? null}
+            nextEpisode={item.next_episode ?? null}
           />
         {/each}
       </div>

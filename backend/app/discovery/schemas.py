@@ -69,3 +69,4 @@ class ImdbAddToLibraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: LibraryStatus = "plan_to_watch"
+    section: ImdbSectionLiteral | None = None

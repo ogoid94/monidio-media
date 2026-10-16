@@ -107,13 +107,14 @@ async def post_imdb_to_library(
     session: AsyncSession = Depends(get_db_session),
 ) -> LibraryEntryResponse:
     """Resolve an IMDb title to TMDB of the matching kind and add it to the user's library."""
+    effective_section = section or payload.section
     try:
         return await add_imdb_title_to_library(
             session,
             user_id=current_user.id,
             tconst=tconst,
             status=payload.status,
-            section=section,
+            section=effective_section,
         )
     except ImdbMappingError as exc:
         raise HTTPException(

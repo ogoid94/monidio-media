@@ -8,6 +8,8 @@
   export let anilistId: number | null = null;
   export let status: string | null = null;
   export let rating: number | null = null;
+  export let tmdbRating: number | null = null;
+  export let imdbRating: number | null = null;
   export let isAdult = false;
   export let episodesWatched = 0;
   export let totalEpisodes: number | null = null;
@@ -98,6 +100,19 @@
     <div class="flex items-center justify-between text-[11px] text-neutral-300 pt-1 border-t border-neutral-800/80">
       {#if rating != null}
         <span class="text-amber-300 font-semibold">★ {rating} / 10</span>
+      {:else if tmdbRating != null || imdbRating != null}
+        <div class="flex items-center gap-1.5 flex-wrap">
+          {#if tmdbRating != null}
+            <span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/60 text-emerald-400 font-medium text-[10px]">
+              TMDB {tmdbRating.toFixed(1)}
+            </span>
+          {/if}
+          {#if imdbRating != null}
+            <span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-400 font-medium text-[10px]">
+              IMDb {imdbRating.toFixed(1)}
+            </span>
+          {/if}
+        </div>
       {:else}
         <span class="text-neutral-500">Unrated</span>
       {/if}

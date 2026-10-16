@@ -31,6 +31,12 @@ router = APIRouter(tags=["screen"])
 async def list_movies(
     q: str | None = Query(default=None, description="Search query"),
     mode: Literal["discover", "trending", "search"] = Query(default="discover"),
+    genre: str | None = Query(default=None, description="TMDB genre name or ID"),
+    year_from: int | None = Query(default=None, ge=1888, le=2100),
+    year_to: int | None = Query(default=None, ge=1888, le=2100),
+    min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
+    min_votes: int | None = Query(default=None, ge=0),
+    sort_by: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
@@ -43,6 +49,12 @@ async def list_movies(
             query=q,
             mode=mode,
             cursor=cursor,
+            genre=genre,
+            year_from=year_from,
+            year_to=year_to,
+            min_rating=min_rating,
+            min_votes=min_votes,
+            sort_by=sort_by,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -78,6 +90,12 @@ async def get_movie_entry(
 async def list_tv_shows(
     q: str | None = Query(default=None, description="Search query"),
     mode: Literal["discover", "trending", "search"] = Query(default="discover"),
+    genre: str | None = Query(default=None, description="TMDB genre name or ID"),
+    year_from: int | None = Query(default=None, ge=1888, le=2100),
+    year_to: int | None = Query(default=None, ge=1888, le=2100),
+    min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
+    min_votes: int | None = Query(default=None, ge=0),
+    sort_by: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
@@ -90,6 +108,12 @@ async def list_tv_shows(
             query=q,
             mode=mode,
             cursor=cursor,
+            genre=genre,
+            year_from=year_from,
+            year_to=year_to,
+            min_rating=min_rating,
+            min_votes=min_votes,
+            sort_by=sort_by,
         )
     except ValueError as exc:
         raise HTTPException(

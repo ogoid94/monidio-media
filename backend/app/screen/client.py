@@ -151,6 +151,7 @@ class TmdbApiClient:
         query: str | None = None,
         mode: Literal["discover", "trending", "search"] = "discover",
         page: int = 1,
+        discover_params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Fetch an upstream TMDB page (search, trending, or discover) with caching."""
         norm_q = (query or "").strip().lower()
@@ -177,14 +178,18 @@ class TmdbApiClient:
             self._search_cache.set(cache_key, data)
             return data
 
-        cache_key = f"discover:{kind}:{page}"
+        extra = dict(discover_params or {})
+        params: dict[str, Any] = {
+            "page": page,
+            "sort_by": extra.pop("sort_by", "popularity.desc"),
+            **extra,
+        }
+        sorted_filter_str = "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+        cache_key = f"discover:{kind}:{sorted_filter_str}"
         cached = self._search_cache.get(cache_key)
         if cached is not None:
             return cast(dict[str, Any], cached)
-        data = await self._request(
-            f"/discover/{kind}",
-            params={"page": page, "sort_by": "popularity.desc"},
-        )
+        data = await self._request(f"/discover/{kind}", params=params)
         self._search_cache.set(cache_key, data)
         return data
 

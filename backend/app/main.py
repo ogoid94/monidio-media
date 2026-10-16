@@ -20,6 +20,7 @@ from app.admin.router import router as admin_router
 from app.anime.router import router as anime_router
 from app.core.config import get_settings
 from app.core.db import assert_db_at_head, check_db_revision, engine
+from app.discovery import discovery_router
 from app.imports.router import router as imports_router
 from app.screen.router import router as screen_router
 from app.tracking.router import router as tracking_router
@@ -116,6 +117,7 @@ async def healthz() -> JSONResponse:
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(screen_router, prefix="/api/v1")
 app.include_router(anime_router, prefix="/api/v1")
+app.include_router(discovery_router, prefix="/api/v1")
 app.include_router(tracking_router, prefix="/api/v1")
 app.include_router(imports_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")

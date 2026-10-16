@@ -64,10 +64,12 @@ class AnimeCardItem(BaseModel):
 
 
 class AnimeCatalogResponse(BaseModel):
-    """Keyset-paginated anime catalog response."""
+    """Keyset-paginated anime catalog or trending response."""
 
     items: list[AnimeCardItem]
     next_cursor: str | None = None
+    season: str | None = None
+    season_year: int | None = None
 
 
 class AnimeDetailResponse(AnimeCardItem):
@@ -94,4 +96,7 @@ AnimeSortField = Literal[
     "mal_score",
     "mal_members",
     "season_year",
+    "title",
 ]
+
+SortDirection = Literal["asc", "desc"]

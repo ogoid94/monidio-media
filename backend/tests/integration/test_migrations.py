@@ -60,6 +60,7 @@ def test_alembic_offline_sql_generation() -> None:
     assert "CREATE TABLE imdb_tmdb_map" in sql_output
     assert "CREATE TABLE import_runs" in sql_output
     assert "CREATE TABLE user_source_sync" in sql_output
+    assert "CREATE TABLE rec_dismissals" in sql_output
     assert "CREATE OR REPLACE VIEW anime_view" in sql_output
     assert "ON DELETE CASCADE" in sql_output
 
@@ -114,6 +115,7 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
                 "imdb_titles",
                 "imdb_episodes",
                 "imdb_tmdb_map",
+                "rec_dismissals",
             }
             assert expected.issubset(tables)
 

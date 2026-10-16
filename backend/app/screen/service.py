@@ -456,6 +456,44 @@ def _map_genre_names(kind: Literal["movie", "tv"], genre_ids: list[int]) -> list
     return [lookup[gid] for gid in genre_ids if gid in lookup]
 
 
+def _build_tmdb_discover_params(
+    kind: Literal["movie", "tv"],
+    *,
+    genre: str | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    min_rating: float | None = None,
+    min_votes: int | None = None,
+    sort_by: str | None = None,
+) -> dict[str, Any]:
+    params: dict[str, Any] = {}
+    if sort_by:
+        params["sort_by"] = sort_by
+    if genre and genre.strip():
+        g_clean = genre.strip()
+        if g_clean.isdigit():
+            params["with_genres"] = g_clean
+        else:
+            genre_map = TMDB_MOVIE_GENRES if kind == "movie" else TMDB_TV_GENRES
+            matched_id = next(
+                (gid for gid, gname in genre_map.items() if gname.lower() == g_clean.lower()),
+                None,
+            )
+            if matched_id is not None:
+                params["with_genres"] = str(matched_id)
+    if year_from is not None:
+        key = "primary_release_date.gte" if kind == "movie" else "first_air_date.gte"
+        params[key] = f"{year_from:04d}-01-01"
+    if year_to is not None:
+        key = "primary_release_date.lte" if kind == "movie" else "first_air_date.lte"
+        params[key] = f"{year_to:04d}-12-31"
+    if min_rating is not None:
+        params["vote_average.gte"] = min_rating
+    if min_votes is not None:
+        params["vote_count.gte"] = min_votes
+    return params
+
+
 async def _get_cached_tmdb_externals_map(
     session: AsyncSession,
     kind: Literal["movie", "tv"],
@@ -496,6 +534,12 @@ async def assemble_live_page(
     query: str | None = None,
     mode: Literal["discover", "trending", "search"] = "discover",
     cursor: str | None = None,
+    genre: str | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    min_rating: float | None = None,
+    min_votes: int | None = None,
+    sort_by: str | None = None,
     tmdb_client: TmdbApiClient | None = None,
     deadline_seconds: float = LIVE_PAGE_DEADLINE_SECONDS,
 ) -> ScreenPageResponse:
@@ -515,6 +559,20 @@ async def assemble_live_page(
     pages_fetched = 0
     next_cursor: str | None = None
 
+    discover_params = (
+        _build_tmdb_discover_params(
+            kind,
+            genre=genre,
+            year_from=year_from,
+            year_to=year_to,
+            min_rating=min_rating,
+            min_votes=min_votes,
+            sort_by=sort_by,
+        )
+        if mode == "discover"
+        else None
+    )
+
     while len(kept_raw) < LIVE_PAGE_SIZE and pages_fetched < MAX_UPSTREAM_PAGES_PER_REQUEST:
         rem = remaining_time()
         if rem <= 0:
@@ -528,6 +586,7 @@ async def assemble_live_page(
                     query=query,
                     mode=mode,
                     page=current_page,
+                    discover_params=discover_params,
                 ),
                 timeout=rem,
             )

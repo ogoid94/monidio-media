@@ -1,12 +1,17 @@
-"""HTTP endpoints for the Anime catalog and detail views."""
+"""HTTP endpoints for the Anime catalog, seasonal trending, and detail views."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.anime.schemas import AnimeCatalogResponse, AnimeDetailResponse, AnimeSortField
-from app.anime.service import get_anime_detail, list_anime
+from app.anime.schemas import (
+    AnimeCatalogResponse,
+    AnimeDetailResponse,
+    AnimeSortField,
+    SortDirection,
+)
+from app.anime.service import get_anime_detail, list_anime, list_trending_anime
 from app.core.db import get_db_session
 from app.users.dependencies import get_current_user
 from app.users.models import User
@@ -14,16 +19,47 @@ from app.users.models import User
 router = APIRouter(prefix="/anime", tags=["anime"])
 
 
+@router.get("/trending", response_model=AnimeCatalogResponse)
+async def get_anime_trending(
+    season: str | None = Query(default=None),
+    season_year: int | None = Query(default=None, ge=1900, le=2100),
+    limit: int = Query(default=24, ge=1, le=100),
+    cursor: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> AnimeCatalogResponse:
+    """Return current season anime ranked by MAL members (fallback AniList popularity) (D-5)."""
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
+    try:
+        return await list_trending_anime(
+            session,
+            show_adult=show_adult,
+            season=season,
+            season_year=season_year,
+            limit=limit,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
 @router.get("", response_model=AnimeCatalogResponse)
 async def get_anime_catalog(
     q: str | None = Query(default=None, max_length=200),
     season: str | None = Query(default=None),
     season_year: int | None = Query(default=None, ge=1900, le=2100),
+    year_from: int | None = Query(default=None, ge=1900, le=2100),
+    year_to: int | None = Query(default=None, ge=1900, le=2100),
     format: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     genre: str | None = Query(default=None),
     studio: str | None = Query(default=None),
+    min_score: float | None = Query(default=None, ge=0.0, le=10.0),
     sort: AnimeSortField = Query(default="popularity"),
+    sort_dir: SortDirection = Query(default="desc"),
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
@@ -38,11 +74,15 @@ async def get_anime_catalog(
             q=q,
             season=season,
             season_year=season_year,
+            year_from=year_from,
+            year_to=year_to,
             format_filter=format,
             status_filter=status_filter,
             genre=genre,
             studio=studio,
+            min_score=min_score,
             sort=sort,
+            sort_dir=sort_dir,
             limit=limit,
             cursor=cursor,
         )

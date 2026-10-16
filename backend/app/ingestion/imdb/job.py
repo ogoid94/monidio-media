@@ -372,6 +372,18 @@ async def _run_postgres_load_and_swap(
                 "ON imdb_episodes_new (parent_tconst, season, episode)"
             )
         )
+        await session.execute(
+            text(
+                "CREATE INDEX ix_imdb_titles_new_sec_runtime "
+                "ON imdb_titles_new (section, runtime_min DESC NULLS LAST, tconst)"
+            )
+        )
+        await session.execute(
+            text(
+                "CREATE INDEX ix_imdb_titles_new_sec_title "
+                "ON imdb_titles_new (section, primary_title, tconst)"
+            )
+        )
         await session.execute(text("ANALYZE imdb_ratings_new, imdb_titles_new, imdb_episodes_new"))
         await session.commit()
 
@@ -418,6 +430,18 @@ async def _run_postgres_load_and_swap(
             text(
                 "ALTER INDEX ix_imdb_titles_new_sec_rating "
                 "RENAME TO ix_imdb_titles_section_rating_desc"
+            )
+        )
+        await session.execute(
+            text(
+                "ALTER INDEX ix_imdb_titles_new_sec_runtime "
+                "RENAME TO ix_imdb_titles_section_runtime_desc"
+            )
+        )
+        await session.execute(
+            text(
+                "ALTER INDEX ix_imdb_titles_new_sec_title "
+                "RENAME TO ix_imdb_titles_section_title_asc"
             )
         )
         await session.execute(

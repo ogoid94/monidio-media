@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import json
+import logging
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -27,13 +28,44 @@ from app.anime.schemas import (
     SortDirection,
 )
 
+logger = logging.getLogger(__name__)
+
 # Lightweight sa.table constructs to query user tracking tables without importing app.tracking
 _library_entries_table = sa.table(
     "library_entries",
     sa.column("id", UUID(as_uuid=True)),
     sa.column("user_id", UUID(as_uuid=True)),
     sa.column("media_id", UUID(as_uuid=True)),
+    sa.column("status", sa.String),
 )
+
+
+async def _enrich_anime_cards_with_library_status(
+    session: AsyncSession,
+    user_id: uuid.UUID | None,
+    items: list[AnimeCardItem],
+) -> None:
+    if not user_id or not items:
+        return
+    media_ids = [it.media_id for it in items]
+    stmt = (
+        select(_library_entries_table.c.media_id, _library_entries_table.c.status)
+        .where(
+            _library_entries_table.c.user_id == user_id,
+            _library_entries_table.c.media_id.in_(media_ids),
+        )
+    )
+    try:
+        res = await session.execute(stmt)
+        status_map = {row[0]: str(row[1]) for row in res.all()}
+        for it in items:
+            if it.media_id in status_map:
+                it.in_library = True
+                it.library_status = status_map[it.media_id]
+    except Exception as exc:
+        logger.debug("Failed to enrich anime cards with library status: %s", exc)
+
+
 _watch_events_table = sa.table(
     "watch_events",
     sa.column("id", UUID(as_uuid=True)),
@@ -232,6 +264,7 @@ async def list_anime(
     sort_dir: SortDirection = "desc",
     limit: int = 24,
     cursor: str | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> AnimeCatalogResponse:
     """Query anime_view with filters, sort, 18+ gating, and keyset pagination."""
     stmt = select(anime_view)
@@ -333,6 +366,8 @@ async def list_anime(
             raw_val = str(raw_val)
         next_cursor = _encode_cursor({"v": raw_val, "id": int(last_m["anilist_id"])})
 
+    await _enrich_anime_cards_with_library_status(session, user_id, items)
+
     return AnimeCatalogResponse(items=items, next_cursor=next_cursor)
 
 
@@ -345,11 +380,13 @@ async def list_trending_anime(
     limit: int = 24,
     cursor: str | None = None,
     now: datetime | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> AnimeCatalogResponse:
     """Return current season anime ranked by MAL members (fallback AniList popularity) (D-5)."""
     cur_season, cur_year = current_anime_season(now)
     target_season = (season or cur_season).strip().upper()
     target_year = season_year if season_year is not None else cur_year
+    is_fallback = False
 
     # Check if the target season has entries; if none exist in DB (e.g. older dataset snapshot),
     # fall back to the most recent populated (season_year, season) in anime_view.
@@ -384,6 +421,7 @@ async def list_trending_anime(
             if latest_row is not None:
                 target_season = str(latest_row[0])
                 target_year = int(latest_row[1])
+                is_fallback = True
 
     stmt = select(anime_view).where(
         anime_view.c.season == target_season,
@@ -440,11 +478,16 @@ async def list_trending_anime(
             }
         )
 
+    await _enrich_anime_cards_with_library_status(session, user_id, items)
+
     return AnimeCatalogResponse(
         items=items,
         next_cursor=next_cursor,
         season=target_season,
         season_year=target_year,
+        is_fallback=is_fallback,
+        actual_season=cur_season if is_fallback else None,
+        actual_year=cur_year if is_fallback else None,
     )
 
 

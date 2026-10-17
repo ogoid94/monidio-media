@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
   import { api, type AnimeCardItem, type LibraryEntryResponse } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
@@ -15,6 +17,9 @@
   let trendingItems: AnimeCardItem[] = [];
   let trendingSeason: string | null = null;
   let trendingYear: number | null = null;
+  let isFallback = false;
+  let actualSeason: string | null = null;
+  let actualYear: number | null = null;
 
   // Discover State
   let discoverItems: AnimeCardItem[] = [];
@@ -38,6 +43,61 @@
   let loadingMore = false;
   let error: string | null = null;
   let activeRequestId = 0;
+  let restoredFromSnapshot = false;
+
+  export const snapshot = {
+    capture: () => ({
+      mode,
+      libraryStatus,
+      libraryItems,
+      trendingItems,
+      discoverItems,
+      nextCursor,
+      q,
+      season,
+      seasonYear,
+      yearFrom,
+      yearTo,
+      genre,
+      studio,
+      format,
+      status,
+      minScore,
+      sort,
+      sortDir,
+      trendingSeason,
+      trendingYear,
+      isFallback,
+      actualSeason,
+      actualYear
+    }),
+    restore: (val: any) => {
+      restoredFromSnapshot = true;
+      mode = val.mode;
+      libraryStatus = val.libraryStatus;
+      libraryItems = val.libraryItems;
+      trendingItems = val.trendingItems;
+      discoverItems = val.discoverItems;
+      nextCursor = val.nextCursor;
+      q = val.q;
+      season = val.season;
+      seasonYear = val.seasonYear;
+      yearFrom = val.yearFrom;
+      yearTo = val.yearTo;
+      genre = val.genre;
+      studio = val.studio;
+      format = val.format;
+      status = val.status;
+      minScore = val.minScore;
+      sort = val.sort;
+      sortDir = val.sortDir;
+      trendingSeason = val.trendingSeason;
+      trendingYear = val.trendingYear;
+      isFallback = val.isFallback;
+      actualSeason = val.actualSeason;
+      actualYear = val.actualYear;
+    }
+  };
 
   $: activeDiscoverFiltersCount =
     (season ? 1 : 0) +
@@ -50,6 +110,17 @@
     (studio ? 1 : 0) +
     (minScore ? 1 : 0) +
     (sort !== 'popularity' || sortDir !== 'desc' ? 1 : 0);
+
+  function syncUrl() {
+    const params = new URLSearchParams();
+    if (mode !== 'trending') params.set('tab', mode);
+    if (mode === 'library' && libraryStatus) params.set('status', libraryStatus);
+    const qs = params.toString();
+    const newUrl = qs ? `?${qs}` : window.location.pathname;
+    if (window.location.search !== (qs ? `?${qs}` : '')) {
+      goto(newUrl, { replaceState: true, noScroll: true, keepFocus: true });
+    }
+  }
 
   async function fetchLibrary(reset = false) {
     const reqId = ++activeRequestId;
@@ -113,6 +184,9 @@
       nextCursor = data.next_cursor ?? null;
       trendingSeason = data.season ?? null;
       trendingYear = data.season_year ?? null;
+      isFallback = !!data.is_fallback;
+      actualSeason = data.actual_season ?? null;
+      actualYear = data.actual_year ?? null;
     }
   }
 
@@ -163,6 +237,7 @@
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
+    syncUrl();
 
     if (mode === 'library') {
       fetchLibrary(true);
@@ -190,7 +265,24 @@
   }
 
   onMount(() => {
-    fetchTrending(true);
+    if (!restoredFromSnapshot) {
+      const urlTab = $page.url.searchParams.get('tab');
+      if (urlTab === 'library' || urlTab === 'discover' || urlTab === 'trending') {
+        mode = urlTab;
+      }
+      const urlStatus = $page.url.searchParams.get('status');
+      if (urlStatus && ['watching', 'completed', 'plan_to_watch', 'dropped'].includes(urlStatus)) {
+        libraryStatus = urlStatus as any;
+      }
+
+      if (mode === 'library') {
+        fetchLibrary(true);
+      } else if (mode === 'trending') {
+        fetchTrending(true);
+      } else {
+        fetchDiscover(true);
+      }
+    }
   });
 </script>
 
@@ -343,6 +435,16 @@
         <p class="text-xs text-neutral-400 mt-1">
           Ranked by MyAnimeList member count with AniList popularity fallback.
         </p>
+        {#if isFallback}
+          <div class="mt-2 text-xs text-amber-300 bg-amber-950/60 border border-amber-800/60 rounded-lg p-2.5 flex items-center justify-between">
+            <span>
+              Current season ({actualSeason ? actualSeason.charAt(0) + actualSeason.slice(1).toLowerCase() : ''} {actualYear ?? ''}) entries are not present in this dataset snapshot. Showing {trendingSeason ? trendingSeason.charAt(0) + trendingSeason.slice(1).toLowerCase() : ''} {trendingYear ?? ''}.
+            </span>
+            <a href="/admin" class="ml-3 underline hover:text-amber-200 text-xs shrink-0 font-medium">
+              Run Import in Admin &rarr;
+            </a>
+          </div>
+        {/if}
       </div>
       <span class="text-xs text-neutral-400 hidden sm:inline">
         {trendingItems.length} shows loaded
@@ -382,7 +484,9 @@
               releaseYear={item.season_year ?? null}
               posterPath={item.cover_image ?? null}
               anilistId={item.anilist_id}
-              rating={item.mal_score != null ? item.mal_score : item.anilist_average_score != null ? item.anilist_average_score / 10 : null}
+              malScore={item.mal_score}
+              anilistScore={item.anilist_average_score}
+              status={item.library_status || null}
               isAdult={item.is_adult}
             />
             <!-- Rank Badge -->
@@ -608,7 +712,9 @@
             releaseYear={item.season_year ?? null}
             posterPath={item.cover_image ?? null}
             anilistId={item.anilist_id}
-            rating={item.mal_score != null ? item.mal_score : item.anilist_average_score != null ? item.anilist_average_score / 10 : null}
+            malScore={item.mal_score}
+            anilistScore={item.anilist_average_score}
+            status={item.library_status || null}
             isAdult={item.is_adult}
           />
         {/each}

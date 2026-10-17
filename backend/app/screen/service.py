@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
+import sqlalchemy as sa
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -540,6 +541,7 @@ async def assemble_live_page(
     min_rating: float | None = None,
     min_votes: int | None = None,
     sort_by: str | None = None,
+    user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
     deadline_seconds: float = LIVE_PAGE_DEADLINE_SECONDS,
 ) -> ScreenPageResponse:
@@ -767,6 +769,39 @@ async def assemble_live_page(
                 imdb_votes=imdb_info[1] if imdb_info else None,
             )
         )
+
+    if user_id and cards:
+        tmdb_ids = [c.tmdb_id for c in cards]
+        _media_t = sa.table(
+            "media",
+            sa.column("id", sa.UUID),
+            sa.column("kind", sa.String),
+            sa.column("tmdb_id", sa.Integer),
+        )
+        _lib_t = sa.table(
+            "library_entries",
+            sa.column("user_id", sa.UUID),
+            sa.column("media_id", sa.UUID),
+            sa.column("status", sa.String),
+        )
+        stmt = (
+            select(_media_t.c.tmdb_id, _lib_t.c.status)
+            .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
+            .where(
+                _lib_t.c.user_id == user_id,
+                _media_t.c.kind == kind,
+                _media_t.c.tmdb_id.in_(tmdb_ids),
+            )
+        )
+        try:
+            lib_res = await session.execute(stmt)
+            status_map = {row[0]: str(row[1]) for row in lib_res.all()}
+            for c in cards:
+                if c.tmdb_id in status_map:
+                    c.in_library = True
+                    c.library_status = status_map[c.tmdb_id]
+        except Exception as exc:
+            logger.debug("Failed to enrich screen cards with library status: %s", exc)
 
     return ScreenPageResponse(items=cards, next_cursor=next_cursor)
 

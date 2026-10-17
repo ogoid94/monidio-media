@@ -6,10 +6,13 @@
   export let posterPath: string | null = null;
   export let tmdbId: number | null = null;
   export let anilistId: number | null = null;
+  export let tconst: string | null = null;
   export let status: string | null = null;
   export let rating: number | null = null;
   export let tmdbRating: number | null = null;
   export let imdbRating: number | null = null;
+  export let malScore: number | null = null;
+  export let anilistScore: number | null = null;
   export let isAdult = false;
   export let episodesWatched = 0;
   export let totalEpisodes: number | null = null;
@@ -22,7 +25,9 @@
         ? `/movies/${tmdbId}`
         : kind === 'tv' && tmdbId
           ? `/tv/${tmdbId}`
-          : '#';
+          : tconst
+            ? `https://www.imdb.com/title/${tconst}/`
+            : '#';
 
   $: posterUrl =
     posterPath
@@ -42,14 +47,16 @@
       case 'dropped':
         return 'Dropped';
       default:
-        return s;
+        return s.replace(/_/g, ' ');
     }
   }
 </script>
 
 <a
   {href}
-  class="group rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden hover:border-indigo-500/50 transition-colors flex flex-col"
+  target={href.startsWith('http') ? '_blank' : undefined}
+  rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+  class="group relative rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-indigo-500/50 hover:shadow-xl hover:shadow-indigo-950/20 transition-all duration-200 flex flex-col overflow-hidden"
   data-media-id={mediaId ?? undefined}
 >
   <div class="aspect-[2/3] bg-neutral-950 relative overflow-hidden">
@@ -58,29 +65,35 @@
         src={posterUrl}
         alt={title}
         loading="lazy"
-        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
       />
     {:else}
-      <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
-        No Poster
+      <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center text-neutral-600 bg-gradient-to-b from-neutral-900 to-neutral-950">
+        <span class="text-xs font-semibold text-neutral-500">{tconst || 'No Poster'}</span>
+        <span class="text-[10px] text-neutral-600 mt-1">Image not available</span>
       </div>
     {/if}
 
+    <!-- Gradient Vignette -->
+    <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-black/20 pointer-events-none"></div>
+
     {#if isAdult}
-      <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-rose-600/90 text-[10px] font-bold text-white shadow">
+      <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-rose-600/90 backdrop-blur-md text-[10px] font-bold text-white shadow-md">
         18+
       </span>
     {/if}
 
     {#if status}
       <span
-        class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold shadow backdrop-blur-sm {status === 'completed'
-          ? 'bg-emerald-600/90 text-white'
+        class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-semibold shadow-lg backdrop-blur-md border {status === 'completed'
+          ? 'bg-emerald-500/90 border-emerald-400/40 text-white'
           : status === 'watching'
-            ? 'bg-indigo-600/90 text-white'
-            : status === 'dropped'
-              ? 'bg-rose-900/90 text-rose-200'
-              : 'bg-neutral-800/90 text-neutral-200'}"
+            ? 'bg-indigo-600/90 border-indigo-400/40 text-white'
+            : status === 'plan_to_watch'
+              ? 'bg-sky-600/90 border-sky-400/40 text-white'
+              : status === 'dropped'
+                ? 'bg-rose-800/90 border-rose-500/40 text-rose-100'
+                : 'bg-neutral-800/90 border-neutral-700/40 text-neutral-200'}"
       >
         {formatStatus(status)}
       </span>
@@ -89,36 +102,54 @@
 
   <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
     <div>
-      <h3 class="text-xs font-semibold text-neutral-100 line-clamp-2 group-hover:text-indigo-400">
+      <h3 class="text-xs font-semibold text-neutral-100 line-clamp-2 group-hover:text-indigo-400 transition-colors leading-snug">
         {title}
       </h3>
-      <p class="text-[11px] text-neutral-400 mt-0.5">
+      <p class="text-[11px] text-neutral-400 mt-0.5 font-medium">
         {releaseYear ?? 'TBA'}
       </p>
     </div>
 
-    <div class="flex items-center justify-between text-[11px] text-neutral-300 pt-1 border-t border-neutral-800/80">
+    <div class="flex items-center justify-between text-[11px] text-neutral-300 pt-2 border-t border-neutral-800/60">
       {#if rating != null}
-        <span class="text-amber-300 font-semibold">★ {rating} / 10</span>
+        <span class="text-amber-400 font-semibold flex items-center gap-1">
+          <span>★</span> {rating} <span class="text-[10px] text-neutral-500">/ 10</span>
+        </span>
+      {:else if kind === 'anime'}
+        <div class="flex items-center gap-1.5 flex-wrap">
+          {#if anilistScore != null}
+            <span class="px-1.5 py-0.5 rounded bg-sky-950/70 border border-sky-800/60 text-sky-400 font-medium text-[10px]" title="AniList Score">
+              AL {anilistScore}%
+            </span>
+          {/if}
+          {#if malScore != null}
+            <span class="px-1.5 py-0.5 rounded bg-blue-950/70 border border-blue-800/60 text-blue-400 font-medium text-[10px]" title="MyAnimeList Score">
+              MAL {malScore.toFixed(2)}
+            </span>
+          {/if}
+          {#if anilistScore == null && malScore == null}
+            <span class="text-neutral-500 text-[10px]">Unrated</span>
+          {/if}
+        </div>
       {:else if tmdbRating != null || imdbRating != null}
         <div class="flex items-center gap-1.5 flex-wrap">
           {#if tmdbRating != null}
-            <span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/60 text-emerald-400 font-medium text-[10px]">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/60 text-emerald-400 font-medium text-[10px]">
               TMDB {tmdbRating.toFixed(1)}
             </span>
           {/if}
           {#if imdbRating != null}
-            <span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-400 font-medium text-[10px]">
+            <span class="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-800/60 text-amber-400 font-medium text-[10px]">
               IMDb {imdbRating.toFixed(1)}
             </span>
           {/if}
         </div>
       {:else}
-        <span class="text-neutral-500">Unrated</span>
+        <span class="text-neutral-500 text-[10px]">Unrated</span>
       {/if}
 
       {#if nextEpisode}
-        <span class="text-indigo-400 font-mono text-[10px]">
+        <span class="text-indigo-400 font-mono text-[10px] font-semibold">
           Next: {nextEpisode.season_number != null ? `S${nextEpisode.season_number}E${nextEpisode.episode_number}` : `Ep ${nextEpisode.episode_number}`}
         </span>
       {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}

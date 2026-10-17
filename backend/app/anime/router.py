@@ -38,6 +38,7 @@ async def get_anime_trending(
             season_year=season_year,
             limit=limit,
             cursor=cursor,
+            user_id=current_user.id,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -85,6 +86,7 @@ async def get_anime_catalog(
             sort_dir=sort_dir,
             limit=limit,
             cursor=cursor,
+            user_id=current_user.id,
         )
     except ValueError as exc:
         raise HTTPException(

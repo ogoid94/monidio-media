@@ -825,10 +825,17 @@ export interface components {
             /** Genres */
             genres?: string[];
             /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
              * Is Adult
              * @default false
              */
             is_adult: boolean;
+            /** Library Status */
+            library_status?: string | null;
             /** Mal Id */
             mal_id?: number | null;
             /** Mal Members */
@@ -860,6 +867,15 @@ export interface components {
          * @description Keyset-paginated anime catalog or trending response.
          */
         AnimeCatalogResponse: {
+            /** Actual Season */
+            actual_season?: string | null;
+            /** Actual Year */
+            actual_year?: number | null;
+            /**
+             * Is Fallback
+             * @default false
+             */
+            is_fallback: boolean;
             /** Items */
             items: components["schemas"]["AnimeCardItem"][];
             /** Next Cursor */
@@ -903,10 +919,17 @@ export interface components {
             /** Genres */
             genres?: string[];
             /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
              * Is Adult
              * @default false
              */
             is_adult: boolean;
+            /** Library Status */
+            library_status?: string | null;
             /** Mal Id */
             mal_id?: number | null;
             /** Mal Members */
@@ -1971,10 +1994,17 @@ export interface components {
             /** Imdb Votes */
             imdb_votes?: number | null;
             /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
              * Kind
              * @enum {string}
              */
             kind: "movie" | "tv";
+            /** Library Status */
+            library_status?: string | null;
             /** Overview */
             overview?: string | null;
             /** Poster Path */

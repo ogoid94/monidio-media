@@ -55,6 +55,7 @@ async def list_movies(
             min_rating=min_rating,
             min_votes=min_votes,
             sort_by=sort_by,
+            user_id=current_user.id,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -114,6 +115,7 @@ async def list_tv_shows(
             min_rating=min_rating,
             min_votes=min_votes,
             sort_by=sort_by,
+            user_id=current_user.id,
         )
     except ValueError as exc:
         raise HTTPException(

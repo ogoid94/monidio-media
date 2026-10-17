@@ -25,6 +25,8 @@ class ScreenCardItem(BaseModel):
     tmdb_vote_count: int | None = None
     imdb_rating: float | None = None
     imdb_votes: int | None = None
+    in_library: bool = False
+    library_status: str | None = None
 
 
 class ScreenPageResponse(BaseModel):

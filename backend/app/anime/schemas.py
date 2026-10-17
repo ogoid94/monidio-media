@@ -61,6 +61,8 @@ class AnimeCardItem(BaseModel):
     mal_score: float | None = None
     mal_members: int | None = None
     mal_url: str | None = None
+    in_library: bool = False
+    library_status: str | None = None
 
 
 class AnimeCatalogResponse(BaseModel):
@@ -70,6 +72,9 @@ class AnimeCatalogResponse(BaseModel):
     next_cursor: str | None = None
     season: str | None = None
     season_year: int | None = None
+    is_fallback: bool = False
+    actual_season: str | None = None
+    actual_year: int | None = None
 
 
 class AnimeDetailResponse(AnimeCardItem):

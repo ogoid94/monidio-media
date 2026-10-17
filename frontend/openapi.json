@@ -89,10 +89,26 @@
             "title": "Genres",
             "type": "array"
           },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
           "is_adult": {
             "default": false,
             "title": "Is Adult",
             "type": "boolean"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
           },
           "mal_id": {
             "anyOf": [
@@ -218,6 +234,33 @@
       "AnimeCatalogResponse": {
         "description": "Keyset-paginated anime catalog or trending response.",
         "properties": {
+          "actual_season": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Season"
+          },
+          "actual_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Year"
+          },
+          "is_fallback": {
+            "default": false,
+            "title": "Is Fallback",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/AnimeCardItem"
@@ -397,10 +440,26 @@
             "title": "Genres",
             "type": "array"
           },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
           "is_adult": {
             "default": false,
             "title": "Is Adult",
             "type": "boolean"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
           },
           "mal_id": {
             "anyOf": [
@@ -3224,6 +3283,11 @@
             ],
             "title": "Imdb Votes"
           },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "movie",
@@ -3231,6 +3295,17 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
           },
           "overview": {
             "anyOf": [

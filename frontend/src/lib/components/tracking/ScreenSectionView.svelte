@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
   import {
     api,
     type ScreenCardItem,
@@ -60,8 +62,80 @@
   let error: string | null = null;
   let actionMessage: { text: string; type: 'success' | 'error' } | null = null;
   let addingTconst: string | null = null;
-
   let activeRequestId = 0;
+  let restoredFromSnapshot = false;
+
+  export const snapshot = {
+    capture: () => ({
+      mode,
+      discoverSource,
+      libraryStatus,
+      libraryItems,
+      tmdbItems,
+      imdbItems,
+      nextCursor,
+      tmdbGenre,
+      tmdbYearFrom,
+      tmdbYearTo,
+      tmdbMinRating,
+      tmdbMinVotes,
+      tmdbSortBy,
+      tmdbSearchQuery,
+      imdbSearchQuery,
+      imdbTitleType,
+      imdbYearFrom,
+      imdbYearTo,
+      imdbGenre,
+      imdbMinRating,
+      imdbMinVotes,
+      imdbRuntimeMin,
+      imdbRuntimeMax,
+      imdbHideTracked,
+      imdbSort,
+      imdbSortDir
+    }),
+    restore: (val: any) => {
+      restoredFromSnapshot = true;
+      mode = val.mode;
+      discoverSource = val.discoverSource;
+      libraryStatus = val.libraryStatus;
+      libraryItems = val.libraryItems;
+      tmdbItems = val.tmdbItems;
+      imdbItems = val.imdbItems;
+      nextCursor = val.nextCursor;
+      tmdbGenre = val.tmdbGenre;
+      tmdbYearFrom = val.tmdbYearFrom;
+      tmdbYearTo = val.tmdbYearTo;
+      tmdbMinRating = val.tmdbMinRating;
+      tmdbMinVotes = val.tmdbMinVotes;
+      tmdbSortBy = val.tmdbSortBy;
+      tmdbSearchQuery = val.tmdbSearchQuery;
+      imdbSearchQuery = val.imdbSearchQuery;
+      imdbTitleType = val.imdbTitleType;
+      imdbYearFrom = val.imdbYearFrom;
+      imdbYearTo = val.imdbYearTo;
+      imdbGenre = val.imdbGenre;
+      imdbMinRating = val.imdbMinRating;
+      imdbMinVotes = val.imdbMinVotes;
+      imdbRuntimeMin = val.imdbRuntimeMin;
+      imdbRuntimeMax = val.imdbRuntimeMax;
+      imdbHideTracked = val.imdbHideTracked;
+      imdbSort = val.imdbSort;
+      imdbSortDir = val.imdbSortDir;
+    }
+  };
+
+  function syncUrl() {
+    const params = new URLSearchParams();
+    if (mode !== 'discover') params.set('tab', mode);
+    if (mode === 'discover' && discoverSource !== 'tmdb') params.set('source', discoverSource);
+    if (mode === 'library' && libraryStatus) params.set('status', libraryStatus);
+    const qs = params.toString();
+    const newUrl = qs ? `?${qs}` : window.location.pathname;
+    if (window.location.search !== (qs ? `?${qs}` : '')) {
+      goto(newUrl, { replaceState: true, noScroll: true, keepFocus: true });
+    }
+  }
 
   // Compute active filters count
   $: tmdbActiveFiltersCount =
@@ -274,6 +348,7 @@
     mode = newMode;
     nextCursor = null;
     actionMessage = null;
+    syncUrl();
 
     if (mode === 'library') {
       fetchLibrary(true);
@@ -293,6 +368,7 @@
     discoverSource = newSource;
     nextCursor = null;
     actionMessage = null;
+    syncUrl();
     if (discoverSource === 'imdb') {
       fetchImdb(true);
     } else {
@@ -327,7 +403,32 @@
   }
 
   onMount(() => {
-    fetchTmdb(true);
+    if (!restoredFromSnapshot) {
+      const urlTab = $page.url.searchParams.get('tab');
+      if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
+        mode = urlTab;
+      }
+      const urlSource = $page.url.searchParams.get('source');
+      if (urlSource === 'imdb' || urlSource === 'tmdb') {
+        discoverSource = urlSource;
+      }
+      const urlStatus = $page.url.searchParams.get('status');
+      if (urlStatus && ['watching', 'completed', 'plan_to_watch', 'dropped'].includes(urlStatus)) {
+        libraryStatus = urlStatus as any;
+      }
+
+      if (mode === 'library') {
+        fetchLibrary(true);
+      } else if (mode === 'trending') {
+        fetchTmdb(true);
+      } else {
+        if (discoverSource === 'imdb') {
+          fetchImdb(true);
+        } else {
+          fetchTmdb(true);
+        }
+      }
+    }
   });
 </script>
 
@@ -522,6 +623,7 @@
             tmdbId={item.tmdb_id}
             tmdbRating={item.tmdb_vote_average ?? null}
             imdbRating={item.imdb_rating ?? null}
+            status={item.library_status || null}
           />
         {/each}
       </div>
@@ -707,6 +809,7 @@
               tmdbId={item.tmdb_id}
               tmdbRating={item.tmdb_vote_average ?? null}
               imdbRating={item.imdb_rating ?? null}
+              status={item.library_status || null}
             />
           {/each}
         </div>
@@ -915,97 +1018,39 @@
       {:else}
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {#each imdbItems as item (item.tconst)}
-            <div class="group rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden hover:border-amber-500/50 transition-colors flex flex-col justify-between">
-              <!-- Poster Section -->
-              <div class="aspect-[2/3] bg-neutral-950 relative overflow-hidden">
-                {#if item.poster_path}
-                  <img
-                    src={item.poster_path.startsWith('http')
-                      ? item.poster_path
-                      : `https://image.tmdb.org/t/p/w500${item.poster_path}`}
-                    alt={item.primary_title}
-                    loading="lazy"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                  />
+            <div class="relative flex flex-col justify-between group">
+              <MediaCard
+                kind={section}
+                title={item.primary_title}
+                releaseYear={item.start_year ?? null}
+                posterPath={item.poster_path ?? null}
+                tmdbId={item.tmdb_id ?? null}
+                imdbRating={item.rating}
+                status={item.library_status || (item.in_library ? 'In Library' : null)}
+                tconst={item.tconst}
+                isAdult={item.is_adult}
+              />
+              <div class="mt-2 flex items-center gap-1.5">
+                {#if !item.in_library}
+                  <button
+                    type="button"
+                    on:click={() => handleAddImdbToLibrary(item.tconst, 'plan_to_watch')}
+                    disabled={addingTconst === item.tconst}
+                    class="w-full py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 hover:bg-neutral-800 text-neutral-200 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98]"
+                  >
+                    {#if addingTconst === item.tconst}
+                      <span class="animate-spin text-xs">⟳</span>
+                      <span>Adding...</span>
+                    {:else}
+                      <span class="text-amber-400 font-bold">+</span>
+                      <span>Plan to Watch</span>
+                    {/if}
+                  </button>
                 {:else}
-                  <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center text-neutral-600 space-y-1">
-                    <span class="text-xs font-semibold text-neutral-500">{item.tconst}</span>
-                    <span class="text-[10px]">No Poster</span>
+                  <div class="w-full text-center py-1 text-[11px] font-medium text-emerald-400 bg-emerald-950/40 rounded-xl border border-emerald-900/40">
+                    Tracked ({item.library_status?.replace(/_/g, ' ') || 'Saved'})
                   </div>
                 {/if}
-
-                {#if item.is_adult}
-                  <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-rose-600/90 text-[10px] font-bold text-white shadow">
-                    18+
-                  </span>
-                {/if}
-
-                {#if item.in_library}
-                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-600/90 text-white shadow backdrop-blur-sm">
-                    In Library
-                  </span>
-                {/if}
-
-                {#if item.wr != null}
-                  <span class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-neutral-900/90 text-amber-300 border border-amber-500/30 shadow">
-                    WR {item.wr.toFixed(2)}
-                  </span>
-                {/if}
-              </div>
-
-              <!-- Metadata & Actions -->
-              <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
-                <div>
-                  <h3 class="text-xs font-semibold text-neutral-100 line-clamp-2 group-hover:text-amber-400">
-                    <a href={item.imdb_url} target="_blank" rel="noopener noreferrer">
-                      {item.primary_title}
-                    </a>
-                  </h3>
-                  <div class="flex items-center gap-2 text-[11px] text-neutral-400 mt-0.5">
-                    <span>{item.start_year ?? 'TBA'}</span>
-                    {#if item.runtime_min}
-                      <span>• {item.runtime_min}m</span>
-                    {/if}
-                    {#if item.title_type}
-                      <span class="capitalize text-neutral-500">• {item.title_type}</span>
-                    {/if}
-                  </div>
-                </div>
-
-                <div class="pt-2 border-t border-neutral-800/80 space-y-2">
-                  <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-amber-300 font-semibold">★ {item.rating} ({item.votes.toLocaleString()})</span>
-                    <a
-                      href={item.imdb_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="text-[10px] text-neutral-400 hover:text-amber-400 flex items-center gap-0.5"
-                    >
-                      IMDb ↗
-                    </a>
-                  </div>
-
-                  <!-- Quick Add To Library Button -->
-                  {#if !item.in_library}
-                    <button
-                      type="button"
-                      on:click={() => handleAddImdbToLibrary(item.tconst, 'plan_to_watch')}
-                      disabled={addingTconst === item.tconst}
-                      class="w-full py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
-                    >
-                      {#if addingTconst === item.tconst}
-                        <span class="animate-spin text-xs">⟳</span>
-                        <span>Adding...</span>
-                      {:else}
-                        <span>+ Plan to Watch</span>
-                      {/if}
-                    </button>
-                  {:else}
-                    <div class="text-center py-1 text-[11px] font-medium text-emerald-400 bg-emerald-950/40 rounded-lg border border-emerald-900/40">
-                      Tracked ({item.library_status?.replace(/_/g, ' ') || 'Saved'})
-                    </div>
-                  {/if}
-                </div>
               </div>
             </div>
           {/each}

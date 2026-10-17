@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "httpx>=0.27",
+    "beautifulsoup4>=4.12",
     "pyjwt[crypto]>=2.9",
     "apscheduler>=3.10,<4",
     "cachetools>=5.5",
@@ -28,6 +29,7 @@ dev = [
     "ruff>=0.7",
     "mypy>=1.13",
     "import-linter>=2.1",
+    "types-beautifulsoup4>=4.12",
     "types-cachetools>=5.5",
     "types-lxml>=2024.9.16",
 ]
@@ -45,6 +47,7 @@ ignore = ["S101", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "ASYNC"]
+"scripts/**" = ["ASYNC"]
 "alembic/**" = ["E501"]
 
 [tool.mypy]

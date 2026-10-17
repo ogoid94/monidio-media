@@ -27,7 +27,12 @@ from app.ingestion.anilist.cleaner import (
     parse_int_from_float_str,
 )
 from app.ingestion.anilist.job import run_anilist_ingest
-from app.ingestion.mal.client import MalApiClient, MalSyncAbortError
+from app.ingestion.mal.client import (
+    MalApiClient,
+    MalScraperClient,
+    MalSyncAbortError,
+    parse_season_html,
+)
 from app.ingestion.mal.job import compute_target_seasons, run_mal_sync
 from app.ingestion.models import (
     IngestionRun,
@@ -859,37 +864,56 @@ async def test_anilist_ingest_chunks_large_tag_volume_below_parameter_limit(
 # ===========================================================================
 
 
+SAMPLE_MAL_SEASON_HTML = """
+<html>
+  <body>
+    <div class="js-anime-category-producer">
+      <div class="title">
+        <div class="title-text">
+          <h2 class="h2_anime_title">
+            <a href="https://myanimelist.net/anime/52991/Sousou_no_Frieren">Sousou no Frieren</a>
+          </h2>
+        </div>
+      </div>
+      <span class="js-score">9.31</span>
+      <span class="js-members">985432</span>
+    </div>
+    <div class="js-anime-category-producer">
+      <div class="title">
+        <a href="https://myanimelist.net/anime/99999/Unrated_Show">Unrated Show</a>
+      </div>
+      <span class="js-score">N/A</span>
+      <span class="js-members">12,340</span>
+    </div>
+  </body>
+</html>
+"""
+
+
 @pytest.mark.asyncio
 async def test_mal_sync_and_5_consecutive_failures_abort(
     mock_anime_session_maker: async_sessionmaker[AsyncSession],
     mock_anime_session: InMemoryAnimeSession,
 ) -> None:
-    """FT-M1-2: Verify MAL API v2 seasonal sync and abort after 5 consecutive 429/5xx failures."""
+    """FT-M1-2: Verify MAL seasonal HTML sync and abort after 5 consecutive 403/429/5xx failures."""
     # 1. Successful seasonal sync
     def ok_handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200,
-            json={
-                "data": [
-                    {"node": {"id": 1, "mean": 8.75, "num_list_users": 1850000}},
-                    {"node": {"id": 5, "mean": 8.38, "num_list_users": 420000}},
-                ],
-                "paging": {},
-            },
-        )
+        return httpx.Response(200, text=SAMPLE_MAL_SEASON_HTML)
 
     ok_http = httpx.AsyncClient(transport=httpx.MockTransport(ok_handler))
-    ok_mal_client = MalApiClient("test-client-id", http_client=ok_http, pace_seconds=0.0)
+    ok_mal_client = MalScraperClient(http_client=ok_http, pace_seconds=0.0)
     counts = await run_mal_sync(
         uuid.uuid4(),
-        {"seasons": [[2025, "fall"]]},
+        {"seasons": [[2026, "winter"]]},
         session_factory=mock_anime_session_maker,
         mal_client=ok_mal_client,
     )
     await ok_http.aclose()
     assert counts["upserted"] == 2
-    assert mock_anime_session.mal_stats[1]["score"] == Decimal("8.75")
-    assert mock_anime_session.mal_stats[1]["members"] == 1850000
+    assert mock_anime_session.mal_stats[52991]["score"] == Decimal("9.31")
+    assert mock_anime_session.mal_stats[52991]["members"] == 985432
+    assert mock_anime_session.mal_stats[99999]["score"] is None
+    assert mock_anime_session.mal_stats[99999]["members"] == 12340
 
     # 2. 5 consecutive 429/503 responses -> abort with MalSyncAbortError
     call_count = 0
@@ -900,8 +924,7 @@ async def test_mal_sync_and_5_consecutive_failures_abort(
         return httpx.Response(429 if call_count % 2 == 1 else 503)
 
     fail_http = httpx.AsyncClient(transport=httpx.MockTransport(fail_handler))
-    fail_mal_client = MalApiClient(
-        "test-client-id",
+    fail_mal_client = MalScraperClient(
         http_client=fail_http,
         pace_seconds=0.0,
         base_backoff_seconds=0.0,
@@ -909,7 +932,7 @@ async def test_mal_sync_and_5_consecutive_failures_abort(
     with pytest.raises(MalSyncAbortError):
         await run_mal_sync(
             uuid.uuid4(),
-            {"seasons": [[2025, "winter"]]},
+            {"seasons": [[2026, "winter"]]},
             session_factory=mock_anime_session_maker,
             mal_client=fail_mal_client,
         )
@@ -919,7 +942,8 @@ async def test_mal_sync_and_5_consecutive_failures_abort(
 
 @pytest.mark.asyncio
 async def test_mal_client_retry_and_recovery_on_transient_error() -> None:
-    """Verify MAL API client retries on transient 429/500 and resets consecutive failures on 200."""
+    """Verify MAL seasonal client retries on 429/500 and resets consecutive failures on 200."""
+    assert MalApiClient is MalScraperClient
     call_count = 0
 
     def transient_handler(request: httpx.Request) -> httpx.Response:
@@ -929,32 +953,79 @@ async def test_mal_client_retry_and_recovery_on_transient_error() -> None:
             return httpx.Response(429, headers={"Retry-After": "0"})
         return httpx.Response(
             200,
-            json={
-                "data": [
-                    {"node": {"id": 10, "mean": 8.5, "num_list_users": 100000}},
-                ],
-            },
+            text=SAMPLE_MAL_SEASON_HTML,
         )
 
     transient_http = httpx.AsyncClient(
         transport=httpx.MockTransport(transient_handler),
-        base_url="https://api.myanimelist.net/v2",
     )
-    client = MalApiClient(
-        client_id="test_client",
+    client = MalScraperClient(
         http_client=transient_http,
         pace_seconds=0.0,
         base_backoff_seconds=0.001,
     )
 
-    items = await client.fetch_season(2025, "winter")
+    items = await client.fetch_season(2026, "winter")
     await transient_http.aclose()
 
     assert call_count == 3
     assert client.consecutive_failures == 0
-    assert len(items) == 1
-    assert items[0]["mal_id"] == 10
-    assert items[0]["score"] == Decimal("8.5")
+    assert len(items) == 2
+    assert items[0]["mal_id"] == 52991
+    assert items[0]["score"] == Decimal("9.31")
+
+
+@pytest.mark.asyncio
+async def test_mal_scraper_parsing_and_404_resilience() -> None:
+    """Verify MAL scraper parses compact members, score bounds, and handles 404 gracefully."""
+    sample_html = """
+    <html>
+      <body>
+        <div class="js-anime-category-producer">
+          <div class="title"><a href="https://myanimelist.net/anime/100/Show_K">Show K</a></div>
+          <span class="score">8.50</span>
+          <span class="member">124K</span>
+        </div>
+        <div class="js-anime-category-producer">
+          <div class="title"><a href="https://myanimelist.net/anime/200/Show_M">Show M</a></div>
+          <span class="score">7.20</span>
+          <span class="member">1.2M</span>
+        </div>
+        <div class="js-anime-category-producer">
+          <div class="title">
+            <a href="https://myanimelist.net/anime/300/Show_Zero">Show Zero</a>
+          </div>
+          <span class="score">0.00</span>
+          <span class="member">0</span>
+        </div>
+        <div class="js-anime-category-producer">
+          <!-- Missing title element -->
+          <span class="score">9.00</span>
+        </div>
+      </body>
+    </html>
+    """
+    rows = parse_season_html(sample_html)
+    assert len(rows) == 3
+    assert rows[0] == {
+        "mal_id": 100,
+        "score": Decimal("8.50"),
+        "members": 124000,
+        "mal_url": "https://myanimelist.net/anime/100/Show_K",
+    }
+    assert rows[1]["members"] == 1200000
+    assert rows[2]["score"] is None  # 0.00 is outside 0 < score <= 10
+
+    # 404 response gracefully returns empty list
+    def not_found_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404)
+
+    client_404 = MalScraperClient(
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(not_found_handler)),
+        pace_seconds=0.0,
+    )
+    res_404 = await client_404.fetch_season(2035, "winter")
+    assert res_404 == []
 
 
 # ===========================================================================

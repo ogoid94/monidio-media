@@ -59,7 +59,7 @@ flowchart LR
 Only `migrate` runs Alembic; `app` and `worker` never migrate. At startup both check that
 the DB revision equals the code's Alembic head and exit with an error otherwise.
 
-Secrets/config in `.env`: `TMDB_API_KEY`, `MAL_CLIENT_ID`, `DATABASE_URL`,
+Secrets/config in `.env`: `TMDB_API_KEY`, `DATABASE_URL`,
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
 `IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev only),
 optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required).
@@ -137,7 +137,7 @@ Boundary rules:
 | Job | Lane | Trigger | Notes |
 |---|---|---|---|
 | `anilist_ingest` | bulk | Admin button | INGESTION §1 |
-| `mal_sync` | bulk | Admin button | INGESTION §2 (MAL API v2) |
+| `mal_sync` | bulk | Admin button | INGESTION §2 (MAL seasonal HTML scraper) |
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
 | `anilist_airing` | other | Daily 04:30 (enqueued) + admin button | INGESTION §4 |

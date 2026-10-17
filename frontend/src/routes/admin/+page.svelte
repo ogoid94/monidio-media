@@ -91,15 +91,12 @@
     }
   }
 
-  let malFullHistory = false;
-
   async function triggerJob(type: string) {
     jobMessage = null;
     jobError = null;
     const { data, response } = await api.POST('/api/v1/admin/jobs', {
       body: {
-        type,
-        payload: type === 'mal_sync' ? { full_history: malFullHistory } : undefined
+        type
       }
     });
     if (response.status === 409) {
@@ -173,16 +170,6 @@
             >
               Run {job.label}
             </button>
-            {#if job.type === 'mal_sync'}
-              <label class="flex items-center gap-1.5 text-xs text-neutral-300 select-none cursor-pointer">
-                <input
-                  type="checkbox"
-                  bind:checked={malFullHistory}
-                  class="rounded bg-neutral-950 border-neutral-700 text-indigo-600 focus:ring-indigo-500"
-                />
-                Full history (1965→now)
-              </label>
-            {/if}
           </div>
         {/each}
       </div>

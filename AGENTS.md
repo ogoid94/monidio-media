@@ -3,7 +3,7 @@
 Self-hosted Trakt replacement for Movies, TV and Anime. Multi-user, single tenant,
 Docker Compose on a home mini PC behind Cloudflare Tunnel + Access.
 Data: TMDB API, IMDb datasets, AniList Kaggle dataset, AniList GraphQL API (airing
-refresh only), MAL API v2.
+refresh only), MAL seasonal HTML scraper.
 
 ## Source of truth
 
@@ -23,11 +23,11 @@ change when a decision changes. Never add out-of-scope features (PRD §12).
 ## Stack (do not substitute)
 
 - Backend: Python 3.12, FastAPI, SQLAlchemy 2 async, Alembic, Pydantic v2, httpx, PyJWT,
-  kagglehub, lxml (only for the MAL XML user import), APScheduler, cachetools, uv.
+  kagglehub, lxml (only for the MAL XML user import), beautifulsoup4 (exclusively for MAL seasonal scraping in app/ingestion/mal/), APScheduler, cachetools, uv.
 - Frontend: SvelteKit + TypeScript, adapter-static SPA, Tailwind, Chart.js.
 - DB: PostgreSQL 16 + pg_trgm. Jobs: Postgres `jobs` table + worker container.
-- No Redis, no SQLite, no LLMs, no embeddings, no HTML scraping (no BeautifulSoup), no
-  extra services (except the `backup` sidecar in ARCHITECTURE §2).
+- No Redis, no SQLite, no LLMs, no embeddings, no HTML scraping (no BeautifulSoup except in
+  app/ingestion/mal/ for seasonal stats), no extra services (except the `backup` sidecar in ARCHITECTURE §2).
 
 ## Working style
 

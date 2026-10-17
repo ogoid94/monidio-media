@@ -10,9 +10,8 @@ from typing import Any
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.config import get_settings
 from app.core.db import async_session_maker
-from app.ingestion.mal.client import SEASONS, MalApiClient
+from app.ingestion.mal.client import SEASONS, MalScraperClient
 from app.ingestion.models import mal_stats_table
 from app.ingestion.runs import (
     complete_ingestion_run,
@@ -85,11 +84,10 @@ async def run_mal_sync(
     payload: dict[str, Any],
     *,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
-    mal_client: MalApiClient | None = None,
+    mal_client: MalScraperClient | None = None,
 ) -> dict[str, Any]:
-    """Execute the MAL API v2 seasonal sync job."""
+    """Execute the MAL seasonal HTML scraper sync job."""
     maker = session_factory or async_session_maker
-    settings = get_settings()
 
     async with maker() as session:
         run = await start_ingestion_run(session, source="mal")
@@ -100,9 +98,7 @@ async def run_mal_sync(
     upserted_total = 0
 
     try:
-        client = mal_client or MalApiClient(client_id=settings.mal_client_id)
-        if not client.client_id:
-            raise ValueError("MAL_CLIENT_ID is required to run mal_sync.")
+        client = mal_client or MalScraperClient()
 
         custom_seasons = payload.get("seasons")
         if isinstance(custom_seasons, list) and custom_seasons:
@@ -129,7 +125,7 @@ async def run_mal_sync(
                 run_id,
                 counts=counts,
                 log_tail=(
-                    f"Completed MAL sync across {seasons_fetched} "
+                    f"Completed MAL seasonal scrape across {seasons_fetched} "
                     f"seasons ({upserted_total} rows)."
                 ),
             )

@@ -34,7 +34,7 @@ Discover. Global pages: Calendar, Stats, Lists, Settings, Admin, About.
 | IMDb ratings (movies, shows, **episodes**) + IMDb catalog for Discover | IMDb Non-Commercial Datasets: title.ratings, title.basics, title.episode | Only titles with ≥ 100 votes kept. Downloaded on demand by admin. Personal, non-commercial use only. |
 | Anime (all formats incl. anime movies) | **AniList Kaggle dataset (primary)** | Downloaded, filtered, cleaned and upserted by an in-app job, on demand. |
 | Anime airing schedule (followed, airing entries) | **AniList GraphQL API** | Small daily refresh of next-episode data only. |
-| Anime score + members | **MAL API v2** (seasonal endpoint) | On demand. Only mal_id, score, members, URL. |
+| Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
 
 All data is written directly to Postgres (INGESTION.md).
 

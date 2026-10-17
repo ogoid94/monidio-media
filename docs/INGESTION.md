@@ -1,13 +1,14 @@
 # Data ingestion & user imports
 
 All catalog data is written **directly to Postgres** by worker jobs. No SQLite, no
-subprocess, no HTML scraping. Bulk jobs are started from the Admin page; `anilist_airing`
-also runs daily (enqueued by APScheduler in the worker).
+subprocess, no HTML scraping (except MAL seasonal HTML scraping in `app/ingestion/mal/`).
+Bulk jobs are started from the Admin page; `anilist_airing` also runs daily (enqueued by
+APScheduler in the worker).
 
 | Job | Lane | Source | Writes |
 |---|---|---|---|
 | `anilist_ingest` | bulk | Kaggle dataset `calebmwelsh/anilist-anime-dataset` (~430 MB CSV) | `media` (via `catalog`), `anime_entries`, `anime_tags`, `anime_relations`, `anime_recommendations` |
-| `mal_sync` | bulk | MAL API v2 seasonal endpoint | `mal_stats` |
+| `mal_sync` | bulk | MAL seasonal HTML scraper | `mal_stats` |
 | `imdb_refresh` | bulk | `datasets.imdbws.com`: `title.ratings.tsv.gz`, `title.basics.tsv.gz`, `title.episode.tsv.gz` | `imdb_ratings`, `imdb_titles`, `imdb_episodes` |
 | `anilist_airing` | other | AniList GraphQL API | `anime_airing_state` |
 
@@ -55,19 +56,16 @@ Module: `backend/app/ingestion/anilist/`.
 8. No cache clearing needed: catalog changes don't change user data, and recommendation
    results expire within 1 h.
 
-## 2. `mal_sync` (MAL API v2)
+## 2. `mal_sync` (MAL seasonal HTML scraper)
 
-Module: `backend/app/ingestion/mal/`. Header `X-MAL-CLIENT-ID: $MAL_CLIENT_ID`.
-Official API only (no scraping). Stores only `mal_id`, score, members and URL.
+Module: `backend/app/ingestion/mal/`.
+Scrapes MAL seasonal directory pages (`https://myanimelist.net/anime/season/{year}/{season}`) via `httpx` and parses anime cards (`div.js-anime-category-producer`) with `beautifulsoup4` in `asyncio.to_thread`. Stores only `mal_id`, score, members and URL. Historical baseline stats can be seeded directly from CSV via `backend/scripts/seed_mal_csv.py`.
 
-- Request `GET https://api.myanimelist.net/v2/anime/season/{year}/{season}`
-  with `fields=mean,num_list_users`, `limit=500`, `nsfw=true`; follow `paging.next`.
-- Map: `node.id` → `mal_id`, `mean` → `score` (NULL if absent), `num_list_users` → `members`,
-  `mal_url` = `https://myanimelist.net/anime/{mal_id}`.
-- Seasons: default **current year −1 to next season**; "full history (1965→now)" option.
-- Upsert into `mal_stats` (`refreshed_at = now()`). A title appearing in several seasons
-  updates the same row.
-- Pace at ~1 request/s; retry with backoff on 429/5xx; abort after 5 consecutive failures.
+- Request `GET https://myanimelist.net/anime/season/{year}/{season}` with standard browser headers and polite 2.0–4.0s jitter between requests.
+- Map: card link `/anime/(\d+)` → `mal_id`, `.js-score` → `score` (NULL if absent or N/A), `.js-members` → `members` (handles compact numbers like `124K`, `1.2M`), `mal_url` = `https://myanimelist.net/anime/{mal_id}`.
+- Seasons: default **current year − 1 to next season**.
+- Upsert into `mal_stats` (`refreshed_at = now()`). A title appearing in several seasons updates the same row.
+- Retry with exponential backoff on 403, 429, or 5xx; abort after 5 consecutive failures (`MalSyncAbortError`). 404 responses (unannounced future seasons) are gracefully skipped.
 - Rows without a matching `anime_entries.mal_id` are kept but never shown.
 
 ## 3. `imdb_refresh`

@@ -6,7 +6,7 @@ description: Apply when working on the AniList, AniList airing, MAL or IMDb inge
 # Data ingestion rules
 
 - Follow @../../docs/INGESTION.md exactly. Jobs live in backend/app/ingestion/ and write
-  directly to Postgres. No SQLite, no subprocess, no HTML scraping.
+  directly to Postgres. No SQLite, no subprocess, no HTML scraping (except MAL seasonal HTML scraping in app/ingestion/mal/).
 - Enqueue with `ON CONFLICT DO NOTHING` (one active job per type); never check-then-insert.
 - Lanes: AniList dataset, MAL and IMDb are `bulk` (one at a time); AniList airing and imports
   are `other`.
@@ -21,9 +21,9 @@ description: Apply when working on the AniList, AniList airing, MAL or IMDb inge
   Mark failed if > 5 % rejected.
 - AniList airing: GraphQL, followed RELEASING/NOT_YET_RELEASED entries only, ≤ 50 IDs per
   request; upsert anime_airing_state only (never anime_entries); respect rate limits.
-- MAL (`mal_sync`): API v2 seasonal endpoint only (`X-MAL-CLIENT-ID`), fields mean + num_list_users;
-  ~1 req/s, backoff on 429/5xx, abort after 5 consecutive failures; write mal_id, score,
-  members, URL into mal_stats.
+- MAL (`mal_sync`): seasonal HTML scraper (`httpx` + `beautifulsoup4`), polite 2–4s jitter,
+  exponential backoff on 403/429/5xx, abort after 5 consecutive failures; write mal_id, score,
+  members, URL into mal_stats. One-off history seeded via `backend/scripts/seed_mal_csv.py`.
 - IMDb: keep numVotes >= IMDB_MIN_VOTES; title.basics only for kept tconsts and the 6
   title types (movie, tvMovie, short, tvSpecial, tvSeries, tvMiniSeries); episodes only if
   their tconst is kept. Load into `*_new` tables, compute `wr`, build indexes, ANALYZE, then

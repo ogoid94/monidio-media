@@ -95,7 +95,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
   cursor = last consumed upstream item. Never return an item whose anime status is unknown.
 - IMDb → TMDB `/find`: accept only results of the kind matching the IMDb section; re-check
   "no match" after 30 days.
-- MAL only via the MAL API v2 client; AniList GraphQL only in `ingestion/anilist_airing`.
+- MAL only via the seasonal HTML scraper client (`app/ingestion/mal/`); AniList GraphQL only in `ingestion/anilist_airing`.
 
 ## Adult content
 
@@ -111,15 +111,16 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 - Follow ARCHITECTURE §11: 50 MB streamed limit (413), 500 MB / 1 000 files decompressed,
   reject absolute/`..`/symlink ZIP entries, store as `uploads/<user_id>/<uuid>`, never use the
   original filename as a path, delete on job end. Parse MAL XML with lxml
-  (`resolve_entities=False`, `no_network=True`). Never add BeautifulSoup or any HTML scraper.
+  (`resolve_entities=False`, `no_network=True`). Never add BeautifulSoup or any HTML scraper
+  (except `beautifulsoup4` in `app/ingestion/mal/` for seasonal stats).
 
 ## Tests
 
 - pytest + Postgres test container; fixtures for TMDB, Kaggle CSV sample, IMDb TSV sample,
-  MAL API JSON, AniList GraphQL JSON (no live network).
+  MAL seasonal HTML fixture, AniList GraphQL JSON (no live network).
 - Required: CF Access auth (header only, cookie rejected, ADMIN_EMAILS, sub stored), user
   isolation, cascade delete, position validation, auto library entry, AniList cleaning +
-  upsert, MAL API mapping, AniList airing update, IMDb filter + type/section mapping + episode
+  upsert, MAL seasonal scraper mapping, AniList airing update, IMDb filter + type/section mapping + episode
   mapping + swap, IMDb discover filters/sorts + weighted rating + keyset pagination,
   IMDb→TMDB mapping (kind match, negative re-check), tmdb_external resolution, import parsers +
   conflict rule + ±1 h dedupe + play_index idempotency + concurrent imports per user, upload limits, anime exclusion, adult

@@ -51,6 +51,10 @@ class ImdbMappingError(ValueError):
     """Raised when an IMDb title cannot be added to a library (no TMDB match or is anime)."""
 
 
+class ImdbUpstreamUnavailableError(Exception):
+    """Raised when TMDB /find or upstream metadata is unreachable or fails transiently."""
+
+
 def encode_imdb_cursor(
     sort_field: ImdbSortField,
     sort_dir: SortDirection,
@@ -455,6 +459,7 @@ async def resolve_single_imdb_tconst(
     *,
     tmdb_client: TmdbApiClient | None = None,
     now: datetime | None = None,
+    raise_on_upstream_error: bool = False,
 ) -> ImdbPosterItem:
     """Resolve a single IMDb tconst to TMDB via `imdb_tmdb_map` or TMDB `/find` (R36, D-10)."""
     current_time = now or datetime.now(UTC)
@@ -481,6 +486,10 @@ async def resolve_single_imdb_tconst(
         find_data = await client.find_by_external_id(tconst, external_source="imdb_id")
     except (TmdbApiError, Exception) as exc:
         logger.warning("TMDB /find failed for %s: %s", tconst, exc)
+        if raise_on_upstream_error:
+            raise ImdbUpstreamUnavailableError(
+                f"TMDB upstream service is temporarily unavailable while resolving {tconst}: {exc}"
+            ) from exc
         # Return empty poster without writing a negative cache row so next request retries
         return ImdbPosterItem(tconst=tconst)
 
@@ -516,12 +525,21 @@ async def resolve_single_imdb_tconst(
     )
 
     # Check anime segregation (AN-SEG-1 / AN-SEG-2 / AN-SEG-3)
-    _, has_anime_kw = await resolve_tmdb_external(
-        session,
-        section,
-        tmdb_id,
-        tmdb_client=client,
-    )
+    try:
+        _, has_anime_kw = await resolve_tmdb_external(
+            session,
+            section,
+            tmdb_id,
+            tmdb_client=client,
+        )
+    except (TmdbApiError, Exception) as exc:
+        logger.warning("TMDB external keywords failed for %s: %s", tconst, exc)
+        if raise_on_upstream_error:
+            raise ImdbUpstreamUnavailableError(
+                f"TMDB upstream service is temporarily unavailable while resolving {tconst}: {exc}"
+            ) from exc
+        has_anime_kw = False
+
     ov_stmt = select(TmdbOverride.action).where(
         TmdbOverride.kind == section,
         TmdbOverride.tmdb_id == tmdb_id,
@@ -723,12 +741,18 @@ async def add_imdb_title_to_library(
     else:
         raise ImdbMappingError(f"IMDb title {clean_tconst} not found in local catalog.")
 
-    mapped = await resolve_single_imdb_tconst(
-        session,
-        clean_tconst,
-        target_section,
-        tmdb_client=tmdb_client,
-    )
+    try:
+        mapped = await resolve_single_imdb_tconst(
+            session,
+            clean_tconst,
+            target_section,
+            tmdb_client=tmdb_client,
+            raise_on_upstream_error=True,
+        )
+    except (TmdbApiError, ImdbUpstreamUnavailableError) as exc:
+        raise ImdbUpstreamUnavailableError(
+            f"TMDB upstream service is temporarily unavailable: {exc}"
+        ) from exc
 
     if mapped.tmdb_id is None or mapped.tmdb_kind != target_section:
         await session.commit()
@@ -756,6 +780,10 @@ async def add_imdb_title_to_library(
         raise ImdbMappingError(
             f"Cannot add '{title_row.primary_title if title_row else clean_tconst}': "
             "this title is classified as anime and must be tracked in the Anime section."
+        ) from exc
+    except TmdbApiError as exc:
+        raise ImdbUpstreamUnavailableError(
+            f"TMDB upstream service is temporarily unavailable: {exc}"
         ) from exc
 
     entry = await upsert_library_entry(

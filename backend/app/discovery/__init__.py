@@ -4,6 +4,7 @@ from app.discovery.models import RecDismissal
 from app.discovery.router import router as discovery_router
 from app.discovery.service import (
     ImdbMappingError,
+    ImdbUpstreamUnavailableError,
     add_imdb_title_to_library,
     discover_imdb_titles,
     resolve_imdb_posters,
@@ -12,6 +13,7 @@ from app.discovery.service import (
 
 __all__ = [
     "ImdbMappingError",
+    "ImdbUpstreamUnavailableError",
     "RecDismissal",
     "add_imdb_title_to_library",
     "discover_imdb_titles",

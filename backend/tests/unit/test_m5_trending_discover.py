@@ -20,6 +20,7 @@ from app.catalog.service import bulk_upsert_anime
 from app.discovery.models import RecDismissal
 from app.discovery.service import (
     ImdbMappingError,
+    ImdbUpstreamUnavailableError,
     add_imdb_title_to_library,
     discover_imdb_titles,
     resolve_imdb_posters,
@@ -980,6 +981,34 @@ async def test_imdb_posters_wrong_kind_and_30_day_recheck_and_failure_fallback(
     ).scalar_one_or_none()
     assert cached_row is None
 
+    # 5. Upstream outage when adding to library raises ImdbUpstreamUnavailableError (retryable),
+    # preserving the distinction from a confirmed no-match (which raises ImdbMappingError / 422).
+    db_session.add(ImdbRating(tconst="tt8999999", rating=Decimal("7.0"), votes=1000))
+    db_session.add(
+        ImdbTitle(
+            tconst="tt8999999",
+            section="movie",
+            title_type="movie",
+            primary_title="Uncached Outage Movie",
+            start_year=2024,
+            genres=["Drama"],
+            is_adult=False,
+            rating=Decimal("7.0"),
+            votes=1000,
+            wr=Decimal("6.80"),
+        )
+    )
+    await db_session.commit()
+
+    with pytest.raises(ImdbUpstreamUnavailableError, match="temporarily unavailable"):
+        await add_imdb_title_to_library(
+            db_session,
+            user_id=user.id,
+            tconst="tt8999999",
+            section="movie",
+            tmdb_client=failing_client,  # type: ignore[arg-type]
+        )
+
 
 @pytest.mark.asyncio
 async def test_add_imdb_title_refuses_anime(
@@ -1133,3 +1162,72 @@ async def test_add_imdb_title_success_and_hide_tracked(
         hide_tracked=True,
     )
     assert len(page_hidden.items) == 0
+
+
+@pytest.mark.asyncio
+async def test_imdb_add_to_library_router_status_codes_on_outage_vs_no_match(
+    db_session: AsyncSession,
+) -> None:
+    """Verify HTTP 503 for upstream failure and HTTP 422 for confirmed no match."""
+    from unittest.mock import patch
+
+    import httpx
+
+    from app.core.db import get_db_session
+    from app.main import app
+    from app.users.dependencies import get_current_user
+
+    user = await get_or_create_user(db_session, email="m5_http_status@example.com")
+    db_session.add(ImdbRating(tconst="tt8400001", rating=Decimal("7.5"), votes=3000))
+    db_session.add(
+        ImdbTitle(
+            tconst="tt8400001",
+            section="movie",
+            title_type="movie",
+            primary_title="Status Code Movie",
+            start_year=2024,
+            genres=["Action"],
+            is_adult=False,
+            rating=Decimal("7.5"),
+            votes=3000,
+            wr=Decimal("7.30"),
+        )
+    )
+    await db_session.commit()
+
+    async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
+        yield db_session
+
+    async def override_get_user() -> User:
+        return user
+
+    app.dependency_overrides[get_db_session] = override_get_db
+    app.dependency_overrides[get_current_user] = override_get_user
+
+    try:
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            # 1. Simulate upstream TMDB failure -> HTTP 503 Service Unavailable (retryable)
+            with patch("app.discovery.service.get_tmdb_client") as mock_get_client:
+                mock_get_client.return_value = FakeTmdbClient(fail_find=True)
+                resp_503 = await client.post(
+                    "/api/v1/imdb/tt8400001/library",
+                    json={"status": "plan_to_watch", "section": "movie"},
+                )
+                assert resp_503.status_code == 503
+                assert "temporarily unavailable" in resp_503.json()["detail"]
+
+            # 2. Simulate confirmed no match -> HTTP 422 Unprocessable Entity (validation error)
+            with patch("app.discovery.service.get_tmdb_client") as mock_get_client:
+                mock_get_client.return_value = FakeTmdbClient(
+                    find_responses={"tt8400001": {"movie_results": [], "tv_results": []}}
+                )
+                resp_422 = await client.post(
+                    "/api/v1/imdb/tt8400001/library",
+                    json={"status": "plan_to_watch", "section": "movie"},
+                )
+                assert resp_422.status_code == 422
+                assert "no matching movie entry" in resp_422.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+

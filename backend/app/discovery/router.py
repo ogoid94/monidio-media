@@ -16,6 +16,7 @@ from app.discovery.schemas import (
 )
 from app.discovery.service import (
     ImdbMappingError,
+    ImdbUpstreamUnavailableError,
     add_imdb_title_to_library,
     discover_imdb_titles,
     resolve_imdb_posters,
@@ -119,5 +120,10 @@ async def post_imdb_to_library(
     except ImdbMappingError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except ImdbUpstreamUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc

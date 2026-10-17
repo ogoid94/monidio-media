@@ -1,5 +1,6 @@
 """Integration tests for Alembic migrations, upgrade/downgrade cycles, and CASCADE behavior."""
 
+import asyncio
 import io
 from pathlib import Path
 
@@ -72,13 +73,11 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
     from testcontainers.postgres import PostgresContainer
 
     with PostgresContainer("postgres:16") as postgres:
-        sync_url = postgres.get_connection_url()
-        async_url = sync_url.replace("postgresql://", "postgresql+asyncpg://")
-
-        cfg = get_alembic_config(sync_url)
+        async_url = postgres.get_connection_url(driver="asyncpg")
+        cfg = get_alembic_config(async_url)
 
         # 1. Upgrade to head
-        command.upgrade(cfg, "head")
+        await asyncio.to_thread(command.upgrade, cfg, "head")
 
         engine = create_async_engine(async_url)
         async with engine.connect() as conn:
@@ -125,7 +124,7 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
             assert ext_res.scalar_one_or_none() == "pg_trgm"
 
         # 2. Downgrade to base
-        command.downgrade(cfg, "base")
+        await asyncio.to_thread(command.downgrade, cfg, "base")
 
         async with engine.connect() as conn:
             res = await conn.execute(
@@ -138,5 +137,5 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
             assert not (tables & app_tables)
 
         # 3. Clean re-upgrade
-        command.upgrade(cfg, "head")
+        await asyncio.to_thread(command.upgrade, cfg, "head")
         await engine.dispose()

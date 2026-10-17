@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import shutil
 import uuid
 from datetime import UTC, datetime
@@ -19,6 +18,11 @@ from app.catalog.service import bulk_upsert_anime
 from app.core.config import get_settings
 from app.core.db import async_session_maker
 from app.ingestion.anilist.cleaner import CleanedAnimeRow, iter_csv_batches
+from app.ingestion.anilist.downloader import (
+    KAGGLE_DATASET_HANDLE,
+    TARGET_FILENAME,
+    download_dataset,
+)
 from app.ingestion.models import (
     anime_entries_table,
     anime_recommendations_table,
@@ -33,7 +37,6 @@ from app.ingestion.runs import (
 
 logger = logging.getLogger(__name__)
 
-KAGGLE_DATASET_HANDLE = "calebmwelsh/anilist-anime-dataset"
 BATCH_SIZE = 1000
 MAX_REJECTION_RATE = 0.05
 
@@ -50,24 +53,16 @@ def _clean_anilist_downloads(downloads_dir: Path) -> None:
 
 
 def _download_kaggle_csv(downloads_dir: Path) -> Path:
-    """Download the latest AniList dataset via kagglehub into downloads_dir/anilist."""
-    import kagglehub
+    """Download the latest AniList dataset via kagglehub into downloads_dir/anilist.
 
-    settings = get_settings()
+    The AniList Kaggle dataset is public and requires zero credentials.
+    """
     cache_dir = downloads_dir / "anilist"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-
-    os.environ["KAGGLEHUB_CACHE"] = str(cache_dir.resolve())
-    if settings.kaggle_username:
-        os.environ["KAGGLE_USERNAME"] = settings.kaggle_username
-    if settings.kaggle_key:
-        os.environ["KAGGLE_KEY"] = settings.kaggle_key
-
-    dataset_path = Path(kagglehub.dataset_download(KAGGLE_DATASET_HANDLE))
-    csv_files = sorted(dataset_path.rglob("*.csv"))
-    if not csv_files:
-        raise FileNotFoundError(f"No CSV file found in downloaded dataset at {dataset_path}")
-    return csv_files[0]
+    return download_dataset(
+        dataset_handle=KAGGLE_DATASET_HANDLE,
+        target_filename=TARGET_FILENAME,
+        cache_dir=cache_dir,
+    )
 
 
 async def _upsert_batch(

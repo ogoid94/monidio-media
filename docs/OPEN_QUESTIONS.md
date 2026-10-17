@@ -104,3 +104,4 @@ later decision refined one, the later decision stays. Only these changes were ma
 | Not interested | Yes, with undo |
 | Earlier simplifications | CF Access auth, per-entry anime tracking, seed-based recommendations, single notes field, Favourites as built-in list + no tags, store only library TMDB titles |
 | Kept | "Most recent change wins", full stats, TV season ratings, full Trakt import, override admin screen, APScheduler |
+| Kaggle credentials | `calebmwelsh/anilist-anime-dataset` is a public Kaggle dataset requiring zero credentials or account setup; `KAGGLE_USERNAME` and `KAGGLE_KEY` are optional. |

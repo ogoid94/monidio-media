@@ -26,8 +26,8 @@ One run per source at a time.
 Module: `backend/app/ingestion/anilist/`.
 
 1. **Clean leftovers**, then **download** the latest dataset with `kagglehub`
-   (`KAGGLE_USERNAME`/`KAGGLE_KEY`), with `KAGGLEHUB_CACHE` set to the `downloads` volume.
-   Always runs a full load.
+   (`calebmwelsh/anilist-anime-dataset`; public dataset, zero credentials required),
+   with `KAGGLEHUB_CACHE` set to the `downloads` volume. Always runs a full load.
 2. **Stream** the CSV row by row (`csv` module, raised `field_size_limit`); never load the file
    into memory. Ignore heavy columns: `characters`, `staff`, `reviews`, `stats_*`,
    `streamingEpisodes`, `externalLinks`, `rankings`, trailer fields.

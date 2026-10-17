@@ -59,10 +59,10 @@ flowchart LR
 Only `migrate` runs Alembic; `app` and `worker` never migrate. At startup both check that
 the DB revision equals the code's Alembic head and exit with an error otherwise.
 
-Secrets/config in `.env`: `TMDB_API_KEY`, `KAGGLE_USERNAME`, `KAGGLE_KEY`,
-`MAL_CLIENT_ID`, `DATABASE_URL`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`,
-`ADMIN_EMAILS`, `ENV`, `IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`,
-optional `DEV_AUTH_EMAIL` (dev only).
+Secrets/config in `.env`: `TMDB_API_KEY`, `MAL_CLIENT_ID`, `DATABASE_URL`,
+`CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
+`IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev only),
+optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required).
 
 ### Backup
 

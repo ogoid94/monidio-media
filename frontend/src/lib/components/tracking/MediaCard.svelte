@@ -18,16 +18,29 @@
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
 
-  $: href =
-    kind === 'anime' && anilistId
-      ? `/anime/${anilistId}`
-      : kind === 'movie' && tmdbId
-        ? `/movies/${tmdbId}`
-        : kind === 'tv' && tmdbId
-          ? `/tv/${tmdbId}`
-          : tconst
-            ? `https://www.imdb.com/title/${tconst}/`
-            : '#';
+  function computeHref(
+    k: 'movie' | 'tv' | 'anime',
+    tmdb: number | null,
+    anilist: number | null,
+    tc: string | null
+  ): string {
+    if (k === 'anime') {
+      return anilist ? `/anime/${anilist}` : '#';
+    }
+    if (k === 'movie') {
+      if (tmdb) return `/movies/${tmdb}`;
+      if (tc) return `/movies/${tc}`;
+      return '#';
+    }
+    if (k === 'tv') {
+      if (tmdb) return `/tv/${tmdb}`;
+      if (tc) return `/tv/${tc}`;
+      return '#';
+    }
+    return '#';
+  }
+
+  $: href = computeHref(kind, tmdbId, anilistId, tconst);
 
   $: posterUrl =
     posterPath

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
   import {
     api,
     type MovieDetailResponse,
@@ -15,12 +16,49 @@
   let movie: MovieDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
+  let resolvingImdb = false;
   let error: string | null = null;
   let loggingWatch = false;
 
-  $: tmdbId = Number($page.params.id);
-  $: if (tmdbId) {
-    loadMovie(tmdbId);
+  $: rawId = $page.params.id;
+  $: if (rawId) {
+    if (rawId.startsWith('tt')) {
+      resolveImdbAndLoad(rawId);
+    } else {
+      const num = Number(rawId);
+      if (!isNaN(num) && num > 0) {
+        loadMovie(num);
+      } else {
+        error = 'Invalid movie identifier.';
+        loading = false;
+      }
+    }
+  }
+
+  async function resolveImdbAndLoad(tconst: string) {
+    loading = true;
+    resolvingImdb = true;
+    error = null;
+    const { data } = await api.GET('/api/v1/imdb/posters', {
+      params: {
+        query: {
+          tconst: [tconst],
+          section: 'movie'
+        }
+      }
+    });
+    const resolved = data?.posters?.[tconst];
+    if (resolved && resolved.tmdb_id) {
+      goto(`/movies/${resolved.tmdb_id}`, { replaceState: true });
+      await loadMovie(resolved.tmdb_id);
+    } else if (resolved?.is_anime) {
+      error = `IMDb title ${tconst} is an anime and tracked in the Anime catalog.`;
+      loading = false;
+    } else {
+      error = `IMDb title ${tconst} could not be matched with a TMDB movie entry.`;
+      loading = false;
+    }
+    resolvingImdb = false;
   }
 
   $: watchCount = (tracking?.watched_counts ?? []).reduce(
@@ -81,8 +119,9 @@
 </div>
 
 {#if loading}
-  <div class="p-8 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-sm text-neutral-400">
-    Loading movie details...
+  <div class="p-8 rounded-2xl bg-neutral-900/90 border border-neutral-800 text-center text-sm text-neutral-400 flex flex-col items-center justify-center gap-2">
+    <div class="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+    <span>{resolvingImdb ? 'Resolving title from IMDb catalog...' : 'Loading movie details...'}</span>
   </div>
 {:else if error || !movie}
   <div class="p-8 rounded-xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">

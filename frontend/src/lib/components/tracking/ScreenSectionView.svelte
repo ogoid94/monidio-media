@@ -284,7 +284,9 @@
   }
 
   async function resolveMissingPosters(itemsToCheck: ImdbDiscoverCardItem[]) {
-    const missing = itemsToCheck.filter((item) => !item.poster_path).map((i) => i.tconst);
+    const missing = itemsToCheck
+      .filter((item) => !item.poster_path || !item.tmdb_id)
+      .map((i) => i.tconst);
     if (missing.length === 0) return;
 
     const { data } = await api.GET('/api/v1/imdb/posters', {
@@ -298,13 +300,13 @@
 
     if (!data) return;
 
-    // In-place reactive update of resolved posters
+    // In-place reactive update of resolved posters and tmdb_ids
     imdbItems = imdbItems.map((item) => {
       const resolved = data.posters[item.tconst];
-      if (resolved && resolved.poster_path) {
+      if (resolved && (resolved.poster_path || resolved.tmdb_id)) {
         return {
           ...item,
-          poster_path: resolved.poster_path,
+          poster_path: resolved.poster_path ?? item.poster_path,
           tmdb_id: resolved.tmdb_id ?? item.tmdb_id
         };
       }

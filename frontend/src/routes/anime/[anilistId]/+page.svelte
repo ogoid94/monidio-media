@@ -74,12 +74,25 @@
   <title>{anime ? `${anime.display_title} — Monidio Media` : 'Anime — Monidio Media'}</title>
 </svelte:head>
 
+<div class="mb-4">
+  <a
+    href="/anime"
+    class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors"
+  >
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+    </svg>
+    Back to Anime
+  </a>
+</div>
+
 {#if loading}
-  <div class="p-8 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-sm text-neutral-400">
-    Loading anime details...
+  <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-sm text-neutral-400 flex flex-col items-center justify-center gap-2">
+    <div class="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+    <span>Loading anime details...</span>
   </div>
 {:else if error || !anime}
-  <div class="p-8 rounded-xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">
+  <div class="p-8 rounded-2xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">
     {error ?? 'Not found'}
   </div>
 {:else}
@@ -90,20 +103,20 @@
         <img
           src={anime.cover_image}
           alt={anime.display_title}
-          class="w-44 md:w-52 rounded-xl object-cover self-center md:self-start border border-neutral-800"
+          class="w-44 md:w-56 rounded-xl object-cover self-center md:self-start border border-neutral-800 shadow-lg"
         />
       {/if}
 
       <div class="flex-1 space-y-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-2xl font-bold text-neutral-100">{anime.display_title}</h1>
+            <h1 class="text-2xl md:text-3xl font-bold text-neutral-100">{anime.display_title}</h1>
             {#if anime.is_adult}
               <span class="px-2 py-0.5 rounded bg-rose-600 text-xs font-bold text-white">18+</span>
             {/if}
           </div>
           {#if anime.title_romaji && anime.title_romaji !== anime.display_title}
-            <p class="text-sm text-neutral-400 mt-0.5">{anime.title_romaji}</p>
+            <p class="text-sm text-neutral-400 mt-1">{anime.title_romaji}</p>
           {/if}
         </div>
 
@@ -137,38 +150,47 @@
           />
         </div>
 
-        <!-- Community Ratings & External Links (T-12) -->
-        <div class="flex flex-wrap gap-3">
+        <!-- Community Ratings (AniList & MAL scores) -->
+        <div class="flex flex-wrap gap-2.5 items-center">
           <a
             href={anime.anilist_url}
             target="_blank"
             rel="noopener noreferrer"
-            class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 text-xs flex items-center gap-2"
+            class="px-3.5 py-2 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-sky-500/50 text-xs flex items-center gap-2 transition-colors shadow-sm"
           >
-            <span class="font-semibold text-indigo-400">AniList</span>
-            <span class="text-neutral-200">
-              {anime.anilist_average_score != null ? `${(anime.anilist_average_score / 10).toFixed(1)} / 10` : 'N/A'}
+            <span class="font-bold text-sky-400">AniList</span>
+            <span class="text-neutral-100 font-semibold">
+              {anime.anilist_average_score != null ? `${anime.anilist_average_score}%` : 'N/A'}
             </span>
             {#if anime.anilist_popularity != null}
-              <span class="text-neutral-400">({anime.anilist_popularity.toLocaleString()} pop)</span>
+              <span class="text-neutral-500 text-[11px]">({anime.anilist_popularity.toLocaleString()} pop)</span>
             {/if}
           </a>
 
-          {#if anime.mal_url}
+          {#if anime.mal_url || anime.mal_score != null}
             <a
-              href={anime.mal_url}
+              href={anime.mal_url || '#'}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 text-xs flex items-center gap-2"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-blue-500/50 text-xs flex items-center gap-2 transition-colors shadow-sm"
             >
-              <span class="font-semibold text-sky-400">MAL</span>
-              <span class="text-neutral-200">
-                {anime.mal_score != null ? `${anime.mal_score.toFixed(2)} / 10` : 'N/A'}
+              <span class="font-bold text-blue-400">MyAnimeList</span>
+              <span class="text-neutral-100 font-semibold">
+                {anime.mal_score != null ? `★ ${anime.mal_score.toFixed(2)}` : 'N/A'}
               </span>
               {#if anime.mal_members != null}
-                <span class="text-neutral-400">({anime.mal_members.toLocaleString()} members)</span>
+                <span class="text-neutral-500 text-[11px]">({anime.mal_members.toLocaleString()} members)</span>
               {/if}
             </a>
+          {/if}
+
+          {#if anime.anilist_average_score != null && anime.mal_score != null}
+            {@const avgScore = ((anime.anilist_average_score / 10 + anime.mal_score) / 2).toFixed(2)}
+            <div class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800/80 text-xs flex items-center gap-2">
+              <span class="text-neutral-400 font-medium">Avg Score:</span>
+              <span class="text-amber-400 font-bold">★ {avgScore}</span>
+              <span class="text-neutral-500 text-[11px]">/ 10</span>
+            </div>
           {/if}
         </div>
 
@@ -231,7 +253,7 @@
     <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-lg font-semibold text-neutral-100">Episodes & Progress</h2>
+          <h2 class="text-lg font-semibold text-neutral-100">Episode Details</h2>
           <p class="text-xs text-neutral-400">
             Watched {tracking?.library_entry?.episodes_watched ?? 0} of {anime.episodes ?? '?'} episodes
           </p>

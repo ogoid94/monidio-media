@@ -34,6 +34,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/alembic.ini ./
 COPY backend/alembic/ ./alembic/
 COPY backend/app/ ./app/
+COPY backend/scripts/ ./scripts/
 
 # Final sync to install project package into virtualenv
 RUN uv sync --frozen --no-dev

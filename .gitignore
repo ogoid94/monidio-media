@@ -10,6 +10,9 @@ downloads/
 uploads/
 backups/
 pgdata/
+*.csv
+*.tsv
+*.gz
 
 # --- Python ---
 __pycache__/

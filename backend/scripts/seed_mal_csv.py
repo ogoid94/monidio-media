@@ -18,12 +18,18 @@ import argparse
 import asyncio
 import csv
 import logging
+import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from app.core.db import async_session_maker, engine
-from app.ingestion.mal.job import upsert_mal_stats_batch
+# Ensure project root is in sys.path when invoked directly
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from app.core.db import async_session_maker, engine  # noqa: E402
+from app.ingestion.mal.job import upsert_mal_stats_batch  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("seed_mal_csv")

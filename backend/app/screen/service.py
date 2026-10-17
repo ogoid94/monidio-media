@@ -1011,6 +1011,11 @@ async def ensure_stored(
             )
         )
 
+    # Show/Season/Episode have no ORM relationship(), so the unit of work does not know the
+    # show row must be inserted first. Flush it explicitly before adding children; otherwise
+    # an autoflush can emit the episode INSERTs first (episodes_show_media_id_fkey violation).
+    await session.flush()
+
     await session.execute(delete(Episode).where(Episode.show_media_id == media_id))
     await session.execute(delete(Season).where(Season.show_media_id == media_id))
 

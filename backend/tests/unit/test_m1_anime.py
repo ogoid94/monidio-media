@@ -171,6 +171,12 @@ class InMemoryAnimeSession:
                         for k, v in stmt._values.items()
                     }
                 ]
+            # Invariant: Any bulk insert statement must stay <= PostgreSQL's 32,767 param limit
+            num_cols = len(stmt.table.columns)
+            total_params = len(raw_vals) * num_cols
+            assert (
+                total_params <= 32767
+            ), f"Postgres parameter limit exceeded: {total_params} params in {target_name} insert"
 
             if target_name == "anime_entries":
                 for row in raw_vals:
@@ -811,6 +817,41 @@ async def test_anilist_ingest_fails_on_empty_csv(
     runs = list(mock_anime_session.ingestion_runs.values())
     assert len(runs) > 0
     assert runs[-1].status == "failed"
+
+
+@pytest.mark.asyncio
+async def test_anilist_ingest_chunks_large_tag_volume_below_parameter_limit(
+    mock_anime_session_maker: async_sessionmaker[AsyncSession],
+    mock_anime_session: InMemoryAnimeSession,
+    tmp_path: Path,
+) -> None:
+    """Verify batches with > 6,553 tags (which exceed Postgres 32,767 param limit) are chunked."""
+    import json
+
+    csv_file = tmp_path / "huge_tags_anilist.csv"
+    tags_json = json.dumps(
+        [
+            {"name": f"Tag{i}", "category": "Theme", "rank": 70, "isMediaSpoiler": False}
+            for i in range(7000)
+        ]
+    )
+    # Escape quotes for CSV
+    tags_csv_field = '"' + tags_json.replace('"', '""') + '"'
+    csv_content = (
+        "id,idMal,type,title_english,title_romaji,episodes,season,seasonYear,"
+        "genres,studios,tags,relations,recommendations,isAdult,averageScore,popularity\n"
+        "500,500,ANIME,Big Tags Show,Big Tags Show,12,SPRING,2024,"
+        f'"[""Action""]","[]",{tags_csv_field},"[]","[]",False,85.0,200000.0\n'
+    )
+    csv_file.write_text(csv_content, encoding="utf-8")
+
+    counts = await run_anilist_ingest(
+        uuid.uuid4(),
+        {"csv_path": str(csv_file), "downloads_dir": str(tmp_path / "dl")},
+        session_factory=mock_anime_session_maker,
+    )
+    assert counts["upserted"] == 1
+    assert len(mock_anime_session.anime_tags) == 7000
 
 
 # ===========================================================================

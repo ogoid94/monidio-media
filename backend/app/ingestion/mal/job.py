@@ -64,17 +64,19 @@ async def upsert_mal_stats_batch(
         return 0
     now = datetime.now(UTC)
     values = [{**r, "refreshed_at": now} for r in rows]
-    insert_stmt = pg_insert(mal_stats_table).values(values)
-    upsert_stmt = insert_stmt.on_conflict_do_update(
-        index_elements=["mal_id"],
-        set_={
-            "score": insert_stmt.excluded.score,
-            "members": insert_stmt.excluded.members,
-            "mal_url": insert_stmt.excluded.mal_url,
-            "refreshed_at": insert_stmt.excluded.refreshed_at,
-        },
-    )
-    await session.execute(upsert_stmt)
+    for i in range(0, len(values), 1000):
+        chunk = values[i : i + 1000]
+        insert_stmt = pg_insert(mal_stats_table).values(chunk)
+        upsert_stmt = insert_stmt.on_conflict_do_update(
+            index_elements=["mal_id"],
+            set_={
+                "score": insert_stmt.excluded.score,
+                "members": insert_stmt.excluded.members,
+                "mal_url": insert_stmt.excluded.mal_url,
+                "refreshed_at": insert_stmt.excluded.refreshed_at,
+            },
+        )
+        await session.execute(upsert_stmt)
     return len(values)
 
 

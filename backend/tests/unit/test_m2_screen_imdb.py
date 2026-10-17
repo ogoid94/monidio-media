@@ -129,6 +129,11 @@ class InMemoryM2Session:
     async def execute(self, stmt: Any, params: Any = None) -> InMemoryM2Result:
         await self.flush()
         stmt_str = str(stmt)
+        if "UPDATE imdb_titles_new" in stmt_str:
+            from sqlalchemy.dialects.postgresql import asyncpg
+            compiled_sql = str(stmt.compile(dialect=asyncpg.dialect()))
+            assert ":m" not in compiled_sql, f"Uncompiled parameter in WR query: {compiled_sql}"
+            assert "$1" in compiled_sql
 
         if "FROM tmdb_overrides" in stmt_str:
             return InMemoryM2Result(list(self.overrides.values()))
@@ -706,3 +711,31 @@ async def test_imdb_refresh_swap_and_failure_recovery(
     assert ep14.imdb_tconst == "tt2301451"
     assert ep14.imdb_rating == 10.0
     assert ep14.imdb_votes == 230000
+
+
+def test_imdb_weighted_rating_sql_asyncpg_compilation() -> None:
+    """INGESTION §3.6.3: Verify WR update SQL compiles cleanly with asyncpg dialect."""
+    from sqlalchemy import text
+    from sqlalchemy.dialects.postgresql import asyncpg
+
+    wr_sql = text(
+        """
+        WITH section_means AS (
+            SELECT section, CAST(AVG(rating) AS numeric(6, 4)) AS c_mean
+            FROM imdb_titles_new
+            GROUP BY section
+        )
+        UPDATE imdb_titles_new AS t
+        SET wr = ROUND(
+            ((CAST(t.votes AS numeric) / (t.votes + :m)) * t.rating) +
+            ((CAST(:m AS numeric) / (t.votes + :m)) * sm.c_mean),
+            2
+        )
+        FROM section_means AS sm
+        WHERE t.section = sm.section
+        """
+    )
+    compiled = wr_sql.compile(dialect=asyncpg.dialect())
+    sql_str = str(compiled)
+    assert ":m" not in sql_str
+    assert "$1" in sql_str

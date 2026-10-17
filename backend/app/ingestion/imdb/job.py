@@ -280,14 +280,14 @@ async def _run_postgres_load_and_swap(
             text(
                 """
                 WITH section_means AS (
-                    SELECT section, AVG(rating)::numeric(6, 4) AS c_mean
+                    SELECT section, CAST(AVG(rating) AS numeric(6, 4)) AS c_mean
                     FROM imdb_titles_new
                     GROUP BY section
                 )
                 UPDATE imdb_titles_new AS t
                 SET wr = ROUND(
-                    ((t.votes::numeric / (t.votes + :m)) * t.rating) +
-                    ((:m::numeric / (t.votes + :m)) * sm.c_mean),
+                    ((CAST(t.votes AS numeric) / (t.votes + :m)) * t.rating) +
+                    ((CAST(:m AS numeric) / (t.votes + :m)) * sm.c_mean),
                     2
                 )
                 FROM section_means AS sm

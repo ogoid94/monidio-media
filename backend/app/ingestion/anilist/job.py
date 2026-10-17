@@ -39,6 +39,8 @@ logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 1000
 MAX_REJECTION_RATE = 0.05
+ENTRY_CHUNK_SIZE = 500
+CHILD_ROW_CHUNK_SIZE = 1000
 
 
 def _clean_anilist_downloads(downloads_dir: Path) -> None:
@@ -123,45 +125,47 @@ async def _upsert_batch(
         for row in batch
     ]
 
-    insert_stmt = pg_insert(anime_entries_table).values(entry_values)
-    update_cols = {
-        col: getattr(insert_stmt.excluded, col)
-        for col in (
-            "mal_id",
-            "anilist_url",
-            "title_english",
-            "title_romaji",
-            "title_native",
-            "synonyms",
-            "format",
-            "status",
-            "source",
-            "country_of_origin",
-            "season",
-            "season_year",
-            "start_date",
-            "end_date",
-            "episodes",
-            "duration_min",
-            "genres",
-            "studios",
-            "synopsis",
-            "cover_image",
-            "banner_image",
-            "cover_color",
-            "is_adult",
-            "anilist_average_score",
-            "anilist_popularity",
-            "next_airing_episode",
-            "next_airing_at",
-            "updated_at",
+    for i in range(0, len(entry_values), ENTRY_CHUNK_SIZE):
+        chunk_entries = entry_values[i : i + ENTRY_CHUNK_SIZE]
+        insert_stmt = pg_insert(anime_entries_table).values(chunk_entries)
+        update_cols = {
+            col: getattr(insert_stmt.excluded, col)
+            for col in (
+                "mal_id",
+                "anilist_url",
+                "title_english",
+                "title_romaji",
+                "title_native",
+                "synonyms",
+                "format",
+                "status",
+                "source",
+                "country_of_origin",
+                "season",
+                "season_year",
+                "start_date",
+                "end_date",
+                "episodes",
+                "duration_min",
+                "genres",
+                "studios",
+                "synopsis",
+                "cover_image",
+                "banner_image",
+                "cover_color",
+                "is_adult",
+                "anilist_average_score",
+                "anilist_popularity",
+                "next_airing_episode",
+                "next_airing_at",
+                "updated_at",
+            )
+        }
+        upsert_stmt = insert_stmt.on_conflict_do_update(
+            index_elements=["anilist_id"],
+            set_=update_cols,
         )
-    }
-    upsert_stmt = insert_stmt.on_conflict_do_update(
-        index_elements=["anilist_id"],
-        set_=update_cols,
-    )
-    await session.execute(upsert_stmt)
+        await session.execute(upsert_stmt)
 
     # 3. Replace child rows (anime_tags, anime_relations, anime_recommendations) for batch IDs
     batch_ids = [row.anilist_id for row in batch]
@@ -178,19 +182,24 @@ async def _upsert_batch(
     )
 
     all_tags = [tag for row in batch for tag in row.tags]
-    if all_tags:
-        await session.execute(pg_insert(anime_tags_table).values(all_tags).on_conflict_do_nothing())
+    for i in range(0, len(all_tags), CHILD_ROW_CHUNK_SIZE):
+        chunk_tags = all_tags[i : i + CHILD_ROW_CHUNK_SIZE]
+        await session.execute(
+            pg_insert(anime_tags_table).values(chunk_tags).on_conflict_do_nothing()
+        )
 
     all_relations = [rel for row in batch for rel in row.relations]
-    if all_relations:
+    for i in range(0, len(all_relations), CHILD_ROW_CHUNK_SIZE):
+        chunk_relations = all_relations[i : i + CHILD_ROW_CHUNK_SIZE]
         await session.execute(
-            pg_insert(anime_relations_table).values(all_relations).on_conflict_do_nothing()
+            pg_insert(anime_relations_table).values(chunk_relations).on_conflict_do_nothing()
         )
 
     all_recs = [rec for row in batch for rec in row.recommendations]
-    if all_recs:
+    for i in range(0, len(all_recs), CHILD_ROW_CHUNK_SIZE):
+        chunk_recs = all_recs[i : i + CHILD_ROW_CHUNK_SIZE]
         await session.execute(
-            pg_insert(anime_recommendations_table).values(all_recs).on_conflict_do_nothing()
+            pg_insert(anime_recommendations_table).values(chunk_recs).on_conflict_do_nothing()
         )
 
 

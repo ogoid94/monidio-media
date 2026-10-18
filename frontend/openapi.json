@@ -1030,6 +1030,91 @@
         "title": "CastMemberItem",
         "type": "object"
       },
+      "CollectionMovieItem": {
+        "description": "Summary of a movie belonging to a collection/franchise.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          }
+        },
+        "required": [
+          "tmdb_id",
+          "title"
+        ],
+        "title": "CollectionMovieItem",
+        "type": "object"
+      },
       "CrewMemberItem": {
         "description": "Director or key crew member summary.",
         "properties": {
@@ -2717,6 +2802,65 @@
         "title": "MediaTrackingStateResponse",
         "type": "object"
       },
+      "MovieCollectionItem": {
+        "description": "Movie collection/franchise details and member movies.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionMovieItem"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MovieCollectionItem",
+        "type": "object"
+      },
       "MovieDetailResponse": {
         "description": "Full Movie detail response combining TMDB and IMDb community ratings (T-13).",
         "properties": {
@@ -2731,12 +2875,33 @@
             ],
             "title": "Backdrop Path"
           },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
           "cast": {
             "items": {
               "$ref": "#/components/schemas/CastMemberItem"
             },
             "title": "Cast",
             "type": "array"
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MovieCollectionItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "countries": {
             "items": {
@@ -2758,6 +2923,27 @@
             },
             "title": "Genres",
             "type": "array"
+          },
+          "has_after_credits": {
+            "default": false,
+            "title": "Has After Credits",
+            "type": "boolean"
+          },
+          "has_during_credits": {
+            "default": false,
+            "title": "Has During Credits",
+            "type": "boolean"
+          },
+          "homepage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Homepage"
           },
           "imdb_id": {
             "anyOf": [
@@ -2825,6 +3011,17 @@
             ],
             "title": "Original Language"
           },
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
           "overview": {
             "anyOf": [
               {
@@ -2846,6 +3043,20 @@
               }
             ],
             "title": "Poster Path"
+          },
+          "production_companies": {
+            "items": {
+              "$ref": "#/components/schemas/ProductionCompanyItem"
+            },
+            "title": "Production Companies",
+            "type": "array"
+          },
+          "production_countries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Production Countries",
+            "type": "array"
           },
           "release_date": {
             "anyOf": [
@@ -2869,6 +3080,17 @@
             ],
             "title": "Release Year"
           },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
           "runtime": {
             "anyOf": [
               {
@@ -2879,6 +3101,35 @@
               }
             ],
             "title": "Runtime"
+          },
+          "spoken_languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Spoken Languages",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "tagline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tagline"
           },
           "title": {
             "title": "Title",
@@ -2958,6 +3209,53 @@
           "count"
         ],
         "title": "PositionWatchCount",
+        "type": "object"
+      },
+      "ProductionCompanyItem": {
+        "description": "Production company summary with logo.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "logo_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Path"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "origin_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Country"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProductionCompanyItem",
         "type": "object"
       },
       "RatingResponse": {
@@ -3394,6 +3692,17 @@
             ],
             "title": "Air Date"
           },
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
           "episodes": {
             "items": {
               "$ref": "#/components/schemas/EpisodeItem"
@@ -3420,6 +3729,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
           },
           "poster_path": {
             "anyOf": [
@@ -3589,6 +3909,13 @@
             "title": "Creators",
             "type": "array"
           },
+          "episode_run_time": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Episode Run Time",
+            "type": "array"
+          },
           "first_air_date": {
             "anyOf": [
               {
@@ -3606,6 +3933,17 @@
             },
             "title": "Genres",
             "type": "array"
+          },
+          "homepage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Homepage"
           },
           "imdb_id": {
             "anyOf": [
@@ -3695,6 +4033,28 @@
             ],
             "title": "Next Episode Air Date"
           },
+          "number_of_episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Of Episodes"
+          },
+          "number_of_seasons": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Of Seasons"
+          },
           "origin_country": {
             "items": {
               "type": "string"
@@ -3712,6 +4072,17 @@
               }
             ],
             "title": "Original Language"
+          },
+          "original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Name"
           },
           "overview": {
             "anyOf": [
@@ -3735,6 +4106,20 @@
             ],
             "title": "Poster Path"
           },
+          "production_companies": {
+            "items": {
+              "$ref": "#/components/schemas/ProductionCompanyItem"
+            },
+            "title": "Production Companies",
+            "type": "array"
+          },
+          "production_countries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Production Countries",
+            "type": "array"
+          },
           "release_year": {
             "anyOf": [
               {
@@ -3753,6 +4138,13 @@
             "title": "Seasons",
             "type": "array"
           },
+          "spoken_languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Spoken Languages",
+            "type": "array"
+          },
           "status": {
             "anyOf": [
               {
@@ -3763,6 +4155,17 @@
               }
             ],
             "title": "Status"
+          },
+          "tagline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tagline"
           },
           "tmdb_id": {
             "title": "Tmdb Id",
@@ -3804,6 +4207,17 @@
               }
             ],
             "title": "Tvdb Id"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
           }
         },
         "required": [
@@ -4838,7 +5252,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -4879,6 +5296,59 @@
                 }
               ],
               "title": "Min Score"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runtime_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runtime Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runtime_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runtime Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Status"
             }
           },
           {
@@ -5007,6 +5477,25 @@
                 }
               ],
               "title": "Season Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Status"
             }
           },
           {
@@ -5440,6 +5929,25 @@
               "default": false,
               "title": "Hide Tracked",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Status"
             }
           },
           {
@@ -6438,20 +6946,23 @@
             }
           },
           {
-            "description": "TMDB genre name or ID",
+            "description": "TMDB genre name(s) or ID(s)",
             "in": "query",
             "name": "genre",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "TMDB genre name or ID",
+              "description": "TMDB genre name(s) or ID(s)",
               "title": "Genre"
             }
           },
@@ -6524,6 +7035,59 @@
                 }
               ],
               "title": "Min Votes"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runtime_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runtime Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runtime_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runtime Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Status"
             }
           },
           {
@@ -6826,20 +7390,23 @@
             }
           },
           {
-            "description": "TMDB genre name or ID",
+            "description": "TMDB genre name(s) or ID(s)",
             "in": "query",
             "name": "genre",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "TMDB genre name or ID",
+              "description": "TMDB genre name(s) or ID(s)",
               "title": "Genre"
             }
           },
@@ -6912,6 +7479,59 @@
                 }
               ],
               "title": "Min Votes"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runtime_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runtime Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runtime_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runtime Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Status"
             }
           },
           {

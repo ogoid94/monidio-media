@@ -1104,6 +1104,28 @@ export interface components {
             profile_path?: string | null;
         };
         /**
+         * CollectionMovieItem
+         * @description Summary of a movie belonging to a collection/franchise.
+         */
+        CollectionMovieItem: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Overview */
+            overview?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Date */
+            release_date?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+        };
+        /**
          * CrewMemberItem
          * @description Director or key crew member summary.
          */
@@ -1806,20 +1828,53 @@ export interface components {
             watched_counts?: components["schemas"]["PositionWatchCount"][];
         };
         /**
+         * MovieCollectionItem
+         * @description Movie collection/franchise details and member movies.
+         */
+        MovieCollectionItem: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Overview */
+            overview?: string | null;
+            /** Parts */
+            parts?: components["schemas"]["CollectionMovieItem"][];
+            /** Poster Path */
+            poster_path?: string | null;
+        };
+        /**
          * MovieDetailResponse
          * @description Full Movie detail response combining TMDB and IMDb community ratings (T-13).
          */
         MovieDetailResponse: {
             /** Backdrop Path */
             backdrop_path?: string | null;
+            /** Budget */
+            budget?: number | null;
             /** Cast */
             cast?: components["schemas"]["CastMemberItem"][];
+            collection?: components["schemas"]["MovieCollectionItem"] | null;
             /** Countries */
             countries?: string[];
             /** Directors */
             directors?: components["schemas"]["CrewMemberItem"][];
             /** Genres */
             genres?: string[];
+            /**
+             * Has After Credits
+             * @default false
+             */
+            has_after_credits: boolean;
+            /**
+             * Has During Credits
+             * @default false
+             */
+            has_during_credits: boolean;
+            /** Homepage */
+            homepage?: string | null;
             /** Imdb Id */
             imdb_id?: string | null;
             /** Imdb Rating */
@@ -1841,16 +1896,30 @@ export interface components {
             media_id: string;
             /** Original Language */
             original_language?: string | null;
+            /** Original Title */
+            original_title?: string | null;
             /** Overview */
             overview?: string | null;
             /** Poster Path */
             poster_path?: string | null;
+            /** Production Companies */
+            production_companies?: components["schemas"]["ProductionCompanyItem"][];
+            /** Production Countries */
+            production_countries?: string[];
             /** Release Date */
             release_date?: string | null;
             /** Release Year */
             release_year?: number | null;
+            /** Revenue */
+            revenue?: number | null;
             /** Runtime */
             runtime?: number | null;
+            /** Spoken Languages */
+            spoken_languages?: string[];
+            /** Status */
+            status?: string | null;
+            /** Tagline */
+            tagline?: string | null;
             /** Title */
             title: string;
             /** Tmdb Id */
@@ -1873,6 +1942,20 @@ export interface components {
             episode_number?: number | null;
             /** Season Number */
             season_number?: number | null;
+        };
+        /**
+         * ProductionCompanyItem
+         * @description Production company summary with logo.
+         */
+        ProductionCompanyItem: {
+            /** Id */
+            id?: number | null;
+            /** Logo Path */
+            logo_path?: string | null;
+            /** Name */
+            name: string;
+            /** Origin Country */
+            origin_country?: string | null;
         };
         /**
          * RatingResponse
@@ -2028,6 +2111,8 @@ export interface components {
         SeasonDetailResponse: {
             /** Air Date */
             air_date?: string | null;
+            /** Backdrop Path */
+            backdrop_path?: string | null;
             /** Episodes */
             episodes?: components["schemas"]["EpisodeItem"][];
             /** Imdb Id */
@@ -2039,6 +2124,8 @@ export interface components {
             media_id: string;
             /** Name */
             name: string;
+            /** Overview */
+            overview?: string | null;
             /** Poster Path */
             poster_path?: string | null;
             /** Season Number */
@@ -2094,10 +2181,14 @@ export interface components {
             cast?: components["schemas"]["CastMemberItem"][];
             /** Creators */
             creators?: components["schemas"]["CrewMemberItem"][];
+            /** Episode Run Time */
+            episode_run_time?: number[];
             /** First Air Date */
             first_air_date?: string | null;
             /** Genres */
             genres?: string[];
+            /** Homepage */
+            homepage?: string | null;
             /** Imdb Id */
             imdb_id?: string | null;
             /** Imdb Rating */
@@ -2125,20 +2216,34 @@ export interface components {
             networks?: string[];
             /** Next Episode Air Date */
             next_episode_air_date?: string | null;
+            /** Number Of Episodes */
+            number_of_episodes?: number | null;
+            /** Number Of Seasons */
+            number_of_seasons?: number | null;
             /** Origin Country */
             origin_country?: string[];
             /** Original Language */
             original_language?: string | null;
+            /** Original Name */
+            original_name?: string | null;
             /** Overview */
             overview?: string | null;
             /** Poster Path */
             poster_path?: string | null;
+            /** Production Companies */
+            production_companies?: components["schemas"]["ProductionCompanyItem"][];
+            /** Production Countries */
+            production_countries?: string[];
             /** Release Year */
             release_year?: number | null;
             /** Seasons */
             seasons?: components["schemas"]["SeasonSummaryItem"][];
+            /** Spoken Languages */
+            spoken_languages?: string[];
             /** Status */
             status?: string | null;
+            /** Tagline */
+            tagline?: string | null;
             /** Tmdb Id */
             tmdb_id: number;
             /** Tmdb Url */
@@ -2149,6 +2254,8 @@ export interface components {
             tmdb_vote_count?: number | null;
             /** Tvdb Id */
             tvdb_id?: number | null;
+            /** Type */
+            type?: string | null;
         };
         /**
          * TmdbOverrideCreate
@@ -2642,9 +2749,12 @@ export interface operations {
                 year_to?: number | null;
                 format?: string | null;
                 status?: string | null;
-                genre?: string | null;
+                genre?: string[] | null;
                 studio?: string | null;
                 min_score?: number | null;
+                runtime_min?: number | null;
+                runtime_max?: number | null;
+                exclude_status?: string[] | null;
                 sort?: "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year" | "title";
                 sort_dir?: "asc" | "desc";
                 limit?: number;
@@ -2681,6 +2791,7 @@ export interface operations {
             query?: {
                 season?: string | null;
                 season_year?: number | null;
+                exclude_status?: string[] | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -2849,6 +2960,7 @@ export interface operations {
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 hide_tracked?: boolean;
+                exclude_status?: string[] | null;
                 sort?: "wr" | "votes" | "rating" | "year" | "title" | "runtime";
                 sort_dir?: "asc" | "desc";
                 limit?: number;
@@ -3423,12 +3535,15 @@ export interface operations {
                 /** @description Search query */
                 q?: string | null;
                 mode?: "discover" | "trending" | "search";
-                /** @description TMDB genre name or ID */
-                genre?: string | null;
+                /** @description TMDB genre name(s) or ID(s) */
+                genre?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
                 min_votes?: number | null;
+                runtime_min?: number | null;
+                runtime_max?: number | null;
+                exclude_status?: string[] | null;
                 sort_by?: string | null;
                 cursor?: string | null;
             };
@@ -3591,12 +3706,15 @@ export interface operations {
                 /** @description Search query */
                 q?: string | null;
                 mode?: "discover" | "trending" | "search";
-                /** @description TMDB genre name or ID */
-                genre?: string | null;
+                /** @description TMDB genre name(s) or ID(s) */
+                genre?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
                 min_votes?: number | null;
+                runtime_min?: number | null;
+                runtime_max?: number | null;
+                exclude_status?: string[] | null;
                 sort_by?: string | null;
                 cursor?: string | null;
             };

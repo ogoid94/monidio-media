@@ -11,6 +11,8 @@
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
+  import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
+  import { getDiscoverState, saveDiscoverState } from '$lib/stores/discoverState';
 
   export let section: 'movie' | 'tv';
 
@@ -30,11 +32,65 @@
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
   let libraryItems: LibraryEntryResponse[] = [];
 
+  // Hide Statuses filter
+  let hiddenStatuses: string[] = [];
+
+  const STATUS_PILLS = [
+    { id: 'watching', label: 'Watching' },
+    { id: 'completed', label: 'Completed' },
+    { id: 'plan_to_watch', label: 'Plan to Watch' },
+    { id: 'dropped', label: 'Dropped' }
+  ];
+
+  const MOVIE_GENRES = [
+    'Action',
+    'Adventure',
+    'Animation',
+    'Comedy',
+    'Crime',
+    'Documentary',
+    'Drama',
+    'Family',
+    'Fantasy',
+    'History',
+    'Horror',
+    'Music',
+    'Mystery',
+    'Romance',
+    'Science Fiction',
+    'Thriller',
+    'War',
+    'Western'
+  ];
+
+  const TV_GENRES = [
+    'Action & Adventure',
+    'Animation',
+    'Comedy',
+    'Crime',
+    'Documentary',
+    'Drama',
+    'Family',
+    'Kids',
+    'Mystery',
+    'News',
+    'Reality',
+    'Sci-Fi & Fantasy',
+    'Soap',
+    'Talk',
+    'War & Politics',
+    'Western'
+  ];
+
+  $: availableGenres = section === 'movie' ? MOVIE_GENRES : TV_GENRES;
+
   // TMDB state
   let tmdbItems: ScreenCardItem[] = [];
-  let tmdbGenre = '';
-  let tmdbYearFrom = '';
-  let tmdbYearTo = '';
+  let tmdbSelectedGenres: string[] = [];
+  let tmdbYearFrom: number = 1900;
+  let tmdbYearTo: number = 2027;
+  let tmdbRuntimeMin: number = 0;
+  let tmdbRuntimeMax: number = 300;
   let tmdbMinRating = '';
   let tmdbMinVotes = '';
   let tmdbSortBy = 'popularity.desc';
@@ -44,13 +100,13 @@
   let imdbItems: ImdbDiscoverCardItem[] = [];
   let imdbSearchQuery = '';
   let imdbTitleType = '';
-  let imdbYearFrom = '';
-  let imdbYearTo = '';
-  let imdbGenre = '';
+  let imdbSelectedGenres: string[] = [];
+  let imdbYearFrom: number = 1900;
+  let imdbYearTo: number = 2027;
+  let imdbRuntimeMin: number = 0;
+  let imdbRuntimeMax: number = 300;
   let imdbMinRating = '';
   let imdbMinVotes = '';
-  let imdbRuntimeMin = '';
-  let imdbRuntimeMax = '';
   let imdbHideTracked = false;
   let imdbSort: 'wr' | 'votes' | 'rating' | 'year' | 'title' | 'runtime' = 'wr';
   let imdbSortDir: 'desc' | 'asc' = 'desc';
@@ -63,67 +119,59 @@
   let actionMessage: { text: string; type: 'success' | 'error' } | null = null;
   let addingTconst: string | null = null;
   let activeRequestId = 0;
-  let restoredFromSnapshot = false;
+  let restoredFromStorage = false;
 
-  export const snapshot = {
-    capture: () => ({
-      mode,
-      discoverSource,
-      libraryStatus,
-      libraryItems,
-      tmdbItems,
-      imdbItems,
-      nextCursor,
-      tmdbGenre,
-      tmdbYearFrom,
-      tmdbYearTo,
-      tmdbMinRating,
-      tmdbMinVotes,
-      tmdbSortBy,
-      tmdbSearchQuery,
-      imdbSearchQuery,
-      imdbTitleType,
-      imdbYearFrom,
-      imdbYearTo,
-      imdbGenre,
-      imdbMinRating,
-      imdbMinVotes,
-      imdbRuntimeMin,
-      imdbRuntimeMax,
-      imdbHideTracked,
-      imdbSort,
-      imdbSortDir
-    }),
-    restore: (val: any) => {
-      restoredFromSnapshot = true;
-      mode = val.mode;
-      discoverSource = val.discoverSource;
-      libraryStatus = val.libraryStatus;
-      libraryItems = val.libraryItems;
-      tmdbItems = val.tmdbItems;
-      imdbItems = val.imdbItems;
-      nextCursor = val.nextCursor;
-      tmdbGenre = val.tmdbGenre;
-      tmdbYearFrom = val.tmdbYearFrom;
-      tmdbYearTo = val.tmdbYearTo;
-      tmdbMinRating = val.tmdbMinRating;
-      tmdbMinVotes = val.tmdbMinVotes;
-      tmdbSortBy = val.tmdbSortBy;
-      tmdbSearchQuery = val.tmdbSearchQuery;
-      imdbSearchQuery = val.imdbSearchQuery;
-      imdbTitleType = val.imdbTitleType;
-      imdbYearFrom = val.imdbYearFrom;
-      imdbYearTo = val.imdbYearTo;
-      imdbGenre = val.imdbGenre;
-      imdbMinRating = val.imdbMinRating;
-      imdbMinVotes = val.imdbMinVotes;
-      imdbRuntimeMin = val.imdbRuntimeMin;
-      imdbRuntimeMax = val.imdbRuntimeMax;
-      imdbHideTracked = val.imdbHideTracked;
-      imdbSort = val.imdbSort;
-      imdbSortDir = val.imdbSortDir;
+  function toggleTmdbGenre(g: string) {
+    if (tmdbSelectedGenres.includes(g)) {
+      tmdbSelectedGenres = tmdbSelectedGenres.filter((item) => item !== g);
+    } else {
+      tmdbSelectedGenres = [...tmdbSelectedGenres, g];
     }
-  };
+  }
+
+  function toggleImdbGenre(g: string) {
+    if (imdbSelectedGenres.includes(g)) {
+      imdbSelectedGenres = imdbSelectedGenres.filter((item) => item !== g);
+    } else {
+      imdbSelectedGenres = [...imdbSelectedGenres, g];
+    }
+  }
+
+  function toggleHideStatus(s: string) {
+    if (hiddenStatuses.includes(s)) {
+      hiddenStatuses = hiddenStatuses.filter((item) => item !== s);
+    } else {
+      hiddenStatuses = [...hiddenStatuses, s];
+    }
+    if (mode === 'trending') {
+      fetchTmdb(true);
+    } else if (mode === 'discover') {
+      if (discoverSource === 'imdb') {
+        fetchImdb(true);
+      } else {
+        fetchTmdb(true);
+      }
+    }
+  }
+
+  function persistCurrentState() {
+    saveDiscoverState(section, {
+      mode,
+      query: discoverSource === 'tmdb' ? tmdbSearchQuery : imdbSearchQuery,
+      selectedGenres: discoverSource === 'tmdb' ? tmdbSelectedGenres : imdbSelectedGenres,
+      yearFrom: discoverSource === 'tmdb' ? tmdbYearFrom : imdbYearFrom,
+      yearTo: discoverSource === 'tmdb' ? tmdbYearTo : imdbYearTo,
+      runtimeMin: discoverSource === 'tmdb' ? tmdbRuntimeMin : imdbRuntimeMin,
+      runtimeMax: discoverSource === 'tmdb' ? tmdbRuntimeMax : imdbRuntimeMax,
+      minRating: discoverSource === 'tmdb' ? (tmdbMinRating ? Number(tmdbMinRating) : null) : (imdbMinRating ? Number(imdbMinRating) : null),
+      minVotes: discoverSource === 'tmdb' ? (tmdbMinVotes ? Number(tmdbMinVotes) : null) : (imdbMinVotes ? Number(imdbMinVotes) : null),
+      hiddenStatuses,
+      sortBy: discoverSource === 'tmdb' ? tmdbSortBy : imdbSort,
+      sortDir: discoverSource === 'tmdb' ? 'desc' : imdbSortDir,
+      items: mode === 'trending' ? tmdbItems : discoverSource === 'tmdb' ? tmdbItems : imdbItems,
+      cursor: nextCursor
+    });
+  }
 
   function syncUrl() {
     const params = new URLSearchParams();
@@ -137,25 +185,23 @@
     }
   }
 
-  // Compute active filters count
   $: tmdbActiveFiltersCount =
-    (tmdbGenre ? 1 : 0) +
-    (tmdbYearFrom ? 1 : 0) +
-    (tmdbYearTo ? 1 : 0) +
+    tmdbSelectedGenres.length +
+    (tmdbYearFrom !== 1900 || tmdbYearTo !== 2027 ? 1 : 0) +
+    (tmdbRuntimeMin !== 0 || tmdbRuntimeMax !== 300 ? 1 : 0) +
     (tmdbMinRating ? 1 : 0) +
     (tmdbMinVotes ? 1 : 0) +
+    (hiddenStatuses.length > 0 ? 1 : 0) +
     (tmdbSortBy !== 'popularity.desc' ? 1 : 0);
 
   $: imdbActiveFiltersCount =
     (imdbTitleType ? 1 : 0) +
-    (imdbYearFrom ? 1 : 0) +
-    (imdbYearTo ? 1 : 0) +
-    (imdbGenre ? 1 : 0) +
+    (imdbYearFrom !== 1900 || imdbYearTo !== 2027 ? 1 : 0) +
+    imdbSelectedGenres.length +
     (imdbMinRating ? 1 : 0) +
     (imdbMinVotes ? 1 : 0) +
-    (imdbRuntimeMin ? 1 : 0) +
-    (imdbRuntimeMax ? 1 : 0) +
-    (imdbHideTracked ? 1 : 0) +
+    (imdbRuntimeMin !== 0 || imdbRuntimeMax !== 300 ? 1 : 0) +
+    (imdbHideTracked || hiddenStatuses.length > 0 ? 1 : 0) +
     (imdbSort !== 'wr' || imdbSortDir !== 'desc' ? 1 : 0);
 
   async function fetchLibrary(reset = false) {
@@ -204,17 +250,19 @@
     const effectiveMode =
       mode === 'trending' ? 'trending' : trimmedQuery ? 'search' : 'discover';
 
-    const path = section === 'movie' ? '/api/v1/movies' : '/api/v1/tv';
     const queryParams: Record<string, any> = {
       mode: effectiveMode,
       cursor: reset ? undefined : (nextCursor ?? undefined),
-      q: effectiveMode === 'search' ? trimmedQuery : undefined
+      q: effectiveMode === 'search' ? trimmedQuery : undefined,
+      exclude_status: hiddenStatuses.length > 0 ? hiddenStatuses : undefined
     };
 
     if (effectiveMode === 'discover') {
-      if (tmdbGenre) queryParams.genre = tmdbGenre;
-      if (tmdbYearFrom) queryParams.year_from = Number(tmdbYearFrom);
-      if (tmdbYearTo) queryParams.year_to = Number(tmdbYearTo);
+      if (tmdbSelectedGenres.length > 0) queryParams.genre = tmdbSelectedGenres;
+      if (tmdbYearFrom !== 1900) queryParams.year_from = tmdbYearFrom;
+      if (tmdbYearTo !== 2027) queryParams.year_to = tmdbYearTo;
+      if (tmdbRuntimeMin !== 0) queryParams.runtime_min = tmdbRuntimeMin;
+      if (tmdbRuntimeMax !== 300) queryParams.runtime_max = tmdbRuntimeMax;
       if (tmdbMinRating) queryParams.min_rating = Number(tmdbMinRating);
       if (tmdbMinVotes) queryParams.min_votes = Number(tmdbMinVotes);
       if (tmdbSortBy) queryParams.sort_by = tmdbSortBy;
@@ -233,6 +281,7 @@
     } else {
       tmdbItems = reset ? data.items : [...tmdbItems, ...data.items];
       nextCursor = data.next_cursor ?? null;
+      persistCurrentState();
     }
   }
 
@@ -252,14 +301,15 @@
         query: {
           q: imdbSearchQuery.trim() || undefined,
           title_type: imdbTitleType || undefined,
-          year_from: imdbYearFrom ? Number(imdbYearFrom) : undefined,
-          year_to: imdbYearTo ? Number(imdbYearTo) : undefined,
-          genre: imdbGenre ? [imdbGenre] : undefined,
+          year_from: imdbYearFrom !== 1900 ? imdbYearFrom : undefined,
+          year_to: imdbYearTo !== 2027 ? imdbYearTo : undefined,
+          genre: imdbSelectedGenres.length > 0 ? imdbSelectedGenres : undefined,
           min_rating: imdbMinRating ? Number(imdbMinRating) : undefined,
           min_votes: imdbMinVotes ? Number(imdbMinVotes) : undefined,
-          runtime_min: imdbRuntimeMin ? Number(imdbRuntimeMin) : undefined,
-          runtime_max: imdbRuntimeMax ? Number(imdbRuntimeMax) : undefined,
+          runtime_min: imdbRuntimeMin !== 0 ? imdbRuntimeMin : undefined,
+          runtime_max: imdbRuntimeMax !== 300 ? imdbRuntimeMax : undefined,
           hide_tracked: imdbHideTracked || undefined,
+          exclude_status: hiddenStatuses.length > 0 ? hiddenStatuses : undefined,
           sort: imdbSort,
           sort_dir: imdbSortDir,
           limit: 24,
@@ -277,71 +327,64 @@
     } else {
       imdbItems = reset ? data.items : [...imdbItems, ...data.items];
       nextCursor = data.next_cursor ?? null;
+      persistCurrentState();
 
-      // Trigger lazy poster resolution for visible items missing posters
-      resolveMissingPosters(data.items);
+      // Resolve posters for unmapped items
+      const missingTconsts = (reset ? data.items : data.items)
+        .filter((it) => !it.poster_path)
+        .map((it) => it.tconst)
+        .slice(0, 50);
+
+      if (missingTconsts.length > 0) {
+        resolvePostersBatch(missingTconsts);
+      }
     }
   }
 
-  async function resolveMissingPosters(itemsToCheck: ImdbDiscoverCardItem[]) {
-    const missing = itemsToCheck
-      .filter((item) => !item.poster_path || !item.tmdb_id)
-      .map((i) => i.tconst);
-    if (missing.length === 0) return;
-
-    const { data } = await api.GET('/api/v1/imdb/posters', {
-      params: {
-        query: {
-          tconst: missing.slice(0, 50),
-          section
-        }
+  async function resolvePostersBatch(tconsts: string[]) {
+    try {
+      const { data } = await api.GET('/api/v1/imdb/posters', {
+        params: { query: { tconst: tconsts, section } }
+      });
+      if (data && data.posters) {
+        const pMap = data.posters as Record<string, ImdbPosterItem>;
+        imdbItems = imdbItems.map((item) => {
+          if (pMap[item.tconst]?.poster_path) {
+            return {
+              ...item,
+              poster_path: pMap[item.tconst].poster_path,
+              tmdb_id: pMap[item.tconst].tmdb_id ?? item.tmdb_id
+            };
+          }
+          return item;
+        });
+        persistCurrentState();
       }
-    });
-
-    if (!data) return;
-
-    // In-place reactive update of resolved posters and tmdb_ids
-    imdbItems = imdbItems.map((item) => {
-      const resolved = data.posters[item.tconst];
-      if (resolved && (resolved.poster_path || resolved.tmdb_id)) {
-        return {
-          ...item,
-          poster_path: resolved.poster_path ?? item.poster_path,
-          tmdb_id: resolved.tmdb_id ?? item.tmdb_id
-        };
-      }
-      return item;
-    });
+    } catch {
+      // Non-blocking poster resolution
+    }
   }
 
-  async function handleAddImdbToLibrary(tconst: string, status: 'plan_to_watch' | 'watching' | 'completed' = 'plan_to_watch') {
+  async function handleAddImdbToLibrary(tconst: string) {
     addingTconst = tconst;
     actionMessage = null;
-
-    const { data, error: apiErr } = await api.POST('/api/v1/imdb/{tconst}/library', {
-      params: {
-        path: { tconst },
-        query: { section }
-      },
-      body: { status, section }
-    });
-
-    addingTconst = null;
-
-    if (apiErr) {
-      const detail = (apiErr as any)?.detail || 'Failed to add title to library.';
-      actionMessage = { text: detail, type: 'error' };
-    } else if (data) {
-      actionMessage = {
-        text: `Successfully added to library as "${status.replace(/_/g, ' ')}"`,
-        type: 'success'
-      };
-      // Mark as tracked in place
-      imdbItems = imdbItems.map((item) =>
-        item.tconst === tconst
-          ? { ...item, in_library: true, library_status: status }
-          : item
-      );
+    try {
+      const { data, response } = await api.POST('/api/v1/imdb/{tconst}/library', {
+        params: { path: { tconst } },
+        body: { status: 'plan_to_watch' }
+      });
+      if (response.ok && data) {
+        actionMessage = { text: 'Title added to library (Plan to Watch).', type: 'success' };
+        imdbItems = imdbItems.map((it) =>
+          it.tconst === tconst ? { ...it, in_library: true, library_status: 'plan_to_watch' } : it
+        );
+      } else {
+        actionMessage = { text: 'Could not add title to library.', type: 'error' };
+      }
+    } catch {
+      actionMessage = { text: 'Network error while adding title.', type: 'error' };
+    } finally {
+      addingTconst = null;
     }
   }
 
@@ -349,63 +392,105 @@
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
-    actionMessage = null;
+    error = null;
     syncUrl();
 
     if (mode === 'library') {
       fetchLibrary(true);
     } else if (mode === 'trending') {
-      fetchTmdb(true);
+      if (tmdbItems.length === 0) fetchTmdb(true);
     } else {
       if (discoverSource === 'imdb') {
-        fetchImdb(true);
+        if (imdbItems.length === 0) fetchImdb(true);
       } else {
-        fetchTmdb(true);
+        if (tmdbItems.length === 0) fetchTmdb(true);
       }
     }
+    persistCurrentState();
   }
 
   function handleSourceChange(newSource: 'tmdb' | 'imdb') {
     if (discoverSource === newSource) return;
     discoverSource = newSource;
     nextCursor = null;
-    actionMessage = null;
+    error = null;
     syncUrl();
+
     if (discoverSource === 'imdb') {
-      fetchImdb(true);
+      if (imdbItems.length === 0) fetchImdb(true);
     } else {
-      fetchTmdb(true);
+      if (tmdbItems.length === 0) fetchTmdb(true);
     }
+    persistCurrentState();
   }
 
   function resetTmdbFilters() {
-    tmdbGenre = '';
-    tmdbYearFrom = '';
-    tmdbYearTo = '';
+    tmdbSelectedGenres = [];
+    tmdbYearFrom = 1900;
+    tmdbYearTo = 2027;
+    tmdbRuntimeMin = 0;
+    tmdbRuntimeMax = 300;
     tmdbMinRating = '';
     tmdbMinVotes = '';
     tmdbSortBy = 'popularity.desc';
+    hiddenStatuses = [];
     fetchTmdb(true);
   }
 
   function resetImdbFilters() {
-    imdbSearchQuery = '';
     imdbTitleType = '';
-    imdbYearFrom = '';
-    imdbYearTo = '';
-    imdbGenre = '';
+    imdbSelectedGenres = [];
+    imdbYearFrom = 1900;
+    imdbYearTo = 2027;
+    imdbRuntimeMin = 0;
+    imdbRuntimeMax = 300;
     imdbMinRating = '';
     imdbMinVotes = '';
-    imdbRuntimeMin = '';
-    imdbRuntimeMax = '';
     imdbHideTracked = false;
+    hiddenStatuses = [];
     imdbSort = 'wr';
     imdbSortDir = 'desc';
     fetchImdb(true);
   }
 
   onMount(() => {
-    if (!restoredFromSnapshot) {
+    const saved = getDiscoverState(section);
+    if (saved) {
+      restoredFromStorage = true;
+      if (saved.mode === 'library' || saved.mode === 'trending' || saved.mode === 'discover') {
+        mode = saved.mode as any;
+      }
+      hiddenStatuses = saved.hiddenStatuses || [];
+      if (saved.mode === 'trending') {
+        tmdbItems = saved.items || [];
+      } else if (discoverSource === 'tmdb') {
+        tmdbSearchQuery = saved.query || '';
+        tmdbSelectedGenres = saved.selectedGenres || [];
+        if (saved.yearFrom != null) tmdbYearFrom = saved.yearFrom;
+        if (saved.yearTo != null) tmdbYearTo = saved.yearTo;
+        if (saved.runtimeMin != null) tmdbRuntimeMin = saved.runtimeMin;
+        if (saved.runtimeMax != null) tmdbRuntimeMax = saved.runtimeMax;
+        if (saved.minRating != null) tmdbMinRating = String(saved.minRating);
+        if (saved.minVotes != null) tmdbMinVotes = String(saved.minVotes);
+        if (saved.sortBy) tmdbSortBy = saved.sortBy;
+        tmdbItems = saved.items || [];
+      } else {
+        imdbSearchQuery = saved.query || '';
+        imdbSelectedGenres = saved.selectedGenres || [];
+        if (saved.yearFrom != null) imdbYearFrom = saved.yearFrom;
+        if (saved.yearTo != null) imdbYearTo = saved.yearTo;
+        if (saved.runtimeMin != null) imdbRuntimeMin = saved.runtimeMin;
+        if (saved.runtimeMax != null) imdbRuntimeMax = saved.runtimeMax;
+        if (saved.minRating != null) imdbMinRating = String(saved.minRating);
+        if (saved.minVotes != null) imdbMinVotes = String(saved.minVotes);
+        if (saved.sortBy) imdbSort = saved.sortBy as any;
+        if (saved.sortDir) imdbSortDir = saved.sortDir;
+        imdbItems = saved.items || [];
+      }
+      nextCursor = saved.cursor || null;
+    }
+
+    if (!restoredFromStorage || (mode === 'trending' && tmdbItems.length === 0) || (mode === 'discover' && (discoverSource === 'tmdb' ? tmdbItems.length === 0 : imdbItems.length === 0))) {
       const urlTab = $page.url.searchParams.get('tab');
       if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
         mode = urlTab;
@@ -496,6 +581,25 @@
     </div>
   {/if}
 
+  <!-- Hide Statuses Filter (for Trending & Discover) -->
+  {#if mode === 'trending' || mode === 'discover'}
+    <div class="flex items-center gap-2 flex-wrap text-xs pt-1">
+      <span class="text-neutral-400 font-medium">Hide from list:</span>
+      {#each STATUS_PILLS as st}
+        {@const isHidden = hiddenStatuses.includes(st.id)}
+        <button
+          type="button"
+          on:click={() => toggleHideStatus(st.id)}
+          class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isHidden
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-sm'
+            : 'bg-neutral-900/80 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800'}"
+        >
+          {isHidden ? `✕ ${st.label}` : st.label}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
   {#if mode === 'library'}
     <!-- Library Status Tabs -->
     <div class="flex flex-wrap items-center gap-2">
@@ -521,15 +625,15 @@
       {/each}
     </div>
 
-    <!-- Library Grid -->
+    <!-- Library Grid (Larger cards, fewer in a row) -->
     {#if loading && libraryItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-        {#each Array(12) as _}
-          <div class="aspect-[2/3] rounded-xl bg-neutral-900 border border-neutral-800"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+        {#each Array(10) as _}
+          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
         {/each}
       </div>
     {:else if error}
-      <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
         <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
@@ -540,18 +644,18 @@
         </button>
       </div>
     {:else if libraryItems.length === 0}
-      <div class="p-12 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
         <p class="text-sm font-medium">No {sectionTitle.toLowerCase()} found in library.</p>
         <button
           type="button"
           on:click={() => handleModeChange('discover')}
-          class="mt-4 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500"
+          class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 shadow"
         >
           Explore Discover
         </button>
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
         {#each libraryItems as item (item.media_id)}
           <MediaCard
             mediaId={item.media_id}
@@ -587,20 +691,20 @@
 
   {:else if mode === 'trending'}
     <!-- Trending Subtitle -->
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between text-xs text-neutral-400 border-b border-neutral-800/80 pb-2">
       <h2 class="text-sm font-semibold text-neutral-300">TMDB Weekly Trending</h2>
-      <span class="text-xs text-neutral-500">Updated weekly</span>
+      <span>Updated weekly</span>
     </div>
 
-    <!-- TMDB Items Grid -->
+    <!-- TMDB Trending Items Grid (Larger cards, fewer in a row) -->
     {#if loading && tmdbItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-        {#each Array(12) as _}
-          <div class="aspect-[2/3] rounded-xl bg-neutral-900 border border-neutral-800"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+        {#each Array(10) as _}
+          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
         {/each}
       </div>
     {:else if error}
-      <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
         <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
@@ -611,11 +715,11 @@
         </button>
       </div>
     {:else if tmdbItems.length === 0}
-      <div class="p-12 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
         <p class="text-sm">No trending items available.</p>
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
         {#each tmdbItems as item (item.tmdb_id)}
           <MediaCard
             kind={section}
@@ -645,16 +749,16 @@
     {/if}
 
   {:else if mode === 'discover'}
-    <!-- Source Switcher (D-8, D-9) -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-3 rounded-xl bg-neutral-950 border border-neutral-800/80">
+    <!-- Source Switcher (TMDB vs IMDb) -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-3 rounded-2xl bg-neutral-950 border border-neutral-800/80">
       <div class="flex items-center gap-2">
         <span class="text-xs font-medium text-neutral-400">Catalog Source:</span>
-        <div class="inline-flex rounded-lg bg-neutral-900 p-0.5 border border-neutral-800">
+        <div class="inline-flex rounded-xl bg-neutral-900 p-1 border border-neutral-800">
           <button
             type="button"
             on:click={() => handleSourceChange('tmdb')}
-            class="px-3 py-1 rounded-md text-xs font-semibold transition-colors {discoverSource === 'tmdb'
-              ? 'bg-indigo-600 text-white'
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {discoverSource === 'tmdb'
+              ? 'bg-indigo-600 text-white shadow'
               : 'text-neutral-400 hover:text-neutral-200'}"
           >
             TMDB (Live Discover)
@@ -662,8 +766,8 @@
           <button
             type="button"
             on:click={() => handleSourceChange('imdb')}
-            class="px-3 py-1 rounded-md text-xs font-semibold transition-colors {discoverSource === 'imdb'
-              ? 'bg-amber-600 text-white'
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {discoverSource === 'imdb'
+              ? 'bg-amber-600 text-white shadow'
               : 'text-neutral-400 hover:text-neutral-200'}"
           >
             IMDb (Local Catalog)
@@ -700,93 +804,108 @@
           </button>
         </div>
 
-        <!-- TMDB Filter Panel -->
+        <!-- TMDB Filter Panel with Multi-Genre Pills & Range Sliders -->
         <FilterPanel
           activeCount={tmdbActiveFiltersCount}
           on:apply={() => fetchTmdb(true)}
           on:reset={resetTmdbFilters}
         >
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div class="space-y-4">
+            <!-- Multi-Genre Pills -->
             <div>
-              <label for="tmdb-genre" class="block text-[11px] font-medium text-neutral-400 mb-1">Genre</label>
-              <input
-                id="tmdb-genre"
-                type="text"
-                bind:value={tmdbGenre}
-                placeholder="e.g. Drama, Sci-Fi"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+              <span class="block text-[11px] font-medium text-neutral-400 mb-1.5">Genres (Multi-Select)</span>
+              <div class="flex flex-wrap gap-1.5">
+                {#each availableGenres as g}
+                  {@const isSelected = tmdbSelectedGenres.includes(g)}
+                  <button
+                    type="button"
+                    on:click={() => toggleTmdbGenre(g)}
+                    class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isSelected
+                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                      : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800/80'}"
+                  >
+                    {g}
+                  </button>
+                {/each}
+              </div>
+            </div>
+
+            <!-- Dual Sliders: Year Span & Runtime -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 pb-2">
+              <RangeSlider
+                label="Release Year"
+                min={1900}
+                max={2027}
+                bind:valueMin={tmdbYearFrom}
+                bind:valueMax={tmdbYearTo}
+              />
+              <RangeSlider
+                label="Runtime (Minutes)"
+                min={0}
+                max={300}
+                step={5}
+                unit="min"
+                bind:valueMin={tmdbRuntimeMin}
+                bind:valueMax={tmdbRuntimeMax}
               />
             </div>
-            <div>
-              <label for="tmdb-year-from" class="block text-[11px] font-medium text-neutral-400 mb-1">Year From</label>
-              <input
-                id="tmdb-year-from"
-                type="number"
-                bind:value={tmdbYearFrom}
-                placeholder="e.g. 2000"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              />
-            </div>
-            <div>
-              <label for="tmdb-year-to" class="block text-[11px] font-medium text-neutral-400 mb-1">Year To</label>
-              <input
-                id="tmdb-year-to"
-                type="number"
-                bind:value={tmdbYearTo}
-                placeholder="e.g. 2026"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              />
-            </div>
-            <div>
-              <label for="tmdb-min-rating" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Rating (0-10)</label>
-              <input
-                id="tmdb-min-rating"
-                type="number"
-                step="0.1"
-                min="0"
-                max="10"
-                bind:value={tmdbMinRating}
-                placeholder="e.g. 7.5"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              />
-            </div>
-            <div>
-              <label for="tmdb-min-votes" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Votes</label>
-              <input
-                id="tmdb-min-votes"
-                type="number"
-                bind:value={tmdbMinVotes}
-                placeholder="e.g. 500"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              />
-            </div>
-            <div>
-              <label for="tmdb-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort By</label>
-              <select
-                id="tmdb-sort"
-                bind:value={tmdbSortBy}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              >
-                <option value="popularity.desc">Popularity</option>
-                <option value="vote_average.desc">Rating</option>
-                <option value={section === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'}>
-                  Release Date
-                </option>
-              </select>
+
+            <!-- Additional Controls Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              <div>
+                <label for="tmdb-min-rating" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Rating (0-10)</label>
+                <input
+                  id="tmdb-min-rating"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="10"
+                  bind:value={tmdbMinRating}
+                  placeholder="e.g. 7.0"
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                />
+              </div>
+
+              <div>
+                <label for="tmdb-min-votes" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Vote Count</label>
+                <input
+                  id="tmdb-min-votes"
+                  type="number"
+                  min="0"
+                  bind:value={tmdbMinVotes}
+                  placeholder="e.g. 100"
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                />
+              </div>
+
+              <div>
+                <label for="tmdb-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort By</label>
+                <select
+                  id="tmdb-sort"
+                  bind:value={tmdbSortBy}
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                >
+                  <option value="popularity.desc">Popularity</option>
+                  <option value="vote_average.desc">Rating</option>
+                  <option value={section === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'}>
+                    Release Date
+                  </option>
+                </select>
+              </div>
             </div>
           </div>
         </FilterPanel>
       </div>
 
-      <!-- TMDB Results Grid -->
+      <!-- TMDB Results Grid (Larger cards, fewer in a row) -->
       {#if loading && tmdbItems.length === 0}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-          {#each Array(12) as _}
-            <div class="aspect-[2/3] rounded-xl bg-neutral-900 border border-neutral-800"></div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+          {#each Array(10) as _}
+            <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
           {/each}
         </div>
       {:else if error}
-        <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+        <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
           <p class="text-sm text-rose-400">{error}</p>
           <button
             type="button"
@@ -797,11 +916,11 @@
           </button>
         </div>
       {:else if tmdbItems.length === 0}
-        <div class="p-12 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
-          <p class="text-sm">No items match your query or filters.</p>
+        <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+          <p class="text-sm font-medium">No items match your query or filters.</p>
         </div>
       {:else}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
           {#each tmdbItems as item (item.tmdb_id)}
             <MediaCard
               kind={section}
@@ -850,160 +969,149 @@
           </button>
         </div>
 
-        <!-- IMDb Filter Panel -->
+        <!-- IMDb Filter Panel with Multi-Genre Pills & Range Sliders -->
         <FilterPanel
           activeCount={imdbActiveFiltersCount}
           on:apply={() => fetchImdb(true)}
           on:reset={resetImdbFilters}
         >
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div class="space-y-4">
+            <!-- Multi-Genre Pills for IMDb -->
             <div>
-              <label for="imdb-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Field</label>
-              <select
-                id="imdb-sort"
-                bind:value={imdbSort}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              >
-                <option value="wr">Weighted Rating (WR)</option>
-                <option value="votes">Votes Count</option>
-                <option value="rating">Raw Rating</option>
-                <option value="year">Release Year</option>
-                <option value="title">Title</option>
-                <option value="runtime">Runtime (min)</option>
-              </select>
+              <span class="block text-[11px] font-medium text-neutral-400 mb-1.5">Genres (Multi-Select)</span>
+              <div class="flex flex-wrap gap-1.5">
+                {#each availableGenres as g}
+                  {@const isSelected = imdbSelectedGenres.includes(g)}
+                  <button
+                    type="button"
+                    on:click={() => toggleImdbGenre(g)}
+                    class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isSelected
+                      ? 'bg-amber-600 text-white border-amber-500 shadow-sm'
+                      : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800/80'}"
+                  >
+                    {g}
+                  </button>
+                {/each}
+              </div>
             </div>
 
-            <div>
-              <label for="imdb-sort-dir" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Direction</label>
-              <select
-                id="imdb-sort-dir"
-                bind:value={imdbSortDir}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              >
-                <option value="desc">Descending</option>
-                <option value="asc">Ascending</option>
-              </select>
-            </div>
-
-            <div>
-              <label for="imdb-title-type" class="block text-[11px] font-medium text-neutral-400 mb-1">Title Type</label>
-              <select
-                id="imdb-title-type"
-                bind:value={imdbTitleType}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-              >
-                <option value="">All Types</option>
-                {#if section === 'movie'}
-                  <option value="movie">Movie</option>
-                  <option value="tvMovie">TV Movie</option>
-                  <option value="short">Short Film</option>
-                  <option value="tvSpecial">TV Special</option>
-                {:else}
-                  <option value="tvSeries">TV Series</option>
-                  <option value="tvMiniSeries">TV Mini-Series</option>
-                {/if}
-              </select>
-            </div>
-
-            <div>
-              <label for="imdb-genre" class="block text-[11px] font-medium text-neutral-400 mb-1">Genre</label>
-              <input
-                id="imdb-genre"
-                type="text"
-                bind:value={imdbGenre}
-                placeholder="e.g. Drama, Thriller"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+            <!-- Dual Sliders: Year Span & Runtime -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 pb-2">
+              <RangeSlider
+                label="Release Year"
+                min={1900}
+                max={2027}
+                bind:valueMin={imdbYearFrom}
+                bind:valueMax={imdbYearTo}
+              />
+              <RangeSlider
+                label="Runtime (Minutes)"
+                min={0}
+                max={300}
+                step={5}
+                unit="min"
+                bind:valueMin={imdbRuntimeMin}
+                bind:valueMax={imdbRuntimeMax}
               />
             </div>
 
-            <div>
-              <label for="imdb-year-from" class="block text-[11px] font-medium text-neutral-400 mb-1">Year Range</label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="imdb-year-from"
-                  type="number"
-                  bind:value={imdbYearFrom}
-                  placeholder="From"
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-                />
-                <span class="text-neutral-500 text-xs">–</span>
-                <input
-                  id="imdb-year-to"
-                  type="number"
-                  bind:value={imdbYearTo}
-                  placeholder="To"
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-                />
+            <!-- Dropdowns & Secondary Fields Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
+              <div>
+                <label for="imdb-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Field</label>
+                <select
+                  id="imdb-sort"
+                  bind:value={imdbSort}
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                >
+                  <option value="wr">Weighted Rating (WR)</option>
+                  <option value="votes">Votes Count</option>
+                  <option value="rating">Raw Rating</option>
+                  <option value="year">Release Year</option>
+                  <option value="title">Title</option>
+                  <option value="runtime">Runtime (min)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="imdb-sort-dir" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Direction</label>
+                <select
+                  id="imdb-sort-dir"
+                  bind:value={imdbSortDir}
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                >
+                  <option value="desc">Descending</option>
+                  <option value="asc">Ascending</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="imdb-title-type" class="block text-[11px] font-medium text-neutral-400 mb-1">Title Type</label>
+                <select
+                  id="imdb-title-type"
+                  bind:value={imdbTitleType}
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                >
+                  <option value="">All Types</option>
+                  {#if section === 'movie'}
+                    <option value="movie">Movie</option>
+                    <option value="tvMovie">TV Movie</option>
+                    <option value="short">Short Film</option>
+                    <option value="tvSpecial">TV Special</option>
+                  {:else}
+                    <option value="tvSeries">TV Series</option>
+                    <option value="tvMiniSeries">TV Mini-Series</option>
+                  {/if}
+                </select>
+              </div>
+
+              <div>
+                <label for="imdb-min-rating" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Rating / Votes</label>
+                <div class="flex items-center gap-1.5">
+                  <input
+                    id="imdb-min-rating"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="10"
+                    bind:value={imdbMinRating}
+                    placeholder="★ 7.0"
+                    class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  />
+                  <input
+                    id="imdb-min-votes"
+                    type="number"
+                    bind:value={imdbMinVotes}
+                    placeholder="Votes"
+                    class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  />
+                </div>
               </div>
             </div>
 
-            <div>
-              <label for="imdb-runtime-min" class="block text-[11px] font-medium text-neutral-400 mb-1">Runtime (min)</label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="imdb-runtime-min"
-                  type="number"
-                  bind:value={imdbRuntimeMin}
-                  placeholder="Min"
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-                />
-                <span class="text-neutral-500 text-xs">–</span>
-                <input
-                  id="imdb-runtime-max"
-                  type="number"
-                  bind:value={imdbRuntimeMax}
-                  placeholder="Max"
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label for="imdb-min-rating" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Rating / Votes</label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="imdb-min-rating"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="10"
-                  bind:value={imdbMinRating}
-                  placeholder="★ 7.0"
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-                />
-                <input
-                  id="imdb-min-votes"
-                  type="number"
-                  bind:value={imdbMinVotes}
-                  placeholder="Votes"
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
-                />
-              </div>
-            </div>
-
-            <div class="flex items-end pb-1.5">
+            <div class="pt-1">
               <label class="flex items-center gap-2 cursor-pointer text-xs text-neutral-300">
                 <input
                   type="checkbox"
                   bind:checked={imdbHideTracked}
                   class="rounded bg-neutral-950 border-neutral-800 text-amber-600 focus:ring-0"
                 />
-                <span>Hide Tracked / Library</span>
+                <span>Hide All Tracked Titles (regardless of status)</span>
               </label>
             </div>
           </div>
         </FilterPanel>
       </div>
 
-      <!-- IMDb Results Grid -->
+      <!-- IMDb Results Grid (Larger cards, fewer in a row) -->
       {#if loading && imdbItems.length === 0}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-          {#each Array(12) as _}
-            <div class="aspect-[2/3] rounded-xl bg-neutral-900 border border-neutral-800"></div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+          {#each Array(10) as _}
+            <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
           {/each}
         </div>
       {:else if error}
-        <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 text-center">
+        <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
           <p class="text-sm text-rose-400">{error}</p>
           <button
             type="button"
@@ -1014,46 +1122,40 @@
           </button>
         </div>
       {:else if imdbItems.length === 0}
-        <div class="p-12 rounded-xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
-          <p class="text-sm">No IMDb titles found matching your search criteria.</p>
+        <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+          <p class="text-sm font-medium">No items match your IMDb search criteria or filters.</p>
         </div>
       {:else}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
           {#each imdbItems as item (item.tconst)}
-            <div class="relative flex flex-col justify-between group">
+            <div class="relative group flex flex-col">
               <MediaCard
                 kind={section}
                 title={item.primary_title}
                 releaseYear={item.start_year ?? null}
                 posterPath={item.poster_path ?? null}
                 tmdbId={item.tmdb_id ?? null}
-                imdbRating={item.rating}
-                status={item.library_status || (item.in_library ? 'In Library' : null)}
                 tconst={item.tconst}
-                isAdult={item.is_adult}
+                imdbRating={item.rating ?? null}
+                status={item.library_status || null}
               />
-              <div class="mt-2 flex items-center gap-1.5">
-                {#if !item.in_library}
-                  <button
-                    type="button"
-                    on:click={() => handleAddImdbToLibrary(item.tconst, 'plan_to_watch')}
-                    disabled={addingTconst === item.tconst}
-                    class="w-full py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 hover:bg-neutral-800 text-neutral-200 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98]"
-                  >
-                    {#if addingTconst === item.tconst}
-                      <span class="animate-spin text-xs">⟳</span>
-                      <span>Adding...</span>
-                    {:else}
-                      <span class="text-amber-400 font-bold">+</span>
-                      <span>Plan to Watch</span>
-                    {/if}
-                  </button>
-                {:else}
-                  <div class="w-full text-center py-1 text-[11px] font-medium text-emerald-400 bg-emerald-950/40 rounded-xl border border-emerald-900/40">
-                    Tracked ({item.library_status?.replace(/_/g, ' ') || 'Saved'})
-                  </div>
-                {/if}
-              </div>
+
+              <!-- Fast Add to Library overlay button if not in library -->
+              {#if !item.in_library}
+                <button
+                  type="button"
+                  disabled={addingTconst === item.tconst}
+                  on:click={() => handleAddImdbToLibrary(item.tconst)}
+                  class="mt-2 w-full py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-amber-500/60 hover:text-amber-300 text-neutral-300 transition-colors flex items-center justify-center gap-1 shadow-sm disabled:opacity-50"
+                >
+                  {#if addingTconst === item.tconst}
+                    <span>Adding...</span>
+                  {:else}
+                    <span class="text-amber-400 font-bold">+</span>
+                    <span>Add to Library</span>
+                  {/if}
+                </button>
+              {/if}
             </div>
           {/each}
         </div>
@@ -1066,7 +1168,7 @@
               disabled={loadingMore}
               class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
             >
-              {loadingMore ? 'Loading...' : 'Load More IMDb Titles'}
+              {loadingMore ? 'Loading...' : 'Load More IMDb Catalog'}
             </button>
           </div>
         {/if}

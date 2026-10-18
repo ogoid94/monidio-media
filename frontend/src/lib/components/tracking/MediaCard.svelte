@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Icon from '$lib/components/navigation/Icons.svelte';
+  import ProgressBar from './ProgressBar.svelte';
+
   export let mediaId: string | null = null;
   export let kind: 'movie' | 'tv' | 'anime';
   export let title: string;
@@ -14,6 +17,7 @@
   export let malScore: number | null = null;
   export let anilistScore: number | null = null;
   export let isAdult = false;
+  export let rank: number | null = null;
   export let episodesWatched = 0;
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
@@ -69,7 +73,7 @@
   {href}
   target={href.startsWith('http') ? '_blank' : undefined}
   rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-  class="group relative rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-indigo-500/50 hover:shadow-xl hover:shadow-indigo-950/20 transition-all duration-200 flex flex-col overflow-hidden"
+  class="group relative rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-700 hover:shadow-2xl hover:shadow-black/50 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col overflow-hidden"
   data-media-id={mediaId ?? undefined}
 >
   <div class="aspect-[2/3] bg-neutral-950 relative overflow-hidden">
@@ -78,7 +82,7 @@
         src={posterUrl}
         alt={title}
         loading="lazy"
-        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+        class="w-full h-full object-cover group-hover:scale-[1.025] transition-transform duration-500 ease-out"
       />
     {:else}
       <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center text-neutral-600 bg-gradient-to-b from-neutral-900 to-neutral-950">
@@ -90,12 +94,7 @@
     <!-- Gradient Vignette -->
     <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-black/20 pointer-events-none"></div>
 
-    {#if isAdult}
-      <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-rose-600/90 backdrop-blur-md text-[10px] font-bold text-white shadow-md">
-        18+
-      </span>
-    {/if}
-
+    <!-- Status Badge (Top Left) -->
     {#if status}
       <span
         class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-semibold shadow-lg backdrop-blur-md border {status === 'completed'
@@ -111,9 +110,30 @@
         {formatStatus(status)}
       </span>
     {/if}
+
+    <!-- Rank or Adult Badge (Top Right) -->
+    <div class="absolute top-2 right-2 flex items-center gap-1.5">
+      {#if rank != null}
+        <span class="px-2 py-0.5 rounded-md bg-neutral-900/90 border border-neutral-700/70 backdrop-blur-md text-[11px] font-mono font-bold text-neutral-100 shadow-md">
+          #{rank}
+        </span>
+      {/if}
+      {#if isAdult}
+        <span class="px-1.5 py-0.5 rounded-md bg-rose-600/90 backdrop-blur-md text-[10px] font-bold text-white shadow-md">
+          18+
+        </span>
+      {/if}
+    </div>
+
+    <!-- In-card Progress Bar (Bottom of poster image) -->
+    {#if (kind === 'tv' || kind === 'anime') && totalEpisodes && episodesWatched > 0}
+      <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-neutral-950/60 backdrop-blur-sm">
+        <ProgressBar current={episodesWatched} total={totalEpisodes} status={status ?? 'watching'} showText={false} heightClass="h-1" />
+      </div>
+    {/if}
   </div>
 
-  <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
+  <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2">
     <div>
       <h3 class="text-xs font-semibold text-neutral-100 line-clamp-2 group-hover:text-indigo-400 transition-colors leading-snug">
         {title}
@@ -129,15 +149,17 @@
           <span>★</span> {rating} <span class="text-[10px] text-neutral-500">/ 10</span>
         </span>
       {:else if kind === 'anime'}
-        <div class="flex items-center gap-1.5 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
           {#if anilistScore != null}
-            <span class="px-1.5 py-0.5 rounded bg-sky-950/70 border border-sky-800/60 text-sky-400 font-medium text-[10px]" title="AniList Score">
-              AL {anilistScore}%
+            <span class="flex items-center gap-1 text-sky-400 font-medium text-[10px]" title="AniList Score">
+              <Icon name="anilist" className="w-3.5 h-3.5" />
+              <span>{anilistScore}%</span>
             </span>
           {/if}
           {#if malScore != null}
-            <span class="px-1.5 py-0.5 rounded bg-blue-950/70 border border-blue-800/60 text-blue-400 font-medium text-[10px]" title="MyAnimeList Score">
-              MAL {malScore.toFixed(2)}
+            <span class="flex items-center gap-1 text-neutral-200 font-medium text-[10px]" title="MyAnimeList Score">
+              <Icon name="mal" className="w-6 h-3" />
+              <span>{malScore.toFixed(2)}</span>
             </span>
           {/if}
           {#if anilistScore == null && malScore == null}
@@ -145,15 +167,17 @@
           {/if}
         </div>
       {:else if tmdbRating != null || imdbRating != null}
-        <div class="flex items-center gap-1.5 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
           {#if tmdbRating != null}
-            <span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/60 text-emerald-400 font-medium text-[10px]">
-              TMDB {tmdbRating.toFixed(1)}
+            <span class="flex items-center gap-1 text-cyan-400 font-medium text-[10px]" title="TMDB Rating">
+              <Icon name="tmdb" className="w-6 h-3" />
+              <span>{tmdbRating.toFixed(1)}</span>
             </span>
           {/if}
           {#if imdbRating != null}
-            <span class="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-800/60 text-amber-400 font-medium text-[10px]">
-              IMDb {imdbRating.toFixed(1)}
+            <span class="flex items-center gap-1 text-amber-400 font-medium text-[10px]" title="IMDb Rating">
+              <Icon name="imdb" className="w-6 h-3" />
+              <span>{imdbRating.toFixed(1)}</span>
             </span>
           {/if}
         </div>

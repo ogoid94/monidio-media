@@ -12,6 +12,7 @@
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
+  import Icon from '$lib/components/navigation/Icons.svelte';
 
   let movie: MovieDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -100,6 +101,21 @@
     await loadTracking(movie.media_id);
     loggingWatch = false;
   }
+
+  function formatCurrency(amount: number | null | undefined): string | null {
+    if (!amount || amount <= 0) return null;
+    return `$${amount.toLocaleString('en-US')}`;
+  }
+
+  function formatDate(d: string | null | undefined): string | null {
+    if (!d) return null;
+    try {
+      const dt = new Date(d + 'T00:00:00');
+      return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    } catch {
+      return d;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -111,9 +127,7 @@
     href="/movies"
     class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors"
   >
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-    </svg>
+    <Icon name="chevron-left" className="w-4 h-4" />
     Back to Movies
   </a>
 </div>
@@ -129,129 +143,306 @@
   </div>
 {:else}
   <article class="space-y-8">
-    <!-- Header Card -->
-    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col md:flex-row gap-6">
-      {#if movie.poster_path}
-        <img
-          src="https://image.tmdb.org/t/p/w500{movie.poster_path}"
-          alt={movie.title}
-          class="w-44 md:w-56 rounded-xl object-cover self-center md:self-start border border-neutral-800 shadow-lg"
-        />
-      {:else}
-        <div class="w-44 md:w-56 aspect-[2/3] rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 self-center md:self-start">
-          No Poster
+    <!-- Hero Header with Wide Landscape Backdrop -->
+    <div class="relative rounded-3xl overflow-hidden border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+      {#if movie.backdrop_path}
+        <div class="absolute inset-0 z-0">
+          <img
+            src="https://image.tmdb.org/t/p/w1280{movie.backdrop_path}"
+            alt=""
+            class="w-full h-full object-cover opacity-25 filter blur-xs scale-105"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/80 to-neutral-900/40"></div>
         </div>
       {/if}
 
-      <div class="flex-1 space-y-4">
-        <div>
-          <h1 class="text-2xl md:text-3xl font-bold text-neutral-100">{movie.title}</h1>
-          <p class="text-sm text-neutral-400 mt-1">
-            {#if movie.release_year}{movie.release_year}{/if}
-            {#if movie.runtime} · {movie.runtime} min{/if}
-            {#if movie.original_language} · {movie.original_language.toUpperCase()}{/if}
-          </p>
-        </div>
-
-        <!-- Tracking Controls -->
-        <div class="p-4 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-wrap items-center gap-4">
-          <StatusPicker
-            mediaId={movie.media_id}
-            status={tracking?.library_entry?.status ?? null}
-            on:change={() => movie && loadTracking(movie.media_id)}
+      <div class="relative z-10 p-6 md:p-8 flex flex-col md:flex-row gap-8">
+        {#if movie.poster_path}
+          <img
+            src="https://image.tmdb.org/t/p/w500{movie.poster_path}"
+            alt={movie.title}
+            class="w-48 md:w-64 rounded-2xl object-cover self-center md:self-start border border-neutral-700/60 shadow-2xl flex-shrink-0"
           />
-          <FollowToggle
-            mediaId={movie.media_id}
-            isFollowed={tracking?.library_entry?.is_followed ?? false}
-            on:change={() => movie && loadTracking(movie.media_id)}
-          />
-          <FavouriteButton
-            mediaId={movie.media_id}
-            isFavourite={tracking?.is_favourite ?? false}
-            on:change={() => movie && loadTracking(movie.media_id)}
-          />
-          <RatingInput
-            mediaId={movie.media_id}
-            rating={tracking?.title_rating ?? null}
-            label="Score"
-            on:change={() => movie && loadTracking(movie.media_id)}
-          />
-          <ListPicker
-            mediaId={movie.media_id}
-            listIds={tracking?.list_ids ?? []}
-            on:change={() => movie && loadTracking(movie.media_id)}
-          />
-          <button
-            type="button"
-            disabled={loggingWatch}
-            on:click={logMovieWatch}
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 {watchCount > 0
-              ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
-              : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
-          >
-            {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
-          </button>
-        </div>
-
-        <!-- Community Ratings & External Links (T-13) -->
-        <div class="flex flex-wrap gap-3">
-          <a
-            href={movie.tmdb_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-emerald-500/50 text-xs flex items-center gap-2 transition-colors"
-          >
-            <span class="font-semibold text-emerald-400">TMDB</span>
-            <span class="text-neutral-200">
-              {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
-            </span>
-            {#if movie.tmdb_vote_count != null}
-              <span class="text-neutral-400">({movie.tmdb_vote_count.toLocaleString()} votes)</span>
-            {/if}
-          </a>
-
-          {#if movie.imdb_url}
-            <a
-              href={movie.imdb_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2 transition-colors"
-            >
-              <span class="font-semibold text-amber-400">IMDb</span>
-              <span class="text-neutral-200">
-                {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
-              </span>
-              {#if movie.imdb_votes != null}
-                <span class="text-neutral-400">({movie.imdb_votes.toLocaleString()} votes)</span>
-              {/if}
-            </a>
-          {/if}
-        </div>
-
-        <!-- Genres & Details -->
-        {#if movie.genres && movie.genres.length > 0}
-          <div class="flex flex-wrap gap-1.5">
-            {#each movie.genres as g}
-              <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs">
-                {g}
-              </span>
-            {/each}
+        {:else}
+          <div class="w-48 md:w-64 aspect-[2/3] rounded-2xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 self-center md:self-start flex-shrink-0">
+            No Poster
           </div>
         {/if}
 
-        {#if movie.overview}
-          <p class="text-sm text-neutral-300 leading-relaxed pt-2">
-            {movie.overview}
+        <div class="flex-1 space-y-5">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-3xl md:text-4xl font-extrabold text-neutral-100 tracking-tight">{movie.title}</h1>
+              {#if movie.status}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800/80 border border-neutral-700 text-neutral-300">
+                  {movie.status}
+                </span>
+              {/if}
+            </div>
+
+            {#if movie.tagline}
+              <p class="text-sm italic text-indigo-300/80 mt-1 font-medium">"{movie.tagline}"</p>
+            {/if}
+
+            <p class="text-xs text-neutral-400 mt-2 font-medium flex items-center gap-2 flex-wrap">
+              {#if movie.release_date}
+                <span>Released: {formatDate(movie.release_date)}</span>
+              {:else if movie.release_year}
+                <span>{movie.release_year}</span>
+              {/if}
+              {#if movie.runtime}<span>·</span><span>{movie.runtime} min</span>{/if}
+              {#if movie.original_language}<span>·</span><span>{movie.original_language.toUpperCase()}</span>{/if}
+            </p>
+          </div>
+
+          <!-- Stinger / Post-Credits Badges -->
+          {#if movie.has_during_credits || movie.has_after_credits}
+            <div class="flex items-center gap-2 flex-wrap">
+              {#if movie.has_during_credits}
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                  <span>🎬</span> Mid-Credits Scene
+                </span>
+              {/if}
+              {#if movie.has_after_credits}
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                  <span>✨</span> Post-Credits Scene
+                </span>
+              {/if}
+            </div>
+          {/if}
+
+          <!-- Tracking Controls Row -->
+          <div class="p-4 rounded-2xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
+            <StatusPicker
+              mediaId={movie.media_id}
+              status={tracking?.library_entry?.status ?? null}
+              on:change={() => movie && loadTracking(movie.media_id)}
+            />
+            <FollowToggle
+              mediaId={movie.media_id}
+              isFollowed={tracking?.library_entry?.is_followed ?? false}
+              on:change={() => movie && loadTracking(movie.media_id)}
+            />
+            <FavouriteButton
+              mediaId={movie.media_id}
+              isFavourite={tracking?.is_favourite ?? false}
+              on:change={() => movie && loadTracking(movie.media_id)}
+            />
+            <RatingInput
+              mediaId={movie.media_id}
+              rating={tracking?.title_rating ?? null}
+              label="Score"
+              on:change={() => movie && loadTracking(movie.media_id)}
+            />
+            <ListPicker
+              mediaId={movie.media_id}
+              listIds={tracking?.list_ids ?? []}
+              on:change={() => movie && loadTracking(movie.media_id)}
+            />
+            <button
+              type="button"
+              disabled={loggingWatch}
+              on:click={logMovieWatch}
+              class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {watchCount > 0
+                ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
+                : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+            >
+              {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
+            </button>
+          </div>
+
+          <!-- Official Community Ratings (TMDB & IMDb Brand Badges) -->
+          <div class="flex flex-wrap gap-3">
+            <a
+              href={movie.tmdb_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+            >
+              <Icon name="tmdb" className="w-8 h-4" />
+              <span class="font-bold text-neutral-100">
+                {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
+              </span>
+              {#if movie.tmdb_vote_count != null}
+                <span class="text-neutral-400 text-[11px]">({movie.tmdb_vote_count.toLocaleString()} votes)</span>
+              {/if}
+            </a>
+
+            {#if movie.imdb_url}
+              <a
+                href={movie.imdb_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              >
+                <Icon name="imdb" className="w-8 h-4" />
+                <span class="font-bold text-neutral-100">
+                  {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
+                </span>
+                {#if movie.imdb_votes != null}
+                  <span class="text-neutral-400 text-[11px]">({movie.imdb_votes.toLocaleString()} votes)</span>
+                {/if}
+              </a>
+            {/if}
+          </div>
+
+          <!-- Genres -->
+          {#if movie.genres && movie.genres.length > 0}
+            <div class="flex flex-wrap gap-1.5">
+              {#each movie.genres as g}
+                <span class="px-3 py-1 rounded-full bg-neutral-800/80 text-neutral-200 border border-neutral-700/60 text-xs font-medium">
+                  {g}
+                </span>
+              {/each}
+            </div>
+          {/if}
+
+          {#if movie.overview}
+            <p class="text-sm text-neutral-300 leading-relaxed pt-1 max-w-4xl">
+              {movie.overview}
+            </p>
+          {/if}
+
+          {#if movie.directors && movie.directors.length > 0}
+            <p class="text-xs text-neutral-400">
+              <span class="font-semibold text-neutral-300">Directed by:</span> {movie.directors.map(d => d.name).join(', ')}
+            </p>
+          {/if}
+        </div>
+      </div>
+    </div>
+
+    <!-- Metadata Subsections Grid (Box Office, Production, Languages) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <!-- Box Office (Hidden if both budget and revenue are 0/null) -->
+      {#if (movie.budget && movie.budget > 0) || (movie.revenue && movie.revenue > 0)}
+        <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Box Office</h2>
+          <div class="space-y-2 text-sm">
+            {#if movie.budget && movie.budget > 0}
+              <div class="flex justify-between items-center">
+                <span class="text-neutral-400 text-xs">Budget</span>
+                <span class="font-mono font-semibold text-neutral-200">{formatCurrency(movie.budget)}</span>
+              </div>
+            {/if}
+            {#if movie.revenue && movie.revenue > 0}
+              <div class="flex justify-between items-center">
+                <span class="text-neutral-400 text-xs">Revenue</span>
+                <span class="font-mono font-semibold text-emerald-400">{formatCurrency(movie.revenue)}</span>
+              </div>
+            {/if}
+          </div>
+        </div>
+      {/if}
+
+      <!-- Production Details -->
+      {#if (movie.production_companies && movie.production_companies.length > 0) || (movie.production_countries && movie.production_countries.length > 0)}
+        <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Production</h2>
+          <div class="space-y-2 text-xs">
+            {#if movie.production_companies && movie.production_companies.length > 0}
+              <div>
+                <span class="text-neutral-500 block mb-1">Companies</span>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each movie.production_companies as comp}
+                    <span class="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-800 text-neutral-300">
+                      {comp.name}
+                    </span>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            {#if movie.production_countries && movie.production_countries.length > 0}
+              <div>
+                <span class="text-neutral-500 block mb-1">Countries</span>
+                <span class="text-neutral-300">{movie.production_countries.join(', ')}</span>
+              </div>
+            {/if}
+          </div>
+        </div>
+      {/if}
+
+      <!-- Spoken Languages & Details -->
+      {#if movie.spoken_languages && movie.spoken_languages.length > 0}
+        <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Audio & Languages</h2>
+          <div class="space-y-1 text-xs">
+            <span class="text-neutral-500 block mb-1">Spoken Languages</span>
+            <div class="flex flex-wrap gap-1.5">
+              {#each movie.spoken_languages as lang}
+                <span class="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-800 text-neutral-300">
+                  {lang}
+                </span>
+              {/each}
+            </div>
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <!-- Collection / Franchise Section (if part of a collection) -->
+    {#if movie.collection && movie.collection.parts && movie.collection.parts.length > 0}
+      <div class="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Part of the Franchise</span>
+            <h2 class="text-xl font-bold text-neutral-100 mt-0.5">{movie.collection.name}</h2>
+          </div>
+          <span class="text-xs text-neutral-400 font-mono">
+            {movie.collection.parts.length} movies
+          </span>
+        </div>
+
+        {#if movie.collection.overview}
+          <p class="text-xs text-neutral-400 leading-relaxed max-w-3xl">
+            {movie.collection.overview}
           </p>
         {/if}
 
-        {#if movie.directors && movie.directors.length > 0}
-          <p class="text-xs text-neutral-400">
-            <span class="font-semibold text-neutral-300">Directed by:</span> {movie.directors.map(d => d.name).join(', ')}
-          </p>
-        {/if}
+        <!-- Collection Movies Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 pt-2">
+          {#each movie.collection.parts as part}
+            {@const isCurrent = part.tmdb_id === movie.tmdb_id}
+            <a
+              href="/movies/{part.tmdb_id}"
+              class="group relative rounded-xl overflow-hidden border transition-all duration-200 flex flex-col bg-neutral-950 {isCurrent
+                ? 'border-indigo-500 shadow-md shadow-indigo-950/40 ring-1 ring-indigo-500'
+                : 'border-neutral-800 hover:border-neutral-700 hover:-translate-y-1'}"
+            >
+              <div class="aspect-[2/3] bg-neutral-900 relative">
+                {#if part.poster_path}
+                  <img
+                    src="https://image.tmdb.org/t/p/w300{part.poster_path}"
+                    alt={part.title}
+                    class="w-full h-full object-cover"
+                  />
+                {:else}
+                  <div class="w-full h-full flex items-center justify-center text-[10px] text-neutral-600">
+                    No Poster
+                  </div>
+                {/if}
+                {#if isCurrent}
+                  <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white font-bold text-[9px]">
+                    Current
+                  </span>
+                {/if}
+              </div>
+              <div class="p-2 flex-1 flex flex-col justify-between">
+                <p class="text-[11px] font-semibold text-neutral-200 line-clamp-1 group-hover:text-indigo-400">
+                  {part.title}
+                </p>
+                <div class="flex items-center justify-between text-[10px] text-neutral-400 mt-1">
+                  <span>{part.release_year ?? 'TBA'}</span>
+                  {#if part.tmdb_vote_average != null}
+                    <span class="text-amber-400 font-semibold">★ {part.tmdb_vote_average.toFixed(1)}</span>
+                  {/if}
+                </div>
+              </div>
+            </a>
+          {/each}
+        </div>
       </div>
-    </div>
+    {/if}
 
     <!-- Personal Notes Editor -->
     <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
@@ -273,7 +464,7 @@
                 <img
                   src="https://image.tmdb.org/t/p/w185{c.profile_path}"
                   alt={c.name}
-                  class="w-20 h-20 rounded-full object-cover border border-neutral-800"
+                  class="w-20 h-20 rounded-full object-cover border border-neutral-800 shadow-sm"
                 />
               {:else}
                 <div class="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center text-xs text-neutral-500">

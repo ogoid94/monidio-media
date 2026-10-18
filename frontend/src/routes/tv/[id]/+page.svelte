@@ -12,6 +12,8 @@
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
+  import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import Icon from '$lib/components/navigation/Icons.svelte';
 
   let show: ShowDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -84,6 +86,15 @@
       tracking = data;
     }
   }
+
+  $: episodesWatched = tracking?.library_entry?.episodes_watched ?? 0;
+  $: totalEpisodes = tracking?.library_entry?.total_episodes ?? show?.number_of_episodes ?? null;
+  $: watchedCountsBySeason = (tracking?.watched_counts ?? []).reduce<Record<number, number>>((acc, c) => {
+    if (c.season_number != null && c.episode_number != null && c.count > 0) {
+      acc[c.season_number] = (acc[c.season_number] ?? 0) + 1;
+    }
+    return acc;
+  }, {});
 </script>
 
 <svelte:head>
@@ -95,9 +106,7 @@
     href="/tv"
     class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors"
   >
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-    </svg>
+    <Icon name="chevron-left" className="w-4 h-4" />
     Back to TV Shows
   </a>
 </div>
@@ -113,143 +122,236 @@
   </div>
 {:else}
   <article class="space-y-8">
-    <!-- Header Card -->
-    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col md:flex-row gap-6">
-      {#if show.poster_path}
-        <img
-          src="https://image.tmdb.org/t/p/w500{show.poster_path}"
-          alt={show.name}
-          class="w-44 md:w-56 rounded-xl object-cover self-center md:self-start border border-neutral-800 shadow-lg"
-        />
-      {:else}
-        <div class="w-44 md:w-56 aspect-[2/3] rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 self-center md:self-start">
-          No Poster
+    <!-- Hero Header with Wide Landscape Backdrop -->
+    <div class="relative rounded-3xl overflow-hidden border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+      {#if show.backdrop_path}
+        <div class="absolute inset-0 z-0">
+          <img
+            src="https://image.tmdb.org/t/p/w1280{show.backdrop_path}"
+            alt=""
+            class="w-full h-full object-cover opacity-25 filter blur-xs scale-105"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/80 to-neutral-900/40"></div>
         </div>
       {/if}
 
-      <div class="flex-1 space-y-4">
-        <div>
-          <h1 class="text-2xl md:text-3xl font-bold text-neutral-100">{show.name}</h1>
-          <p class="text-sm text-neutral-400 mt-1">
-            {#if show.release_year}{show.release_year}{/if}
-            {#if show.status} · {show.status}{/if}
-            {#if show.networks && show.networks.length > 0} · {show.networks.join(', ')}{/if}
-          </p>
-        </div>
-
-        <!-- Tracking Controls -->
-        <div class="p-4 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-wrap items-center gap-4">
-          <StatusPicker
-            mediaId={show.media_id}
-            status={tracking?.library_entry?.status ?? null}
-            on:change={() => show && loadTracking(show.media_id)}
+      <div class="relative z-10 p-6 md:p-8 flex flex-col md:flex-row gap-8">
+        {#if show.poster_path}
+          <img
+            src="https://image.tmdb.org/t/p/w500{show.poster_path}"
+            alt={show.name}
+            class="w-48 md:w-64 rounded-2xl object-cover self-center md:self-start border border-neutral-700/60 shadow-2xl flex-shrink-0"
           />
-          <FollowToggle
-            mediaId={show.media_id}
-            isFollowed={tracking?.library_entry?.is_followed ?? false}
-            on:change={() => show && loadTracking(show.media_id)}
-          />
-          <FavouriteButton
-            mediaId={show.media_id}
-            isFavourite={tracking?.is_favourite ?? false}
-            on:change={() => show && loadTracking(show.media_id)}
-          />
-          <RatingInput
-            mediaId={show.media_id}
-            rating={tracking?.title_rating ?? null}
-            label="Series Rating"
-            on:change={() => show && loadTracking(show.media_id)}
-          />
-          <ListPicker
-            mediaId={show.media_id}
-            listIds={tracking?.list_ids ?? []}
-            on:change={() => show && loadTracking(show.media_id)}
-          />
-        </div>
-
-        {#if tracking?.library_entry?.next_episode}
-          {@const nextEp = tracking.library_entry.next_episode}
-          <div class="p-3 rounded-xl bg-indigo-950/30 border border-indigo-800/40 flex items-center justify-between gap-3">
-            <div class="text-xs text-neutral-200">
-              <span class="font-semibold text-indigo-400">Next Episode:</span>
-              S{nextEp.season_number ?? 1}E{nextEp.episode_number}
-              <span class="text-neutral-400 ml-2">
-                ({tracking.library_entry.episodes_watched} / {tracking.library_entry.total_episodes ?? '—'} watched)
-              </span>
-            </div>
-            <button
-              type="button"
-              on:click={async () => {
-                if (!show) return;
-                await api.POST('/api/v1/watch-events', {
-                  body: {
-                    media_id: show.media_id,
-                    season_number: nextEp.season_number ?? 1,
-                    episode_number: nextEp.episode_number
-                  }
-                });
-                await loadTracking(show.media_id);
-              }}
-              class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
-            >
-              Mark S{nextEp.season_number ?? 1}E{nextEp.episode_number} Watched
-            </button>
+        {:else}
+          <div class="w-48 md:w-64 aspect-[2/3] rounded-2xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 self-center md:self-start flex-shrink-0">
+            No Poster
           </div>
         {/if}
 
-        <!-- Community Ratings & External Links (T-13) -->
-        <div class="flex flex-wrap gap-3">
-          <a
-            href={show.tmdb_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-emerald-500/50 text-xs flex items-center gap-2 transition-colors"
-          >
-            <span class="font-semibold text-emerald-400">TMDB</span>
-            <span class="text-neutral-200">
-              {show.tmdb_vote_average != null ? `${show.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
-            </span>
-            {#if show.tmdb_vote_count != null}
-              <span class="text-neutral-400">({show.tmdb_vote_count.toLocaleString()} votes)</span>
-            {/if}
-          </a>
+        <div class="flex-1 space-y-5">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-3xl md:text-4xl font-extrabold text-neutral-100 tracking-tight">{show.name}</h1>
+              {#if show.status}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800/80 border border-neutral-700 text-neutral-300">
+                  {show.status}
+                </span>
+              {/if}
+              {#if show.type && show.type !== 'Scripted'}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-950/60 border border-indigo-800/60 text-indigo-300">
+                  {show.type}
+                </span>
+              {/if}
+            </div>
 
-          {#if show.imdb_url}
+            {#if show.tagline}
+              <p class="text-sm italic text-indigo-300/80 mt-1 font-medium">"{show.tagline}"</p>
+            {/if}
+
+            <p class="text-xs text-neutral-400 mt-2 font-medium flex items-center gap-2 flex-wrap">
+              {#if show.first_air_date}
+                <span>First aired {show.first_air_date.slice(0, 4)}</span>
+              {:else if show.release_year}
+                <span>{show.release_year}</span>
+              {/if}
+              {#if show.number_of_seasons}
+                <span>·</span><span>{show.number_of_seasons} Seasons</span>
+              {/if}
+              {#if show.number_of_episodes}
+                <span>·</span><span>{show.number_of_episodes} Episodes</span>
+              {/if}
+              {#if show.networks && show.networks.length > 0}
+                <span>·</span><span>{show.networks.join(', ')}</span>
+              {/if}
+            </p>
+          </div>
+
+          <!-- Overall Series Progress Bar -->
+          {#if tracking?.library_entry && totalEpisodes}
+            <div class="max-w-md p-3.5 rounded-2xl bg-neutral-950/70 border border-neutral-800/80 backdrop-blur-md">
+              <ProgressBar
+                current={episodesWatched}
+                total={totalEpisodes}
+                status={tracking.library_entry.status ?? 'watching'}
+                showText={true}
+              />
+            </div>
+          {/if}
+
+          <!-- Tracking Controls -->
+          <div class="p-4 rounded-2xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
+            <StatusPicker
+              mediaId={show.media_id}
+              status={tracking?.library_entry?.status ?? null}
+              on:change={() => show && loadTracking(show.media_id)}
+            />
+            <FollowToggle
+              mediaId={show.media_id}
+              isFollowed={tracking?.library_entry?.is_followed ?? false}
+              on:change={() => show && loadTracking(show.media_id)}
+            />
+            <FavouriteButton
+              mediaId={show.media_id}
+              isFavourite={tracking?.is_favourite ?? false}
+              on:change={() => show && loadTracking(show.media_id)}
+            />
+            <RatingInput
+              mediaId={show.media_id}
+              rating={tracking?.title_rating ?? null}
+              label="Series Rating"
+              on:change={() => show && loadTracking(show.media_id)}
+            />
+            <ListPicker
+              mediaId={show.media_id}
+              listIds={tracking?.list_ids ?? []}
+              on:change={() => show && loadTracking(show.media_id)}
+            />
+          </div>
+
+          <!-- Up Next Episode Banner -->
+          {#if tracking?.library_entry?.next_episode}
+            {@const nextEp = tracking.library_entry.next_episode}
+            <div class="p-4 rounded-2xl bg-indigo-950/30 border border-indigo-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div class="text-xs text-neutral-200">
+                <span class="font-semibold text-indigo-400">Next Up:</span>
+                <span class="font-bold text-neutral-100 ml-1">
+                  S{nextEp.season_number ?? 1}E{nextEp.episode_number}
+                </span>
+                <span class="text-neutral-400 ml-2">
+                  ({episodesWatched} / {totalEpisodes ?? '—'} watched)
+                </span>
+              </div>
+              <button
+                type="button"
+                on:click={async () => {
+                  if (!show) return;
+                  await api.POST('/api/v1/watch-events', {
+                    body: {
+                      media_id: show.media_id,
+                      season_number: nextEp.season_number ?? 1,
+                      episode_number: nextEp.episode_number
+                    }
+                  });
+                  await loadTracking(show.media_id);
+                }}
+                class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors shadow-sm"
+              >
+                Mark S{nextEp.season_number ?? 1}E{nextEp.episode_number} Watched
+              </button>
+            </div>
+          {/if}
+
+          <!-- Official Community Ratings (TMDB & IMDb Brand Badges) -->
+          <div class="flex flex-wrap gap-3">
             <a
-              href={show.imdb_url}
+              href={show.tmdb_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2 transition-colors"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <span class="font-semibold text-amber-400">IMDb</span>
-              <span class="text-neutral-200">
-                {show.imdb_rating != null ? `${show.imdb_rating.toFixed(1)} / 10` : 'N/A'}
+              <Icon name="tmdb" className="w-8 h-4" />
+              <span class="font-bold text-neutral-100">
+                {show.tmdb_vote_average != null ? `${show.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
-              {#if show.imdb_votes != null}
-                <span class="text-neutral-400">({show.imdb_votes.toLocaleString()} votes)</span>
+              {#if show.tmdb_vote_count != null}
+                <span class="text-neutral-400 text-[11px]">({show.tmdb_vote_count.toLocaleString()} votes)</span>
               {/if}
             </a>
+
+            {#if show.imdb_url}
+              <a
+                href={show.imdb_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              >
+                <Icon name="imdb" className="w-8 h-4" />
+                <span class="font-bold text-neutral-100">
+                  {show.imdb_rating != null ? `${show.imdb_rating.toFixed(1)} / 10` : 'N/A'}
+                </span>
+                {#if show.imdb_votes != null}
+                  <span class="text-neutral-400 text-[11px]">({show.imdb_votes.toLocaleString()} votes)</span>
+                {/if}
+              </a>
+            {/if}
+          </div>
+
+          <!-- Genres -->
+          {#if show.genres && show.genres.length > 0}
+            <div class="flex flex-wrap gap-1.5">
+              {#each show.genres as g}
+                <span class="px-3 py-1 rounded-full bg-neutral-800/80 text-neutral-200 border border-neutral-700/60 text-xs font-medium">
+                  {g}
+                </span>
+              {/each}
+            </div>
+          {/if}
+
+          {#if show.overview}
+            <p class="text-sm text-neutral-300 leading-relaxed pt-1 max-w-4xl">
+              {show.overview}
+            </p>
+          {/if}
+
+          {#if show.creators && show.creators.length > 0}
+            <p class="text-xs text-neutral-400">
+              <span class="font-semibold text-neutral-300">Created by:</span> {show.creators.map(c => c.name).join(', ')}
+            </p>
           {/if}
         </div>
+      </div>
+    </div>
 
-        <!-- Genres & Overview -->
-        {#if show.genres && show.genres.length > 0}
-          <div class="flex flex-wrap gap-1.5">
-            {#each show.genres as g}
-              <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs">
-                {g}
-              </span>
-            {/each}
+    <!-- Production & Language Details Subsection -->
+    {#if (show.production_companies && show.production_companies.length > 0) || (show.spoken_languages && show.spoken_languages.length > 0)}
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {#if show.production_companies && show.production_companies.length > 0}
+          <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Production Companies</h2>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              {#each show.production_companies as comp}
+                <span class="px-2.5 py-1 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 text-xs font-medium">
+                  {comp.name}
+                </span>
+              {/each}
+            </div>
           </div>
         {/if}
 
-        {#if show.overview}
-          <p class="text-sm text-neutral-300 leading-relaxed pt-2">
-            {show.overview}
-          </p>
+        {#if show.spoken_languages && show.spoken_languages.length > 0}
+          <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Audio & Languages</h2>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              {#each show.spoken_languages as lang}
+                <span class="px-2.5 py-1 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 text-xs font-medium">
+                  {lang}
+                </span>
+              {/each}
+            </div>
+          </div>
         {/if}
       </div>
-    </div>
+    {/if}
 
     <!-- Personal Notes Editor -->
     <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
@@ -260,24 +362,76 @@
       />
     </div>
 
-    <!-- Seasons List -->
+    <!-- Seasons List with Progress Bars -->
     {#if show.seasons && show.seasons.length > 0}
       <div class="space-y-4">
-        <h2 class="text-lg font-semibold text-neutral-100">Seasons</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-semibold text-neutral-100">Seasons</h2>
+          <span class="text-xs text-neutral-400 font-mono">
+            {show.seasons.length} seasons
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {#each show.seasons as s}
+            {@const watchedInSeason = watchedCountsBySeason[s.season_number] ?? 0}
+            {@const isCompleted = s.episode_count > 0 && watchedInSeason >= s.episode_count}
             <a
               href="/tv/{show.tmdb_id}/season/{s.season_number}"
-              class="p-4 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-indigo-500/50 flex items-center justify-between transition-colors"
+              class="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between gap-3 shadow-md"
             >
-              <div>
-                <p class="text-xs font-semibold text-neutral-100">{s.name}</p>
-                <p class="text-[11px] text-neutral-400 mt-0.5">
-                  {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}
-                </p>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-sm font-bold text-neutral-100">{s.name}</p>
+                  <p class="text-[11px] text-neutral-400 mt-0.5">
+                    {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}
+                  </p>
+                </div>
+                <span class="text-xs text-indigo-400 font-semibold">View →</span>
               </div>
-              <span class="text-xs text-indigo-400 font-semibold">View →</span>
+
+              {#if s.episode_count > 0 && watchedInSeason > 0}
+                <div class="pt-2 border-t border-neutral-800/80">
+                  <ProgressBar
+                    current={watchedInSeason}
+                    total={s.episode_count}
+                    status={isCompleted ? 'completed' : 'watching'}
+                    showText={true}
+                    compact={true}
+                  />
+                </div>
+              {/if}
             </a>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- Cast Section -->
+    {#if show.cast && show.cast.length > 0}
+      <div class="space-y-4">
+        <h2 class="text-lg font-semibold text-neutral-100">Cast</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+          {#each show.cast as c}
+            <div class="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col items-center text-center gap-2">
+              {#if c.profile_path}
+                <img
+                  src="https://image.tmdb.org/t/p/w185{c.profile_path}"
+                  alt={c.name}
+                  class="w-20 h-20 rounded-full object-cover border border-neutral-800 shadow-sm"
+                />
+              {:else}
+                <div class="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center text-xs text-neutral-500">
+                  No Pic
+                </div>
+              {/if}
+              <div>
+                <p class="text-xs font-semibold text-neutral-200 line-clamp-1">{c.name}</p>
+                {#if c.character}
+                  <p class="text-[11px] text-neutral-400 line-clamp-1">{c.character}</p>
+                {/if}
+              </div>
+            </div>
           {/each}
         </div>
       </div>

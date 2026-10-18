@@ -17,9 +17,6 @@
   let trendingItems: AnimeCardItem[] = [];
   let trendingSeason: string | null = null;
   let trendingYear: number | null = null;
-  let isFallback = false;
-  let actualSeason: string | null = null;
-  let actualYear: number | null = null;
 
   // Discover State
   let discoverItems: AnimeCardItem[] = [];
@@ -66,10 +63,7 @@
       sort,
       sortDir,
       trendingSeason,
-      trendingYear,
-      isFallback,
-      actualSeason,
-      actualYear
+      trendingYear
     }),
     restore: (val: any) => {
       restoredFromSnapshot = true;
@@ -93,9 +87,6 @@
       sortDir = val.sortDir;
       trendingSeason = val.trendingSeason;
       trendingYear = val.trendingYear;
-      isFallback = val.isFallback;
-      actualSeason = val.actualSeason;
-      actualYear = val.actualYear;
     }
   };
 
@@ -184,9 +175,6 @@
       nextCursor = data.next_cursor ?? null;
       trendingSeason = data.season ?? null;
       trendingYear = data.season_year ?? null;
-      isFallback = !!data.is_fallback;
-      actualSeason = data.actual_season ?? null;
-      actualYear = data.actual_year ?? null;
     }
   }
 
@@ -435,16 +423,6 @@
         <p class="text-xs text-neutral-400 mt-1">
           Ranked by MyAnimeList member count with AniList popularity fallback.
         </p>
-        {#if isFallback}
-          <div class="mt-2 text-xs text-amber-300 bg-amber-950/60 border border-amber-800/60 rounded-lg p-2.5 flex items-center justify-between">
-            <span>
-              Current season ({actualSeason ? actualSeason.charAt(0) + actualSeason.slice(1).toLowerCase() : ''} {actualYear ?? ''}) entries are not present in this dataset snapshot. Showing {trendingSeason ? trendingSeason.charAt(0) + trendingSeason.slice(1).toLowerCase() : ''} {trendingYear ?? ''}.
-            </span>
-            <a href="/admin" class="ml-3 underline hover:text-amber-200 text-xs shrink-0 font-medium">
-              Run Import in Admin &rarr;
-            </a>
-          </div>
-        {/if}
       </div>
       <span class="text-xs text-neutral-400 hidden sm:inline">
         {trendingItems.length} shows loaded
@@ -489,7 +467,6 @@
               status={item.library_status || null}
               isAdult={item.is_adult}
             />
-            <!-- Rank Badge -->
             <span class="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[11px] font-black bg-neutral-900/90 text-indigo-300 border border-indigo-500/40 shadow backdrop-blur-sm">
               #{idx + 1}
             </span>

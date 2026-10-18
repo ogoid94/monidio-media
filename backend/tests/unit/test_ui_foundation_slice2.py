@@ -41,21 +41,17 @@ def test_screen_card_and_anime_card_schemas_have_library_fields() -> None:
     assert anime_card.anilist_average_score == 85
 
 
-def test_anime_catalog_response_exposes_fallback_fields() -> None:
-    """Verify AnimeCatalogResponse reports is_fallback, actual_season, and actual_year."""
+def test_anime_catalog_response_schema() -> None:
+    """Verify AnimeCatalogResponse schema handles seasonal fields without fallback flags."""
     resp = AnimeCatalogResponse(
         items=[],
         next_cursor=None,
         season="WINTER",
         season_year=2026,
-        is_fallback=True,
-        actual_season="FALL",
-        actual_year=2026,
     )
-    assert resp.is_fallback is True
-    assert resp.actual_season == "FALL"
-    assert resp.actual_year == 2026
     assert resp.season == "WINTER"
+    assert resp.season_year == 2026
+    assert resp.next_cursor is None
 
 
 @pytest.mark.asyncio

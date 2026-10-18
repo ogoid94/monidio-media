@@ -109,7 +109,7 @@ def test_scenario_worker_crash_and_reaper_recovery() -> None:
     now = time.time()
     job: dict[str, Any] = {
         "id": str(uuid.uuid4()),
-        "type": "anilist_airing",
+        "type": "anilist_ingest",
         "status": "running",
         "attempts": 1,
         "heartbeat_at": now - 660,  # 11 minutes ago

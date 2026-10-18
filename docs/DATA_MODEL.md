@@ -118,22 +118,12 @@ anime_entries(media_id PK → media, anilist_id UNIQUE, mal_id NULL (indexed), a
 anime_tags(anilist_id, tag, category, rank, is_spoiler, PK(anilist_id, tag))
 anime_relations(anilist_id, related_anilist_id, relation_type, PK(...))
 anime_recommendations(anilist_id, rec_anilist_id, rating, PK(...))
-anime_airing_state(anilist_id PK → anime_entries.anilist_id, status, episodes NULL,
-                   next_airing_episode NULL, next_airing_at NULL, start_date NULL,
-                   end_date NULL, refreshed_at)
 mal_stats(mal_id PK, score, members, mal_url, refreshed_at)
 ```
 
-**Ownership:** `anime_entries` is written only by `anilist_ingest` (dataset fields, incl. its
-own copy of status/episodes/airing). `anime_airing_state` is written only by `anilist_airing`.
-Neither job touches the other's table. Readers use the view `anime_view`, which takes
-`status`, `episodes`, `next_airing_*`, `start_date`, `end_date` from `anime_airing_state` when
-a row exists and from `anime_entries` otherwise (`COALESCE` per column for the dates/episodes;
-status as a whole from the airing row). Rows in `anime_airing_state` are never deleted by the
-dataset job.
+**Ownership:** `anime_entries` is written directly by `anilist_ingest` (baseline Kaggle dataset + incremental GraphQL API sync). Readers use the view `anime_view`, which reads directly from `anime_entries` and joins `mal_stats` on `mal_id`.
 
-MAL data is joined on `mal_id` in the same view `anime_view`, so AniList dataset, AniList
-airing and MAL runs are independent. Display title = `title_english` → `title_romaji`.
+MAL data is joined on `mal_id` in `anime_view`, so AniList and MAL runs are independent. Display title = `title_english` → `title_romaji` → `title_native`.
 `mal_id` is not unique: if several entries share one, MAL imports treat it as ambiguous.
 
 ## 5. IMDb
@@ -151,7 +141,7 @@ imdb_episodes(tconst PK, parent_tconst, season int, episode int,
               INDEX(parent_tconst, season, episode))
 imdb_tmdb_map(tconst PK, tmdb_id NULL, tmdb_kind[movie|tv] NULL, poster_path NULL,
               is_anime bool, checked_at)       -- cache of TMDB /find; NULL tmdb_id = no match
-ingestion_runs(id, source[anilist|anilist_airing|mal|imdb], started_at, finished_at,
+ingestion_runs(id, source[anilist|mal|imdb], started_at, finished_at,
                status[running|done|failed], counts jsonb, log_tail text, started_by)
 ```
 

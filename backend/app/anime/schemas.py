@@ -72,9 +72,6 @@ class AnimeCatalogResponse(BaseModel):
     next_cursor: str | None = None
     season: str | None = None
     season_year: int | None = None
-    is_fallback: bool = False
-    actual_season: str | None = None
-    actual_year: int | None = None
 
 
 class AnimeDetailResponse(AnimeCardItem):

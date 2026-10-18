@@ -68,9 +68,9 @@ optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credent
 
 Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
 `--exclude-table-data` for rebuildable catalog tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
-`anime_relations`, `anime_recommendations`, `anime_airing_state`, `mal_stats`, `imdb_*`,
+`anime_relations`, `anime_recommendations`, `mal_stats`, `imdb_*`,
 `imdb_tmdb_map`, `tmdb_external`, `jobs`). Files older than 14 days are deleted. Restore =
-`pg_restore` into an empty DB, then run AniList, MAL, IMDb, TMDB library refresh (`tmdb_refresh_library`) and AniList airing jobs.
+`pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, and TMDB library refresh (`tmdb_refresh_library`).
 
 **Status reporting:** the backup script records every attempt in the `backup_runs` table
 (DATA_MODEL §1) using `psql`: it inserts a `running` row before `pg_dump` and updates it to
@@ -136,11 +136,10 @@ Boundary rules:
 
 | Job | Lane | Trigger | Notes |
 |---|---|---|---|
-| `anilist_ingest` | bulk | Admin button | INGESTION §1 |
+| `anilist_ingest` | bulk | Daily 04:30 (enqueued) + admin button | INGESTION §1 (one-time Kaggle seed + incremental GraphQL sync) |
 | `mal_sync` | bulk | Admin button | INGESTION §2 (MAL seasonal HTML scraper) |
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
-| `anilist_airing` | other | Daily 04:30 (enqueued) + admin button | INGESTION §4 |
 | `import_file` | other | User upload | Trakt/MAL |
 
 ### Lanes

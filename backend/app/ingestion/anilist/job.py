@@ -1,8 +1,9 @@
-"""AniList dataset ingestion job handler (INGESTION §1)."""
+"""AniList ingestion job: one-time Kaggle CSV baseline seed + incremental GraphQL sync."""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import shutil
 import uuid
@@ -10,24 +11,38 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.catalog.service import bulk_upsert_anime
+from app.catalog.service import AnimeUpsertItem, bulk_upsert_anime
 from app.core.config import get_settings
 from app.core.db import async_session_maker
-from app.ingestion.anilist.cleaner import CleanedAnimeRow, iter_csv_batches
+from app.ingestion.anilist.cleaner import (
+    CleanedAnimeRow,
+    clean_graphql_media,
+    iter_csv_batches,
+)
+from app.ingestion.anilist.client import (
+    SEASONS,
+    AniListGraphQLClient,
+    current_season_and_year,
+    iter_seasons_between,
+    season_to_index,
+    step_season,
+)
 from app.ingestion.anilist.downloader import (
     KAGGLE_DATASET_HANDLE,
     TARGET_FILENAME,
     download_dataset,
 )
 from app.ingestion.models import (
+    IngestionRun,
     anime_entries_table,
     anime_recommendations_table,
     anime_relations_table,
     anime_tags_table,
+    library_entries_table,
 )
 from app.ingestion.runs import (
     complete_ingestion_run,
@@ -38,60 +53,55 @@ from app.ingestion.runs import (
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 1000
-MAX_REJECTION_RATE = 0.05
-ENTRY_CHUNK_SIZE = 500
-CHILD_ROW_CHUNK_SIZE = 1000
-
-
-def _clean_anilist_downloads(downloads_dir: Path) -> None:
-    """Remove leftover AniList download files/directories in the downloads volume."""
-    target_dir = downloads_dir / "anilist"
-    if target_dir.exists():
-        shutil.rmtree(target_dir, ignore_errors=True)
-    # Also remove kagglehub datasets cache inside downloads_dir if present
-    datasets_dir = downloads_dir / "datasets" / "calebmwelsh"
-    if datasets_dir.exists():
-        shutil.rmtree(datasets_dir, ignore_errors=True)
+MAX_REJECT_RATIO = 0.05
+DEFAULT_WATERMARK: tuple[int, str] = (2025, "FALL")
 
 
 def _download_kaggle_csv(downloads_dir: Path) -> Path:
-    """Download the latest AniList dataset via kagglehub into downloads_dir/anilist.
-
-    The AniList Kaggle dataset is public and requires zero credentials.
-    """
-    cache_dir = downloads_dir / "anilist"
+    """Download Kaggle AniList dataset CSV into downloads_dir / 'anilist'."""
     return download_dataset(
         dataset_handle=KAGGLE_DATASET_HANDLE,
         target_filename=TARGET_FILENAME,
-        cache_dir=cache_dir,
+        cache_dir=downloads_dir / "anilist",
     )
 
 
-async def _upsert_batch(
+def _cleanup_anilist_downloads(downloads_dir: Path) -> None:
+    """Remove leftover Kaggle dataset files in downloads volume."""
+    if not downloads_dir.exists():
+        return
+    for child in downloads_dir.iterdir():
+        if child.name.startswith("datasets") or "anilist" in child.name.lower():
+            with contextlib.suppress(OSError):
+                if child.is_dir():
+                    shutil.rmtree(child, ignore_errors=True)
+                else:
+                    child.unlink(missing_ok=True)
+
+
+async def _upsert_anime_batch(
     session: AsyncSession,
     batch: list[CleanedAnimeRow],
-) -> None:
-    """Write one batch of 1,000 rows in a single transaction (INGESTION §1.5)."""
+) -> int:
+    """Upsert a batch of CleanedAnimeRow items into media, anime_entries, and child tables."""
     if not batch:
-        return
+        return 0
 
-    # 1. Resolve/create canonical media rows via catalog.service.bulk_upsert_anime
-    catalog_items = [
-        {
-            "anilist_id": row.anilist_id,
-            "title": row.display_title,
-            "release_year": row.season_year,
-            "mal_id": row.mal_id,
-        }
+    now = datetime.now(UTC)
+    upsert_items = [
+        AnimeUpsertItem(
+            anilist_id=row.anilist_id,
+            title=row.display_title,
+            release_year=row.season_year,
+            mal_id=row.mal_id,
+        )
         for row in batch
     ]
-    media_map = await bulk_upsert_anime(session, catalog_items)
-    now = datetime.now(UTC)
+    media_id_map = await bulk_upsert_anime(session, upsert_items)
 
-    # 2. Upsert anime_entries (never touching anime_airing_state)
     entry_values = [
         {
-            "media_id": media_map[row.anilist_id],
+            "media_id": media_id_map[row.anilist_id],
             "anilist_id": row.anilist_id,
             "mal_id": row.mal_id,
             "anilist_url": row.anilist_url,
@@ -123,57 +133,32 @@ async def _upsert_batch(
             "updated_at": now,
         }
         for row in batch
+        if row.anilist_id in media_id_map
     ]
 
-    for i in range(0, len(entry_values), ENTRY_CHUNK_SIZE):
-        chunk_entries = entry_values[i : i + ENTRY_CHUNK_SIZE]
+
+    for i in range(0, len(entry_values), 1000):
+        chunk_entries = entry_values[i : i + 1000]
         insert_stmt = pg_insert(anime_entries_table).values(chunk_entries)
         update_cols = {
-            col: getattr(insert_stmt.excluded, col)
-            for col in (
-                "mal_id",
-                "anilist_url",
-                "title_english",
-                "title_romaji",
-                "title_native",
-                "synonyms",
-                "format",
-                "status",
-                "source",
-                "country_of_origin",
-                "season",
-                "season_year",
-                "start_date",
-                "end_date",
-                "episodes",
-                "duration_min",
-                "genres",
-                "studios",
-                "synopsis",
-                "cover_image",
-                "banner_image",
-                "cover_color",
-                "is_adult",
-                "anilist_average_score",
-                "anilist_popularity",
-                "next_airing_episode",
-                "next_airing_at",
-                "updated_at",
-            )
+            col.name: getattr(insert_stmt.excluded, col.name)
+            for col in anime_entries_table.columns
+            if col.name not in ("media_id", "anilist_id")
         }
         upsert_stmt = insert_stmt.on_conflict_do_update(
-            index_elements=["anilist_id"],
+            index_elements=[anime_entries_table.c.anilist_id],
             set_=update_cols,
         )
         await session.execute(upsert_stmt)
 
-    # 3. Replace child rows (anime_tags, anime_relations, anime_recommendations) for batch IDs
     batch_ids = [row.anilist_id for row in batch]
     await session.execute(
         delete(anime_tags_table).where(anime_tags_table.c.anilist_id.in_(batch_ids))
     )
     await session.execute(
-        delete(anime_relations_table).where(anime_relations_table.c.anilist_id.in_(batch_ids))
+        delete(anime_relations_table).where(
+            anime_relations_table.c.anilist_id.in_(batch_ids)
+        )
     )
     await session.execute(
         delete(anime_recommendations_table).where(
@@ -182,109 +167,290 @@ async def _upsert_batch(
     )
 
     all_tags = [tag for row in batch for tag in row.tags]
-    for i in range(0, len(all_tags), CHILD_ROW_CHUNK_SIZE):
-        chunk_tags = all_tags[i : i + CHILD_ROW_CHUNK_SIZE]
+    for i in range(0, len(all_tags), 2000):
+        chunk_tags = all_tags[i : i + 2000]
         await session.execute(
             pg_insert(anime_tags_table).values(chunk_tags).on_conflict_do_nothing()
         )
 
     all_relations = [rel for row in batch for rel in row.relations]
-    for i in range(0, len(all_relations), CHILD_ROW_CHUNK_SIZE):
-        chunk_relations = all_relations[i : i + CHILD_ROW_CHUNK_SIZE]
+    for i in range(0, len(all_relations), 2000):
+        chunk_relations = all_relations[i : i + 2000]
         await session.execute(
             pg_insert(anime_relations_table).values(chunk_relations).on_conflict_do_nothing()
         )
 
     all_recs = [rec for row in batch for rec in row.recommendations]
-    for i in range(0, len(all_recs), CHILD_ROW_CHUNK_SIZE):
-        chunk_recs = all_recs[i : i + CHILD_ROW_CHUNK_SIZE]
+    for i in range(0, len(all_recs), 2000):
+        chunk_recs = all_recs[i : i + 2000]
         await session.execute(
             pg_insert(anime_recommendations_table).values(chunk_recs).on_conflict_do_nothing()
         )
 
-
-def _next_batch_sync(
-    iterator: Any,
-) -> tuple[list[CleanedAnimeRow], int, int, int] | None:
-    """Advance CSV iterator inside worker thread so event loop never blocks."""
-    try:
-        return next(iterator)  # type: ignore[no-any-return]
-    except StopIteration:
-        return None
+    return len(entry_values)
 
 
-async def run_anilist_ingest(
-    job_id: uuid.UUID,
-    payload: dict[str, Any],
+async def _has_existing_anime(session: AsyncSession) -> bool:
+    """Return True if anime_entries already contains at least one row."""
+    stmt = select(anime_entries_table.c.anilist_id).limit(1)
+    res = await session.execute(stmt)
+    first_fn = getattr(res, "first", None) or getattr(res, "fetchone", None)
+    row = first_fn() if first_fn else None
+    return row is not None
+
+
+async def _get_last_watermark(session: AsyncSession) -> tuple[int, str]:
+    """Read (watermark_year, watermark_season) from last completed anilist IngestionRun."""
+    stmt = (
+        select(IngestionRun.counts)
+        .where(
+            IngestionRun.source == "anilist",
+            IngestionRun.status == "done",
+        )
+        .order_by(IngestionRun.started_at.desc())
+        .limit(10)
+    )
+    rows = (await session.execute(stmt)).scalars().all()
+    for counts in rows:
+        if not isinstance(counts, dict):
+            continue
+        w_year = counts.get("watermark_year")
+        w_season = counts.get("watermark_season")
+        if (
+            isinstance(w_year, int)
+            and isinstance(w_season, str)
+            and w_season.upper() in SEASONS
+        ):
+            return w_year, w_season.upper()
+    return DEFAULT_WATERMARK
+
+
+async def _get_stale_airing_ids(
+    session: AsyncSession,
+    already_seen_ids: set[int],
+) -> list[int]:
+    """Return anilist_ids of RELEASING or followed NOT_YET_RELEASED anime not in seen set."""
+    followed_subq = select(library_entries_table.c.media_id).where(
+        library_entries_table.c.is_followed.is_(True)
+    )
+    stmt = select(anime_entries_table.c.anilist_id).where(
+        or_(
+            anime_entries_table.c.status == "RELEASING",
+            (anime_entries_table.c.status == "NOT_YET_RELEASED")
+            & anime_entries_table.c.media_id.in_(followed_subq),
+        )
+    )
+    rows = (await session.execute(stmt)).scalars().all()
+    return [int(aid) for aid in rows if aid and int(aid) not in already_seen_ids]
+
+
+async def _run_kaggle_seed(
+    maker: async_sessionmaker[AsyncSession],
     *,
-    session_factory: async_sessionmaker[AsyncSession] | None = None,
-) -> dict[str, Any]:
-    """Execute the full AniList Kaggle dataset ingestion job."""
-    maker = session_factory or async_session_maker
-    settings = get_settings()
-    downloads_dir = Path(payload.get("downloads_dir") or settings.downloads_dir)
-    await asyncio.to_thread(downloads_dir.mkdir, parents=True, exist_ok=True)
+    csv_path: Path | None,
+    downloads_dir: Path,
+    batch_size: int,
+) -> dict[str, int]:
+    """Stream and load the Kaggle dataset CSV into anime_entries."""
+    owns_download = csv_path is None
+    await asyncio.to_thread(_cleanup_anilist_downloads, downloads_dir)
+    if owns_download:
+        target_csv = await asyncio.to_thread(
+            _download_kaggle_csv,
+            downloads_dir,
+        )
+    else:
+        assert csv_path is not None
+        target_csv = csv_path
 
-    # Start ingestion_runs record
-    async with maker() as session:
-        run = await start_ingestion_run(session, source="anilist")
-        run_id = run.id
-        await session.commit()
-
-    total_rows = 0
-    upserted_rows = 0
+    total_anime = 0
     rejected_rows = 0
+    upserted_rows = 0
     json_warnings = 0
-    batches_written = 0
-    batch_iter: Any | None = None
 
     try:
-        # 1. Clean leftovers first (safe to run twice)
-        await asyncio.to_thread(_clean_anilist_downloads, downloads_dir)
-
-        # 2. Resolve CSV path (custom fixture path for tests or Kaggle download)
-        csv_override = payload.get("csv_path")
-        if csv_override:
-            csv_path = Path(str(csv_override))
-        else:
-            csv_path = await asyncio.to_thread(_download_kaggle_csv, downloads_dir)
-
-        # 3. Stream CSV in batches of 1,000 rows via asyncio.to_thread
-        batch_iter = iter_csv_batches(csv_path, batch_size=BATCH_SIZE)
+        iterator = await asyncio.to_thread(iter_csv_batches, target_csv, batch_size)
         while True:
-            step = await asyncio.to_thread(_next_batch_sync, batch_iter)
-            if step is None:
+            next_item = await asyncio.to_thread(next, iterator, None)
+            if next_item is None:
                 break
-            batch, b_total, b_rejected, b_warnings = step
-            total_rows += b_total
+            cleaned_batch, b_total, b_rejected, b_warnings = next_item
+            total_anime += b_total
             rejected_rows += b_rejected
             json_warnings += b_warnings
 
-            if batch:
-                async with maker() as session:
-                    await _upsert_batch(session, batch)
-                    await session.commit()
-                upserted_rows += len(batch)
-                batches_written += 1
+            if cleaned_batch:
+                async with maker() as batch_session:
+                    written = await _upsert_anime_batch(batch_session, cleaned_batch)
+                    await batch_session.commit()
+                    upserted_rows += written
 
-        counts = {
-            "total_rows": total_rows,
-            "upserted": upserted_rows,
-            "rejected": rejected_rows,
-            "json_warnings": json_warnings,
-            "batches": batches_written,
-        }
-
-        # 4. Check for empty CSV
-        if total_rows == 0 or upserted_rows == 0:
+        if total_anime == 0 or upserted_rows == 0:
             raise ValueError("AniList CSV contained 0 valid anime rows")
 
-        # 5. Validate rejection threshold (> 5% rejected -> mark run failed)
-        if total_rows > 0 and (rejected_rows / total_rows) > MAX_REJECTION_RATE:
-            rate_pct = (rejected_rows / total_rows) * 100
+        if total_anime > 0 and (rejected_rows / total_anime) > MAX_REJECT_RATIO:
+            ratio_pct = (rejected_rows / total_anime) * 100
             raise ValueError(
-                f"AniList ingestion rejected {rejected_rows}/{total_rows} rows "
-                f"({rate_pct:.1f}% > 5.0% threshold)"
+                f"Rejected row ratio {ratio_pct:.2f}% ({rejected_rows}/{total_anime}) "
+                f"exceeds 5% threshold"
+            )
+    finally:
+        await asyncio.to_thread(_cleanup_anilist_downloads, downloads_dir)
+
+    return {
+        "total_anime": total_anime,
+        "upserted": upserted_rows,
+        "rejected": rejected_rows,
+        "json_warnings": json_warnings,
+    }
+
+
+async def _run_graphql_incremental(
+    maker: async_sessionmaker[AsyncSession],
+    *,
+    graphql_client: AniListGraphQLClient,
+    watermark: tuple[int, str],
+    now: datetime | None = None,
+    batch_size: int = BATCH_SIZE,
+) -> dict[str, Any]:
+    """Fetch seasonal window, non-seasonal formats, and active RELEASING shows via GraphQL."""
+    cur_year, cur_season = current_season_and_year(now)
+    prev_season = step_season(cur_year, cur_season, -1)
+    next_season = step_season(cur_year, cur_season, 1)
+    watermark_prev = step_season(watermark[0], watermark[1], -1)
+
+    start_season = (
+        watermark_prev
+        if season_to_index(*watermark_prev) < season_to_index(*prev_season)
+        else prev_season
+    )
+    seasons_to_sync = iter_seasons_between(start_season, next_season)
+
+    cleaned_by_id: dict[int, CleanedAnimeRow] = {}
+    seasons_synced_labels: list[str] = []
+
+    # 1. Fetch each (year, season) in the sliding/backfill window
+    for s_year, s_name in seasons_to_sync:
+        nodes = await graphql_client.fetch_season(s_year, s_name)
+        seasons_synced_labels.append(f"{s_name}_{s_year}")
+        for node in nodes:
+            cleaned = clean_graphql_media(node)
+            if cleaned is not None:
+                cleaned_by_id[cleaned.anilist_id] = cleaned
+
+    # 2. Fetch non-seasonal releases (Movies, ONAs, OVAs, Specials) for touched years
+    touched_years = sorted({y for y, _ in seasons_to_sync})
+    for yr in touched_years:
+        extra_nodes = await graphql_client.fetch_non_seasonal_for_year(yr)
+        for node in extra_nodes:
+            cleaned = clean_graphql_media(node)
+            if cleaned is not None:
+                cleaned_by_id[cleaned.anilist_id] = cleaned
+
+    # 3. Refresh any long-running RELEASING or followed NOT_YET_RELEASED anime from older seasons
+    async with maker() as session:
+        stale_ids = await _get_stale_airing_ids(session, set(cleaned_by_id.keys()))
+
+    if stale_ids:
+        airing_nodes = await graphql_client.fetch_by_ids(stale_ids)
+        for node in airing_nodes:
+            cleaned = clean_graphql_media(node)
+            if cleaned is not None:
+                cleaned_by_id[cleaned.anilist_id] = cleaned
+
+    all_cleaned = list(cleaned_by_id.values())
+    graphql_upserted = 0
+    for i in range(0, len(all_cleaned), batch_size):
+        chunk = all_cleaned[i : i + batch_size]
+        async with maker() as batch_session:
+            written = await _upsert_anime_batch(batch_session, chunk)
+            await batch_session.commit()
+            graphql_upserted += written
+
+    return {
+        "graphql_upserted": graphql_upserted,
+        "seasons_synced": seasons_synced_labels,
+        "airing_checked": len(stale_ids),
+        "watermark_year": cur_year,
+        "watermark_season": cur_season,
+    }
+
+
+async def run_anilist_ingest(
+    job_id: uuid.UUID | None = None,
+    payload: dict[str, Any] | None = None,
+    *,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+    csv_path: Path | None = None,
+    downloads_dir: Path | None = None,
+    graphql_client: AniListGraphQLClient | None = None,
+    started_by: uuid.UUID | None = None,
+    batch_size: int = BATCH_SIZE,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Execute AniList catalog ingestion.
+
+    - If `anime_entries` is empty (or `csv_path` is explicitly provided), runs the
+      one-time Kaggle CSV seed first.
+    - When `csv_path` is not explicitly overriding the run, syncs missing/recent seasons
+      from the last watermark through `next_season` via AniList's public GraphQL API.
+    """
+    maker = session_factory or async_session_maker
+    settings = get_settings()
+
+    if payload:
+        if not csv_path and payload.get("csv_path"):
+            csv_path = Path(str(payload["csv_path"]))
+        if not downloads_dir and payload.get("downloads_dir"):
+            downloads_dir = Path(str(payload["downloads_dir"]))
+        if not started_by and payload.get("started_by"):
+            started_by = uuid.UUID(str(payload["started_by"]))
+
+    dl_dir = downloads_dir if downloads_dir is not None else settings.downloads_dir
+
+    async with maker() as session:
+        run = await start_ingestion_run(session, source="anilist", started_by=started_by)
+        run_id = run.id
+        is_populated = await _has_existing_anime(session)
+        watermark = await _get_last_watermark(session)
+        await session.commit()
+
+    counts: dict[str, Any] = {
+        "seeded_from_kaggle": False,
+        "total_anime": 0,
+        "upserted": 0,
+        "rejected": 0,
+        "json_warnings": 0,
+        "graphql_upserted": 0,
+        "seasons_synced": [],
+    }
+
+    try:
+        need_kaggle_seed = (not is_populated) or (csv_path is not None)
+        if need_kaggle_seed:
+            seed_counts = await _run_kaggle_seed(
+                maker,
+                csv_path=csv_path,
+                downloads_dir=dl_dir,
+                batch_size=batch_size,
+            )
+            counts.update(seed_counts)
+            counts["seeded_from_kaggle"] = True
+            watermark = DEFAULT_WATERMARK
+
+        # Run GraphQL incremental sync unless this is an isolated CSV fixture unit test
+        if csv_path is None or graphql_client is not None:
+            client = graphql_client or AniListGraphQLClient()
+            gql_counts = await _run_graphql_incremental(
+                maker,
+                graphql_client=client,
+                watermark=watermark,
+                now=now,
+                batch_size=batch_size,
+            )
+            counts.update(gql_counts)
+            counts["upserted"] = int(counts.get("upserted", 0)) + int(
+                gql_counts["graphql_upserted"]
             )
 
         async with maker() as session:
@@ -293,28 +459,22 @@ async def run_anilist_ingest(
                 run_id,
                 counts=counts,
                 log_tail=(
-                    f"Completed AniList ingest: {upserted_rows} upserted, "
-                    f"{rejected_rows} rejected, {json_warnings} JSON warnings."
+                    f"Completed AniList sync (kaggle_seed={counts['seeded_from_kaggle']}, "
+                    f"upserted={counts['upserted']}, seasons={counts['seasons_synced']})"
                 ),
             )
             await session.commit()
 
         return counts
 
-    except (Exception, asyncio.CancelledError) as exc:
-        counts = {
-            "total_rows": total_rows,
-            "upserted": upserted_rows,
-            "rejected": rejected_rows,
-            "json_warnings": json_warnings,
-            "batches": batches_written,
-        }
+    except Exception as exc:
+        logger.error("AniList ingest failed: %s", exc)
         async with maker() as session:
-            await fail_ingestion_run(session, run_id, counts=counts, error_log=str(exc))
+            await fail_ingestion_run(
+                session,
+                run_id,
+                counts=counts,
+                error_log=str(exc),
+            )
             await session.commit()
         raise
-    finally:
-        # 6. Always close iterator and clean up downloaded dataset files in downloads_dir
-        if batch_iter is not None:
-            batch_iter.close()
-        await asyncio.to_thread(_clean_anilist_downloads, downloads_dir)

@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 from app.anime.models import (
-    AnimeAiringState,
     AnimeEntry,
     AnimeRecommendation,
     AnimeRelation,
@@ -39,7 +38,6 @@ from app.users.models import List, User, UserSettings
 
 # Explicitly reference imported models to populate Base.metadata
 _models = (
-    AnimeAiringState,
     AnimeEntry,
     AnimeRecommendation,
     AnimeRelation,

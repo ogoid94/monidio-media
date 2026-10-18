@@ -226,23 +226,21 @@ class InMemoryJobSession:
 
 
 def test_job_types_and_lane_mapping() -> None:
-    """Verify all 6 job types are mapped to appropriate execution lanes (ARCHITECTURE §5)."""
+    """Verify all 5 job types are mapped to appropriate execution lanes (ARCHITECTURE §5)."""
     assert JobType.ANILIST_INGEST == "anilist_ingest"
     assert JobType.MAL_SYNC == "mal_sync"
     assert JobType.IMDB_REFRESH == "imdb_refresh"
     assert JobType.TMDB_REFRESH_LIBRARY == "tmdb_refresh_library"
-    assert JobType.ANILIST_AIRING == "anilist_airing"
     assert JobType.IMPORT_FILE == "import_file"
 
     assert JOB_TYPE_TO_LANE[JobType.ANILIST_INGEST] == Lane.BULK
     assert JOB_TYPE_TO_LANE[JobType.MAL_SYNC] == Lane.BULK
     assert JOB_TYPE_TO_LANE[JobType.IMDB_REFRESH] == Lane.BULK
     assert JOB_TYPE_TO_LANE[JobType.TMDB_REFRESH_LIBRARY] == Lane.OTHER
-    assert JOB_TYPE_TO_LANE[JobType.ANILIST_AIRING] == Lane.OTHER
     assert JOB_TYPE_TO_LANE[JobType.IMPORT_FILE] == Lane.OTHER
 
     assert len(LANE_TO_JOB_TYPES[Lane.BULK]) == 3
-    assert len(LANE_TO_JOB_TYPES[Lane.OTHER]) == 3
+    assert len(LANE_TO_JOB_TYPES[Lane.OTHER]) == 2
 
 
 def test_job_status_strictly_done_not_completed() -> None:
@@ -400,7 +398,7 @@ async def test_claim_next_job_respects_run_after() -> None:
 
     await enqueue_job(
         session,
-        JobType.ANILIST_AIRING,
+        JobType.TMDB_REFRESH_LIBRARY,
         run_after=future_time,
     )
 
@@ -617,17 +615,17 @@ def test_apscheduler_enqueue_only_registration_and_callback() -> None:
     job_ids = {j.id for j in jobs}
 
     assert "job_tmdb_refresh_library" in job_ids
-    assert "job_anilist_airing" in job_ids
+    assert "job_anilist_ingest" in job_ids
 
     tmdb_job = sched.get_job("job_tmdb_refresh_library")
     assert tmdb_job is not None
     assert isinstance(tmdb_job.trigger, CronTrigger)
     assert str(tmdb_job.trigger.timezone) == "Europe/Zurich"
 
-    airing_job = sched.get_job("job_anilist_airing")
-    assert airing_job is not None
-    assert isinstance(airing_job.trigger, CronTrigger)
-    assert str(airing_job.trigger.timezone) == "Europe/Zurich"
+    ingest_job = sched.get_job("job_anilist_ingest")
+    assert ingest_job is not None
+    assert isinstance(ingest_job.trigger, CronTrigger)
+    assert str(ingest_job.trigger.timezone) == "Europe/Zurich"
 
 
 # ===========================================================================

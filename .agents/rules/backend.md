@@ -64,7 +64,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 
 - Long work (ingestion, imports, TMDB refresh) goes into the jobs table, never inside a request.
 - Lanes in core/jobs.py: `bulk` (anilist_ingest, mal_sync, imdb_refresh) concurrency 1;
-  `other` (tmdb_refresh_library, anilist_airing, import_file) concurrency 2.
+  `other` (tmdb_refresh_library, import_file) concurrency 2.
 - Claim sets a new `lease_token`. Heartbeat (every 30 s, own task/thread) and finish use
   `WHERE id = :id AND lease_token = :token`; 0 rows → stop, roll back, log `lease_lost`.
 - CPU-heavy parsing runs in `asyncio.to_thread`.
@@ -95,7 +95,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
   cursor = last consumed upstream item. Never return an item whose anime status is unknown.
 - IMDb → TMDB `/find`: accept only results of the kind matching the IMDb section; re-check
   "no match" after 30 days.
-- MAL only via the seasonal HTML scraper client (`app/ingestion/mal/`); AniList GraphQL only in `ingestion/anilist_airing`.
+- MAL only via the seasonal HTML scraper client (`app/ingestion/mal/`); AniList GraphQL only in `app/ingestion/anilist/client.py`.
 
 ## Adult content
 

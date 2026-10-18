@@ -110,7 +110,7 @@ def setup_scheduler(
 
     Schedules:
     - tmdb_refresh_library: Daily 04:00 Europe/Zurich
-    - anilist_airing: Daily 04:30 Europe/Zurich
+    - anilist_ingest: Daily 04:30 Europe/Zurich
     """
     if scheduler.running:
         scheduler.remove_all_jobs()
@@ -127,13 +127,16 @@ def setup_scheduler(
     scheduler.add_job(
         _enqueue_scheduled_job,
         trigger=CronTrigger(hour=4, minute=30, timezone="Europe/Zurich"),
-        args=[JobType.ANILIST_AIRING, session_factory],
-        id="job_anilist_airing",
-        name="Daily AniList airing status refresh enqueue",
+        args=[JobType.ANILIST_INGEST, session_factory],
+        id="job_anilist_ingest",
+        name="Daily AniList sync enqueue",
         replace_existing=True,
     )
 
     return scheduler
+
+
+create_scheduler = setup_scheduler
 
 
 def start_scheduler(

@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql.dml import Insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.dml import Delete, Update
 
-from app.anime.models import AnimeAiringState, AnimeEntry, AnimeTag, MalStat
+from app.anime.models import AnimeEntry, AnimeTag, MalStat
 from app.anime.service import decode_cursor, encode_cursor, get_anime_detail, list_anime
 from app.catalog.models import Media
 from app.ingestion.anilist.cleaner import (
@@ -84,6 +84,9 @@ class InMemoryResult:
             return self._value[0] if self._value else None
         return self._value
 
+    def first(self) -> Any:
+        return self.fetchone()
+
 
 class _RowMappingDouble:
     def __init__(self, d: dict[str, Any]) -> None:
@@ -107,7 +110,6 @@ class InMemoryAnimeSession:
         self.anime_tags: dict[tuple[int, str], dict[str, Any]] = {}
         self.anime_relations: dict[tuple[int, int, str], dict[str, Any]] = {}
         self.anime_recommendations: dict[tuple[int, int], dict[str, Any]] = {}
-        self.airing_states: dict[int, AnimeAiringState] = {}
         self.mal_stats: dict[int, dict[str, Any]] = {}
         self.ingestion_runs: dict[uuid.UUID, IngestionRun] = {}
         self._pending_add: list[Any] = []
@@ -127,8 +129,6 @@ class InMemoryAnimeSession:
                 if getattr(obj, "id", None) is None:
                     obj.id = uuid.uuid4()
                 self.ingestion_runs[obj.id] = obj
-            elif isinstance(obj, AnimeAiringState):
-                self.airing_states[obj.anilist_id] = obj
             elif isinstance(obj, Media):
                 if getattr(obj, "id", None) is None:
                     obj.id = uuid.uuid4()
@@ -248,40 +248,36 @@ class InMemoryAnimeSession:
 
         # 3. Handle SELECT statements
         stmt_sql = str(stmt).lower()
-        if (
-            "library_entries" in stmt_sql
-            or "watch_events" in stmt_sql
-            or "ratings" in stmt_sql
-            or "list_items" in stmt_sql
-        ):
-            return InMemoryResult(getattr(self, "_tracked_scalar_result", None))
 
         target_entity = None
         if hasattr(stmt, "_raw_columns") and stmt._raw_columns:
             target_entity = stmt._raw_columns[0]
         target_table_name = getattr(target_entity, "name", "")
+        if hasattr(target_entity, "table") and hasattr(target_entity.table, "name"):
+            target_table_name = target_entity.table.name
 
-        # Select Media (for bulk_upsert_portable)
-        if target_table_name == "media" or target_entity is Media:
-            return InMemoryResult(list(self.media.values()))
-
-        # Select IngestionRun
-        if target_table_name == "ingestion_runs" or target_entity is IngestionRun or (
-            hasattr(target_entity, "class_") and target_entity.class_ is IngestionRun
+        # Select AnimeEntry or anime_entries columns
+        is_anime_entry_table = (
+            hasattr(target_entity, "table")
+            and getattr(target_entity.table, "name", "") == "anime_entries"
+        )
+        if (
+            target_table_name == "anime_entries"
+            or target_entity is AnimeEntry
+            or (hasattr(target_entity, "class_") and target_entity.class_ is AnimeEntry)
+            or is_anime_entry_table
         ):
-            runs = sorted(self.ingestion_runs.values(), key=lambda r: r.started_at, reverse=True)
-            # Filter if where clause exists
-            if hasattr(stmt, "_where_criteria") and stmt._where_criteria:
-                for crit in stmt._where_criteria:
-                    right_val = getattr(crit.right, "value", None)
-                    if right_val is not None:
-                        runs = [r for r in runs if r.id == right_val]
-            return InMemoryResult(runs)
-
-        # Select AnimeEntry
-        if target_table_name == "anime_entries" or target_entity is AnimeEntry or (
-            hasattr(target_entity, "class_") and target_entity.class_ is AnimeEntry
-        ):
+            if "count" in stmt_sql:
+                return InMemoryResult(len(self.anime_entries))
+            raw_cols = getattr(stmt, "_raw_columns", [])
+            if any(getattr(c, "name", "") == "anilist_id" for c in raw_cols):
+                if "status" in stmt_sql:
+                    aids = [
+                        aid for aid, e in self.anime_entries.items()
+                        if e.get("status") in ("RELEASING", "NOT_YET_RELEASED")
+                    ]
+                    return InMemoryResult(aids)
+                return InMemoryResult(list(self.anime_entries.keys()))
             entries = [
                 AnimeEntry(
                     media_id=e.get("media_id", uuid.uuid4()),
@@ -318,6 +314,33 @@ class InMemoryAnimeSession:
                 for e in self.anime_entries.values()
             ]
             return InMemoryResult(entries)
+
+        # Select Media (for bulk_upsert_portable)
+        if target_table_name == "media" or target_entity is Media:
+            return InMemoryResult(list(self.media.values()))
+
+        # Select IngestionRun
+        if target_table_name == "ingestion_runs" or target_entity is IngestionRun or (
+            hasattr(target_entity, "class_") and target_entity.class_ is IngestionRun
+        ):
+            runs = sorted(self.ingestion_runs.values(), key=lambda r: r.started_at, reverse=True)
+            # Filter if where clause exists
+            if hasattr(stmt, "_where_criteria") and stmt._where_criteria:
+                for crit in stmt._where_criteria:
+                    right_val = getattr(crit.right, "value", None)
+                    if right_val is not None:
+                        runs = [r for r in runs if r.id == right_val]
+            return InMemoryResult(runs)
+
+        # Select tracked media checks
+        if (
+            target_table_name in ("library_entries", "watch_events", "ratings", "list_items")
+            or "from library_entries" in stmt_sql
+            or "from watch_events" in stmt_sql
+            or "from ratings" in stmt_sql
+            or "from list_items" in stmt_sql
+        ):
+            return InMemoryResult(getattr(self, "_tracked_scalar_result", None))
 
         # Select MalStat
         if target_table_name == "mal_stats" or target_entity is MalStat or (
@@ -402,7 +425,6 @@ class InMemoryAnimeSession:
         # Select from anime_view
         view_rows = []
         for aid, entry in self.anime_entries.items():
-            airing = self.airing_states.get(aid)
             mal = self.mal_stats.get(entry.get("mal_id") or 0, {})
 
             display_title = (
@@ -412,32 +434,12 @@ class InMemoryAnimeSession:
                 or "Unknown"
             )
 
-            status = airing.status if airing else entry.get("status")
-            episodes = (
-                airing.episodes
-                if (airing and airing.episodes is not None)
-                else entry.get("episodes")
-            )
-            next_airing_ep = (
-                airing.next_airing_episode
-                if (airing and airing.next_airing_episode is not None)
-                else entry.get("next_airing_episode")
-            )
-            next_airing_at = (
-                airing.next_airing_at
-                if (airing and airing.next_airing_at is not None)
-                else entry.get("next_airing_at")
-            )
-            start_date = (
-                airing.start_date
-                if (airing and airing.start_date is not None)
-                else entry.get("start_date")
-            )
-            end_date = (
-                airing.end_date
-                if (airing and airing.end_date is not None)
-                else entry.get("end_date")
-            )
+            status = entry.get("status")
+            episodes = entry.get("episodes")
+            next_airing_ep = entry.get("next_airing_episode")
+            next_airing_at = entry.get("next_airing_at")
+            start_date = entry.get("start_date")
+            end_date = entry.get("end_date")
 
             mal_id = entry.get("mal_id")
             mal_url = mal.get("mal_url") or (
@@ -757,13 +759,12 @@ async def test_anilist_ingest_idempotent_rerun_and_cleanup(
     adult_catalog = await list_anime(mock_anime_session, show_adult=True)
     assert {i.anilist_id for i in adult_catalog.items} == {1, 5, 99}
 
-    # Airing state override precedence
-    mock_anime_session.airing_states[1] = AnimeAiringState(
-        anilist_id=1,
-        status="RELEASING",
-        episodes=27,
-        next_airing_episode=14,
-        next_airing_at=datetime(2026, 10, 20, 12, 0, tzinfo=UTC),
+    # Entry updates (status, next_airing) reflect in anime_view
+    mock_anime_session.anime_entries[1]["status"] = "RELEASING"
+    mock_anime_session.anime_entries[1]["episodes"] = 27
+    mock_anime_session.anime_entries[1]["next_airing_episode"] = 14
+    mock_anime_session.anime_entries[1]["next_airing_at"] = datetime(
+        2026, 10, 20, 12, 0, tzinfo=UTC
     )
 
     detail = await get_anime_detail(mock_anime_session, 1, show_adult=False)

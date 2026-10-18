@@ -1,4 +1,4 @@
-"""Streaming CSV cleaning and transformation logic for AniList Kaggle dataset (INGESTION §1)."""
+"""Streaming CSV and GraphQL cleaning logic for AniList catalog data (INGESTION §1)."""
 
 from __future__ import annotations
 
@@ -312,14 +312,7 @@ def _extract_next_airing(parsed: Any) -> tuple[int | None, datetime | None]:
 
 
 def clean_csv_row(row: dict[str, Any]) -> tuple[str, CleanedAnimeRow | None]:
-    """Clean a single CSV dictionary row.
-
-    Returns:
-        tuple[status, CleanedAnimeRow | None]:
-        - ("non_anime", None) if row type is explicitly not ANIME
-        - ("rejected", None) if row is missing id or all titles
-        - ("ok", CleanedAnimeRow) if valid
-    """
+    """Clean a single CSV dictionary row."""
     row_type = clean_str(row.get("type"))
     if row_type is None:
         return "rejected", None
@@ -423,6 +416,87 @@ def clean_csv_row(row: dict[str, Any]) -> tuple[str, CleanedAnimeRow | None]:
         json_warnings=warnings_count,
     )
     return "ok", cleaned
+
+
+def clean_graphql_media(node: dict[str, Any]) -> CleanedAnimeRow | None:
+    """Convert an AniList GraphQL Media object into a CleanedAnimeRow."""
+    anilist_id = parse_int_from_float_str(node.get("id"))
+    if anilist_id is None or anilist_id <= 0:
+        return None
+
+    raw_title = node.get("title")
+    title_obj: dict[str, Any] = raw_title if isinstance(raw_title, dict) else {}
+    title_english = clean_str(title_obj.get("english"))
+    title_romaji = clean_str(title_obj.get("romaji"))
+    title_native = clean_str(title_obj.get("native"))
+    display_title = title_english or title_romaji or title_native
+    if not display_title:
+        return None
+
+    mal_id = parse_int_from_float_str(node.get("idMal"))
+    if mal_id is not None and mal_id <= 0:
+        mal_id = None
+
+    raw_start = node.get("startDate")
+    raw_end = node.get("endDate")
+    start_obj: dict[str, Any] = raw_start if isinstance(raw_start, dict) else {}
+    end_obj: dict[str, Any] = raw_end if isinstance(raw_end, dict) else {}
+    start_date = format_iso_date(
+        start_obj.get("year"), start_obj.get("month"), start_obj.get("day")
+    )
+    end_date = format_iso_date(
+        end_obj.get("year"), end_obj.get("month"), end_obj.get("day")
+    )
+
+    season_year = parse_int_from_float_str(node.get("seasonYear"))
+    if season_year is None and start_date and len(start_date) >= 4:
+        season_year = parse_int_from_float_str(start_date[:4])
+
+    raw_cover = node.get("coverImage")
+    cover_obj: dict[str, Any] = raw_cover if isinstance(raw_cover, dict) else {}
+    cover_image = (
+        clean_str(cover_obj.get("extraLarge"))
+        or clean_str(cover_obj.get("large"))
+        or clean_str(cover_obj.get("medium"))
+    )
+    cover_color = clean_str(cover_obj.get("color"))
+    next_ep, next_at = _extract_next_airing(node.get("nextAiringEpisode"))
+
+    return CleanedAnimeRow(
+        anilist_id=anilist_id,
+        mal_id=mal_id,
+        anilist_url=clean_str(node.get("siteUrl")) or f"https://anilist.co/anime/{anilist_id}",
+        title_english=title_english,
+        title_romaji=title_romaji,
+        title_native=title_native,
+        display_title=display_title,
+        synonyms=_extract_string_list(node.get("synonyms")),
+        format=clean_str(node.get("format")),
+        status=clean_str(node.get("status")),
+        source=clean_str(node.get("source")),
+        country_of_origin=clean_str(node.get("countryOfOrigin")),
+        season=clean_str(node.get("season")),
+        season_year=season_year,
+        start_date=start_date,
+        end_date=end_date,
+        episodes=parse_int_from_float_str(node.get("episodes")),
+        duration_min=parse_int_from_float_str(node.get("duration")),
+        genres=_extract_string_list(node.get("genres")),
+        studios=_extract_studios(node.get("studios")),
+        synopsis=clean_description(node.get("description")),
+        cover_image=cover_image,
+        banner_image=clean_str(node.get("bannerImage")),
+        cover_color=cover_color,
+        is_adult=parse_bool_field(node.get("isAdult")),
+        anilist_average_score=parse_int_from_float_str(node.get("averageScore")),
+        anilist_popularity=parse_int_from_float_str(node.get("popularity")),
+        next_airing_episode=next_ep,
+        next_airing_at=next_at,
+        tags=_extract_tags(anilist_id, node.get("tags")),
+        relations=_extract_relations(anilist_id, node.get("relations")),
+        recommendations=_extract_recommendations(anilist_id, node.get("recommendations")),
+        json_warnings=0,
+    )
 
 
 def iter_csv_batches(

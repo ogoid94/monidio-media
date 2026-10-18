@@ -29,7 +29,7 @@ class IngestionRun(Base):
     __tablename__ = "ingestion_runs"
     __table_args__ = (
         CheckConstraint(
-            "source IN ('anilist', 'anilist_airing', 'mal', 'imdb')",
+            "source IN ('anilist', 'mal', 'imdb')",
             name="ck_ingestion_runs_source",
         ),
         CheckConstraint(
@@ -74,7 +74,7 @@ class IngestionRun(Base):
     )
 
 
-# Lightweight SQLAlchemy table constructs so app.ingestion never imports app.anime
+# Lightweight SQLAlchemy table constructs so app.ingestion never imports app.anime or app.tracking
 anime_entries_table = sa.table(
     "anime_entries",
     sa.column("media_id", UUID(as_uuid=True)),
@@ -139,4 +139,10 @@ mal_stats_table = sa.table(
     sa.column("members", sa.Integer),
     sa.column("mal_url", sa.String),
     sa.column("refreshed_at", sa.DateTime(timezone=True)),
+)
+
+library_entries_table = sa.table(
+    "library_entries",
+    sa.column("media_id", UUID(as_uuid=True)),
+    sa.column("is_followed", sa.Boolean),
 )

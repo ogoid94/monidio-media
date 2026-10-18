@@ -386,42 +386,6 @@ async def list_trending_anime(
     cur_season, cur_year = current_anime_season(now)
     target_season = (season or cur_season).strip().upper()
     target_year = season_year if season_year is not None else cur_year
-    is_fallback = False
-
-    # Check if the target season has entries; if none exist in DB (e.g. older dataset snapshot),
-    # fall back to the most recent populated (season_year, season) in anime_view.
-    if season is None and season_year is None:
-        check_stmt = (
-            select(anime_view.c.anilist_id)
-            .where(
-                anime_view.c.season == target_season,
-                anime_view.c.season_year == target_year,
-            )
-            .limit(1)
-        )
-        has_exact = (await session.execute(check_stmt)).first() is not None
-        if not has_exact:
-            season_order = sa.case(
-                (anime_view.c.season == "FALL", 4),
-                (anime_view.c.season == "SUMMER", 3),
-                (anime_view.c.season == "SPRING", 2),
-                (anime_view.c.season == "WINTER", 1),
-                else_=0,
-            )
-            latest_stmt = (
-                select(anime_view.c.season, anime_view.c.season_year)
-                .where(
-                    anime_view.c.season.is_not(None),
-                    anime_view.c.season_year.is_not(None),
-                )
-                .order_by(anime_view.c.season_year.desc(), season_order.desc())
-                .limit(1)
-            )
-            latest_row = (await session.execute(latest_stmt)).first()
-            if latest_row is not None:
-                target_season = str(latest_row[0])
-                target_year = int(latest_row[1])
-                is_fallback = True
 
     stmt = select(anime_view).where(
         anime_view.c.season == target_season,
@@ -485,10 +449,12 @@ async def list_trending_anime(
         next_cursor=next_cursor,
         season=target_season,
         season_year=target_year,
-        is_fallback=is_fallback,
-        actual_season=cur_season if is_fallback else None,
-        actual_year=cur_year if is_fallback else None,
     )
+
+
+list_seasonal_trending_anime = list_trending_anime
+list_anime_catalog = list_anime
+get_current_anime_season = current_anime_season
 
 
 async def _is_media_tracked_by_user(

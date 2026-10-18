@@ -178,32 +178,6 @@ class AnimeRecommendation(Base):
     )
 
 
-class AnimeAiringState(Base):
-    """Live airing schedule override written only by anilist_airing job."""
-
-    __tablename__ = "anime_airing_state"
-
-    anilist_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("anime_entries.anilist_id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    status: Mapped[str] = mapped_column(String, nullable=False)
-    episodes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    next_airing_episode: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    next_airing_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
-        nullable=True,
-    )
-    start_date: Mapped[str | None] = mapped_column(String, nullable=True)
-    end_date: Mapped[str | None] = mapped_column(String, nullable=True)
-    refreshed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        nullable=False,
-    )
-
-
 class MalStat(Base):
     """MyAnimeList score and member count synced via MAL API v2."""
 

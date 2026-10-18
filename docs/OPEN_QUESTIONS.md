@@ -22,6 +22,7 @@ later decision refined one, the later decision stays. Only these changes were ma
 | R55 | `data_version` scope | R39 stays: lists don't bump it |
 | R56 | Repo layout | Rule files moved from `rules/` to `.agents/rules/`; `docs/AGENTS.md` merged into the root `AGENTS.md` (Git section) and deleted |
 | R57 | MAL data scraper | `mal_sync` uses `httpx` + `beautifulsoup4` on MAL's seasonal HTML pages (`https://myanimelist.net/anime/season/{year}/{season}`) with 2–4s polite jitter, exponential backoff on 403/429/5xx, and 5-strike abort. Initial historical stats seeded via `backend/scripts/seed_mal_csv.py`. Supersedes R28, R49, and R50 |
+| R58 | AniList sync architecture | Switch `anilist_ingest` to one-time Kaggle baseline seed + daily incremental AniList GraphQL sync. Drop `anilist_airing` and `anime_airing_state`; write directly to `anime_entries`. Schedule `anilist_ingest` daily at 04:30. Drop trending fallback season logic. Supersedes R45, R52, R53 |
 
 ### 2026-10-12 — second review (real bugs)
 

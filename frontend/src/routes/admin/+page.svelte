@@ -26,10 +26,9 @@
   let newNote = '';
 
   const JOB_TYPES = [
-    { type: 'anilist_ingest', label: 'AniList Ingest' },
+    { type: 'anilist_ingest', label: 'AniList Sync' },
     { type: 'mal_sync', label: 'MAL Sync' },
     { type: 'imdb_refresh', label: 'IMDb Refresh' },
-    { type: 'anilist_airing', label: 'AniList Airing' },
     { type: 'tmdb_refresh_library', label: 'TMDB Library Refresh' }
   ];
 

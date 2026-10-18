@@ -439,7 +439,7 @@ async def test_job_lanes_counts_and_exclusion_of_terminal_jobs(
     )
     other_queued = Job(
         id=uuid.uuid4(),
-        type=JobType.ANILIST_AIRING.value,
+        type=JobType.IMPORT_FILE.value,
         lane=Lane.OTHER.value,
         status=JobStatus.QUEUED.value,
         attempts=0,
@@ -542,7 +542,7 @@ async def test_job_lanes_heartbeat_age_seconds_precision_and_clock_skew(
     naive_dt = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=40.0)
     adv_session.jobs[naive_id] = Job(
         id=naive_id,
-        type=JobType.ANILIST_AIRING.value,
+        type=JobType.IMPORT_FILE.value,
         lane=Lane.OTHER.value,
         status=JobStatus.RUNNING.value,
         attempts=1,

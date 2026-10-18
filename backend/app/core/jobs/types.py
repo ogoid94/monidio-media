@@ -23,7 +23,6 @@ class JobType(StrEnum):
     MAL_SYNC = "mal_sync"
     IMDB_REFRESH = "imdb_refresh"
     TMDB_REFRESH_LIBRARY = "tmdb_refresh_library"
-    ANILIST_AIRING = "anilist_airing"
     IMPORT_FILE = "import_file"
 
 
@@ -47,7 +46,6 @@ JOB_TYPE_TO_LANE: dict[JobType, Lane] = {
     JobType.MAL_SYNC: Lane.BULK,
     JobType.IMDB_REFRESH: Lane.BULK,
     JobType.TMDB_REFRESH_LIBRARY: Lane.OTHER,
-    JobType.ANILIST_AIRING: Lane.OTHER,
     JobType.IMPORT_FILE: Lane.OTHER,
 }
 
@@ -59,7 +57,6 @@ LANE_TO_JOB_TYPES: dict[Lane, list[JobType]] = {
     ],
     Lane.OTHER: [
         JobType.TMDB_REFRESH_LIBRARY,
-        JobType.ANILIST_AIRING,
         JobType.IMPORT_FILE,
     ],
 }

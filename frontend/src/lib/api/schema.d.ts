@@ -867,15 +867,6 @@ export interface components {
          * @description Keyset-paginated anime catalog or trending response.
          */
         AnimeCatalogResponse: {
-            /** Actual Season */
-            actual_season?: string | null;
-            /** Actual Year */
-            actual_year?: number | null;
-            /**
-             * Is Fallback
-             * @default false
-             */
-            is_fallback: boolean;
             /** Items */
             items: components["schemas"]["AnimeCardItem"][];
             /** Next Cursor */

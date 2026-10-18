@@ -63,6 +63,7 @@ def test_alembic_offline_sql_generation() -> None:
     assert "CREATE TABLE user_source_sync" in sql_output
     assert "CREATE TABLE rec_dismissals" in sql_output
     assert "CREATE OR REPLACE VIEW anime_view" in sql_output
+    assert "DROP TABLE anime_airing_state" in sql_output
     assert "ON DELETE CASCADE" in sql_output
 
 
@@ -102,7 +103,6 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
                 "anime_tags",
                 "anime_relations",
                 "anime_recommendations",
-                "anime_airing_state",
                 "mal_stats",
                 "movies",
                 "shows",

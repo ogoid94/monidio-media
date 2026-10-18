@@ -2,15 +2,14 @@
 
 All catalog data is written **directly to Postgres** by worker jobs. No SQLite, no
 subprocess, no HTML scraping (except MAL seasonal HTML scraping in `app/ingestion/mal/`).
-Bulk jobs are started from the Admin page; `anilist_airing` also runs daily (enqueued by
+Bulk jobs are started from the Admin page; `anilist_ingest` also runs daily at 04:30 (enqueued by
 APScheduler in the worker).
 
 | Job | Lane | Source | Writes |
 |---|---|---|---|
-| `anilist_ingest` | bulk | Kaggle dataset `calebmwelsh/anilist-anime-dataset` (~430 MB CSV) | `media` (via `catalog`), `anime_entries`, `anime_tags`, `anime_relations`, `anime_recommendations` |
+| `anilist_ingest` | bulk | One-time Kaggle CSV baseline + daily AniList GraphQL API | `media` (via `catalog`), `anime_entries`, `anime_tags`, `anime_relations`, `anime_recommendations` |
 | `mal_sync` | bulk | MAL seasonal HTML scraper | `mal_stats` |
 | `imdb_refresh` | bulk | `datasets.imdbws.com`: `title.ratings.tsv.gz`, `title.basics.tsv.gz`, `title.episode.tsv.gz` | `imdb_ratings`, `imdb_titles`, `imdb_episodes` |
-| `anilist_airing` | other | AniList GraphQL API | `anime_airing_state` |
 
 Every run writes an `ingestion_runs` row (source, start/end, counts, status, log tail).
 One run per source at a time.
@@ -24,37 +23,25 @@ One run per source at a time.
 
 ## 1. `anilist_ingest`
 
-Module: `backend/app/ingestion/anilist/`.
+Module: `backend/app/ingestion/anilist/`. Scheduled daily at 04:30 Europe/Zurich and triggerable from Admin.
 
-1. **Clean leftovers**, then **download** the latest dataset with `kagglehub`
-   (`calebmwelsh/anilist-anime-dataset`; public dataset, zero credentials required),
-   with `KAGGLEHUB_CACHE` set to the `downloads` volume. Always runs a full load.
-2. **Stream** the CSV row by row (`csv` module, raised `field_size_limit`); never load the file
-   into memory. Ignore heavy columns: `characters`, `staff`, `reviews`, `stats_*`,
-   `streamingEpisodes`, `externalLinks`, `rankings`, trailer fields.
-3. **Filter**: keep `type = ANIME`; drop rows without `id` or without any title.
-4. **Clean**
-   - Description: strip HTML, `<br>` → newline, unescape entities.
-   - Dates: `startDate_*` / `endDate_*` → ISO dates (year-only allowed).
-   - Numbers: `episodes`, `duration`, `seasonYear`, `idMal` from float strings to int.
-   - JSON columns (`genres`, `synonyms`, `tags`, `studios`, `relations`, `recommendations`,
-     `nextAiringEpisode`) via `json.loads`; invalid JSON → empty + warning count.
-   - Studios: animation studios, main first. Tags: all, with rank, category, spoiler flags.
-   - Relations: only `node.type = ANIME`. Recommendations: `(rec_anilist_id, rating)`.
-   - Cover: `coverImage_extraLarge` → `large` → `medium`; `coverImage_color`.
-5. **Load in batches of 1 000 rows**, one transaction per batch:
-   - `catalog.service.bulk_upsert_anime(batch_ids)` → `{anilist_id: media_id}`.
-   - `INSERT … ON CONFLICT (anilist_id) DO UPDATE` into `anime_entries` for every row
-     (all dataset fields, including the dataset's own status/episodes/airing values).
-     Never touch `anime_airing_state`.
-   - For the batch's IDs: delete and re-insert `anime_tags`, `anime_relations`,
-     `anime_recommendations`.
-   - Entries missing from the dataset are never deleted.
-6. **Validate**: if more than 5 % of rows are rejected, mark the run failed (batches already
-   written stay; the next run overwrites them).
-7. **Clean up** the downloaded dataset from the `downloads` volume.
-8. No cache clearing needed: catalog changes don't change user data, and recommendation
-   results expire within 1 h.
+1. **First Run (Empty `anime_entries`)**:
+   - Downloads and streams the public Kaggle dataset with `kagglehub` (`calebmwelsh/anilist-anime-dataset`; ~430 MB CSV, zero credentials required), with cache in the `downloads` volume.
+   - Streams CSV row-by-row in batches of 1,000, cleaning titles, descriptions, dates, numbers, JSON tags/relations/recommendations. Rejection rate > 5% fails the run.
+   - Upserts into `media`, `anime_entries`, and child tables.
+   - Cleans up downloaded files from `downloads/`.
+   - Immediately runs the AniList GraphQL sync from `2025 FALL` through `next_season`.
+2. **Subsequent Runs (Daily & Admin Trigger)**:
+   - Skips Kaggle completely.
+   - Reads `(watermark_year, watermark_season)` from the last successful `ingestion_runs` row (defaulting to `(2025, "FALL")` if absent).
+   - Syncs via AniList's public GraphQL API (`https://graphql.anilist.co`):
+     - **Seasonal window**: all seasons from `min(watermark - 1, current - 1)` through `current + 1`.
+     - **Non-seasonal formats**: Movies, ONAs, OVAs, Specials (`[MOVIE, OVA, ONA, SPECIAL, TV_SHORT]`) by `startDate` year range.
+     - **Long-running / followed airing entries**: any `anime_entries` still marked `RELEASING` or followed `NOT_YET_RELEASED` not already in the seasonal pass, fetched in `id_in` batches of 50.
+   - Upserts all entries directly into `anime_entries` (including live `status`, `episodes`, `next_airing_episode`, `next_airing_at`).
+   - Updates watermark in `ingestion_runs.counts`.
+3. Respects rate-limit headers; exponential backoff on 429/5xx.
+4. No cache clearing needed: catalog changes don't change user data, and recommendations expire within 1 h.
 
 ## 2. `mal_sync` (MAL seasonal HTML scraper)
 
@@ -114,24 +101,11 @@ Adding an IMDb result to a library resolves the TMDB title via the same map / `/
 calls `screen.service.ensure_stored()`; if TMDB has no match of the right kind, or the match is
 anime (anime filter), the add is refused with a message.
 
-## 4. `anilist_airing` (followed airing entries)
-
-Module: `backend/app/ingestion/anilist_airing/`. Daily at 04:30 and from the Admin page.
-
-- Target: entries with status `RELEASING` or `NOT_YET_RELEASED` that at least one user follows.
-- Query the AniList GraphQL API (`https://graphql.anilist.co`) with `Page(media(id_in: […]))`,
-  up to 50 IDs per request, for `status`, `episodes`, `nextAiringEpisode { episode airingAt }`,
-  `startDate`, `endDate`.
-- Upsert one `anime_airing_state` row per returned entry with those fields and
-  `refreshed_at = now()`. Never write `anime_entries`. Entries AniList no longer returns keep
-  their last row. Respect rate-limit headers; back off on 429.
-- No other AniList data is fetched (the Kaggle dataset stays the primary source).
-
 ### Anime calendar estimate
 
 For followed entries with status `RELEASING` or `NOT_YET_RELEASED`:
 
-- All fields read from `anime_view` (airing state first, dataset fallback).
+- All fields read directly from `anime_view` (populated by `anilist_ingest` daily sync).
 - Anchor = (`next_airing_episode`, `next_airing_at`) if not in the past, otherwise
   (episode 1, `start_date`).
 - Episode *n* date = anchor + 7 × (n − anchor episode) days, up to `episodes`

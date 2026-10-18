@@ -234,33 +234,6 @@
       "AnimeCatalogResponse": {
         "description": "Keyset-paginated anime catalog or trending response.",
         "properties": {
-          "actual_season": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actual Season"
-          },
-          "actual_year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actual Year"
-          },
-          "is_fallback": {
-            "default": false,
-            "title": "Is Fallback",
-            "type": "boolean"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/AnimeCardItem"

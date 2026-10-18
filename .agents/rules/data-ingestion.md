@@ -8,19 +8,18 @@ description: Apply when working on the AniList, AniList airing, MAL or IMDb inge
 - Follow @../../docs/INGESTION.md exactly. Jobs live in backend/app/ingestion/ and write
   directly to Postgres. No SQLite, no subprocess, no HTML scraping (except MAL seasonal HTML scraping in app/ingestion/mal/).
 - Enqueue with `ON CONFLICT DO NOTHING` (one active job per type); never check-then-insert.
-- Lanes: AniList dataset, MAL and IMDb are `bulk` (one at a time); AniList airing and imports
+- Lanes: AniList sync (`anilist_ingest`), MAL and IMDb are `bulk` (one at a time); TMDB library refresh and imports
   are `other`.
 - Every job: heartbeat every 30 s with its lease token (stop and roll back if lost), CPU-heavy
   parsing in `asyncio.to_thread`, writes an ingestion_runs row, and is **safe to run twice** —
   start by removing its own leftovers (files in `downloads`, `imdb_*_new` tables).
 - Stream large files (Kaggle CSV, IMDb .gz); never load a whole file into memory.
   Downloads (incl. `KAGGLEHUB_CACHE`) go to the `downloads` volume and are deleted after the run.
-- AniList dataset: full run every time; batches of 1 000 rows, one transaction each; media rows
-  via `catalog.service.bulk_upsert_anime()`; upsert anime_entries (dataset fields only;
-  never touch anime_airing_state); replace child rows for the batch. No hashing, no staging tables.
-  Mark failed if > 5 % rejected.
-- AniList airing: GraphQL, followed RELEASING/NOT_YET_RELEASED entries only, ≤ 50 IDs per
-  request; upsert anime_airing_state only (never anime_entries); respect rate limits.
+- AniList sync (`anilist_ingest`): one-time Kaggle baseline seed (if empty) + daily incremental AniList
+  public GraphQL API sync (seasons window, non-seasonal formats, and active/followed releasing entries);
+  batches of 1 000 rows, one transaction each; media rows via `catalog.service.bulk_upsert_anime()`;
+  upsert `anime_entries` directly; replace child rows for the batch. No hashing, no staging tables.
+  Mark failed if CSV rejection > 5 %.
 - MAL (`mal_sync`): seasonal HTML scraper (`httpx` + `beautifulsoup4`), polite 2–4s jitter,
   exponential backoff on 403/429/5xx, abort after 5 consecutive failures; write mal_id, score,
   members, URL into mal_stats. One-off history seeded via `backend/scripts/seed_mal_csv.py`.

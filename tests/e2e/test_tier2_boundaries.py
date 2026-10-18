@@ -144,7 +144,6 @@ def test_boundary_import_file_job_concurrency_exception() -> None:
         "mal_sync",
         "imdb_refresh",
         "tmdb_refresh_library",
-        "anilist_airing",
     ]
     job_type_exempt = "import_file"
 

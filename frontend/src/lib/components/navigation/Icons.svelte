@@ -16,8 +16,55 @@
     <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
   </svg>
 {:else if name === 'anime'}
+  <!-- Torii Gate Icon -->
+  <svg class={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 5h20" />
+    <path d="M4 5v15" />
+    <path d="M20 5v15" />
+    <path d="M1 9h22" />
+    <path d="M8 5v4" />
+    <path d="M16 5v4" />
+    <path d="M6 19h12" />
+  </svg>
+{:else if name === 'tmdb'}
+  <!-- Official TMDB Badge / Logo -->
+  <svg class={className} viewBox="0 0 32 16" fill="none">
+    <rect width="32" height="16" rx="3" fill="#01B4E4" />
+    <text x="16" y="11.5" text-anchor="middle" fill="#0D253F" font-size="8.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="-0.3">TMDB</text>
+  </svg>
+{:else if name === 'imdb'}
+  <!-- Official IMDb Yellow Badge -->
+  <svg class={className} viewBox="0 0 32 16" fill="none">
+    <rect width="32" height="16" rx="3" fill="#F5C518" />
+    <text x="16" y="11.5" text-anchor="middle" fill="#000000" font-size="9" font-weight="900" font-family="Impact, Arial Black, sans-serif" letter-spacing="-0.5">IMDb</text>
+  </svg>
+{:else if name === 'anilist'}
+  <!-- AniList Icon -->
+  <svg class={className} viewBox="0 0 24 24" fill="none">
+    <rect width="24" height="24" rx="5" fill="#02A9FF" />
+    <path d="M6 18L10.5 7h3L18 18h-2.5l-1.3-3.2h-4.4L8.5 18H6zm4.8-5.3h3l-1.5-3.8-1.5 3.8z" fill="#FFFFFF" />
+  </svg>
+{:else if name === 'mal'}
+  <!-- MyAnimeList Badge -->
+  <svg class={className} viewBox="0 0 32 16" fill="none">
+    <rect width="32" height="16" rx="3" fill="#2E51A2" />
+    <text x="16" y="11.5" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="-0.3">MAL</text>
+  </svg>
+{:else if name === 'chevron-left'}
   <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-    <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+  </svg>
+{:else if name === 'chevron-right'}
+  <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+  </svg>
+{:else if name === 'chevron-down'}
+  <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+  </svg>
+{:else if name === 'check'}
+  <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
   </svg>
 {:else if name === 'lists'}
   <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

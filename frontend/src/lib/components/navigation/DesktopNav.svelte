@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
+  import { sidebarCollapsed, toggleSidebar } from '$lib/stores/ui';
   import { PRIMARY_NAV_ITEMS, ADMIN_NAV_ITEM, FOOTER_NAV_ITEMS } from './NavLinks';
   import Icon from './Icons.svelte';
 
@@ -14,51 +15,77 @@
   }
 </script>
 
-<aside class="hidden md:flex flex-col w-64 h-screen fixed left-0 top-0 bg-neutral-900 border-r border-neutral-800 select-none z-30">
+<aside
+  class="hidden md:flex flex-col h-screen fixed left-0 top-0 bg-neutral-900 border-r border-neutral-800 select-none z-30 transition-all duration-300 ease-in-out {$sidebarCollapsed
+    ? 'w-20'
+    : 'w-64'}"
+>
   <!-- Brand Header -->
-  <div class="flex items-center gap-3 px-6 h-16 border-b border-neutral-800">
-    <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
-      <Icon name="anime" className="w-5 h-5 text-white" />
+  <div class="flex items-center justify-between px-4 h-16 border-b border-neutral-800 overflow-hidden">
+    <div class="flex items-center gap-3 overflow-hidden">
+      <div class="w-8 h-8 min-w-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
+        <Icon name="anime" className="w-5 h-5 text-white" />
+      </div>
+      {#if !$sidebarCollapsed}
+        <div class="truncate">
+          <h1 class="text-base font-bold text-neutral-100 tracking-tight truncate">Monidio Media</h1>
+          <p class="text-xs text-neutral-400 truncate">Tracker & Discovery</p>
+        </div>
+      {/if}
     </div>
-    <div>
-      <h1 class="text-base font-bold text-neutral-100 tracking-tight">Monidio Media</h1>
-      <p class="text-xs text-neutral-400">Tracker & Discovery</p>
-    </div>
+
+    <!-- Collapse Toggle Button -->
+    <button
+      type="button"
+      on:click={toggleSidebar}
+      class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors ml-auto"
+      title={$sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+    >
+      <Icon name={$sidebarCollapsed ? 'chevron-right' : 'chevron-left'} className="w-4 h-4" />
+    </button>
   </div>
 
   <!-- Primary Navigation Links -->
-  <div class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+  <div class="flex-1 overflow-y-auto px-3 py-4 space-y-1 overflow-x-hidden">
     {#each PRIMARY_NAV_ITEMS as item}
       {@const active = isPathActive(item.path, $page.url.pathname)}
       <a
         href={item.path}
-        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {active
+        title={$sidebarCollapsed ? item.label : undefined}
+        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {$sidebarCollapsed ? 'justify-center' : ''} {active
           ? 'bg-neutral-800 text-white font-semibold shadow-sm'
           : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60'}"
       >
-        <Icon name={item.icon} className="w-5 h-5 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
-        <span>{item.label}</span>
+        <Icon name={item.icon} className="w-5 h-5 min-w-5 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
+        {#if !$sidebarCollapsed}
+          <span class="truncate">{item.label}</span>
+        {/if}
       </a>
     {/each}
 
-    <!-- Admin Section (Only rendered if user has admin role) -->
+    <!-- Admin Section -->
     {#if $isAdmin}
       {@const active = isPathActive(ADMIN_NAV_ITEM.path, $page.url.pathname)}
       <div class="pt-4 mt-4 border-t border-neutral-800/80">
-        <div class="px-3 pb-2 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">
-          Administration
-        </div>
+        {#if !$sidebarCollapsed}
+          <div class="px-3 pb-2 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase truncate">
+            Administration
+          </div>
+        {/if}
         <a
           href={ADMIN_NAV_ITEM.path}
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {active
+          title={$sidebarCollapsed ? ADMIN_NAV_ITEM.label : undefined}
+          class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {$sidebarCollapsed ? 'justify-center' : ''} {active
             ? 'bg-neutral-800 text-amber-300 font-semibold shadow-sm'
             : 'text-neutral-400 hover:text-amber-300 hover:bg-neutral-800/60'}"
         >
-          <Icon name={ADMIN_NAV_ITEM.icon} className="w-5 h-5 {active ? 'text-amber-400' : 'text-neutral-400'}" />
-          <span>{ADMIN_NAV_ITEM.label}</span>
-          <span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
-            Admin
-          </span>
+          <Icon name={ADMIN_NAV_ITEM.icon} className="w-5 h-5 min-w-5 {active ? 'text-amber-400' : 'text-neutral-400'}" />
+          {#if !$sidebarCollapsed}
+            <span class="truncate">{ADMIN_NAV_ITEM.label}</span>
+            <span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
+              Admin
+            </span>
+          {/if}
         </a>
       </div>
     {/if}
@@ -69,12 +96,15 @@
         {@const active = isPathActive(item.path, $page.url.pathname)}
         <a
           href={item.path}
-          class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors {active
+          title={$sidebarCollapsed ? item.label : undefined}
+          class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors {$sidebarCollapsed ? 'justify-center' : ''} {active
             ? 'bg-neutral-800 text-white font-semibold'
             : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60'}"
         >
-          <Icon name={item.icon} className="w-4 h-4 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
-          <span>{item.label}</span>
+          <Icon name={item.icon} className="w-4 h-4 min-w-4 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
+          {#if !$sidebarCollapsed}
+            <span class="truncate">{item.label}</span>
+          {/if}
         </a>
       {/each}
     </div>
@@ -82,22 +112,24 @@
 
   <!-- User Profile & Cloudflare Logout Card -->
   <div class="p-3 border-t border-neutral-800 bg-neutral-900/80">
-    <div class="flex items-center justify-between gap-2 px-2 py-2 rounded-lg bg-neutral-950/60 border border-neutral-800">
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-1.5">
-          <p class="text-xs font-medium text-neutral-200 truncate" title={$currentUser?.email ?? 'Connecting...'}>
-            {$currentUser?.display_name || $currentUser?.email || 'Guest'}
+    <div class="flex items-center justify-between gap-2 px-2 py-2 rounded-lg bg-neutral-950/60 border border-neutral-800 {$sidebarCollapsed ? 'justify-center' : ''}">
+      {#if !$sidebarCollapsed}
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <p class="text-xs font-medium text-neutral-200 truncate" title={$currentUser?.email ?? 'Connecting...'}>
+              {$currentUser?.display_name || $currentUser?.email || 'Guest'}
+            </p>
+            {#if $isAdmin}
+              <span class="px-1.5 py-0.2 text-[9px] font-bold rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                Admin
+              </span>
+            {/if}
+          </div>
+          <p class="text-[10px] text-neutral-400 truncate">
+            {$currentUser?.email ?? 'Cloudflare Access'}
           </p>
-          {#if $isAdmin}
-            <span class="px-1.5 py-0.2 text-[9px] font-bold rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              Admin
-            </span>
-          {/if}
         </div>
-        <p class="text-[10px] text-neutral-400 truncate">
-          {$currentUser?.email ?? 'Cloudflare Access'}
-        </p>
-      </div>
+      {/if}
 
       <!-- Cloudflare Access Logout Link -->
       <a

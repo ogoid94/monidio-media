@@ -11,11 +11,24 @@
   let open = false;
   let busyListId: string | null = null;
   let errorMsg: string | null = null;
+  let containerEl: HTMLElement;
 
   async function loadLists() {
     const { data } = await api.GET('/api/v1/lists');
     if (data) {
       lists = data.filter((l) => l.kind === 'custom');
+    }
+  }
+
+  function handleWindowClick(e: MouseEvent) {
+    if (open && containerEl && !containerEl.contains(e.target as Node)) {
+      open = false;
+    }
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && open) {
+      open = false;
     }
   }
 
@@ -56,10 +69,12 @@
   onMount(loadLists);
 </script>
 
-<div class="relative inline-block text-left">
+<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
+
+<div bind:this={containerEl} class="relative inline-block text-left">
   <button
     type="button"
-    on:click={() => (open = !open)}
+    on:click|stopPropagation={() => (open = !open)}
     class="px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-950 hover:bg-neutral-900 text-xs font-medium text-neutral-300 transition-colors flex items-center gap-1.5"
     aria-expanded={open}
   >

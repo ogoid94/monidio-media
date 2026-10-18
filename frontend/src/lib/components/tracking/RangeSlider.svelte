@@ -1,0 +1,130 @@
+<script lang="ts">
+  import { createEventDispatcher } from 'svelte';
+
+  export let min: number = 1900;
+  export let max: number = 2027;
+  export let step: number = 1;
+  export let valueMin: number = min;
+  export let valueMax: number = max;
+  export let label: string = '';
+  export let unit: string = '';
+  export let formatValue: ((val: number) => string) | null = null;
+
+  const dispatch = createEventDispatcher<{
+    change: { min: number; max: number };
+  }>();
+
+  $: leftPercent = Math.min(100, Math.max(0, ((valueMin - min) / (max - min)) * 100));
+  $: rightPercent = Math.min(100, Math.max(0, ((max - valueMax) / (max - min)) * 100));
+
+  function handleMinInput(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const val = Number(input.value);
+    if (val > valueMax) {
+      valueMin = valueMax;
+      input.value = String(valueMax);
+    } else {
+      valueMin = val;
+    }
+    dispatch('change', { min: valueMin, max: valueMax });
+  }
+
+  function handleMaxInput(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const val = Number(input.value);
+    if (val < valueMin) {
+      valueMax = valueMin;
+      input.value = String(valueMin);
+    } else {
+      valueMax = val;
+    }
+    dispatch('change', { min: valueMin, max: valueMax });
+  }
+
+  function formatDisplay(val: number): string {
+    if (formatValue) return formatValue(val);
+    return unit ? `${val} ${unit}` : `${val}`;
+  }
+</script>
+
+<div class="flex flex-col gap-1.5 w-full select-none text-xs">
+  <div class="flex items-center justify-between text-neutral-400">
+    {#if label}
+      <span class="font-medium text-neutral-300">{label}</span>
+    {/if}
+    <span class="font-mono text-indigo-400 font-medium">
+      {formatDisplay(valueMin)} – {formatDisplay(valueMax)}
+    </span>
+  </div>
+
+  <div class="relative w-full h-6 flex items-center">
+    <!-- Inactive background track -->
+    <div class="absolute w-full h-1.5 rounded-full bg-neutral-800 pointer-events-none"></div>
+
+    <!-- Active highlighted track between thumbs -->
+    <div
+      class="absolute h-1.5 bg-indigo-500 rounded-full pointer-events-none"
+      style="left: {leftPercent}%; right: {rightPercent}%;"
+    ></div>
+
+    <!-- Left thumb input -->
+    <input
+      type="range"
+      {min}
+      {max}
+      {step}
+      value={valueMin}
+      on:input={handleMinInput}
+      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none z-20 cursor-pointer
+        [&::-webkit-slider-thumb]:pointer-events-auto
+        [&::-webkit-slider-thumb]:appearance-none
+        [&::-webkit-slider-thumb]:w-4
+        [&::-webkit-slider-thumb]:h-4
+        [&::-webkit-slider-thumb]:rounded-full
+        [&::-webkit-slider-thumb]:bg-white
+        [&::-webkit-slider-thumb]:border-2
+        [&::-webkit-slider-thumb]:border-indigo-600
+        [&::-webkit-slider-thumb]:shadow-md
+        [&::-webkit-slider-thumb]:transition-transform
+        [&::-webkit-slider-thumb]:hover:scale-110
+        [&::-moz-range-thumb]:pointer-events-auto
+        [&::-moz-range-thumb]:w-4
+        [&::-moz-range-thumb]:h-4
+        [&::-moz-range-thumb]:rounded-full
+        [&::-moz-range-thumb]:bg-white
+        [&::-moz-range-thumb]:border-2
+        [&::-moz-range-thumb]:border-indigo-600
+        [&::-moz-range-thumb]:shadow-md"
+    />
+
+    <!-- Right thumb input -->
+    <input
+      type="range"
+      {min}
+      {max}
+      {step}
+      value={valueMax}
+      on:input={handleMaxInput}
+      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none z-20 cursor-pointer
+        [&::-webkit-slider-thumb]:pointer-events-auto
+        [&::-webkit-slider-thumb]:appearance-none
+        [&::-webkit-slider-thumb]:w-4
+        [&::-webkit-slider-thumb]:h-4
+        [&::-webkit-slider-thumb]:rounded-full
+        [&::-webkit-slider-thumb]:bg-white
+        [&::-webkit-slider-thumb]:border-2
+        [&::-webkit-slider-thumb]:border-indigo-600
+        [&::-webkit-slider-thumb]:shadow-md
+        [&::-webkit-slider-thumb]:transition-transform
+        [&::-webkit-slider-thumb]:hover:scale-110
+        [&::-moz-range-thumb]:pointer-events-auto
+        [&::-moz-range-thumb]:w-4
+        [&::-moz-range-thumb]:h-4
+        [&::-moz-range-thumb]:rounded-full
+        [&::-moz-range-thumb]:bg-white
+        [&::-moz-range-thumb]:border-2
+        [&::-moz-range-thumb]:border-indigo-600
+        [&::-moz-range-thumb]:shadow-md"
+    />
+  </div>
+</div>

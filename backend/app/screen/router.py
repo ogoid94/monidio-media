@@ -31,11 +31,14 @@ router = APIRouter(tags=["screen"])
 async def list_movies(
     q: str | None = Query(default=None, description="Search query"),
     mode: Literal["discover", "trending", "search"] = Query(default="discover"),
-    genre: str | None = Query(default=None, description="TMDB genre name or ID"),
+    genre: list[str] | None = Query(default=None, description="TMDB genre name(s) or ID(s)"),
     year_from: int | None = Query(default=None, ge=1888, le=2100),
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
     min_votes: int | None = Query(default=None, ge=0),
+    runtime_min: int | None = Query(default=None, ge=0),
+    runtime_max: int | None = Query(default=None, ge=0),
+    exclude_status: list[str] | None = Query(default=None),
     sort_by: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
@@ -54,7 +57,10 @@ async def list_movies(
             year_to=year_to,
             min_rating=min_rating,
             min_votes=min_votes,
+            runtime_min=runtime_min,
+            runtime_max=runtime_max,
             sort_by=sort_by,
+            exclude_statuses=exclude_status,
             user_id=current_user.id,
         )
     except ValueError as exc:
@@ -91,11 +97,14 @@ async def get_movie_entry(
 async def list_tv_shows(
     q: str | None = Query(default=None, description="Search query"),
     mode: Literal["discover", "trending", "search"] = Query(default="discover"),
-    genre: str | None = Query(default=None, description="TMDB genre name or ID"),
+    genre: list[str] | None = Query(default=None, description="TMDB genre name(s) or ID(s)"),
     year_from: int | None = Query(default=None, ge=1888, le=2100),
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
     min_votes: int | None = Query(default=None, ge=0),
+    runtime_min: int | None = Query(default=None, ge=0),
+    runtime_max: int | None = Query(default=None, ge=0),
+    exclude_status: list[str] | None = Query(default=None),
     sort_by: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
@@ -114,7 +123,10 @@ async def list_tv_shows(
             year_to=year_to,
             min_rating=min_rating,
             min_votes=min_votes,
+            runtime_min=runtime_min,
+            runtime_max=runtime_max,
             sort_by=sort_by,
+            exclude_statuses=exclude_status,
             user_id=current_user.id,
         )
     except ValueError as exc:

@@ -244,6 +244,9 @@ async def list_anime(
     genre: str | Sequence[str] | None = None,
     studio: str | Sequence[str] | None = None,
     min_score: float | None = None,
+    runtime_min: int | None = None,
+    runtime_max: int | None = None,
+    exclude_status: Sequence[str] | None = None,
     show_adult: bool = False,
     sort: AnimeSortField = "popularity",
     sort_dir: SortDirection = "desc",
@@ -297,6 +300,21 @@ async def list_anime(
     if min_score is not None:
         min_anilist = round(min_score * 10) if min_score <= 10 else round(min_score)
         stmt = stmt.where(anime_view.c.anilist_average_score >= min_anilist)
+
+    if runtime_min is not None:
+        stmt = stmt.where(anime_view.c.duration_min >= runtime_min)
+    if runtime_max is not None:
+        stmt = stmt.where(anime_view.c.duration_min <= runtime_max)
+
+    if user_id and exclude_status:
+        ex_sub = (
+            select(library_entries_ref.c.media_id)
+            .where(
+                library_entries_ref.c.user_id == user_id,
+                library_entries_ref.c.status.in_(list(exclude_status)),
+            )
+        )
+        stmt = stmt.where(anime_view.c.media_id.not_in(ex_sub))
 
     sort_col_map: dict[AnimeSortField, Any] = {
         "popularity": anime_view.c.anilist_popularity,
@@ -380,6 +398,7 @@ async def list_trending_anime(
     season: str | None = None,
     season_year: int | None = None,
     show_adult: bool = False,
+    exclude_status: Sequence[str] | None = None,
     limit: int = 24,
     cursor: str | None = None,
     user_id: uuid.UUID | None = None,
@@ -399,6 +418,16 @@ async def list_trending_anime(
     )
     if not show_adult:
         stmt = stmt.where(anime_view.c.is_adult.is_(False))
+
+    if user_id and exclude_status:
+        ex_sub = (
+            select(library_entries_ref.c.media_id)
+            .where(
+                library_entries_ref.c.user_id == user_id,
+                library_entries_ref.c.status.in_(list(exclude_status)),
+            )
+        )
+        stmt = stmt.where(anime_view.c.media_id.not_in(ex_sub))
 
     if cursor:
         raw_mal, c_id, raw_pop = decode_cursor(cursor)

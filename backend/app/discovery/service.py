@@ -225,6 +225,7 @@ async def discover_imdb_titles(
     runtime_min: int | None = None,
     runtime_max: int | None = None,
     hide_tracked: bool = False,
+    exclude_status: Sequence[str] | None = None,
     sort: ImdbSortField = "wr",
     sort_dir: SortDirection = "desc",
     limit: int = 24,
@@ -284,6 +285,11 @@ async def discover_imdb_titles(
         excluded_tconsts = set(lib_map.keys()) | dismissed_set
         if excluded_tconsts:
             stmt = stmt.where(ImdbTitle.tconst.not_in(excluded_tconsts))
+    elif exclude_status:
+        clean_exclude = set(exclude_status)
+        status_excluded = {tc for tc, st in lib_map.items() if st in clean_exclude}
+        if status_excluded:
+            stmt = stmt.where(ImdbTitle.tconst.not_in(status_excluded))
 
     sort_col_map: dict[ImdbSortField, Any] = {
         "wr": ImdbTitle.wr,

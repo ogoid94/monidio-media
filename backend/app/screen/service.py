@@ -8,6 +8,7 @@ import json
 import logging
 import time
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -22,8 +23,10 @@ from app.catalog.service import (
     get_or_create as catalog_get_or_create,
 )
 from app.screen.client import (
+    AFTER_CREDITS_KEYWORD_ID,
     ANIMATION_GENRE_ID,
     ANIME_KEYWORD_ID,
+    DURING_CREDITS_KEYWORD_ID,
     TMDB_MOVIE_GENRES,
     TMDB_TV_GENRES,
     get_tmdb_client,
@@ -43,9 +46,12 @@ from app.screen.models import (
 )
 from app.screen.schemas import (
     CastMemberItem,
+    CollectionMovieItem,
     CrewMemberItem,
     EpisodeItem,
+    MovieCollectionItem,
     MovieDetailResponse,
+    ProductionCompanyItem,
     ScreenCardItem,
     ScreenPageResponse,
     SeasonDetailResponse,
@@ -118,6 +124,34 @@ def extract_keywords_from_details(details: dict[str, Any]) -> tuple[list[str], b
             if item.strip().lower() == "anime":
                 has_anime = True
     return names, has_anime
+
+
+def extract_credit_stingers(details: dict[str, Any]) -> tuple[bool, bool]:
+    """Return (has_during_credits, has_after_credits) from TMDB keywords."""
+    kw_block = details.get("keywords") or {}
+    raw_list: list[dict[str, Any]] = []
+    if isinstance(kw_block, dict):
+        raw_list = kw_block.get("keywords") or kw_block.get("results") or []
+    elif isinstance(kw_block, list):
+        raw_list = kw_block
+
+    has_during = False
+    has_after = False
+    for item in raw_list:
+        if isinstance(item, dict):
+            kw_id = item.get("id")
+            kw_name = str(item.get("name") or "").strip().lower()
+            if kw_id == DURING_CREDITS_KEYWORD_ID or kw_name == "duringcreditsstinger":
+                has_during = True
+            if kw_id == AFTER_CREDITS_KEYWORD_ID or kw_name == "aftercreditsstinger":
+                has_after = True
+        elif isinstance(item, str):
+            kw_name = item.strip().lower()
+            if kw_name == "duringcreditsstinger":
+                has_during = True
+            if kw_name == "aftercreditsstinger":
+                has_after = True
+    return has_during, has_after
 
 
 def is_an_seg_2_fallback_anime(item: dict[str, Any]) -> bool:
@@ -460,28 +494,37 @@ def _map_genre_names(kind: Literal["movie", "tv"], genre_ids: list[int]) -> list
 def _build_tmdb_discover_params(
     kind: Literal["movie", "tv"],
     *,
-    genre: str | None = None,
+    genre: str | Sequence[str] | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
     min_rating: float | None = None,
     min_votes: int | None = None,
+    runtime_min: int | None = None,
+    runtime_max: int | None = None,
     sort_by: str | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {}
     if sort_by:
         params["sort_by"] = sort_by
-    if genre and genre.strip():
-        g_clean = genre.strip()
-        if g_clean.isdigit():
-            params["with_genres"] = g_clean
-        else:
-            genre_map = TMDB_MOVIE_GENRES if kind == "movie" else TMDB_TV_GENRES
-            matched_id = next(
-                (gid for gid, gname in genre_map.items() if gname.lower() == g_clean.lower()),
-                None,
-            )
-            if matched_id is not None:
-                params["with_genres"] = str(matched_id)
+    if genre:
+        genres_list = [genre] if isinstance(genre, str) else list(genre)
+        genre_map = TMDB_MOVIE_GENRES if kind == "movie" else TMDB_TV_GENRES
+        matched_ids: list[str] = []
+        for g in genres_list:
+            if not g:
+                continue
+            g_clean = g.strip()
+            if g_clean.isdigit():
+                matched_ids.append(g_clean)
+            else:
+                m_id = next(
+                    (gid for gid, gname in genre_map.items() if gname.lower() == g_clean.lower()),
+                    None,
+                )
+                if m_id is not None:
+                    matched_ids.append(str(m_id))
+        if matched_ids:
+            params["with_genres"] = ",".join(dict.fromkeys(matched_ids))
     if year_from is not None:
         key = "primary_release_date.gte" if kind == "movie" else "first_air_date.gte"
         params[key] = f"{year_from:04d}-01-01"
@@ -492,6 +535,10 @@ def _build_tmdb_discover_params(
         params["vote_average.gte"] = min_rating
     if min_votes is not None:
         params["vote_count.gte"] = min_votes
+    if runtime_min is not None:
+        params["with_runtime.gte"] = runtime_min
+    if runtime_max is not None:
+        params["with_runtime.lte"] = runtime_max
     return params
 
 
@@ -535,12 +582,15 @@ async def assemble_live_page(
     query: str | None = None,
     mode: Literal["discover", "trending", "search"] = "discover",
     cursor: str | None = None,
-    genre: str | None = None,
+    genre: str | Sequence[str] | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
     min_rating: float | None = None,
     min_votes: int | None = None,
+    runtime_min: int | None = None,
+    runtime_max: int | None = None,
     sort_by: str | None = None,
+    exclude_statuses: Sequence[str] | None = None,
     user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
     deadline_seconds: float = LIVE_PAGE_DEADLINE_SECONDS,
@@ -551,6 +601,36 @@ async def assemble_live_page(
     client = tmdb_client or get_tmdb_client()
     overrides = await get_overrides_map(session, kind)
     semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
+
+    excluded_tmdb_ids: set[int] = set()
+    if user_id and exclude_statuses:
+        _media_t = sa.table(
+            "media",
+            sa.column("id", sa.UUID),
+            sa.column("kind", sa.String),
+            sa.column("tmdb_id", sa.Integer),
+        )
+        _lib_t = sa.table(
+            "library_entries",
+            sa.column("user_id", sa.UUID),
+            sa.column("media_id", sa.UUID),
+            sa.column("status", sa.String),
+        )
+        stmt_ex = (
+            select(_media_t.c.tmdb_id)
+            .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
+            .where(
+                _lib_t.c.user_id == user_id,
+                _media_t.c.kind == kind,
+                _lib_t.c.status.in_(list(exclude_statuses)),
+                _media_t.c.tmdb_id.is_not(None),
+            )
+        )
+        try:
+            res_ex = await session.execute(stmt_ex)
+            excluded_tmdb_ids = {int(r[0]) for r in res_ex.all() if r[0] is not None}
+        except Exception as exc:
+            logger.debug("Failed to query excluded library statuses: %s", exc)
 
     def remaining_time() -> float:
         return deadline_seconds - (time.monotonic() - start_monotonic)
@@ -569,6 +649,8 @@ async def assemble_live_page(
             year_to=year_to,
             min_rating=min_rating,
             min_votes=min_votes,
+            runtime_min=runtime_min,
+            runtime_max=runtime_max,
             sort_by=sort_by,
         )
         if mode == "discover"
@@ -616,6 +698,8 @@ async def assemble_live_page(
             tmdb_id = item.get("id")
             if not isinstance(tmdb_id, int):
                 continue
+            if tmdb_id in excluded_tmdb_ids:
+                continue
             ov_action = overrides.get(tmdb_id)
             if filter_anime(item, override_action=ov_action, has_anime_keyword=False):
                 candidates_to_resolve.append(tmdb_id)
@@ -654,6 +738,10 @@ async def assemble_live_page(
             for idx_in_page, item in slice_items:
                 tmdb_id = item.get("id")
                 if not isinstance(tmdb_id, int):
+                    current_idx = idx_in_page + 1
+                    continue
+
+                if tmdb_id in excluded_tmdb_ids:
                     current_idx = idx_in_page + 1
                     continue
 
@@ -1184,6 +1272,75 @@ async def get_movie_detail(
         for c in (details.get("production_countries") or [])
         if isinstance(c, dict) and c.get("iso_3166_1")
     ]
+    prod_countries = [
+        str(c.get("name") or c.get("iso_3166_1")).strip()
+        for c in (details.get("production_countries") or [])
+        if isinstance(c, dict) and (c.get("name") or c.get("iso_3166_1"))
+    ]
+    prod_companies = [
+        ProductionCompanyItem(
+            id=c.get("id"),
+            name=str(c.get("name")),
+            logo_path=c.get("logo_path"),
+            origin_country=c.get("origin_country"),
+        )
+        for c in (details.get("production_companies") or [])
+        if isinstance(c, dict) and c.get("name")
+    ]
+    spoken_langs = [
+        str(lang.get("english_name") or lang.get("name")).strip()
+        for lang in (details.get("spoken_languages") or [])
+        if isinstance(lang, dict) and (lang.get("english_name") or lang.get("name"))
+    ]
+    has_during_credits, has_after_credits = extract_credit_stingers(details)
+
+    collection_item: MovieCollectionItem | None = None
+    btc = details.get("belongs_to_collection")
+    if isinstance(btc, dict) and btc.get("id"):
+        col_id = int(btc["id"])
+        try:
+            col_data = await client.fetch_collection(col_id)
+            parts: list[CollectionMovieItem] = []
+            for p in col_data.get("parts") or []:
+                if isinstance(p, dict) and isinstance(p.get("id"), int):
+                    p_tid = int(p["id"])
+                    p_ov = overrides.get(p_tid)
+                    if filter_anime(p, override_action=p_ov, has_anime_keyword=False):
+                        p_date = p.get("release_date") or None
+                        parts.append(
+                            CollectionMovieItem(
+                                tmdb_id=p_tid,
+                                title=str(p.get("title") or "Untitled"),
+                                release_date=p_date,
+                                release_year=_parse_year(p_date),
+                                poster_path=p.get("poster_path"),
+                                backdrop_path=p.get("backdrop_path"),
+                                overview=p.get("overview"),
+                                tmdb_vote_average=(
+                                    float(p["vote_average"])
+                                    if p.get("vote_average") is not None
+                                    else None
+                                ),
+                            )
+                        )
+            parts.sort(key=lambda x: x.release_date or "9999-99-99")
+            collection_item = MovieCollectionItem(
+                id=col_id,
+                name=str(col_data.get("name") or btc.get("name") or "Collection"),
+                overview=col_data.get("overview"),
+                poster_path=col_data.get("poster_path") or btc.get("poster_path"),
+                backdrop_path=col_data.get("backdrop_path") or btc.get("backdrop_path"),
+                parts=parts,
+            )
+        except Exception as exc:
+            logger.warning("Could not fetch collection %s for movie %s: %s", col_id, tmdb_id, exc)
+            collection_item = MovieCollectionItem(
+                id=col_id,
+                name=str(btc.get("name") or "Collection"),
+                poster_path=btc.get("poster_path"),
+                backdrop_path=btc.get("backdrop_path"),
+                parts=[],
+            )
 
     rel_year = _parse_year(rel_date)
     media_row = await catalog_get_or_create(
@@ -1201,13 +1358,25 @@ async def get_movie_detail(
         tmdb_id=tmdb_id,
         imdb_id=imdb_id,
         title=str(details.get("title") or "Untitled"),
+        original_title=details.get("original_title"),
+        tagline=details.get("tagline"),
+        status=details.get("status"),
         original_language=details.get("original_language"),
         overview=details.get("overview"),
         release_date=rel_date,
         release_year=_parse_year(rel_date),
         runtime=details.get("runtime"),
+        budget=details.get("budget"),
+        revenue=details.get("revenue"),
+        homepage=details.get("homepage"),
         genres=genres,
         countries=countries,
+        production_companies=prod_companies,
+        production_countries=prod_countries,
+        spoken_languages=spoken_langs,
+        has_after_credits=has_after_credits,
+        has_during_credits=has_during_credits,
+        collection=collection_item,
         poster_path=details.get("poster_path"),
         backdrop_path=details.get("backdrop_path"),
         tmdb_vote_average=(
@@ -1288,6 +1457,30 @@ async def get_show_detail(
     next_ep_info = details.get("next_episode_to_air") or {}
     next_air = next_ep_info.get("air_date") if isinstance(next_ep_info, dict) else None
 
+    prod_countries = [
+        str(c.get("name") or c.get("iso_3166_1")).strip()
+        for c in (details.get("production_countries") or [])
+        if isinstance(c, dict) and (c.get("name") or c.get("iso_3166_1"))
+    ]
+    prod_companies = [
+        ProductionCompanyItem(
+            id=c.get("id"),
+            name=str(c.get("name")),
+            logo_path=c.get("logo_path"),
+            origin_country=c.get("origin_country"),
+        )
+        for c in (details.get("production_companies") or [])
+        if isinstance(c, dict) and c.get("name")
+    ]
+    spoken_langs = [
+        str(lang.get("english_name") or lang.get("name")).strip()
+        for lang in (details.get("spoken_languages") or [])
+        if isinstance(lang, dict) and (lang.get("english_name") or lang.get("name"))
+    ]
+    episode_run_times = [
+        int(t) for t in (details.get("episode_run_time") or []) if isinstance(t, int)
+    ]
+
     rel_year = _parse_year(first_air)
     media_row = await catalog_get_or_create(
         session,
@@ -1305,6 +1498,9 @@ async def get_show_detail(
         imdb_id=imdb_id,
         tvdb_id=ext_ids.get("tvdb_id"),
         name=str(details.get("name") or "Untitled"),
+        original_name=details.get("original_name"),
+        tagline=details.get("tagline"),
+        type=details.get("type"),
         original_language=details.get("original_language"),
         origin_country=[str(c) for c in (details.get("origin_country") or []) if c],
         overview=details.get("overview"),
@@ -1312,6 +1508,10 @@ async def get_show_detail(
         last_air_date=details.get("last_air_date"),
         release_year=_parse_year(first_air),
         status=details.get("status"),
+        number_of_seasons=details.get("number_of_seasons"),
+        number_of_episodes=details.get("number_of_episodes"),
+        episode_run_time=episode_run_times,
+        homepage=details.get("homepage"),
         networks=[
             str(n["name"]).strip()
             for n in (details.get("networks") or [])
@@ -1322,6 +1522,9 @@ async def get_show_detail(
             for g in (details.get("genres") or [])
             if isinstance(g, dict) and g.get("name")
         ],
+        production_companies=prod_companies,
+        production_countries=prod_countries,
+        spoken_languages=spoken_langs,
         poster_path=details.get("poster_path"),
         backdrop_path=details.get("backdrop_path"),
         tmdb_vote_average=(
@@ -1396,6 +1599,8 @@ async def get_season_detail(
         name=str(season_data.get("name") or f"Season {season_number}"),
         air_date=season_data.get("air_date"),
         poster_path=season_data.get("poster_path"),
+        backdrop_path=show.backdrop_path,
+        overview=season_data.get("overview"),
         episodes=episodes,
     )
 

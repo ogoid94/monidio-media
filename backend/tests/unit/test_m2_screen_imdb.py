@@ -739,3 +739,49 @@ def test_imdb_weighted_rating_sql_asyncpg_compilation() -> None:
     sql_str = str(compiled)
     assert ":m" not in sql_str
     assert "$1" in sql_str
+
+
+def test_extract_credit_stingers_detection() -> None:
+    """Verify duringcreditsstinger and aftercreditsstinger keyword detection."""
+    from app.screen.service import extract_credit_stingers
+
+    empty_details: dict[str, Any] = {}
+    assert extract_credit_stingers(empty_details) == (False, False)
+
+    stinger_details = {
+        "keywords": {
+            "keywords": [
+                {"id": 179431, "name": "duringcreditsstinger"},
+                {"id": 179430, "name": "aftercreditsstinger"},
+            ]
+        }
+    }
+    assert extract_credit_stingers(stinger_details) == (True, True)
+
+    results_details = {
+        "keywords": {
+            "results": [
+                {"id": 179430, "name": "aftercreditsstinger"},
+            ]
+        }
+    }
+    assert extract_credit_stingers(results_details) == (False, True)
+
+
+def test_build_tmdb_discover_params_multi_genre_and_runtime() -> None:
+    """Verify multi-genre, runtime min/max discover param generation."""
+    from app.screen.service import _build_tmdb_discover_params
+
+    params = _build_tmdb_discover_params(
+        "movie",
+        genre=["Action", "Science Fiction"],
+        runtime_min=90,
+        runtime_max=150,
+        year_from=2000,
+        year_to=2024,
+    )
+    assert params["with_genres"] == "28,878"
+    assert params["with_runtime.gte"] == 90
+    assert params["with_runtime.lte"] == 150
+    assert params["primary_release_date.gte"] == "2000-01-01"
+    assert params["primary_release_date.lte"] == "2024-12-31"

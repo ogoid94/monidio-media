@@ -53,6 +53,39 @@ class CrewMemberItem(BaseModel):
     job: str | None = None
 
 
+class ProductionCompanyItem(BaseModel):
+    """Production company summary with logo."""
+
+    id: int | None = None
+    name: str
+    logo_path: str | None = None
+    origin_country: str | None = None
+
+
+class CollectionMovieItem(BaseModel):
+    """Summary of a movie belonging to a collection/franchise."""
+
+    tmdb_id: int
+    title: str
+    release_date: str | None = None
+    release_year: int | None = None
+    poster_path: str | None = None
+    backdrop_path: str | None = None
+    overview: str | None = None
+    tmdb_vote_average: float | None = None
+
+
+class MovieCollectionItem(BaseModel):
+    """Movie collection/franchise details and member movies."""
+
+    id: int
+    name: str
+    overview: str | None = None
+    poster_path: str | None = None
+    backdrop_path: str | None = None
+    parts: list[CollectionMovieItem] = Field(default_factory=list)
+
+
 class MovieDetailResponse(BaseModel):
     """Full Movie detail response combining TMDB and IMDb community ratings (T-13)."""
 
@@ -61,13 +94,25 @@ class MovieDetailResponse(BaseModel):
     tmdb_id: int
     imdb_id: str | None = None
     title: str
+    original_title: str | None = None
+    tagline: str | None = None
+    status: str | None = None
     original_language: str | None = None
     overview: str | None = None
     release_date: str | None = None
     release_year: int | None = None
     runtime: int | None = None
+    budget: int | None = None
+    revenue: int | None = None
+    homepage: str | None = None
     genres: list[str] = Field(default_factory=list)
     countries: list[str] = Field(default_factory=list)
+    production_companies: list[ProductionCompanyItem] = Field(default_factory=list)
+    production_countries: list[str] = Field(default_factory=list)
+    spoken_languages: list[str] = Field(default_factory=list)
+    has_after_credits: bool = False
+    has_during_credits: bool = False
+    collection: MovieCollectionItem | None = None
     poster_path: str | None = None
     backdrop_path: str | None = None
     tmdb_vote_average: float | None = None
@@ -115,6 +160,9 @@ class ShowDetailResponse(BaseModel):
     imdb_id: str | None = None
     tvdb_id: int | None = None
     name: str
+    original_name: str | None = None
+    tagline: str | None = None
+    type: str | None = None
     original_language: str | None = None
     origin_country: list[str] = Field(default_factory=list)
     overview: str | None = None
@@ -122,8 +170,15 @@ class ShowDetailResponse(BaseModel):
     last_air_date: str | None = None
     release_year: int | None = None
     status: str | None = None
+    number_of_seasons: int | None = None
+    number_of_episodes: int | None = None
+    episode_run_time: list[int] = Field(default_factory=list)
+    homepage: str | None = None
     networks: list[str] = Field(default_factory=list)
     genres: list[str] = Field(default_factory=list)
+    production_companies: list[ProductionCompanyItem] = Field(default_factory=list)
+    production_countries: list[str] = Field(default_factory=list)
+    spoken_languages: list[str] = Field(default_factory=list)
     poster_path: str | None = None
     backdrop_path: str | None = None
     tmdb_vote_average: float | None = None
@@ -149,6 +204,8 @@ class SeasonDetailResponse(BaseModel):
     name: str
     air_date: str | None = None
     poster_path: str | None = None
+    backdrop_path: str | None = None
+    overview: str | None = None
     episodes: list[EpisodeItem] = Field(default_factory=list)
 
 

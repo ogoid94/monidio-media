@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
 ANIME_KEYWORD_ID = 210024
 ANIMATION_GENRE_ID = 16
+AFTER_CREDITS_KEYWORD_ID = 179430
+DURING_CREDITS_KEYWORD_ID = 179431
 
 TMDB_MOVIE_GENRES: dict[int, str] = {
     28: "Action",
@@ -231,6 +233,24 @@ class TmdbApiClient:
                 return cast(dict[str, Any], cached)
 
         data = await self._request(f"/tv/{tmdb_id}/season/{season_number}")
+        if use_cache:
+            self._details_cache.set(cache_key, data)
+        return data
+
+    async def fetch_collection(
+        self,
+        collection_id: int,
+        *,
+        use_cache: bool = True,
+    ) -> dict[str, Any]:
+        """Fetch TMDB collection details including movies in the collection."""
+        cache_key = f"collection:{collection_id}"
+        if use_cache:
+            cached = self._details_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+
+        data = await self._request(f"/collection/{collection_id}")
         if use_cache:
             self._details_cache.set(cache_key, data)
         return data

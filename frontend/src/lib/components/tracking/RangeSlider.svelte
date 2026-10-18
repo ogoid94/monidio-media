@@ -14,8 +14,13 @@
     change: { min: number; max: number };
   }>();
 
+  let activeThumb: 'min' | 'max' | null = null;
+
   $: leftPercent = Math.min(100, Math.max(0, ((valueMin - min) / (max - min)) * 100));
   $: rightPercent = Math.min(100, Math.max(0, ((max - valueMax) / (max - min)) * 100));
+
+  $: minThumbZ = activeThumb === 'min' || valueMin > min + (max - min) * 0.9 ? 'z-30' : 'z-20';
+  $: maxThumbZ = activeThumb === 'max' || valueMax < min + (max - min) * 0.1 ? 'z-30' : 'z-20';
 
   function handleMinInput(e: Event) {
     const input = e.target as HTMLInputElement;
@@ -73,9 +78,10 @@
       {min}
       {max}
       {step}
-      value={valueMin}
+      bind:value={valueMin}
+      on:pointerdown={() => (activeThumb = 'min')}
       on:input={handleMinInput}
-      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none z-20 cursor-pointer
+      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {minThumbZ}
         [&::-webkit-slider-thumb]:pointer-events-auto
         [&::-webkit-slider-thumb]:appearance-none
         [&::-webkit-slider-thumb]:w-4
@@ -103,9 +109,10 @@
       {min}
       {max}
       {step}
-      value={valueMax}
+      bind:value={valueMax}
+      on:pointerdown={() => (activeThumb = 'max')}
       on:input={handleMaxInput}
-      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none z-20 cursor-pointer
+      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {maxThumbZ}
         [&::-webkit-slider-thumb]:pointer-events-auto
         [&::-webkit-slider-thumb]:appearance-none
         [&::-webkit-slider-thumb]:w-4

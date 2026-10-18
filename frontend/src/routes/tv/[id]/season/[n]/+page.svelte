@@ -58,7 +58,8 @@
     if (!airDate) return null;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const target = new Date(airDate + 'T00:00:00');
+    const target = new Date(airDate.slice(0, 10) + 'T00:00:00');
+    if (isNaN(target.getTime())) return null;
     const diff = target.getTime() - today.getTime();
     const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
     return days >= 0 ? days : null;

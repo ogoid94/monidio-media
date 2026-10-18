@@ -75,7 +75,7 @@
   <button
     type="button"
     disabled={saving}
-    on:click|stopPropagation={() => (open = !open)}
+    on:click={() => (open = !open)}
     class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all duration-200 shadow-sm
       {status ? STATUS_CONFIG[status].badge : 'bg-neutral-900 border-neutral-700/80 text-neutral-300 hover:bg-neutral-800 hover:border-neutral-600'}
       {saving ? 'opacity-50 cursor-wait' : 'cursor-pointer'}"

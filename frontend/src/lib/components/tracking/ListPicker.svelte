@@ -74,7 +74,7 @@
 <div bind:this={containerEl} class="relative inline-block text-left">
   <button
     type="button"
-    on:click|stopPropagation={() => (open = !open)}
+    on:click={() => (open = !open)}
     class="px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-950 hover:bg-neutral-900 text-xs font-medium text-neutral-300 transition-colors flex items-center gap-1.5"
     aria-expanded={open}
   >

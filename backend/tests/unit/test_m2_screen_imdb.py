@@ -785,3 +785,84 @@ def test_build_tmdb_discover_params_multi_genre_and_runtime() -> None:
     assert params["with_runtime.lte"] == 150
     assert params["primary_release_date.gte"] == "2000-01-01"
     assert params["primary_release_date.lte"] == "2024-12-31"
+
+
+@pytest.mark.asyncio
+async def test_get_movie_detail_with_collection_and_box_office() -> None:
+    """Verify movie details parsing including collection parts, box office, and stingers."""
+    from app.screen.service import get_movie_detail
+
+    session = InMemoryM2Session()
+
+    def movie_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/3/movie/11":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 11,
+                    "title": "Star Wars",
+                    "original_title": "Star Wars: Episode IV - A New Hope",
+                    "release_date": "1977-05-25",
+                    "runtime": 121,
+                    "status": "Released",
+                    "budget": 11000000,
+                    "revenue": 775398007,
+                    "genres": [
+                        {"id": 12, "name": "Adventure"},
+                        {"id": 878, "name": "Science Fiction"},
+                    ],
+                    "production_companies": [
+                        {"id": 1, "name": "Lucasfilm Ltd.", "origin_country": "US"}
+                    ],
+                    "production_countries": [{"iso_3166_1": "US", "name": "United States"}],
+                    "spoken_languages": [{"english_name": "English", "name": "English"}],
+                    "belongs_to_collection": {"id": 10, "name": "Star Wars Collection"},
+                    "keywords": {
+                        "keywords": [{"id": 179430, "name": "aftercreditsstinger"}]
+                    },
+                    "credits": {"cast": [], "crew": []},
+                    "external_ids": {"imdb_id": "tt0076759"},
+                },
+            )
+        if request.url.path == "/3/collection/10":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 10,
+                    "name": "Star Wars Collection",
+                    "overview": "An epic space opera franchise.",
+                    "parts": [
+                        {
+                            "id": 11,
+                            "title": "Star Wars",
+                            "release_date": "1977-05-25",
+                            "vote_average": 8.2,
+                        },
+                        {
+                            "id": 1891,
+                            "title": "The Empire Strikes Back",
+                            "release_date": "1980-05-21",
+                            "vote_average": 8.4,
+                        },
+                    ],
+                },
+            )
+        return httpx.Response(404)
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(movie_handler))
+    tmdb_client = TmdbApiClient(api_key="test", http_client=http_client)
+
+    movie = await get_movie_detail(session, 11, tmdb_client=tmdb_client)
+    await http_client.aclose()
+
+    assert movie is not None
+    assert movie.title == "Star Wars"
+    assert movie.budget == 11000000
+    assert movie.revenue == 775398007
+    assert movie.has_after_credits is True
+    assert movie.has_during_credits is False
+    assert len(movie.production_companies) == 1
+    assert movie.production_companies[0].name == "Lucasfilm Ltd."
+    assert movie.collection is not None
+    assert movie.collection.name == "Star Wars Collection"
+    assert len(movie.collection.parts) == 2

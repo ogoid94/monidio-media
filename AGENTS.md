@@ -2,8 +2,8 @@
 
 Self-hosted Trakt replacement for Movies, TV and Anime. Multi-user, single tenant,
 Docker Compose on a home mini PC behind Cloudflare Tunnel + Access.
-Data: TMDB API, IMDb datasets, AniList Kaggle dataset, AniList GraphQL API (airing
-refresh only), MAL seasonal HTML scraper.
+Data: TMDB API, IMDb datasets, AniList (one-time Kaggle dataset seed + daily GraphQL
+API sync), MAL seasonal HTML scraper.
 
 ## Source of truth
 

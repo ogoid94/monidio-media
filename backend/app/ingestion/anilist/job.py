@@ -70,6 +70,10 @@ def _cleanup_anilist_downloads(downloads_dir: Path) -> None:
     """Remove leftover Kaggle dataset files in downloads volume."""
     if not downloads_dir.exists():
         return
+    anilist_subdir = downloads_dir / "anilist"
+    if anilist_subdir.exists():
+        with contextlib.suppress(OSError):
+            shutil.rmtree(anilist_subdir, ignore_errors=True)
     for child in downloads_dir.iterdir():
         if child.name.startswith("datasets") or "anilist" in child.name.lower():
             with contextlib.suppress(OSError):

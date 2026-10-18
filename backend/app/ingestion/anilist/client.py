@@ -278,7 +278,7 @@ class AniListGraphQLClient:
         logger.info("Fetching AniList GraphQL non-seasonal formats for year %d", year)
         return await self._fetch_all_pages(
             {
-                "startDateGreater": year * 10000,
+                "startDateGreater": (year * 10000) - 1,
                 "startDateLesser": (year + 1) * 10000,
                 "formatIn": NON_SEASONAL_FORMATS,
             }

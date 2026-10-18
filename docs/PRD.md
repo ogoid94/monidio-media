@@ -32,8 +32,7 @@ Discover. Global pages: Calendar, Stats, Lists, Settings, Admin, About.
 |---|---|---|
 | Movies, TV | TMDB API | Only titles in someone's library, lists, ratings or history are stored; search, discover, trending are live (cached briefly). |
 | IMDb ratings (movies, shows, **episodes**) + IMDb catalog for Discover | IMDb Non-Commercial Datasets: title.ratings, title.basics, title.episode | Only titles with ≥ 100 votes kept. Downloaded on demand by admin. Personal, non-commercial use only. |
-| Anime (all formats incl. anime movies) | **AniList Kaggle dataset (primary)** | Downloaded, filtered, cleaned and upserted by an in-app job, on demand. |
-| Anime airing schedule (followed, airing entries) | **AniList GraphQL API** | Small daily refresh of next-episode data only. |
+| Anime (all formats incl. anime movies & airing schedule) | **AniList Kaggle dataset (initial seed) + AniList GraphQL API (daily sync)** | Initial baseline from Kaggle CSV; seasons, non-seasonal formats, and airing entries synced daily via GraphQL. |
 | Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
 
 All data is written directly to Postgres (INGESTION.md).
@@ -133,7 +132,7 @@ Stats count every stored watch event (no de-duplication in stats).
 
 ## 10. Admin
 
-- On-demand data jobs: **AniList import**, **MAL sync** (`mal_sync`), **IMDb refresh**, **AniList airing refresh**; run history, counts, errors, logs.
+- On-demand data jobs: **AniList sync** (`anilist_ingest`), **MAL sync** (`mal_sync`), **IMDb refresh** (`imdb_refresh`); run history, counts, errors, logs.
 - Manage users (list, disable, delete — with a "this is permanent" confirmation, U-5).
 - TMDB anime override list.
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.

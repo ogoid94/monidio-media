@@ -9,7 +9,7 @@
 | Serving | **FastAPI serves the built SPA** and the API on one port, **one Uvicorn worker process** | One container, same origin; in-process caches stay consistent. |
 | Database | PostgreSQL 16 + `pg_trgm` | Single store for app data and all catalog data. |
 | Media identity | **One `media` table**; all user data references `media_id` | One reference pattern for every section. |
-| Ingestion | Worker jobs writing directly to Postgres: AniList dataset, AniList airing refresh, MAL API v2, IMDb | No SQLite, no subprocess, no scraping. |
+| Ingestion | Worker jobs writing directly to Postgres: AniList (Kaggle baseline + GraphQL sync), MAL seasonal scraper, IMDb | No SQLite, no subprocess, no scraping. |
 | Background jobs | Postgres `jobs` table + worker container (same image), `SELECT … FOR UPDATE SKIP LOCKED`, two lanes (`bulk` = 1, `other` = 2), heartbeat + lease token + reaper. APScheduler **in the worker** only enqueues jobs | No Redis; a reassigned job can't be completed by its old runner. |
 | Caching | In-process **size-bounded** TTL caches (`cachetools`), stats on the admin page | Fixed memory ceiling inside the 512 MB limit. |
 | Recommendations | **Computed on request** with a 3 s deadline, cached in memory (TTL 1 h) keyed by `(user_id, section, users.data_version)` | Invalidation works across app and worker; slow TMDB never fails the page. |
@@ -39,7 +39,7 @@ flowchart LR
   WK --> TMDB
   WK --> KAG[Kaggle<br/>AniList dataset]
   WK --> ANI[AniList GraphQL API]
-  WK --> MAL[MAL API v2]
+  WK --> MAL[MAL Seasonal HTML]
   WK --> IMDB[datasets.imdbws.com]
 ```
 
@@ -96,7 +96,7 @@ mediatracker/
       core/              # config, db, auth (CF Access), jobs, errors, cache, uploads
       users/             # user record, settings + preferences (JSON), admin users
       catalog/           # media table: identity rows only (get_or_create, bulk_upsert_anime)
-      ingestion/         # anilist/, anilist_airing/, mal/, imdb/, runs (ingestion_runs)
+      ingestion/         # anilist/, mal/, imdb/, runs (ingestion_runs)
       screen/            # TMDB client, ensure_stored(), tmdb_external cache, anime exclusion,
                          # IMDb lookup + IMDb discover
       anime/             # anime catalog queries

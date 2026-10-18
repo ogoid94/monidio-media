@@ -35,7 +35,7 @@
     <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2">
       <h3 class="text-base font-semibold text-neutral-200">MyAnimeList (MAL)</h3>
       <p class="text-xs text-neutral-400 leading-relaxed">
-        Anime cross-references and user list import compatibility provided via the MyAnimeList API v2.
+        Anime cross-references and user list import compatibility provided via MyAnimeList.
       </p>
     </div>
   </div>

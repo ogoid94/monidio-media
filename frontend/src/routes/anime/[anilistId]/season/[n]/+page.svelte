@@ -885,13 +885,13 @@
                       <div class="flex items-center gap-2">
                         {#if ep.tmdb_vote_average != null}
                           <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="TMDB Episode Score">
-                            <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />
+                            <Icon name="tmdb" className="w-9 h-4 shrink-0" />
                             <span class="font-bold text-neutral-200">{ep.tmdb_vote_average.toFixed(1)}</span>
                           </div>
                         {/if}
                         {#if ep.imdb_rating != null}
                           <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="IMDb Episode Score">
-                            <Icon name="imdb" className="w-7 h-3.5 shrink-0" />
+                            <Icon name="imdb" className="w-9 h-4 shrink-0" />
                             <span class="font-bold text-neutral-200">{ep.imdb_rating.toFixed(1)}</span>
                             {#if ep.imdb_votes}
                               <span class="text-[10px] text-neutral-400">({ep.imdb_votes.toLocaleString()})</span>

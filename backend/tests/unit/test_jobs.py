@@ -230,16 +230,18 @@ def test_job_types_and_lane_mapping() -> None:
     assert JobType.ANILIST_INGEST == "anilist_ingest"
     assert JobType.MAL_SYNC == "mal_sync"
     assert JobType.IMDB_REFRESH == "imdb_refresh"
+    assert JobType.ANIBRIDGE_SYNC == "anibridge_sync"
     assert JobType.TMDB_REFRESH_LIBRARY == "tmdb_refresh_library"
     assert JobType.IMPORT_FILE == "import_file"
 
     assert JOB_TYPE_TO_LANE[JobType.ANILIST_INGEST] == Lane.BULK
     assert JOB_TYPE_TO_LANE[JobType.MAL_SYNC] == Lane.BULK
     assert JOB_TYPE_TO_LANE[JobType.IMDB_REFRESH] == Lane.BULK
+    assert JOB_TYPE_TO_LANE[JobType.ANIBRIDGE_SYNC] == Lane.BULK
     assert JOB_TYPE_TO_LANE[JobType.TMDB_REFRESH_LIBRARY] == Lane.OTHER
     assert JOB_TYPE_TO_LANE[JobType.IMPORT_FILE] == Lane.OTHER
 
-    assert len(LANE_TO_JOB_TYPES[Lane.BULK]) == 3
+    assert len(LANE_TO_JOB_TYPES[Lane.BULK]) == 4
     assert len(LANE_TO_JOB_TYPES[Lane.OTHER]) == 2
 
 

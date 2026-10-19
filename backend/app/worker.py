@@ -43,6 +43,7 @@ from app.core.jobs import (
 )
 from app.core.uploads import sweep_abandoned_uploads
 from app.imports.service import run_import_file_job
+from app.ingestion.anibridge.job import run_anibridge_sync
 from app.ingestion.anilist.job import run_anilist_ingest
 from app.ingestion.imdb.job import run_imdb_refresh
 from app.ingestion.mal.job import run_mal_sync
@@ -74,6 +75,7 @@ def register_handler(
 register_handler(JobType.ANILIST_INGEST, run_anilist_ingest)
 register_handler(JobType.MAL_SYNC, run_mal_sync)
 register_handler(JobType.IMDB_REFRESH, run_imdb_refresh)
+register_handler(JobType.ANIBRIDGE_SYNC, run_anibridge_sync)
 register_handler(JobType.IMPORT_FILE, run_import_file_job)
 
 
@@ -130,6 +132,15 @@ def setup_scheduler(
         args=[JobType.ANILIST_INGEST, session_factory],
         id="job_anilist_ingest",
         name="Daily AniList sync enqueue",
+        replace_existing=True,
+    )
+
+    scheduler.add_job(
+        _enqueue_scheduled_job,
+        trigger=CronTrigger(hour=4, minute=45, timezone="Europe/Zurich"),
+        args=[JobType.ANIBRIDGE_SYNC, session_factory],
+        id="job_anibridge_sync",
+        name="Daily AniBridge sync enqueue",
         replace_existing=True,
     )
 

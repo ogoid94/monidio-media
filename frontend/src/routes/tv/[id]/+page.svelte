@@ -8,7 +8,6 @@
   } from '$lib/api';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
-  import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
@@ -122,16 +121,17 @@
   </div>
 {:else}
   <article class="space-y-8">
-    <!-- Hero Header with Wide Landscape Backdrop -->
-    <div class="relative rounded-3xl overflow-hidden border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+    <!-- Hero Header with Wide Epic Landscape Backdrop & Bottom Blur -->
+    <div class="relative -mx-4 md:-mx-4 rounded-none sm:rounded-3xl border-y sm:border border-neutral-800/80 bg-neutral-900 shadow-2xl">
       {#if show.backdrop_path}
-        <div class="absolute inset-0 z-0">
+        <div class="absolute inset-0 z-0 overflow-hidden sm:rounded-3xl pointer-events-none">
           <img
-            src="https://image.tmdb.org/t/p/w1280{show.backdrop_path}"
+            src="https://image.tmdb.org/t/p/original{show.backdrop_path}"
             alt=""
-            class="w-full h-full object-cover opacity-25 filter blur-xs scale-105"
+            class="w-full h-full object-cover object-center opacity-45 scale-105"
           />
-          <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/80 to-neutral-900/40"></div>
+          <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-900/65 to-neutral-900/40"></div>
+          <div class="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-neutral-900 via-neutral-900/90 to-transparent backdrop-blur-md"></div>
         </div>
       {/if}
 
@@ -198,8 +198,8 @@
             </div>
           {/if}
 
-          <!-- Tracking Controls -->
-          <div class="p-4 rounded-2xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
+          <!-- Tracking Controls Row -->
+          <div class="relative z-30 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 flex flex-wrap items-center gap-4">
             <StatusPicker
               mediaId={show.media_id}
               status={tracking?.library_entry?.status ?? null}
@@ -208,11 +208,6 @@
             <FollowToggle
               mediaId={show.media_id}
               isFollowed={tracking?.library_entry?.is_followed ?? false}
-              on:change={() => show && loadTracking(show.media_id)}
-            />
-            <FavouriteButton
-              mediaId={show.media_id}
-              isFavourite={tracking?.is_favourite ?? false}
               on:change={() => show && loadTracking(show.media_id)}
             />
             <RatingInput
@@ -224,6 +219,7 @@
             <ListPicker
               mediaId={show.media_id}
               listIds={tracking?.list_ids ?? []}
+              isFavourite={tracking?.is_favourite ?? false}
               on:change={() => show && loadTracking(show.media_id)}
             />
           </div>
@@ -261,15 +257,15 @@
             </div>
           {/if}
 
-          <!-- Official Community Ratings (TMDB & IMDb Brand Badges) -->
-          <div class="flex flex-wrap gap-3">
+          <!-- Official Community Ratings, Trailer & Reddit Links -->
+          <div class="relative z-10 flex flex-wrap gap-3 items-center">
             <a
               href={show.tmdb_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <Icon name="tmdb" className="w-8 h-4" />
+              <Icon name="tmdb" className="w-10 h-4.5 shrink-0" />
               <span class="font-bold text-neutral-100">
                 {show.tmdb_vote_average != null ? `${show.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
@@ -283,9 +279,9 @@
                 href={show.imdb_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="imdb" className="w-8 h-4" />
+                <Icon name="imdb" className="w-10 h-4.5 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {show.imdb_rating != null ? `${show.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>
@@ -294,6 +290,29 @@
                 {/if}
               </a>
             {/if}
+
+            {#if show.trailer_url}
+              <a
+                href={show.trailer_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
+              >
+                <Icon name="play" className="w-4 h-4 text-rose-400" />
+                <span>Watch Trailer</span>
+              </a>
+            {/if}
+
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${show.name} reddit`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Search Reddit discussions on Google"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-neutral-300 hover:text-orange-400 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
+            >
+              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
+              <span>Reddit</span>
+            </a>
           </div>
 
           <!-- Genres -->
@@ -362,7 +381,7 @@
       />
     </div>
 
-    <!-- Seasons List with Progress Bars -->
+    <!-- Seasons List with Posters, Ratings, and Progress Bars -->
     {#if show.seasons && show.seasons.length > 0}
       <div class="space-y-4">
         <div class="flex items-center justify-between">
@@ -372,63 +391,100 @@
           </span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {#each show.seasons as s}
             {@const watchedInSeason = watchedCountsBySeason[s.season_number] ?? 0}
             {@const isCompleted = s.episode_count > 0 && watchedInSeason >= s.episode_count}
             <a
               href="/tv/{show.tmdb_id}/season/{s.season_number}"
-              class="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between gap-3 shadow-md"
+              class="group p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 hover:-translate-y-1 transition-all duration-200 flex gap-4 shadow-md"
             >
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="text-sm font-bold text-neutral-100">{s.name}</p>
-                  <p class="text-[11px] text-neutral-400 mt-0.5">
-                    {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}
-                  </p>
-                </div>
-                <span class="text-xs text-indigo-400 font-semibold">View →</span>
-              </div>
-
-              {#if s.episode_count > 0 && watchedInSeason > 0}
-                <div class="pt-2 border-t border-neutral-800/80">
-                  <ProgressBar
-                    current={watchedInSeason}
-                    total={s.episode_count}
-                    status={isCompleted ? 'completed' : 'watching'}
-                    showText={true}
-                    compact={true}
-                  />
+              <!-- Season Poster -->
+              {#if s.poster_path || show.poster_path}
+                <img
+                  src="https://image.tmdb.org/t/p/w300{s.poster_path || show.poster_path}"
+                  alt={s.name}
+                  class="w-20 sm:w-24 aspect-[2/3] rounded-xl object-cover border border-neutral-800 shrink-0 shadow-sm group-hover:shadow-indigo-500/10"
+                  loading="lazy"
+                />
+              {:else}
+                <div class="w-20 sm:w-24 aspect-[2/3] rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-600 shrink-0">
+                  No Poster
                 </div>
               {/if}
+
+              <div class="flex-1 flex flex-col justify-between min-w-0">
+                <div class="space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <h3 class="text-sm font-bold text-neutral-100 group-hover:text-indigo-300 transition-colors truncate">
+                      {s.name}
+                    </h3>
+                    <span class="text-xs text-indigo-400 font-semibold shrink-0">View →</span>
+                  </div>
+                  <p class="text-[11px] text-neutral-400">
+                    {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}
+                  </p>
+
+                  <!-- Season Community Ratings -->
+                  <div class="flex flex-wrap items-center gap-2 pt-1">
+                    {#if s.tmdb_vote_average != null && s.tmdb_vote_average > 0}
+                      <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="TMDB Season Score">
+                        <Icon name="tmdb" className="w-8 h-4 shrink-0" />
+                        <span class="font-bold text-neutral-200">{s.tmdb_vote_average.toFixed(1)}</span>
+                      </div>
+                    {/if}
+                    {#if s.imdb_rating != null && s.imdb_rating > 0}
+                      <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="IMDb Average Episode Score">
+                        <Icon name="imdb" className="w-8 h-4 shrink-0" />
+                        <span class="font-bold text-neutral-200">{s.imdb_rating.toFixed(1)}</span>
+                      </div>
+                    {/if}
+                  </div>
+                </div>
+
+                {#if s.episode_count > 0 && watchedInSeason > 0}
+                  <div class="pt-2 border-t border-neutral-800/80">
+                    <ProgressBar
+                      current={watchedInSeason}
+                      total={s.episode_count}
+                      status={isCompleted ? 'completed' : 'watching'}
+                      showText={true}
+                      compact={true}
+                    />
+                  </div>
+                {/if}
+              </div>
             </a>
           {/each}
         </div>
       </div>
     {/if}
 
-    <!-- Cast Section -->
+    <!-- Cast Section with Portrait Cards -->
     {#if show.cast && show.cast.length > 0}
       <div class="space-y-4">
         <h2 class="text-lg font-semibold text-neutral-100">Cast</h2>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
           {#each show.cast as c}
-            <div class="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col items-center text-center gap-2">
-              {#if c.profile_path}
-                <img
-                  src="https://image.tmdb.org/t/p/w185{c.profile_path}"
-                  alt={c.name}
-                  class="w-20 h-20 rounded-full object-cover border border-neutral-800 shadow-sm"
-                />
-              {:else}
-                <div class="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center text-xs text-neutral-500">
-                  No Pic
-                </div>
-              {/if}
-              <div>
+            <div class="group rounded-2xl bg-neutral-900 border border-neutral-800 overflow-hidden shadow-sm flex flex-col hover:border-neutral-700 transition-colors">
+              <div class="relative aspect-[3/4] bg-neutral-950 overflow-hidden">
+                {#if c.profile_path}
+                  <img
+                    src="https://image.tmdb.org/t/p/w300{c.profile_path}"
+                    alt={c.name}
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                {:else}
+                  <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
+                    No Pic
+                  </div>
+                {/if}
+              </div>
+              <div class="p-3">
                 <p class="text-xs font-semibold text-neutral-200 line-clamp-1">{c.name}</p>
                 {#if c.character}
-                  <p class="text-[11px] text-neutral-400 line-clamp-1">{c.character}</p>
+                  <p class="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">{c.character}</p>
                 {/if}
               </div>
             </div>

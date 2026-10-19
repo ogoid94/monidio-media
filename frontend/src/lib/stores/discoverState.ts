@@ -60,3 +60,13 @@ export function clearDiscoverState(sectionKey: string): void {
     }
   }
 }
+
+export function clearOtherSections(currentSectionKey: string): void {
+  const allSections = ['movie', 'tv', 'anime'];
+  for (const s of allSections) {
+    if (s !== currentSectionKey) {
+      clearDiscoverState(s);
+    }
+  }
+}
+

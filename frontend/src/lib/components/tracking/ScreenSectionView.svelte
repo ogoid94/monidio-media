@@ -12,7 +12,7 @@
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
-  import { getDiscoverState, saveDiscoverState } from '$lib/stores/discoverState';
+  import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
 
   export let section: 'movie' | 'tv';
 
@@ -398,12 +398,12 @@
     if (mode === 'library') {
       fetchLibrary(true);
     } else if (mode === 'trending') {
-      if (tmdbItems.length === 0) fetchTmdb(true);
+      fetchTmdb(true);
     } else {
       if (discoverSource === 'imdb') {
-        if (imdbItems.length === 0) fetchImdb(true);
+        fetchImdb(true);
       } else {
-        if (tmdbItems.length === 0) fetchTmdb(true);
+        fetchTmdb(true);
       }
     }
     persistCurrentState();
@@ -417,9 +417,9 @@
     syncUrl();
 
     if (discoverSource === 'imdb') {
-      if (imdbItems.length === 0) fetchImdb(true);
+      fetchImdb(true);
     } else {
-      if (tmdbItems.length === 0) fetchTmdb(true);
+      fetchTmdb(true);
     }
     persistCurrentState();
   }
@@ -454,6 +454,7 @@
   }
 
   onMount(() => {
+    clearOtherSections(section);
     const saved = getDiscoverState(section);
     if (saved) {
       restoredFromStorage = true;

@@ -3,7 +3,7 @@
   import type { EpisodeItem } from '$lib/api';
 
   export let episodes: EpisodeItem[] = [];
-  export let defaultSource: 'tmdb' | 'imdb' | 'avg' = 'imdb';
+  export let defaultSource: 'tmdb' | 'imdb' | 'avg' = 'avg';
 
   const dispatch = createEventDispatcher<{ select: number }>();
 
@@ -71,9 +71,9 @@
       <span class="text-[11px] font-medium text-neutral-400 mr-1">Source:</span>
       <div class="inline-flex rounded-xl bg-neutral-950 p-1 border border-neutral-800">
         {#each [
+          { id: 'avg', label: 'Average' },
           { id: 'imdb', label: 'IMDb' },
-          { id: 'tmdb', label: 'TMDB' },
-          { id: 'avg', label: 'Average' }
+          { id: 'tmdb', label: 'TMDB' }
         ] as opt}
           <button
             type="button"

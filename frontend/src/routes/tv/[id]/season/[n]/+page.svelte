@@ -9,6 +9,7 @@
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import Icon from '$lib/components/navigation/Icons.svelte';
 
   let season: SeasonDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -178,16 +179,17 @@
   </div>
 {:else}
   <article class="space-y-8">
-    <!-- Season Hero Card (with Backdrop if available) -->
-    <div class="relative rounded-3xl overflow-hidden border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+    <!-- Season Hero Card (with Wide Epic Landscape Backdrop & Bottom Blur) -->
+    <div class="relative -mx-4 md:-mx-4 rounded-none sm:rounded-3xl border-y sm:border border-neutral-800/80 bg-neutral-900 shadow-2xl">
       {#if season.backdrop_path}
-        <div class="absolute inset-0 z-0">
+        <div class="absolute inset-0 z-0 overflow-hidden sm:rounded-3xl pointer-events-none">
           <img
-            src="https://image.tmdb.org/t/p/w1280{season.backdrop_path}"
+            src="https://image.tmdb.org/t/p/original{season.backdrop_path}"
             alt=""
-            class="w-full h-full object-cover opacity-20 filter blur-sm scale-105"
+            class="w-full h-full object-cover object-center opacity-45 scale-105"
           />
-          <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/80 to-neutral-900/40"></div>
+          <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-900/65 to-neutral-900/40"></div>
+          <div class="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-neutral-900 via-neutral-900/90 to-transparent backdrop-blur-md"></div>
         </div>
       {/if}
 
@@ -233,7 +235,7 @@
             </div>
           {/if}
 
-          <!-- Controls: Mark Season as Watched + Season Rating -->
+          <!-- Controls: Mark Season as Watched + Season Rating + Reddit Season Link -->
           <div class="p-4 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
             <button
               type="button"
@@ -262,6 +264,17 @@
               label="Season Rating"
               on:change={() => season && loadTracking(season.media_id)}
             />
+
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${season.show_name} season ${season.season_number} reddit`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Search Reddit discussions on Google"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-neutral-300 hover:text-orange-400 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm ml-auto"
+            >
+              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
+              <span>Reddit Season</span>
+            </a>
           </div>
         </div>
       </div>
@@ -355,17 +368,19 @@
                     {#if released}
                       <div class="flex items-center gap-2">
                         {#if ep.tmdb_vote_average != null}
-                          <span class="px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-800/60 text-emerald-400 text-xs font-semibold" title="TMDB Score">
-                            TMDB {ep.tmdb_vote_average.toFixed(1)}
-                          </span>
+                          <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="TMDB Episode Score">
+                            <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />
+                            <span class="font-bold text-neutral-200">{ep.tmdb_vote_average.toFixed(1)}</span>
+                          </div>
                         {/if}
                         {#if ep.imdb_rating != null}
-                          <span class="px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-800/60 text-amber-400 text-xs font-semibold" title="IMDb Score">
-                            IMDb {ep.imdb_rating.toFixed(1)}
+                          <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="IMDb Episode Score">
+                            <Icon name="imdb" className="w-7 h-3.5 shrink-0" />
+                            <span class="font-bold text-neutral-200">{ep.imdb_rating.toFixed(1)}</span>
                             {#if ep.imdb_votes}
-                              <span class="text-[10px] text-amber-500/70">({ep.imdb_votes.toLocaleString()})</span>
+                              <span class="text-[10px] text-neutral-400">({ep.imdb_votes.toLocaleString()})</span>
                             {/if}
-                          </span>
+                          </div>
                         {/if}
                       </div>
                     {/if}
@@ -383,10 +398,10 @@
                   {/if}
                 </div>
 
-                <!-- Episode Tracking & Personal Rating Row (disabled for unreleased) -->
+                <!-- Episode Tracking, Reddit & Personal Rating Row (disabled for unreleased) -->
                 {#if released}
                   <div class="pt-2 border-t border-neutral-800/70 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2.5">
                       <button
                         type="button"
                         disabled={busyEps[ep.episode_number]}
@@ -403,6 +418,16 @@
                           Watched
                         </span>
                       {/if}
+
+                      <a
+                        href={`https://www.google.com/search?q=${encodeURIComponent(`${season.show_name} season ${season.season_number} episode ${ep.episode_number} reddit`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Search Reddit episode discussion on Google"
+                        class="p-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-neutral-400 hover:text-orange-400 transition-colors shadow-sm"
+                      >
+                        <Icon name="reddit" className="w-3.5 h-3.5 text-[#FF4500]" />
+                      </a>
                     </div>
 
                     <RatingInput

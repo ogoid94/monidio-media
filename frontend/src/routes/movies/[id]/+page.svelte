@@ -142,16 +142,17 @@
   </div>
 {:else}
   <article class="space-y-8">
-    <!-- Hero Header with Wide Landscape Backdrop -->
-    <div class="relative rounded-3xl overflow-hidden border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+    <!-- Hero Header with Wide Epic Landscape Backdrop & Bottom Blur -->
+    <div class="relative -mx-4 md:-mx-4 rounded-none sm:rounded-3xl border-y sm:border border-neutral-800/80 bg-neutral-900 shadow-2xl">
       {#if movie.backdrop_path}
-        <div class="absolute inset-0 z-0">
+        <div class="absolute inset-0 z-0 overflow-hidden sm:rounded-3xl pointer-events-none">
           <img
-            src="https://image.tmdb.org/t/p/w1280{movie.backdrop_path}"
+            src="https://image.tmdb.org/t/p/original{movie.backdrop_path}"
             alt=""
-            class="w-full h-full object-cover opacity-25 filter blur-xs scale-105"
+            class="w-full h-full object-cover object-center opacity-45 scale-105"
           />
-          <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/80 to-neutral-900/40"></div>
+          <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-900/65 to-neutral-900/40"></div>
+          <div class="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-neutral-900 via-neutral-900/90 to-transparent backdrop-blur-md"></div>
         </div>
       {/if}
 
@@ -211,7 +212,7 @@
           {/if}
 
           <!-- Tracking Controls Row -->
-          <div class="p-4 rounded-2xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
+          <div class="relative z-30 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 flex flex-wrap items-center gap-4">
             <StatusPicker
               mediaId={movie.media_id}
               status={tracking?.library_entry?.status ?? null}
@@ -220,11 +221,6 @@
             <FollowToggle
               mediaId={movie.media_id}
               isFollowed={tracking?.library_entry?.is_followed ?? false}
-              on:change={() => movie && loadTracking(movie.media_id)}
-            />
-            <FavouriteButton
-              mediaId={movie.media_id}
-              isFavourite={tracking?.is_favourite ?? false}
               on:change={() => movie && loadTracking(movie.media_id)}
             />
             <RatingInput
@@ -236,6 +232,7 @@
             <ListPicker
               mediaId={movie.media_id}
               listIds={tracking?.list_ids ?? []}
+              isFavourite={tracking?.is_favourite ?? false}
               on:change={() => movie && loadTracking(movie.media_id)}
             />
             <button
@@ -250,15 +247,15 @@
             </button>
           </div>
 
-          <!-- Official Community Ratings (TMDB & IMDb Brand Badges) -->
-          <div class="flex flex-wrap gap-3">
+          <!-- Official Community Ratings, Trailer & Reddit Links -->
+          <div class="relative z-10 flex flex-wrap gap-3 items-center">
             <a
               href={movie.tmdb_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <Icon name="tmdb" className="w-8 h-4" />
+              <Icon name="tmdb" className="w-10 h-4.5 shrink-0" />
               <span class="font-bold text-neutral-100">
                 {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
@@ -272,9 +269,9 @@
                 href={movie.imdb_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="imdb" className="w-8 h-4" />
+                <Icon name="imdb" className="w-10 h-4.5 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>
@@ -283,6 +280,29 @@
                 {/if}
               </a>
             {/if}
+
+            {#if movie.trailer_url}
+              <a
+                href={movie.trailer_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
+              >
+                <Icon name="play" className="w-4 h-4 text-rose-400" />
+                <span>Watch Trailer</span>
+              </a>
+            {/if}
+
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${movie.title} reddit`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Search Reddit discussions on Google"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-xs flex items-center gap-2 text-neutral-200 hover:text-orange-300 transition-colors shadow-sm"
+            >
+              <Icon name="reddit" className="w-4 h-4 text-orange-500" />
+              <span class="font-semibold">Reddit</span>
+            </a>
           </div>
 
           <!-- Genres -->
@@ -456,24 +476,28 @@
     {#if movie.cast && movie.cast.length > 0}
       <div class="space-y-4">
         <h2 class="text-lg font-semibold text-neutral-100">Cast</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {#each movie.cast as c}
-            <div class="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col items-center text-center gap-2">
-              {#if c.profile_path}
-                <img
-                  src="https://image.tmdb.org/t/p/w185{c.profile_path}"
-                  alt={c.name}
-                  class="w-20 h-20 rounded-full object-cover border border-neutral-800 shadow-sm"
-                />
-              {:else}
-                <div class="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center text-xs text-neutral-500">
-                  No Pic
-                </div>
-              {/if}
-              <div>
-                <p class="text-xs font-semibold text-neutral-200 line-clamp-1">{c.name}</p>
+            <div class="group rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-700 hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col">
+              <div class="aspect-[3/4] bg-neutral-950 relative overflow-hidden">
+                {#if c.profile_path}
+                  <img
+                    src="https://image.tmdb.org/t/p/w300{c.profile_path}"
+                    alt={c.name}
+                    loading="lazy"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                  />
+                {:else}
+                  <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
+                    No Photo
+                  </div>
+                {/if}
+                <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-transparent pointer-events-none"></div>
+              </div>
+              <div class="p-3 flex-1 flex flex-col justify-between">
+                <p class="text-xs sm:text-sm font-bold text-neutral-100 line-clamp-1">{c.name}</p>
                 {#if c.character}
-                  <p class="text-[11px] text-neutral-400 line-clamp-1">{c.character}</p>
+                  <p class="text-xs text-indigo-400/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
                 {/if}
               </div>
             </div>

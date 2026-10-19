@@ -18,7 +18,6 @@
   let trendingShows: ScreenCardItem[] = [];
   let trendingAnime: AnimeCardItem[] = [];
   let recentEvents: WatchEventResponse[] = [];
-  let trendingTab: 'all' | 'movies' | 'tv' | 'anime' = 'all';
 
   let busyWatchMediaId: string | null = null;
 
@@ -227,36 +226,18 @@
     </div>
   {/if}
 
-  <!-- Trending This Week -->
-  <div class="space-y-5">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <!-- Trending Movies This Week -->
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
       <div>
-        <h2 class="text-lg font-bold text-neutral-100 tracking-tight">Trending This Week</h2>
-        <p class="text-xs text-neutral-400">Popular releases and highest-rated titles</p>
+        <h2 class="text-lg font-bold text-neutral-100 tracking-tight">Trending Movies This Week</h2>
+        <p class="text-xs text-neutral-400">Popular releases and highest-rated films</p>
       </div>
-
-      <!-- Scope Pill Tabs -->
-      <div class="inline-flex rounded-xl bg-neutral-950 p-1 border border-neutral-800 self-start sm:self-auto">
-        {#each [
-          { id: 'all', label: 'All' },
-          { id: 'movies', label: 'Movies' },
-          { id: 'tv', label: 'TV Shows' },
-          { id: 'anime', label: 'Anime' }
-        ] as tab}
-          <button
-            type="button"
-            on:click={() => (trendingTab = tab.id as any)}
-            class="px-3 py-1 rounded-lg text-xs font-semibold transition-all {trendingTab === tab.id
-              ? 'bg-neutral-800 text-white shadow-sm'
-              : 'text-neutral-400 hover:text-neutral-200'}"
-          >
-            {tab.label}
-          </button>
-        {/each}
-      </div>
+      <a href="/movies" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
+        View all movies →
+      </a>
     </div>
 
-    <!-- Trending Grid -->
     {#if loading}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
         {#each Array(6) as _}
@@ -264,89 +245,94 @@
         {/each}
       </div>
     {:else}
-      {@const itemsToShow =
-        trendingTab === 'movies'
-          ? trendingMovies.slice(0, 6)
-          : trendingTab === 'tv'
-            ? trendingShows.slice(0, 6)
-            : trendingTab === 'anime'
-              ? []
-              : [...trendingShows.slice(0, 2), ...trendingMovies.slice(0, 2)]}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {#each trendingMovies.slice(0, 6) as item (item.tmdb_id)}
+          <MediaCard
+            kind="movie"
+            title={item.title}
+            releaseYear={item.release_year ?? null}
+            posterPath={item.poster_path ?? null}
+            tmdbId={item.tmdb_id}
+            tmdbRating={item.tmdb_vote_average ?? null}
+            imdbRating={item.imdb_rating ?? null}
+            status={item.library_status ?? null}
+          />
+        {/each}
+      </div>
+    {/if}
+  </div>
 
-      {#if trendingTab === 'anime'}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {#each trendingAnime.slice(0, 6) as item (item.anilist_id)}
-            <MediaCard
-              mediaId={item.media_id ?? null}
-              kind="anime"
-              title={item.display_title}
-              releaseYear={item.season_year ?? null}
-              posterPath={item.cover_image ?? null}
-              anilistId={item.anilist_id}
-              anilistScore={item.anilist_average_score ?? null}
-              malScore={item.mal_score ?? null}
-              status={item.library_status ?? null}
-              isAdult={item.is_adult ?? false}
-            />
-          {/each}
-        </div>
-      {:else if trendingTab === 'all'}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {#each trendingShows.slice(0, 2) as item (item.tmdb_id)}
-            <MediaCard
-              kind="tv"
-              title={item.title}
-              releaseYear={item.release_year ?? null}
-              posterPath={item.poster_path ?? null}
-              tmdbId={item.tmdb_id}
-              tmdbRating={item.tmdb_vote_average ?? null}
-              imdbRating={item.imdb_rating ?? null}
-              status={item.library_status ?? null}
-            />
-          {/each}
-          {#each trendingMovies.slice(0, 2) as item (item.tmdb_id)}
-            <MediaCard
-              kind="movie"
-              title={item.title}
-              releaseYear={item.release_year ?? null}
-              posterPath={item.poster_path ?? null}
-              tmdbId={item.tmdb_id}
-              tmdbRating={item.tmdb_vote_average ?? null}
-              imdbRating={item.imdb_rating ?? null}
-              status={item.library_status ?? null}
-            />
-          {/each}
-          {#each trendingAnime.slice(0, 2) as item (item.anilist_id)}
-            <MediaCard
-              mediaId={item.media_id ?? null}
-              kind="anime"
-              title={item.display_title}
-              releaseYear={item.season_year ?? null}
-              posterPath={item.cover_image ?? null}
-              anilistId={item.anilist_id}
-              anilistScore={item.anilist_average_score ?? null}
-              malScore={item.mal_score ?? null}
-              status={item.library_status ?? null}
-              isAdult={item.is_adult ?? false}
-            />
-          {/each}
-        </div>
-      {:else}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {#each itemsToShow as item (item.tmdb_id)}
-            <MediaCard
-              kind={trendingTab === 'movies' ? 'movie' : 'tv'}
-              title={item.title}
-              releaseYear={item.release_year ?? null}
-              posterPath={item.poster_path ?? null}
-              tmdbId={item.tmdb_id}
-              tmdbRating={item.tmdb_vote_average ?? null}
-              imdbRating={item.imdb_rating ?? null}
-              status={item.library_status ?? null}
-            />
-          {/each}
-        </div>
-      {/if}
+  <!-- Trending TV Shows This Week -->
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-lg font-bold text-neutral-100 tracking-tight">Trending Shows This Week</h2>
+        <p class="text-xs text-neutral-400">Most-watched series and newly broadcast seasons</p>
+      </div>
+      <a href="/tv" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
+        View all shows →
+      </a>
+    </div>
+
+    {#if loading}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
+        {#each Array(6) as _}
+          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+        {/each}
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {#each trendingShows.slice(0, 6) as item (item.tmdb_id)}
+          <MediaCard
+            kind="tv"
+            title={item.title}
+            releaseYear={item.release_year ?? null}
+            posterPath={item.poster_path ?? null}
+            tmdbId={item.tmdb_id}
+            tmdbRating={item.tmdb_vote_average ?? null}
+            imdbRating={item.imdb_rating ?? null}
+            status={item.library_status ?? null}
+          />
+        {/each}
+      </div>
+    {/if}
+  </div>
+
+  <!-- Trending Animes This Week -->
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-lg font-bold text-neutral-100 tracking-tight">Trending Animes This Week</h2>
+        <p class="text-xs text-neutral-400">Community favorites and currently airing anime</p>
+      </div>
+      <a href="/anime" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
+        View all animes →
+      </a>
+    </div>
+
+    {#if loading}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
+        {#each Array(6) as _}
+          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+        {/each}
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {#each trendingAnime.slice(0, 6) as item (item.anilist_id)}
+          <MediaCard
+            mediaId={item.media_id ?? null}
+            kind="anime"
+            title={item.display_title}
+            releaseYear={item.season_year ?? null}
+            posterPath={item.cover_image ?? null}
+            anilistId={item.anilist_id}
+            anilistScore={item.anilist_average_score ?? null}
+            malScore={item.mal_score ?? null}
+            status={item.library_status ?? null}
+            isAdult={item.is_adult ?? false}
+          />
+        {/each}
+      </div>
     {/if}
   </div>
 

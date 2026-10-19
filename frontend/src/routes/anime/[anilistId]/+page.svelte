@@ -8,7 +8,6 @@
   } from '$lib/api';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
-  import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
@@ -121,16 +120,17 @@
   </div>
 {:else}
   <article class="space-y-8">
-    <!-- Hero Header with Wide Landscape Banner -->
-    <div class="relative rounded-3xl overflow-hidden border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+    <!-- Hero Header with Wide Landscape Banner & Bottom Blur -->
+    <div class="relative -mx-4 md:-mx-4 rounded-none sm:rounded-3xl border-y sm:border border-neutral-800/80 bg-neutral-900 shadow-2xl">
       {#if anime.banner_image}
-        <div class="absolute inset-0 z-0">
+        <div class="absolute inset-0 z-0 overflow-hidden sm:rounded-3xl pointer-events-none">
           <img
             src={anime.banner_image}
             alt=""
-            class="w-full h-full object-cover opacity-25 filter blur-xs scale-105"
+            class="w-full h-full object-cover object-center opacity-45 scale-105"
           />
-          <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/80 to-neutral-900/40"></div>
+          <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-900/65 to-neutral-900/40"></div>
+          <div class="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-neutral-900 via-neutral-900/90 to-transparent backdrop-blur-md"></div>
         </div>
       {/if}
 
@@ -176,8 +176,8 @@
             </div>
           {/if}
 
-          <!-- Tracking Bar (Status, Follow, Favourite, Score, List, + Movie Watch Button) -->
-          <div class="p-4 rounded-2xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
+          <!-- Tracking Bar (Status, Follow, Score, List, + Movie Watch Button) -->
+          <div class="relative z-30 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 flex flex-wrap items-center gap-4">
             <StatusPicker
               mediaId={anime.media_id}
               status={tracking?.library_entry?.status ?? null}
@@ -186,11 +186,6 @@
             <FollowToggle
               mediaId={anime.media_id}
               isFollowed={tracking?.library_entry?.is_followed ?? false}
-              on:change={() => anime && loadTracking(anime.media_id)}
-            />
-            <FavouriteButton
-              mediaId={anime.media_id}
-              isFavourite={tracking?.is_favourite ?? false}
               on:change={() => anime && loadTracking(anime.media_id)}
             />
             <RatingInput
@@ -202,6 +197,7 @@
             <ListPicker
               mediaId={anime.media_id}
               listIds={tracking?.list_ids ?? []}
+              isFavourite={tracking?.is_favourite ?? false}
               on:change={() => anime && loadTracking(anime.media_id)}
             />
             {#if isMovieOrSingleStandalone}
@@ -222,15 +218,15 @@
             {/if}
           </div>
 
-          <!-- Community Badges: [AniList] [MAL] [IMDb] [TMDB] -->
-          <div class="flex flex-wrap gap-3 items-center">
+          <!-- Community Badges: [AniList] [MAL] [IMDb] [TMDB] + Trailer & Reddit Links -->
+          <div class="relative z-10 flex flex-wrap gap-3 items-center">
             <a
               href={anime.anilist_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-sky-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-sky-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <Icon name="anilist" className="w-5 h-5" />
+              <Icon name="anilist" className="w-10 h-4.5 shrink-0" />
               <span class="font-bold text-neutral-100">
                 {anime.anilist_average_score != null ? `${anime.anilist_average_score}%` : 'N/A'}
               </span>
@@ -244,9 +240,9 @@
                 href={anime.mal_url || '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-blue-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-blue-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="mal" className="w-8 h-4" />
+                <Icon name="mal" className="w-10 h-4.5 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {anime.mal_score != null ? `★ ${anime.mal_score.toFixed(2)}` : 'N/A'}
                 </span>
@@ -261,9 +257,9 @@
                 href={showMetadata?.imdb_url || '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="imdb" className="w-8 h-4" />
+                <Icon name="imdb" className="w-10 h-4.5 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {showMetadata?.imdb_rating != null ? `★ ${showMetadata.imdb_rating.toFixed(1)}` : 'N/A'}
                 </span>
@@ -278,9 +274,9 @@
                 href={showMetadata?.tmdb_url || '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="tmdb" className="w-8 h-4" />
+                <Icon name="tmdb" className="w-10 h-4.5 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {showMetadata?.tmdb_vote_average != null ? `★ ${showMetadata.tmdb_vote_average.toFixed(1)}` : 'N/A'}
                 </span>
@@ -289,6 +285,29 @@
                 {/if}
               </a>
             {/if}
+
+            {#if anime.trailer_url || showMetadata?.trailer_url}
+              <a
+                href={anime.trailer_url || showMetadata?.trailer_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
+              >
+                <Icon name="play" className="w-4 h-4 text-rose-400" />
+                <span>Watch Trailer</span>
+              </a>
+            {/if}
+
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${anime.display_title} reddit`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Search Reddit discussions on Google"
+              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-neutral-300 hover:text-orange-400 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
+            >
+              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
+              <span>Reddit</span>
+            </a>
           </div>
 
           <!-- Metadata Pills -->

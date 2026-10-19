@@ -3896,6 +3896,16 @@
             "title": "Season Scope",
             "type": "string"
           },
+          "source_range_raw": {
+            "default": "",
+            "title": "Source Range Raw",
+            "type": "string"
+          },
+          "target_range_raw": {
+            "default": "",
+            "title": "Target Range Raw",
+            "type": "string"
+          },
           "tmdb_id": {
             "title": "Tmdb Id",
             "type": "integer"

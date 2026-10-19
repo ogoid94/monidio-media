@@ -132,6 +132,14 @@ def test_descriptor_and_range_parsing() -> None:
     assert parse_target_range_spec("1-12|abc") is None
     assert parse_target_range_spec("1-12|") is None
 
+    # 5. Ratio segment length validation
+    assert validate_ratio_segment_length(6, 6, None) is True
+    assert validate_ratio_segment_length(6, 7, None) is False
+    assert validate_ratio_segment_length(6, 12, 2) is True
+    assert validate_ratio_segment_length(12, 6, -2) is True
+    assert validate_ratio_segment_length(0, 10, None) is False
+    assert validate_ratio_segment_length(10, 0, None) is False
+
 
 # ===========================================================================
 # 2. Episode Range Translation & Ratios Tests
@@ -309,6 +317,11 @@ class _SyncResult:
             return self._value
         return [self._value] if self._value is not None else []
 
+    def first(self) -> Any:
+        if isinstance(self._value, list):
+            return self._value[0] if self._value else None
+        return self._value
+
     def mappings(self) -> _SyncResult:
         return _SyncResult(value=self._mappings_value)
 
@@ -396,14 +409,7 @@ class _MockComparisonSession:
 
         # 2. Ingestion runs query
         if "FROM ingestion_runs" in sql:
-            run = IngestionRun(
-                id=uuid.uuid4(),
-                source="anibridge",
-                status="done",
-                started_at=datetime.now(UTC),
-                finished_at=datetime.now(UTC),
-            )
-            return _SyncResult(value=run)
+            return _SyncResult(value=("done", None))
 
         # 3. AniBridge mappings query
         if "FROM anibridge_mappings" in sql:
@@ -652,3 +658,115 @@ async def test_comparison_multi_cour_partial_unmapped_and_conflict() -> None:
     assert conflict_row.tmdb_block is not None
     assert conflict_row.tmdb_block.episode_ranges == [EpisodeRangeSpan(start=20, end=24)]
     assert len(conflict_row.anime_blocks) >= 2
+
+
+@pytest.mark.asyncio
+async def test_comparison_intra_season_conflict() -> None:
+    """Verify conflict detection when two rules map the same AniList episode
+
+    to different ranges within the SAME TMDB season.
+    """
+    mappings = [
+        # Rule 1: AL 301 ep 1-12 -> TMDB 700 s1 ep 1-12
+        AniBridgeMapping(
+            id=uuid.uuid4(),
+            source_provider="anilist",
+            source_id=301,
+            source_scope=None,
+            source_descriptor="anilist:301",
+            target_provider="tmdb_show",
+            target_id=700,
+            target_scope="s1",
+            target_descriptor="tmdb_show:700:s1",
+            source_range_raw="1-12",
+            target_range_raw="1-12",
+            source_start=1,
+            source_end=12,
+            target_segments=[{"start": 1, "end": 12}],
+            ratio=None,
+        ),
+        # Rule 2: AL 301 ep 1-6 -> TMDB 700 s1 ep 13-18 (intra-season overlap on AL 301 ep 1-6)
+        AniBridgeMapping(
+            id=uuid.uuid4(),
+            source_provider="anilist",
+            source_id=301,
+            source_scope=None,
+            source_descriptor="anilist:301",
+            target_provider="tmdb_show",
+            target_id=700,
+            target_scope="s1",
+            target_descriptor="tmdb_show:700:s1",
+            source_range_raw="1-6",
+            target_range_raw="13-18",
+            source_start=1,
+            source_end=6,
+            target_segments=[{"start": 13, "end": 18}],
+            ratio=None,
+        ),
+    ]
+
+    anime_rows = [
+        {
+            "media_id": uuid.uuid4(),
+            "anilist_id": 301,
+            "mal_id": 401,
+            "display_title": "Intra Conflict Anime",
+            "title_english": "Intra Conflict Anime",
+            "title_romaji": "Intra Conflict Anime",
+            "format": "TV",
+            "status": "FINISHED",
+            "season": "WINTER",
+            "season_year": 2025,
+            "episodes": 12,
+            "cover_image": "https://example.com/cover.jpg",
+            "anilist_average_score": 80,
+            "mal_score": 7.9,
+            "mal_members": 50000,
+            "anilist_url": "https://anilist.co/anime/301",
+            "mal_url": "https://myanimelist.net/anime/401",
+        }
+    ]
+
+    mock_session = _MockComparisonSession(mappings, anime_rows, [])
+
+    fake_tmdb_bundle = {
+        "tmdb_id": 700,
+        "name": "Intra Conflict Series",
+        "poster_path": "/poster.jpg",
+        "first_air_date": "2025-01-01",
+        "tmdb_url": "https://www.themoviedb.org/tv/700",
+        "seasons": [
+            {
+                "season_number": 1,
+                "name": "Season 1",
+                "episode_count": 24,
+                "air_date": "2025-01-01",
+                "poster_path": "/s1.jpg",
+                "episodes": [
+                    {
+                        "episode_number": i,
+                        "name": f"Ep {i}",
+                        "air_date": "2025-01-01",
+                        "overview": "",
+                    }
+                    for i in range(1, 25)
+                ],
+            }
+        ],
+    }
+
+    with patch(
+        "app.anime.comparison.get_tmdb_show_seasons_for_comparison",
+        return_value=fake_tmdb_bundle,
+    ):
+        comparison = await build_anime_tmdb_comparison(
+            mock_session,  # type: ignore[arg-type]
+            focal_anilist_id=301,
+        )
+
+    assert comparison is not None
+    entry_301 = comparison.anime_entries[0]
+    assert entry_301.mapping_status == "conflicting"
+    conflicting_rows = [r for r in comparison.alignment_rows if r.is_conflicting]
+    assert len(conflicting_rows) > 0
+

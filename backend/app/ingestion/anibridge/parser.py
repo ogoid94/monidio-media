@@ -201,9 +201,7 @@ def validate_ratio_segment_length(
     if src_len <= 0 or tgt_len <= 0:
         return False
     if ratio is None or ratio in (1, -1):
-        if src_len == tgt_len:
-            return True
-        return src_len % tgt_len == 0 or tgt_len % src_len == 0
+        return src_len == tgt_len
     if ratio > 0:
         return (src_len == tgt_len * ratio) or (tgt_len == src_len * ratio)
     abs_ratio = abs(ratio)

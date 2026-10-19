@@ -2209,6 +2209,16 @@ export interface components {
             season_number: number;
             /** Season Scope */
             season_scope: string;
+            /**
+             * Source Range Raw
+             * @default
+             */
+            source_range_raw: string;
+            /**
+             * Target Range Raw
+             * @default
+             */
+            target_range_raw: string;
             /** Tmdb Id */
             tmdb_id: number;
             /** Tmdb Ranges */

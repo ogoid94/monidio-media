@@ -122,6 +122,8 @@ class NormalizedMappingRule(BaseModel):
     season_number: int
     season_scope: str
     direction: Literal["anilist_to_tmdb", "tmdb_to_anilist", "bidirectional"]
+    source_range_raw: str = ""
+    target_range_raw: str = ""
     anilist_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
     tmdb_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
     ratio: int | None = None

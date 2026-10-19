@@ -7,6 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Literal
 
+import sqlalchemy as sa
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,17 +26,23 @@ from app.anime.schemas import (
     TmdbSeasonComparisonItem,
     TmdbShowComparisonItem,
 )
-from app.ingestion.anibridge.parser import parse_anibridge_json
-from app.ingestion.models import IngestionRun
 from app.screen.service import get_tmdb_show_seasons_for_comparison
 
 __all__ = [
     "build_anime_tmdb_comparison",
-    "parse_anibridge_json",
+    "compress_episodes_to_spans",
     "translate_edge_episode_pairs",
 ]
 
 _SEASON_RE = re.compile(r"^s(\d+)$", re.IGNORECASE)
+
+_ingestion_runs_table = sa.table(
+    "ingestion_runs",
+    sa.column("source", sa.String),
+    sa.column("started_at", sa.DateTime(timezone=True)),
+    sa.column("status", sa.String),
+    sa.column("log_tail", sa.Text),
+)
 
 
 def _scope_to_season_number(scope: str | None) -> int | None:
@@ -45,7 +52,11 @@ def _scope_to_season_number(scope: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def compress_episodes_to_spans(episodes: list[int]) -> list[EpisodeRangeSpan]:
+def compress_episodes_to_spans(
+    episodes: list[int],
+    *,
+    open_ended: bool = False,
+) -> list[EpisodeRangeSpan]:
     """Compress a sorted list of 1-based episode numbers into contiguous inclusive spans."""
     unique_eps = sorted({ep for ep in episodes if ep >= 1})
     if not unique_eps:
@@ -60,7 +71,7 @@ def compress_episodes_to_spans(episodes: list[int]) -> list[EpisodeRangeSpan]:
             spans.append(EpisodeRangeSpan(start=start, end=prev))
             start = ep
             prev = ep
-    spans.append(EpisodeRangeSpan(start=start, end=prev))
+    spans.append(EpisodeRangeSpan(start=start, end=None if open_ended else prev))
     return spans
 
 
@@ -69,25 +80,29 @@ def expand_segments(
     *,
     max_bound: int | None = None,
     fallback_open_length: int = 12,
-) -> tuple[list[int], bool]:
-    """Expand JSONB range segments into a flat list of 1-based episode numbers."""
+) -> tuple[list[int], bool, bool]:
+    """Expand JSONB range segments into a flat list of 1-based episode numbers.
+
+    Returns (episodes, is_open_ended, was_unbounded).
+    """
     episodes: list[int] = []
     is_open = False
+    was_unbounded = False
     for seg in segments:
         start = int(seg["start"])
         raw_end = seg.get("end")
         if raw_end is None:
             is_open = True
-            end = (
-                max(start, max_bound)
-                if max_bound is not None and max_bound >= start
-                else start + fallback_open_length - 1
-            )
+            if max_bound is not None and max_bound >= start:
+                end = max_bound
+            else:
+                was_unbounded = True
+                end = start + fallback_open_length - 1
         else:
             end = int(raw_end)
         if end >= start:
             episodes.extend(range(start, end + 1))
-    return episodes, is_open
+    return episodes, is_open, was_unbounded
 
 
 def translate_edge_episode_pairs(
@@ -99,16 +114,9 @@ def translate_edge_episode_pairs(
     source_max_ep: int | None = None,
     target_max_ep: int | None = None,
 ) -> tuple[list[tuple[int, int]], bool]:
-    """Compute (source_episode, target_episode) pairs for a directional mapping edge.
-
-    Handles 1:1, open-ended ranges, non-contiguous target ranges, and positive/negative ratios:
-    - ratio is None or 1 or -1 (when lengths match): 1 source ep <-> 1 target ep.
-    - ratio > 1 (e.g. +2): `ratio` source episodes group into 1 target episode
-      (or if target is `ratio` times longer than source, 1 source ep -> `ratio` target eps).
-    - ratio < -1 (e.g. -2): 1 source episode expands into `abs(ratio)` target episodes.
-    """
+    """Compute (source_episode, target_episode) pairs for a directional mapping edge."""
     is_open = source_end is None or any(s.get("end") is None for s in target_segments)
-    tgt_eps, _ = expand_segments(target_segments, max_bound=target_max_ep)
+    tgt_eps, _, _ = expand_segments(target_segments, max_bound=target_max_ep)
 
     if source_end is not None:
         src_eps = list(range(source_start, source_end + 1))
@@ -138,13 +146,11 @@ def translate_edge_episode_pairs(
 
     if ratio > 1:
         if len(src_eps) >= len(tgt_eps) * ratio:
-            # R source episodes -> 1 target episode
             for idx, s_ep in enumerate(src_eps):
                 t_idx = idx // ratio
                 if t_idx < len(tgt_eps):
                     pairs.append((s_ep, tgt_eps[t_idx]))
         else:
-            # 1 source episode -> R target episodes
             for idx, s_ep in enumerate(src_eps):
                 for offset in range(ratio):
                     t_idx = idx * ratio + offset
@@ -152,7 +158,6 @@ def translate_edge_episode_pairs(
                         pairs.append((s_ep, tgt_eps[t_idx]))
         return pairs, is_open
 
-    # ratio < -1: 1 source episode -> abs(ratio) target episodes
     step = abs(ratio)
     if len(tgt_eps) >= len(src_eps) * step:
         for idx, s_ep in enumerate(src_eps):
@@ -188,12 +193,17 @@ def format_ratio_label(
 
 @dataclass(slots=True)
 class _ResolvedRulePair:
+    rule_index: int
     anilist_id: int
     tmdb_id: int
     season_number: int
     season_scope: str
     direction: Literal["anilist_to_tmdb", "tmdb_to_anilist", "bidirectional"]
+    source_range_raw: str
+    target_range_raw: str
     pairs: list[tuple[int, int]]  # (anilist_ep, tmdb_ep)
+    anilist_open_unbounded: bool
+    tmdb_open_unbounded: bool
     ratio: int | None
     is_open_ended: bool
     is_non_contiguous: bool
@@ -201,41 +211,43 @@ class _ResolvedRulePair:
 
 async def _get_dataset_status(session: AsyncSession) -> DatasetStatusInfo:
     meta = (
-        await session.execute(select(AniBridgeDatasetMeta).where(AniBridgeDatasetMeta.id == 1))
-    ).scalar_one_or_none()
-
-    last_run = (
         await session.execute(
-            select(IngestionRun)
-            .where(IngestionRun.source == "anibridge")
-            .order_by(IngestionRun.started_at.desc())
-            .limit(1)
+            select(AniBridgeDatasetMeta).where(AniBridgeDatasetMeta.id == 1)
         )
     ).scalar_one_or_none()
+
+    last_run_row = (
+        await session.execute(
+            select(
+                _ingestion_runs_table.c.status,
+                _ingestion_runs_table.c.log_tail,
+            )
+            .where(_ingestion_runs_table.c.source == "anibridge")
+            .order_by(_ingestion_runs_table.c.started_at.desc())
+            .limit(1)
+        )
+    ).first()
+
+    last_status = str(last_run_row[0]) if last_run_row else None
+    last_log = str(last_run_row[1]) if last_run_row and last_run_row[1] else None
 
     if meta is None:
         return DatasetStatusInfo(
             state="unavailable",
-            last_refresh_status=last_run.status if last_run else None,
-            last_refresh_error=(
-                last_run.log_tail
-                if last_run and last_run.status == "failed"
-                else None
-            ),
+            last_refresh_status=last_status,
+            last_refresh_error=last_log if last_status == "failed" else None,
         )
 
     state: Literal["ready", "degraded", "unavailable"] = (
-        "degraded" if (last_run and last_run.status == "failed") else "ready"
+        "degraded" if last_status == "failed" else "ready"
     )
     return DatasetStatusInfo(
         state=state,
         schema_version=meta.schema_version,
         dataset_version=meta.dataset_version,
         last_updated_at=meta.updated_at,
-        last_refresh_status=last_run.status if last_run else "done",
-        last_refresh_error=(
-            last_run.log_tail if last_run and last_run.status == "failed" else None
-        ),
+        last_refresh_status=last_status or "done",
+        last_refresh_error=last_log if last_status == "failed" else None,
     )
 
 
@@ -249,7 +261,6 @@ async def build_anime_tmdb_comparison(
     """Resolve AniBridge mappings, TMDB seasons, and related AniList entries for comparison."""
     dataset_status = await _get_dataset_status(session)
 
-    # 1. Fetch focal anime and its direct relations from anime_view
     rel_stmt = select(
         AnimeRelation.related_anilist_id,
         AnimeRelation.relation_type,
@@ -259,7 +270,6 @@ async def build_anime_tmdb_comparison(
         for r_id, r_type in (await session.execute(rel_stmt)).all()
     }
 
-    # 2. Find all AniBridge edges touching focal_anilist_id
     initial_edges = list(
         (
             await session.execute(
@@ -286,8 +296,6 @@ async def build_anime_tmdb_comparison(
         }
     )
 
-    # If focal entry itself is unmapped (e.g., an unmapped OVA), check if a direct relation
-    # maps to a TMDB show
     if not candidate_tmdb_ids and direct_relations:
         rel_ids = list(direct_relations.keys())
         rel_edges = list(
@@ -323,12 +331,9 @@ async def build_anime_tmdb_comparison(
         active_tmdb_ids = candidate_tmdb_ids
         selected_tmdb_id = candidate_tmdb_ids[0]
     else:
-        # Preserve all conflicting TMDB show candidates when multiple valid mappings exist
         active_tmdb_ids = candidate_tmdb_ids
         selected_tmdb_id = None
 
-    # 3. Load all AniBridge edges for active_tmdb_ids so the entire TMDB show
-    # & all mapped AniList seasons are included
     all_show_edges: list[AniBridgeMapping] = []
     if active_tmdb_ids:
         all_show_edges = list(
@@ -358,7 +363,6 @@ async def build_anime_tmdb_comparison(
         {focal_anilist_id} | set(direct_relations.keys()) | mapped_anilist_ids
     )
 
-    # 4. Query anime_view for all relevant AniList entries (retaining MAL score/url)
     anime_rows_by_id: dict[int, dict[str, Any]] = {}
     if all_anilist_ids:
         av_res = await session.execute(
@@ -379,7 +383,6 @@ async def build_anime_tmdb_comparison(
         for db_row in av_res.mappings().all():
             anime_rows_by_id[int(db_row["anilist_id"])] = dict(db_row)
 
-    # 5. Fetch TMDB show & season structures
     tmdb_bundles: dict[int, dict[str, Any]] = {}
     for tid in active_tmdb_ids:
         bundle = await get_tmdb_show_seasons_for_comparison(
@@ -390,15 +393,13 @@ async def build_anime_tmdb_comparison(
         if bundle is not None:
             tmdb_bundles[tid] = bundle
 
-    # Map (tmdb_id, season_number) -> episode_count
     season_ep_counts: dict[tuple[int, int], int] = {}
     for tid, b in tmdb_bundles.items():
         for s in b.get("seasons", []):
-            season_ep_counts[(tid, int(s["season_number"]))] = int(
-                s.get("episode_count") or 0
-            )
+            cnt = int(s.get("episode_count") or 0)
+            if cnt > 0:
+                season_ep_counts[(tid, int(s["season_number"]))] = cnt
 
-    # 6. Normalize directional edges and merge symmetric forward/reverse edges
     grouped_raw_edges: dict[
         tuple[int, int, int, str, str], list[AniBridgeMapping]
     ] = defaultdict(list)
@@ -412,7 +413,7 @@ async def build_anime_tmdb_comparison(
                 continue
             al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
             tm_max = season_ep_counts.get((tm_id, s_num))
-            raw_pairs, is_open = translate_edge_episode_pairs(
+            raw_pairs, _ = translate_edge_episode_pairs(
                 source_start=edge.source_start,
                 source_end=edge.source_end,
                 target_segments=edge.target_segments,
@@ -421,7 +422,6 @@ async def build_anime_tmdb_comparison(
                 target_max_ep=tm_max,
             )
             al_tm_pairs = raw_pairs
-            is_non_contig = len(edge.target_segments) > 1
         else:
             tm_id = edge.source_id
             al_id = edge.target_id
@@ -430,7 +430,7 @@ async def build_anime_tmdb_comparison(
                 continue
             tm_max = season_ep_counts.get((tm_id, s_num))
             al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
-            raw_pairs, is_open = translate_edge_episode_pairs(
+            raw_pairs, _ = translate_edge_episode_pairs(
                 source_start=edge.source_start,
                 source_end=edge.source_end,
                 target_segments=edge.target_segments,
@@ -439,7 +439,6 @@ async def build_anime_tmdb_comparison(
                 target_max_ep=al_max,
             )
             al_tm_pairs = [(al_ep, tm_ep) for tm_ep, al_ep in raw_pairs]
-            is_non_contig = len(edge.target_segments) > 1
 
         if not al_tm_pairs:
             continue
@@ -449,7 +448,9 @@ async def build_anime_tmdb_comparison(
         grouped_raw_edges[key].append(edge)
 
     resolved_rules: list[_ResolvedRulePair] = []
-    for (al_id, tm_id, s_num, s_scope, _sig), edges_group in grouped_raw_edges.items():
+    for rule_idx, ((al_id, tm_id, s_num, s_scope, _sig), edges_group) in enumerate(
+        grouped_raw_edges.items()
+    ):
         dirs = {
             "anilist_to_tmdb" if e.source_provider == "anilist" else "tmdb_to_anilist"
             for e in edges_group
@@ -462,6 +463,7 @@ async def build_anime_tmdb_comparison(
             merged_dir = "anilist_to_tmdb"
         else:
             merged_dir = "tmdb_to_anilist"
+
         rep = edges_group[0]
         al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
         tm_max = season_ep_counts.get((tm_id, s_num))
@@ -474,6 +476,11 @@ async def build_anime_tmdb_comparison(
                 source_max_ep=al_max,
                 target_max_ep=tm_max,
             )
+            al_open_unbounded = rep.source_end is None and al_max is None
+            tm_open_unbounded = (
+                any(s.get("end") is None for s in rep.target_segments)
+                and tm_max is None
+            )
         else:
             inv_pairs, is_open = translate_edge_episode_pairs(
                 source_start=rep.source_start,
@@ -484,60 +491,58 @@ async def build_anime_tmdb_comparison(
                 target_max_ep=al_max,
             )
             pairs = [(a, t) for t, a in inv_pairs]
+            tm_open_unbounded = rep.source_end is None and tm_max is None
+            al_open_unbounded = (
+                any(s.get("end") is None for s in rep.target_segments)
+                and al_max is None
+            )
 
         is_non_contig = any(len(e.target_segments) > 1 for e in edges_group)
         ratio_val = next((e.ratio for e in edges_group if e.ratio is not None), None)
         resolved_rules.append(
             _ResolvedRulePair(
+                rule_index=rule_idx,
                 anilist_id=al_id,
                 tmdb_id=tm_id,
                 season_number=s_num,
                 season_scope=s_scope,
                 direction=merged_dir,
+                source_range_raw=rep.source_range_raw,
+                target_range_raw=rep.target_range_raw,
                 pairs=sorted(set(pairs)),
+                anilist_open_unbounded=al_open_unbounded,
+                tmdb_open_unbounded=tm_open_unbounded,
                 ratio=ratio_val,
                 is_open_ended=is_open,
                 is_non_contiguous=is_non_contig,
             )
         )
 
-    # 7. Track episode-level mappings and detect conflicts
-    # Map (tmdb_id, season_number, tmdb_ep) -> list of (anilist_id, anilist_ep)
+    # Track episode-level mappings and detect both cross-season and intra-season conflicts
     tmdb_ep_to_al: dict[tuple[int, int, int], list[tuple[int, int]]] = defaultdict(list)
-    # Map (anilist_id, anilist_ep) -> list of (tmdb_id, season_number, tmdb_ep)
-    al_ep_to_tmdb: dict[tuple[int, int], list[tuple[int, int, int]]] = defaultdict(list)
+    tmdb_ep_to_rules: dict[tuple[int, int, int], set[int]] = defaultdict(set)
+    al_ep_to_rules: dict[tuple[int, int], set[int]] = defaultdict(set)
 
     for rule in resolved_rules:
         for al_ep, tm_ep in rule.pairs:
             t_key = (rule.tmdb_id, rule.season_number, tm_ep)
             if (rule.anilist_id, al_ep) not in tmdb_ep_to_al[t_key]:
                 tmdb_ep_to_al[t_key].append((rule.anilist_id, al_ep))
-            a_key = (rule.anilist_id, al_ep)
-            if t_key not in al_ep_to_tmdb[a_key]:
-                al_ep_to_tmdb[a_key].append(t_key)
+            tmdb_ep_to_rules[t_key].add(rule.rule_index)
+            al_ep_to_rules[(rule.anilist_id, al_ep)].add(rule.rule_index)
 
-    # Conflict detection:
-    # A TMDB episode is conflicting if it maps to >1 distinct AniList entries
-    # An AniList episode is conflicting if it maps to >1 distinct TMDB shows or >1 distinct seasons
-    conflicting_tmdb_eps: set[tuple[int, int, int]] = set()
-    for t_key, al_list in tmdb_ep_to_al.items():
-        distinct_al_ids = {aid for aid, _ in al_list}
-        if len(distinct_al_ids) > 1:
-            conflicting_tmdb_eps.add(t_key)
+    conflicting_tmdb_eps: set[tuple[int, int, int]] = {
+        t_key for t_key, r_set in tmdb_ep_to_rules.items() if len(r_set) > 1
+    }
+    conflicting_al_ids: set[int] = {
+        aid for (aid, _aep), r_set in al_ep_to_rules.items() if len(r_set) > 1
+    }
 
-    conflicting_al_ids: set[int] = set()
-    for (aid, _aep), tm_list in al_ep_to_tmdb.items():
-        distinct_shows = {tid for tid, _, _ in tm_list}
-        distinct_seasons = {(tid, snum) for tid, snum, _ in tm_list}
-        if len(distinct_shows) > 1 or len(distinct_seasons) > 1:
-            conflicting_al_ids.add(aid)
-
-    # 8. Build TmdbShowComparisonItem list (Main View)
+    # Build TmdbShowComparisonItem list (Main View)
     tmdb_shows_out: list[TmdbShowComparisonItem] = []
     for tid in active_tmdb_ids:
         bundle = tmdb_bundles.get(tid)
         if bundle is None:
-            # Fallback skeleton if TMDB API is offline but AniBridge mappings exist
             season_nums_from_edges = sorted(
                 {r.season_number for r in resolved_rules if r.tmdb_id == tid}
             )
@@ -549,6 +554,10 @@ async def build_anime_tmdb_comparison(
                         for (t_i, s_i, tm_ep) in tmdb_ep_to_al
                         if t_i == tid and s_i == s_num
                     }
+                )
+                has_s_conf = any(
+                    (tid, s_num, ep_n) in conflicting_tmdb_eps
+                    for ep_n in mapped_tm_eps
                 )
                 ep_items = [
                     TmdbEpisodeComparisonItem(
@@ -570,7 +579,9 @@ async def build_anime_tmdb_comparison(
                         scope=f"s{s_num}",
                         name=f"Season {s_num}" if s_num > 0 else "Specials",
                         episode_count=len(ep_items),
-                        mapping_status="complete" if ep_items else "unmapped",
+                        mapping_status="conflicting"
+                        if has_s_conf
+                        else ("complete" if ep_items else "unmapped"),
                         mapped_episode_count=len(ep_items),
                         unmapped_ranges=[],
                         episodes=ep_items,
@@ -668,7 +679,7 @@ async def build_anime_tmdb_comparison(
             )
         )
 
-    # 9. Build AnimeComparisonEntryItem list (Anime View)
+    # Build AnimeComparisonEntryItem list (Anime View)
     anime_entries_out: list[AnimeComparisonEntryItem] = []
     for aid in all_anilist_ids:
         anime_row = anime_rows_by_id.get(aid)
@@ -687,8 +698,14 @@ async def build_anime_tmdb_comparison(
                     season_number=r.season_number,
                     season_scope=r.season_scope,
                     direction=r.direction,
-                    anilist_ranges=compress_episodes_to_spans(al_eps),
-                    tmdb_ranges=compress_episodes_to_spans(tm_eps),
+                    source_range_raw=r.source_range_raw,
+                    target_range_raw=r.target_range_raw,
+                    anilist_ranges=compress_episodes_to_spans(
+                        al_eps, open_ended=r.anilist_open_unbounded
+                    ),
+                    tmdb_ranges=compress_episodes_to_spans(
+                        tm_eps, open_ended=r.tmdb_open_unbounded
+                    ),
                     ratio=r.ratio,
                     ratio_label=format_ratio_label(len(al_eps), len(tm_eps), r.ratio),
                     is_open_ended=r.is_open_ended,
@@ -696,7 +713,11 @@ async def build_anime_tmdb_comparison(
                 )
             )
 
-        total_eps = int(anime_row["episodes"]) if anime_row and anime_row.get("episodes") else None
+        total_eps = (
+            int(anime_row["episodes"])
+            if anime_row and anime_row.get("episodes")
+            else None
+        )
         unmapped_al_eps: list[int] = []
         if total_eps and total_eps > 0:
             unmapped_al_eps = [
@@ -730,7 +751,9 @@ async def build_anime_tmdb_comparison(
                 season_year=anime_row.get("season_year") if anime_row else None,
                 episodes=total_eps,
                 cover_image=anime_row.get("cover_image") if anime_row else None,
-                anilist_average_score=anime_row.get("anilist_average_score") if anime_row else None,
+                anilist_average_score=(
+                    anime_row.get("anilist_average_score") if anime_row else None
+                ),
                 anilist_url=(
                     str(anime_row["anilist_url"])
                     if anime_row and anime_row.get("anilist_url")
@@ -753,8 +776,6 @@ async def build_anime_tmdb_comparison(
             )
         )
 
-    # Sort Anime View: mapped seasons in chronological TMDB season/episode order first,
-    # then unmapped entries
     def _anime_sort_key(item: AnimeComparisonEntryItem) -> tuple[int, int, int, int]:
         if item.mapped_rules:
             first_r = min(
@@ -776,7 +797,6 @@ async def build_anime_tmdb_comparison(
     anime_entries_out.sort(key=_anime_sort_key)
     anime_by_id = {a.anilist_id: a for a in anime_entries_out}
 
-    # 10. Build ComparisonAlignmentRow list for side-by-side proportional alignment
     alignment_rows: list[ComparisonAlignmentRow] = []
 
     for show_item in tmdb_shows_out:
@@ -793,7 +813,6 @@ async def build_anime_tmdb_comparison(
                 continue
 
             if not s_rules:
-                # Entire TMDB season is unmapped
                 ep_list = [e.episode_number for e in season_item.episodes]
                 alignment_rows.append(
                     ComparisonAlignmentRow(
@@ -815,8 +834,6 @@ async def build_anime_tmdb_comparison(
                 )
                 continue
 
-            # Partition season episodes into contiguous blocks sharing the same
-            # set of mapped AniList IDs
             all_season_ep_nums = sorted(
                 {e.episode_number for e in season_item.episodes}
                 | {tm_ep for r in s_rules for _, tm_ep in r.pairs}
@@ -859,8 +876,10 @@ async def build_anime_tmdb_comparison(
 
                 tm_ep_set = set(tm_eps_in_seg)
                 anime_blocks: list[AlignmentAnimeBlock] = []
-                row_conflict = len(owners) > 1 or any(
-                    (tid, s_num, e) in conflicting_tmdb_eps for e in tm_eps_in_seg
+                row_conflict = (
+                    len(owners) > 1
+                    or any((tid, s_num, e) in conflicting_tmdb_eps for e in tm_eps_in_seg)
+                    or any(aid in conflicting_al_ids for aid in owners)
                 )
 
                 for aid in owners:
@@ -905,7 +924,12 @@ async def build_anime_tmdb_comparison(
                             anilist_url=a_item.anilist_url,
                             is_focal=a_item.is_focal,
                             mapping_status=a_item.mapping_status,
-                            episode_ranges=compress_episodes_to_spans(al_eps_for_seg),
+                            episode_ranges=compress_episodes_to_spans(
+                                al_eps_for_seg,
+                                open_ended=bool(
+                                    matching_rule and matching_rule.anilist_open_unbounded
+                                ),
+                            ),
                             episode_numbers=al_eps_for_seg,
                             episode_count=len(al_eps_for_seg),
                             ratio=r_val,
@@ -932,15 +956,14 @@ async def build_anime_tmdb_comparison(
                         ratio_label=primary_ratio,
                         is_conflicting=row_conflict,
                         conflict_reason=(
-                            "Multiple AniList entries claim overlapping "
-                            "TMDB episodes in this range."
+                            "Conflicting AniBridge mappings claim "
+                            "overlapping episodes in this range."
                             if row_conflict
                             else None
                         ),
                     )
                 )
 
-    # 11. Append unmapped AniList entries (or unmapped episode tails of partially mapped entries)
     for a_item in anime_entries_out:
         if a_item.mapping_status == "unmapped":
             ep_nums = (

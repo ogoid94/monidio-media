@@ -276,7 +276,13 @@
     </div>
 
     <!-- AniBridge Season & Cour Comparison -->
-    <AnimeSeasonComparison {anilistId} />
+    <AnimeSeasonComparison
+      {anilistId}
+      focalMediaId={anime.media_id}
+      {watchedCounts}
+      episodeRatings={epRatings}
+      on:updated={() => anime && loadTracking(anime.media_id)}
+    />
 
     <!-- Episode Tracking Grid -->
     <div class="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">
@@ -291,7 +297,7 @@
         totalEpisodes={effectiveTotalEpisodes}
         watchedCounts={watchedCounts}
         episodeRatings={epRatings}
-        on:change={() => anime && loadTracking(anime.media_id)}
+        on:updated={() => anime && loadTracking(anime.media_id)}
       />
     </div>
 

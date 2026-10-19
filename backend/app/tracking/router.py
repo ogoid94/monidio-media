@@ -29,13 +29,16 @@ from app.tracking.schemas import (
     MediaTrackingStateResponse,
     RatingResponse,
     RatingUpsertRequest,
+    WatchEventBulkCreateRequest,
     WatchEventCreateRequest,
     WatchEventResponse,
     WatchEventsPageResponse,
+    WatchEventUnwatchRequest,
     WatchEventUpdateRequest,
 )
 from app.tracking.service import (
     add_item_to_list,
+    bulk_record_watch_events,
     create_custom_list,
     delete_custom_list,
     delete_library_entry,
@@ -50,6 +53,7 @@ from app.tracking.service import (
     record_watch_event,
     remove_item_from_list,
     reorder_list_items,
+    unwatch_media_positions,
     update_custom_list,
     update_watch_event_date,
     upsert_library_entry,
@@ -179,6 +183,44 @@ async def post_watch_event(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
+    except TrackingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.post("/watch-events/bulk", status_code=status.HTTP_201_CREATED)
+async def post_watch_events_bulk(
+    payload: WatchEventBulkCreateRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, int]:
+    """Log multiple episode watch events atomically."""
+    try:
+        created = await bulk_record_watch_events(session, current_user.id, payload)
+        await session.commit()
+        return {"created": created}
+    except InvalidPositionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    except TrackingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.post("/watch-events/unwatch", status_code=status.HTTP_200_OK)
+async def post_unwatch_events(
+    payload: WatchEventUnwatchRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, int]:
+    """Remove watch events for an episode or season."""
+    try:
+        removed = await unwatch_media_positions(session, current_user.id, payload)
+        await session.commit()
+        return {"removed": removed}
     except TrackingNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)

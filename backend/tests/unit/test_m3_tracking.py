@@ -25,6 +25,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from app.catalog.models import Media
 from app.tracking.exceptions import (
@@ -38,7 +39,10 @@ from app.tracking.schemas import (
     ListItemAddRequest,
     ListUpdateRequest,
     RatingUpsertRequest,
+    WatchEventBulkCreateRequest,
+    WatchEventBulkEpisodeItem,
     WatchEventCreateRequest,
+    WatchEventUnwatchRequest,
     WatchEventUpdateRequest,
 )
 from app.tracking.service import (
@@ -462,4 +466,37 @@ def test_dated_vs_undated_play_index_rules() -> None:
     assert ev_undated_1.play_index == 1
     assert ev_undated_2.watched_at is None
     assert ev_undated_2.play_index == 2
+
+
+def test_bulk_and_unwatch_schemas() -> None:
+    """Verify validation rules for WatchEventBulkCreateRequest and WatchEventUnwatchRequest."""
+    mid = uuid.uuid4()
+
+    # Valid bulk create
+    bulk_req = WatchEventBulkCreateRequest(
+        items=[
+            WatchEventBulkEpisodeItem(media_id=mid, season_number=1, episode_number=1),
+            WatchEventBulkEpisodeItem(media_id=mid, season_number=1, episode_number=2),
+        ]
+    )
+    assert len(bulk_req.items) == 2
+
+    # Bulk create rejects empty items
+    with pytest.raises(ValidationError):
+        WatchEventBulkCreateRequest(items=[])
+
+    # Unwatch request: episode_number or episode_numbers
+    unwatch_single = WatchEventUnwatchRequest(
+        media_id=mid,
+        season_number=1,
+        episode_number=1,
+    )
+    assert unwatch_single.episode_number == 1
+
+    unwatch_multi = WatchEventUnwatchRequest(
+        media_id=mid,
+        season_number=1,
+        episode_numbers=[1, 2, 3],
+    )
+    assert unwatch_multi.episode_numbers == [1, 2, 3]
 

@@ -16,7 +16,6 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.exceptions import AnimeSegregationError
 from app.catalog.models import Media
 from app.discovery.models import RecDismissal
 from app.discovery.schemas import (
@@ -30,8 +29,8 @@ from app.discovery.schemas import (
     SortDirection,
 )
 from app.screen.client import TmdbApiClient, TmdbApiError, get_tmdb_client
-from app.screen.models import ImdbTitle, ImdbTmdbMap, TmdbOverride
-from app.screen.service import ensure_stored, filter_anime, resolve_tmdb_external
+from app.screen.models import ImdbTitle, ImdbTmdbMap
+from app.screen.service import ensure_stored, resolve_tmdb_external
 from app.tracking.models import LibraryEntry
 from app.tracking.schemas import (
     LibraryEntryResponse,
@@ -484,7 +483,7 @@ async def resolve_single_imdb_tconst(
             tmdb_id=existing.tmdb_id,
             tmdb_kind=existing.tmdb_kind,
             poster_path=existing.poster_path,
-            is_anime=bool(existing.is_anime),
+            is_anime=False,
         )
 
     client = tmdb_client or get_tmdb_client()
@@ -532,7 +531,7 @@ async def resolve_single_imdb_tconst(
 
     # Check anime segregation (AN-SEG-1 / AN-SEG-2 / AN-SEG-3)
     try:
-        _, has_anime_kw = await resolve_tmdb_external(
+        await resolve_tmdb_external(
             session,
             section,
             tmdb_id,
@@ -544,19 +543,6 @@ async def resolve_single_imdb_tconst(
             raise ImdbUpstreamUnavailableError(
                 f"TMDB upstream service is temporarily unavailable while resolving {tconst}: {exc}"
             ) from exc
-        has_anime_kw = False
-
-    ov_stmt = select(TmdbOverride.action).where(
-        TmdbOverride.kind == section,
-        TmdbOverride.tmdb_id == tmdb_id,
-    )
-    override_action = (await session.execute(ov_stmt)).scalar_one_or_none()
-    is_kept = filter_anime(
-        first,
-        override_action=override_action,
-        has_anime_keyword=has_anime_kw,
-    )
-    is_anime = not is_kept
 
     return await _upsert_imdb_tmdb_map(
         session,
@@ -564,7 +550,7 @@ async def resolve_single_imdb_tconst(
         tmdb_id=tmdb_id,
         tmdb_kind=section,
         poster_path=poster_path,
-        is_anime=is_anime,
+        is_anime=False,
         now=current_time,
     )
 
@@ -627,7 +613,7 @@ async def resolve_imdb_posters(
                     tmdb_id=cached.tmdb_id,
                     tmdb_kind=cached.tmdb_kind,
                     poster_path=cached.poster_path,
-                    is_anime=bool(cached.is_anime),
+                    is_anime=False,
                 )
         else:
             to_fetch.append((tc, sec))
@@ -688,21 +674,11 @@ async def resolve_imdb_posters(
             if isinstance(first.get("poster_path"), str)
             else None
         )
-        _, has_anime_kw = await resolve_tmdb_external(
+        await resolve_tmdb_external(
             session,
             sec,
             tmdb_id,
             tmdb_client=client,
-        )
-        ov_stmt = select(TmdbOverride.action).where(
-            TmdbOverride.kind == sec,
-            TmdbOverride.tmdb_id == tmdb_id,
-        )
-        override_action = (await session.execute(ov_stmt)).scalar_one_or_none()
-        is_kept = filter_anime(
-            first,
-            override_action=override_action,
-            has_anime_keyword=has_anime_kw,
         )
         out[tc] = await _upsert_imdb_tmdb_map(
             session,
@@ -710,7 +686,7 @@ async def resolve_imdb_posters(
             tmdb_id=tmdb_id,
             tmdb_kind=sec,
             poster_path=poster_path,
-            is_anime=not is_kept,
+            is_anime=False,
             now=current_time,
         )
 
@@ -767,13 +743,6 @@ async def add_imdb_title_to_library(
             f"TMDB has no matching {target_section} entry for {clean_tconst}."
         )
 
-    if mapped.is_anime:
-        await session.commit()
-        raise ImdbMappingError(
-            f"Cannot add '{title_row.primary_title if title_row else clean_tconst}': "
-            "this title is classified as anime and must be tracked in the Anime section."
-        )
-
     try:
         media_id = await ensure_stored(
             session,
@@ -781,12 +750,6 @@ async def add_imdb_title_to_library(
             mapped.tmdb_id,
             tmdb_client=tmdb_client,
         )
-    except AnimeSegregationError as exc:
-        await session.commit()
-        raise ImdbMappingError(
-            f"Cannot add '{title_row.primary_title if title_row else clean_tconst}': "
-            "this title is classified as anime and must be tracked in the Anime section."
-        ) from exc
     except TmdbApiError as exc:
         raise ImdbUpstreamUnavailableError(
             f"TMDB upstream service is temporarily unavailable: {exc}"

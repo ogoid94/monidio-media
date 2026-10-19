@@ -771,6 +771,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/watch-events/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Watch Events Bulk
+         * @description Log multiple episode watch events atomically.
+         */
+        post: operations["post_watch_events_bulk_api_v1_watch_events_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/watch-events/unwatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Unwatch Events
+         * @description Remove watch events for an episode or season.
+         */
+        post: operations["post_unwatch_events_api_v1_watch_events_unwatch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/watch-events/{event_id}": {
         parameters: {
             query?: never;
@@ -3104,6 +3144,29 @@ export interface components {
             type: string;
         };
         /**
+         * WatchEventBulkCreateRequest
+         * @description Bulk log watch events in a single atomic transaction.
+         */
+        WatchEventBulkCreateRequest: {
+            /** Items */
+            items: components["schemas"]["WatchEventBulkEpisodeItem"][];
+        };
+        /**
+         * WatchEventBulkEpisodeItem
+         * @description Single episode entry for bulk season/part watch logging.
+         */
+        WatchEventBulkEpisodeItem: {
+            /** Episode Number */
+            episode_number: number;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Season Number */
+            season_number?: number | null;
+        };
+        /**
          * WatchEventCreateRequest
          * @description Log a watch event (supports rewatches and optional timestamps).
          */
@@ -3173,6 +3236,23 @@ export interface components {
             user_id: string;
             /** Watched At */
             watched_at?: string | null;
+        };
+        /**
+         * WatchEventUnwatchRequest
+         * @description Remove watch events for a single episode or list of episodes in a season.
+         */
+        WatchEventUnwatchRequest: {
+            /** Episode Number */
+            episode_number?: number | null;
+            /** Episode Numbers */
+            episode_numbers?: number[] | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Season Number */
+            season_number?: number | null;
         };
         /**
          * WatchEventUpdateRequest
@@ -4575,6 +4655,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_watch_events_bulk_api_v1_watch_events_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchEventBulkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_unwatch_events_api_v1_watch_events_unwatch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchEventUnwatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
                 };
             };
             /** @description Validation Error */

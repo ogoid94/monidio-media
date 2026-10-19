@@ -16,6 +16,11 @@ export interface DiscoverState {
   items: any[];
   cursor: string | null;
   totalLoaded?: number;
+  discoverSource?: 'tmdb' | 'imdb';
+  libraryStatus?: string;
+  tmdbItems?: any[];
+  imdbItems?: any[];
+  hideUnreleased?: boolean;
 }
 
 const memoryStore: Record<string, DiscoverState> = {};
@@ -70,4 +75,3 @@ export function clearOtherSections(currentSectionKey: string): void {
     }
   }
 }
-

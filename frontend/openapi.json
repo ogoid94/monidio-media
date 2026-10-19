@@ -6527,6 +6527,60 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WatchEventBulkCreateRequest": {
+        "additionalProperties": false,
+        "description": "Bulk log watch events in a single atomic transaction.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchEventBulkEpisodeItem"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "WatchEventBulkCreateRequest",
+        "type": "object"
+      },
+      "WatchEventBulkEpisodeItem": {
+        "additionalProperties": false,
+        "description": "Single episode entry for bulk season/part watch logging.",
+        "properties": {
+          "episode_number": {
+            "minimum": 1.0,
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "media_id",
+          "episode_number"
+        ],
+        "title": "WatchEventBulkEpisodeItem",
+        "type": "object"
+      },
       "WatchEventCreateRequest": {
         "additionalProperties": false,
         "description": "Log a watch event (supports rewatches and optional timestamps).",
@@ -6718,6 +6772,60 @@
           "created_at"
         ],
         "title": "WatchEventResponse",
+        "type": "object"
+      },
+      "WatchEventUnwatchRequest": {
+        "additionalProperties": false,
+        "description": "Remove watch events for a single episode or list of episodes in a season.",
+        "properties": {
+          "episode_number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Number"
+          },
+          "episode_numbers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Numbers"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "WatchEventUnwatchRequest",
         "type": "object"
       },
       "WatchEventUpdateRequest": {
@@ -9813,6 +9921,98 @@
           }
         },
         "summary": "Post Watch Event",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/watch-events/bulk": {
+      "post": {
+        "description": "Log multiple episode watch events atomically.",
+        "operationId": "post_watch_events_bulk_api_v1_watch_events_bulk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchEventBulkCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Post Watch Events Bulk Api V1 Watch Events Bulk Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Watch Events Bulk",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/watch-events/unwatch": {
+      "post": {
+        "description": "Remove watch events for an episode or season.",
+        "operationId": "post_unwatch_events_api_v1_watch_events_unwatch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchEventUnwatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Post Unwatch Events Api V1 Watch Events Unwatch Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Unwatch Events",
         "tags": [
           "tracking"
         ]

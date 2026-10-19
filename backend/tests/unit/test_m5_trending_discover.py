@@ -1011,10 +1011,10 @@ async def test_imdb_posters_wrong_kind_and_30_day_recheck_and_failure_fallback(
 
 
 @pytest.mark.asyncio
-async def test_add_imdb_title_refuses_anime(
+async def test_add_imdb_title_allows_anime(
     db_session: AsyncSession,
 ) -> None:
-    """INGESTION §3, D-10: Adding IMDb result detected as anime is refused with clear error."""
+    """D-10: Adding IMDb result detected as anime is allowed and added directly."""
     user = await get_or_create_user(db_session, email="m5_anime_check@example.com")
 
     db_session.add(ImdbRating(tconst="tt8200001", rating=Decimal("8.2"), votes=8000))
@@ -1066,14 +1066,15 @@ async def test_add_imdb_title_refuses_anime(
         },
     )
 
-    with pytest.raises(ImdbMappingError, match="classified as anime"):
-        await add_imdb_title_to_library(
-            db_session,
-            user_id=user.id,
-            tconst="tt8200001",
-            section="movie",
-            tmdb_client=anime_client,  # type: ignore[arg-type]
-        )
+    entry = await add_imdb_title_to_library(
+        db_session,
+        user_id=user.id,
+        tconst="tt8200001",
+        section="movie",
+        tmdb_client=anime_client,  # type: ignore[arg-type]
+    )
+    assert entry.status == "plan_to_watch"
+    assert entry.title == "Anime Movie"
 
 
 @pytest.mark.asyncio

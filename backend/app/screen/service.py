@@ -8,7 +8,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, cast
@@ -235,31 +235,13 @@ def is_an_seg_2_fallback_anime(item: dict[str, Any]) -> bool:
 
 
 def filter_anime(
-    item: dict[str, Any],
+    item: Mapping[str, Any],
     *,
     override_action: str | None = None,
     has_anime_keyword: bool | None = None,
 ) -> bool:
-    """Return True if the TMDB item should be KEPT (not anime), False if it must be HIDDEN.
-
-    Order of precedence (PRD §4.1 & ARCHITECTURE §6):
-    1. AN-SEG-3: Admin override `force_hide` -> False (drop), `force_show` -> True (keep).
-    2. AN-SEG-2: Animation genre + Japanese original_language/origin_country -> False (drop).
-    3. AN-SEG-1: TMDB 'anime' keyword (`has_anime_keyword=True`) -> False (drop).
-    """
-    if override_action == "force_hide":
-        return False
-    if override_action == "force_show":
-        return True
-
-    if is_an_seg_2_fallback_anime(item):
-        return False
-
-    if has_anime_keyword is True:
-        return False
-
-    _, inline_has_anime = extract_keywords_from_details(item)
-    return not inline_has_anime
+    """Return True unless explicitly hidden via an admin force_hide override."""
+    return override_action != "force_hide"
 
 
 # ===========================================================================

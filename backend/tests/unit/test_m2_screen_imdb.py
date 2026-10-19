@@ -262,36 +262,37 @@ def m2_session_factory(m2_session: InMemoryM2Session) -> Any:
 
 
 def test_filter_anime_segregation_rules() -> None:
-    """Verify AN-SEG-1 (keyword), AN-SEG-2 (Animation + JA/JP), and AN-SEG-3 (overrides)."""
+    """Verify filter_anime only drops on explicit admin force_hide override."""
     # Regular western movie -> kept
     western_movie = {"id": 100, "genre_ids": [28, 12], "original_language": "en"}
     assert filter_anime(western_movie) is True
 
-    # AN-SEG-2: Animation (16) + Japanese language -> dropped immediately
+    # Japanese animation without override -> kept
     jp_anim = {"id": 101, "genre_ids": [ANIMATION_GENRE_ID], "original_language": "ja"}
-    assert filter_anime(jp_anim) is False
+    assert filter_anime(jp_anim) is True
 
-    # AN-SEG-2: Animation (16) + JP origin_country -> dropped immediately
+    # Japanese TV anim without override -> kept
     jp_tv_anim = {
         "id": 102,
         "genre_ids": [ANIMATION_GENRE_ID],
         "original_language": "en",
         "origin_country": ["JP"],
     }
-    assert filter_anime(jp_tv_anim) is False
+    assert filter_anime(jp_tv_anim) is True
 
-    # Western Animation (e.g. Pixar) -> kept by AN-SEG-2
+    # Western Animation (e.g. Pixar) -> kept
     pixar = {"id": 103, "genre_ids": [ANIMATION_GENRE_ID], "original_language": "en"}
     assert filter_anime(pixar) is True
 
-    # AN-SEG-1: Item with has_anime_keyword=True -> dropped
-    assert filter_anime(pixar, has_anime_keyword=True) is False
+    # Item with anime keyword -> kept
+    assert filter_anime(pixar, has_anime_keyword=True) is True
 
-    # AN-SEG-3: force_show overrides AN-SEG-1 and AN-SEG-2
+    # force_show -> kept
     assert filter_anime(jp_anim, override_action="force_show", has_anime_keyword=True) is True
 
-    # AN-SEG-3: force_hide drops otherwise valid non-anime
+    # force_hide drops item
     assert filter_anime(western_movie, override_action="force_hide") is False
+    assert filter_anime(jp_anim, override_action="force_hide") is False
 
 
 # ===========================================================================
@@ -311,6 +312,12 @@ async def test_live_page_assembly_fills_20_across_anime_heavy_pages(
             "rating": Decimal("7.8"),
             "votes": 25000,
         }
+    for page in range(1, 4):
+        for a_idx in range(15):
+            m2_session.overrides[("movie", 9000 + page * 100 + a_idx)] = TmdbOverride(
+                kind="movie", tmdb_id=9000 + page * 100 + a_idx, action="force_hide"
+            )
+    m2_session.overrides[("movie", 5)] = TmdbOverride(kind="movie", tmdb_id=5, action="force_hide")
 
     # Upstream page 1..3: each has 15 anime items and 8 valid movies (24 valid total across 3 pages)
     def mock_tmdb_handler(request: httpx.Request) -> httpx.Response:

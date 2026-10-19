@@ -26,6 +26,9 @@ async def test_ensure_stored_refuses_anime_and_upserts_tmdb_external(
     when item is anime.
     """
     anime_tmdb_id = 99999
+    m2_session.overrides[("movie", anime_tmdb_id)] = TmdbOverride(
+        kind="movie", tmdb_id=anime_tmdb_id, action="force_hide"
+    )
 
     def detail_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

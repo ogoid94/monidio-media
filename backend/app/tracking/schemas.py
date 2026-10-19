@@ -85,6 +85,35 @@ class WatchEventUpdateRequest(BaseModel):
     watched_at: datetime | None = None
 
 
+class WatchEventBulkEpisodeItem(BaseModel):
+    """Single episode entry for bulk season/part watch logging."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    media_id: uuid.UUID
+    season_number: int | None = Field(default=None, ge=0)
+    episode_number: int = Field(..., ge=1)
+
+
+class WatchEventBulkCreateRequest(BaseModel):
+    """Bulk log watch events in a single atomic transaction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[WatchEventBulkEpisodeItem] = Field(..., min_length=1, max_length=500)
+
+
+class WatchEventUnwatchRequest(BaseModel):
+    """Remove watch events for a single episode or list of episodes in a season."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    media_id: uuid.UUID
+    season_number: int | None = Field(default=None, ge=0)
+    episode_number: int | None = Field(default=None, ge=1)
+    episode_numbers: list[int] | None = Field(default=None)
+
+
 class WatchEventResponse(BaseModel):
     """Serialized watch history event."""
 

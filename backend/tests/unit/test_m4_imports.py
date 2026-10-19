@@ -35,7 +35,7 @@ from app.imports.models import ImportRun, UserSourceSync
 from app.imports.service import run_import_file_job
 from app.main import app
 from app.screen.client import ANIME_KEYWORD_ID, TmdbApiClient
-from app.screen.models import Episode, Movie, Show, TmdbExternal
+from app.screen.models import Episode, Movie, Show, TmdbExternal, TmdbOverride
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
 from app.users.models import List, User, UserSettings
 from app.users.service import get_or_create_user
@@ -131,6 +131,7 @@ class InMemoryImportsDatabase:
         self.user_source_sync: dict[tuple[uuid.UUID, str], UserSourceSync] = {}
         self.jobs: dict[uuid.UUID, Job] = {}
         self.tmdb_external: dict[tuple[str, int], TmdbExternal] = {}
+        self.tmdb_overrides: dict[tuple[str, int], TmdbOverride] = {}
 
 
 class InMemoryImportsSession:
@@ -216,6 +217,8 @@ class InMemoryImportsSession:
                     obj.id = uuid.uuid4()
                 if obj not in self.db.ratings:
                     self.db.ratings.append(obj)
+            elif isinstance(obj, TmdbOverride):
+                self.db.tmdb_overrides[(obj.kind, obj.tmdb_id)] = obj
             elif isinstance(obj, List):
                 if getattr(obj, "id", None) is None:
                     obj.id = uuid.uuid4()
@@ -675,7 +678,15 @@ class InMemoryImportsSession:
 
         # 17. tmdb_overrides
         if "FROM tmdb_overrides" in sql_str:
-            return InMemoryResult([])
+            compiled = stmt.compile()
+            p = compiled.params
+            kind = next((v for k, v in p.items() if "kind" in k), None)
+            res = [
+                ov
+                for ov in self.db.tmdb_overrides.values()
+                if (kind is None or ov.kind == kind)
+            ]
+            return InMemoryResult(res)
 
         return InMemoryResult([])
 
@@ -1199,6 +1210,13 @@ async def test_trakt_import_dedupe_1h_anime_warning_and_concurrent_imports(
                 watched_at=datetime(2026, 5, 1, 14, 0, 0, tzinfo=UTC),
                 play_index=1,
                 source="app",
+            )
+        )
+        session.add(
+            TmdbOverride(
+                kind="movie",
+                tmdb_id=9999,
+                action="force_hide",
             )
         )
         await session.commit()

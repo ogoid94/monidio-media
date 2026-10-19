@@ -7,9 +7,11 @@
     type ScreenCardItem,
     type LibraryEntryResponse,
     type ImdbDiscoverCardItem,
-    type ImdbPosterItem
+    type ImdbPosterItem,
+    type ForYouItem
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import NotInterestedButton from '$lib/components/tracking/NotInterestedButton.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
@@ -22,8 +24,16 @@
       ? 'Browse, track, and discover movies with dual TMDB live and IMDb local catalogs.'
       : 'Browse, track, and discover television series with dual TMDB live and IMDb local catalogs.';
 
-  // Modes: library | trending | discover
-  let mode: 'library' | 'trending' | 'discover' = 'discover';
+  // Modes: library | for-you | trending | discover
+  let mode: 'library' | 'for-you' | 'trending' | 'discover' = 'discover';
+
+  // For You state (M6)
+  let forYouItems: ForYouItem[] = [];
+  let forYouMode: 'personal' | 'starter' = 'personal';
+  let forYouDegraded = false;
+  let forYouSeedsUsed = 0;
+  let forYouLoading = false;
+  let forYouError: string | null = null;
 
   // Discover Source: tmdb (Live) | imdb (Local Catalog)
   let discoverSource: 'tmdb' | 'imdb' = 'tmdb';
@@ -157,6 +167,8 @@
   function persistCurrentState() {
     saveDiscoverState(section, {
       mode,
+      discoverSource,
+      libraryStatus,
       query: discoverSource === 'tmdb' ? tmdbSearchQuery : imdbSearchQuery,
       selectedGenres: discoverSource === 'tmdb' ? tmdbSelectedGenres : imdbSelectedGenres,
       yearFrom: discoverSource === 'tmdb' ? tmdbYearFrom : imdbYearFrom,
@@ -169,6 +181,8 @@
       sortBy: discoverSource === 'tmdb' ? tmdbSortBy : imdbSort,
       sortDir: discoverSource === 'tmdb' ? 'desc' : imdbSortDir,
       items: mode === 'trending' ? tmdbItems : discoverSource === 'tmdb' ? tmdbItems : imdbItems,
+      tmdbItems,
+      imdbItems,
       cursor: nextCursor
     });
   }
@@ -388,7 +402,48 @@
     }
   }
 
-  function handleModeChange(newMode: 'library' | 'trending' | 'discover') {
+  async function fetchForYou() {
+    const reqId = ++activeRequestId;
+    forYouLoading = true;
+    forYouError = null;
+
+    try {
+      const res = await api.GET('/api/v1/{section}/for-you', {
+        params: { path: { section } }
+      });
+
+      if (reqId !== activeRequestId) return;
+
+      if (res.error || !res.data) {
+        forYouError = 'Failed to load recommendations.';
+        forYouItems = [];
+      } else {
+        forYouItems = res.data.items ?? [];
+        forYouMode = res.data.mode;
+        forYouDegraded = res.data.degraded;
+        forYouSeedsUsed = res.data.seeds_used;
+      }
+    } catch {
+      if (reqId === activeRequestId) {
+        forYouError = 'An unexpected error occurred while fetching recommendations.';
+        forYouItems = [];
+      }
+    } finally {
+      if (reqId === activeRequestId) {
+        forYouLoading = false;
+      }
+    }
+  }
+
+  function handleDismissForYou(item: ForYouItem) {
+    forYouItems = forYouItems.filter((i) => {
+      if (item.media_id && i.media_id === item.media_id) return false;
+      if (item.tmdb_id && i.tmdb_id === item.tmdb_id) return false;
+      return true;
+    });
+  }
+
+  function handleModeChange(newMode: 'library' | 'for-you' | 'trending' | 'discover') {
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
@@ -397,6 +452,8 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      fetchForYou();
     } else if (mode === 'trending') {
       fetchTmdb(true);
     } else {
@@ -458,12 +515,24 @@
     const saved = getDiscoverState(section);
     if (saved) {
       restoredFromStorage = true;
-      if (saved.mode === 'library' || saved.mode === 'trending' || saved.mode === 'discover') {
+      if (saved.mode === 'library' || saved.mode === 'for-you' || saved.mode === 'trending' || saved.mode === 'discover') {
         mode = saved.mode as any;
       }
+      if (saved.discoverSource === 'imdb' || saved.discoverSource === 'tmdb') {
+        discoverSource = saved.discoverSource;
+      }
+      if (saved.libraryStatus !== undefined) {
+        libraryStatus = saved.libraryStatus as any;
+      }
       hiddenStatuses = saved.hiddenStatuses || [];
-      if (saved.mode === 'trending') {
+      if (saved.tmdbItems) tmdbItems = saved.tmdbItems;
+      if (saved.imdbItems) imdbItems = saved.imdbItems;
+      if (saved.mode === 'for-you') {
+        fetchForYou();
+      } else if (saved.mode === 'trending') {
         tmdbItems = saved.items || [];
+      } else if (saved.mode === 'library') {
+        fetchLibrary(true);
       } else if (discoverSource === 'tmdb') {
         tmdbSearchQuery = saved.query || '';
         tmdbSelectedGenres = saved.selectedGenres || [];
@@ -474,7 +543,7 @@
         if (saved.minRating != null) tmdbMinRating = String(saved.minRating);
         if (saved.minVotes != null) tmdbMinVotes = String(saved.minVotes);
         if (saved.sortBy) tmdbSortBy = saved.sortBy;
-        tmdbItems = saved.items || [];
+        tmdbItems = saved.tmdbItems || saved.items || [];
       } else {
         imdbSearchQuery = saved.query || '';
         imdbSelectedGenres = saved.selectedGenres || [];
@@ -486,14 +555,14 @@
         if (saved.minVotes != null) imdbMinVotes = String(saved.minVotes);
         if (saved.sortBy) imdbSort = saved.sortBy as any;
         if (saved.sortDir) imdbSortDir = saved.sortDir;
-        imdbItems = saved.items || [];
+        imdbItems = saved.imdbItems || saved.items || [];
       }
       nextCursor = saved.cursor || null;
     }
 
-    if (!restoredFromStorage || (mode === 'trending' && tmdbItems.length === 0) || (mode === 'discover' && (discoverSource === 'tmdb' ? tmdbItems.length === 0 : imdbItems.length === 0))) {
+    if (!restoredFromStorage || (mode === 'for-you' && forYouItems.length === 0) || (mode === 'trending' && tmdbItems.length === 0) || (mode === 'discover' && (discoverSource === 'tmdb' ? tmdbItems.length === 0 : imdbItems.length === 0)) || (mode === 'library' && libraryItems.length === 0)) {
       const urlTab = $page.url.searchParams.get('tab');
-      if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
+      if (urlTab === 'library' || urlTab === 'for-you' || urlTab === 'trending' || urlTab === 'discover') {
         mode = urlTab;
       }
       const urlSource = $page.url.searchParams.get('source');
@@ -507,6 +576,8 @@
 
       if (mode === 'library') {
         fetchLibrary(true);
+      } else if (mode === 'for-you') {
+        fetchForYou();
       } else if (mode === 'trending') {
         fetchTmdb(true);
       } else {
@@ -542,6 +613,15 @@
           : 'text-neutral-400 hover:text-neutral-200'}"
       >
         Library
+      </button>
+      <button
+        type="button"
+        on:click={() => handleModeChange('for-you')}
+        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'for-you'
+          ? 'bg-indigo-600 text-white shadow'
+          : 'text-neutral-400 hover:text-neutral-200'}"
+      >
+        For You
       </button>
       <button
         type="button"
@@ -690,6 +770,132 @@
       {/if}
     {/if}
 
+  {:else if mode === 'for-you'}
+    <!-- For You Header / Badges / Alerts -->
+    <div class="space-y-3">
+      <!-- Degraded Notice Banner (D-11) -->
+      {#if forYouDegraded}
+        <div class="p-3.5 rounded-xl text-xs sm:text-sm font-medium bg-amber-950/60 border border-amber-800/80 text-amber-300 flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-base">⚠️</span>
+            <span>Recommendation source deadline reached (~3s timeout); showing partial recommendations ({forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'} used). Results will refresh automatically.</span>
+          </div>
+          <button
+            type="button"
+            on:click={fetchForYou}
+            class="px-2.5 py-1 rounded-lg bg-amber-900/60 hover:bg-amber-800 text-amber-200 text-xs shrink-0 ml-3 font-semibold transition-colors"
+          >
+            Refresh
+          </button>
+        </div>
+      {/if}
+
+      <!-- Starter Picks Callout Banner (D-12) -->
+      {#if forYouMode === 'starter'}
+        <div class="p-4 rounded-2xl bg-neutral-900/90 border border-indigo-900/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-inner">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 uppercase tracking-wide">
+                Starter Picks
+              </span>
+              <span class="text-xs font-semibold text-neutral-200">
+                Rate a few titles to personalise
+              </span>
+            </div>
+            <p class="text-xs text-neutral-400">
+              Personalised recommendations require at least 3 rated titles (≥ 7) or completed entries. Showing top weekly trending titles tailored to your genre preferences.
+            </p>
+          </div>
+          <a
+            href="/settings"
+            class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium shrink-0 self-start sm:self-center transition-colors"
+          >
+            Adjust Preferences &rarr;
+          </a>
+        </div>
+      {:else}
+        <div class="flex items-center justify-between text-xs text-neutral-400 border-b border-neutral-800/80 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-neutral-300">Recommended For You</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">
+              Personalised ({forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'})
+            </span>
+          </div>
+          <a href="/settings" class="text-indigo-400 hover:text-indigo-300 transition-colors">
+            Preferences &rarr;
+          </a>
+        </div>
+      {/if}
+    </div>
+
+    <!-- For You Items Grid -->
+    {#if forYouLoading && forYouItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+        {#each Array(10) as _}
+          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+        {/each}
+      </div>
+    {:else if forYouError}
+      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+        <p class="text-sm text-rose-400">{forYouError}</p>
+        <button
+          type="button"
+          on:click={fetchForYou}
+          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+        >
+          Try Again
+        </button>
+      </div>
+    {:else if forYouItems.length === 0}
+      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400 space-y-3">
+        <p class="text-base font-semibold text-neutral-300">No recommendations available</p>
+        <p class="text-xs text-neutral-500 max-w-md mx-auto">
+          We couldn't find any recommendations matching your criteria. Try rating more titles (≥ 7) or adjusting your excluded genres and filters in Settings.
+        </p>
+        <div class="flex justify-center gap-3 pt-2">
+          <button
+            type="button"
+            on:click={() => handleModeChange('trending')}
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors"
+          >
+            Browse Trending
+          </button>
+          <a
+            href="/settings"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow transition-colors"
+          >
+            Preferences
+          </a>
+        </div>
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
+        {#each forYouItems as item (item.tmdb_id || item.media_id)}
+          <div class="flex flex-col gap-2">
+            <MediaCard
+              kind={section}
+              title={item.title}
+              releaseYear={item.release_year ?? null}
+              posterPath={item.poster_path ?? null}
+              tmdbId={item.tmdb_id ?? null}
+              tmdbRating={item.tmdb_vote_average ?? null}
+              imdbRating={item.imdb_rating ?? null}
+              isAdult={item.is_adult}
+            />
+            <div class="flex items-center justify-end">
+              <NotInterestedButton
+                kind={section}
+                mediaId={item.media_id ? String(item.media_id) : null}
+                tmdbId={item.tmdb_id ?? null}
+                title={item.title}
+                on:dismissed={() => handleDismissForYou(item)}
+              />
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
   {:else if mode === 'trending'}
     <!-- Trending Subtitle -->
     <div class="flex items-center justify-between text-xs text-neutral-400 border-b border-neutral-800/80 pb-2">
@@ -775,36 +981,11 @@
           </button>
         </div>
       </div>
-
-      <span class="text-[11px] text-neutral-500">
-        {#if discoverSource === 'tmdb'}
-          Live upstream search & live filters with anime segregation
-        {:else}
-          Offline PostgreSQL catalog with weighted ratings & keyset pagination
-        {/if}
-      </span>
     </div>
 
     {#if discoverSource === 'tmdb'}
-      <!-- TMDB Search Bar & Filters -->
+      <!-- TMDB Filters -->
       <div class="space-y-4">
-        <div class="relative">
-          <input
-            type="text"
-            bind:value={tmdbSearchQuery}
-            on:keydown={(e) => e.key === 'Enter' && fetchTmdb(true)}
-            placeholder="Search live TMDB {sectionTitle.toLowerCase()}..."
-            class="w-full px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-indigo-500"
-          />
-          <button
-            type="button"
-            on:click={() => fetchTmdb(true)}
-            class="absolute right-2.5 top-2.5 px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500"
-          >
-            Search
-          </button>
-        </div>
-
         <!-- TMDB Filter Panel with Multi-Genre Pills & Range Sliders -->
         <FilterPanel
           activeCount={tmdbActiveFiltersCount}
@@ -951,25 +1132,8 @@
       {/if}
 
     {:else}
-      <!-- IMDb Local Discover Search & Filters -->
+      <!-- IMDb Local Discover Filters -->
       <div class="space-y-4">
-        <div class="relative">
-          <input
-            type="text"
-            bind:value={imdbSearchQuery}
-            on:keydown={(e) => e.key === 'Enter' && fetchImdb(true)}
-            placeholder="Search IMDb local catalog by title or keywords..."
-            class="w-full px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-amber-500"
-          />
-          <button
-            type="button"
-            on:click={() => fetchImdb(true)}
-            class="absolute right-2.5 top-2.5 px-3 py-1 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-500"
-          >
-            Search
-          </button>
-        </div>
-
         <!-- IMDb Filter Panel with Multi-Genre Pills & Range Sliders -->
         <FilterPanel
           activeCount={imdbActiveFiltersCount}

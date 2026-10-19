@@ -28,30 +28,30 @@
   </svg>
 {:else if name === 'tmdb'}
   <!-- Official TMDB Badge -->
-  <svg class={className} viewBox="0 0 44 18" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="44" height="18" rx="4" fill="#0D253F" />
-    <rect x="0.75" y="0.75" width="42.5" height="16.5" rx="3.25" stroke="#01B4E4" stroke-opacity="0.6" stroke-width="1.5" />
-    <text x="22" y="12.5" text-anchor="middle" fill="#01B4E4" font-size="10" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">TMDB</text>
+  <svg class={className} viewBox="0 0 38 16" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="38" height="16" rx="3.5" fill="#0D253F" />
+    <rect x="0.6" y="0.6" width="36.8" height="14.8" rx="2.9" stroke="#01B4E4" stroke-opacity="0.8" stroke-width="1.2" />
+    <text x="19" y="11.5" text-anchor="middle" fill="#01B4E4" font-size="9.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">TMDB</text>
   </svg>
 {:else if name === 'imdb'}
   <!-- Official IMDb Yellow Badge -->
-  <svg class={className} viewBox="0 0 42 18" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="42" height="18" rx="4" fill="#F5C518" />
-    <text x="21" y="13" text-anchor="middle" fill="#000000" font-size="11" font-weight="900" font-family="Impact, Arial Black, sans-serif" letter-spacing="0.2">IMDb</text>
+  <svg class={className} viewBox="0 0 36 16" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="36" height="16" rx="3.5" fill="#F5C518" />
+    <text x="18" y="11.5" text-anchor="middle" fill="#000000" font-size="10.5" font-weight="900" font-family="Impact, Arial Black, sans-serif" letter-spacing="0.2">IMDb</text>
   </svg>
 {:else if name === 'anilist'}
   <!-- Official AniList AL Badge -->
-  <svg class={className} viewBox="0 0 42 18" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="42" height="18" rx="4" fill="#151F2E" />
-    <rect x="0.75" y="0.75" width="40.5" height="16.5" rx="3.25" stroke="#02A9FF" stroke-opacity="0.5" stroke-width="1.5" />
-    <path d="M13.5 14L17.2 4H20L23.7 14H21.2L20.4 11.5H16.8L16 14H13.5ZM17.4 9.5H19.8L18.6 5.9L17.4 9.5Z" fill="#02A9FF" />
-    <path d="M24.8 4H27.3V11.8H30.8V14H24.8V4Z" fill="#FFFFFF" />
+  <svg class={className} viewBox="0 0 36 16" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="36" height="16" rx="3.5" fill="#151F2E" />
+    <rect x="0.6" y="0.6" width="34.8" height="14.8" rx="2.9" stroke="#02A9FF" stroke-opacity="0.7" stroke-width="1.2" />
+    <path d="M11.5 12.5L14.7 3.5H17.2L20.5 12.5H18.2L17.5 10.2H14.3L13.6 12.5H11.5ZM14.9 8.4H17L15.9 5.2L14.9 8.4Z" fill="#02A9FF" />
+    <path d="M21.5 3.5H23.8V10.5H27V12.5H21.5V3.5Z" fill="#FFFFFF" />
   </svg>
 {:else if name === 'mal'}
   <!-- MyAnimeList Badge -->
-  <svg class={className} viewBox="0 0 42 18" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="42" height="18" rx="4" fill="#2E51A2" />
-    <text x="21" y="12.5" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">MAL</text>
+  <svg class={className} viewBox="0 0 36 16" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="36" height="16" rx="3.5" fill="#2E51A2" />
+    <text x="18" y="11.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">MAL</text>
   </svg>
 {:else if name === 'reddit'}
   <!-- Reddit Icon -->

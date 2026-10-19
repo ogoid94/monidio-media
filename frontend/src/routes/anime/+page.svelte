@@ -2,14 +2,28 @@
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { api, type AnimeCardItem, type LibraryEntryResponse } from '$lib/api';
+  import {
+    api,
+    type AnimeCardItem,
+    type LibraryEntryResponse,
+    type ForYouItem
+  } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import NotInterestedButton from '$lib/components/tracking/NotInterestedButton.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
 
-  // Mode: library | trending | discover
-  let mode: 'library' | 'trending' | 'discover' = 'trending';
+  // Mode: library | for-you | trending | discover
+  let mode: 'library' | 'for-you' | 'trending' | 'discover' = 'trending';
+
+  // For You Recommendations state (M6)
+  let forYouItems: ForYouItem[] = [];
+  let forYouMode: 'personal' | 'starter' = 'personal';
+  let forYouDegraded = false;
+  let forYouSeedsUsed = 0;
+  let forYouLoading = false;
+  let forYouError: string | null = null;
 
   // Library State
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
@@ -38,6 +52,7 @@
   let sort: 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' | 'title' =
     'popularity';
   let sortDir: 'desc' | 'asc' = 'desc';
+  let hideUnreleased = false;
 
   // Shared Pagination & Async State
   let nextCursor: string | null = null;
@@ -108,7 +123,8 @@
       sortBy: sort,
       sortDir,
       items: mode === 'trending' ? trendingItems : discoverItems,
-      cursor: nextCursor
+      cursor: nextCursor,
+      hideUnreleased
     });
   }
 
@@ -213,6 +229,11 @@
       nextCursor = null;
     }
 
+    const effectiveExclude = [...hiddenStatuses];
+    if (hideUnreleased && !effectiveExclude.includes('NOT_YET_RELEASED')) {
+      effectiveExclude.push('NOT_YET_RELEASED');
+    }
+
     const { data, error: apiErr } = await api.GET('/api/v1/anime', {
       params: {
         query: {
@@ -226,7 +247,7 @@
           format: format || undefined,
           status: status || undefined,
           genre: selectedGenres.length > 0 ? selectedGenres : undefined,
-          exclude_status: hiddenStatuses.length > 0 ? hiddenStatuses : undefined,
+          exclude_status: effectiveExclude.length > 0 ? effectiveExclude : undefined,
           studio: studio.trim() || undefined,
           min_score: minScore ? Number(minScore) : undefined,
           sort,
@@ -250,7 +271,47 @@
     }
   }
 
-  function handleModeChange(newMode: 'library' | 'trending' | 'discover') {
+  async function fetchForYou() {
+    const reqId = ++activeRequestId;
+    forYouLoading = true;
+    forYouError = null;
+
+    try {
+      const res = await api.GET('/api/v1/{section}/for-you', {
+        params: { path: { section: 'anime' } }
+      });
+      if (reqId !== activeRequestId) return;
+
+      if (res.error || !res.data) {
+        forYouError = 'Failed to load anime recommendations.';
+        forYouItems = [];
+      } else {
+        forYouItems = res.data.items ?? [];
+        forYouMode = res.data.mode;
+        forYouDegraded = res.data.degraded;
+        forYouSeedsUsed = res.data.seeds_used;
+      }
+    } catch {
+      if (reqId === activeRequestId) {
+        forYouError = 'An unexpected error occurred while fetching recommendations.';
+        forYouItems = [];
+      }
+    } finally {
+      if (reqId === activeRequestId) {
+        forYouLoading = false;
+      }
+    }
+  }
+
+  function handleDismissForYou(item: ForYouItem) {
+    forYouItems = forYouItems.filter((i) => {
+      if (item.media_id && i.media_id === item.media_id) return false;
+      if (item.anilist_id && i.anilist_id === item.anilist_id) return false;
+      return true;
+    });
+  }
+
+  function handleModeChange(newMode: 'library' | 'for-you' | 'trending' | 'discover') {
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
@@ -259,6 +320,8 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      fetchForYou();
     } else if (mode === 'trending') {
       if (trendingItems.length === 0) fetchTrending(true);
     } else {
@@ -297,7 +360,7 @@
     const saved = getDiscoverState('anime');
     if (saved) {
       restoredFromStorage = true;
-      if (saved.mode === 'library' || saved.mode === 'trending' || saved.mode === 'discover') {
+      if (saved.mode === 'library' || saved.mode === 'for-you' || saved.mode === 'trending' || saved.mode === 'discover') {
         mode = saved.mode as any;
       }
       q = saved.query || '';
@@ -310,7 +373,12 @@
       if (saved.minRating != null) minScore = String(saved.minRating);
       if (saved.sortBy) sort = saved.sortBy as any;
       if (saved.sortDir) sortDir = saved.sortDir;
-      if (mode === 'trending') {
+      if (saved.hideUnreleased !== undefined) {
+        hideUnreleased = saved.hideUnreleased;
+      }
+      if (mode === 'for-you') {
+        fetchForYou();
+      } else if (mode === 'trending') {
         trendingItems = saved.items || [];
       } else if (mode === 'discover') {
         discoverItems = saved.items || [];
@@ -318,9 +386,9 @@
       nextCursor = saved.cursor || null;
     }
 
-    if (!restoredFromStorage || (mode === 'trending' && trendingItems.length === 0) || (mode === 'discover' && discoverItems.length === 0)) {
+    if (!restoredFromStorage || (mode === 'for-you' && forYouItems.length === 0) || (mode === 'trending' && trendingItems.length === 0) || (mode === 'discover' && discoverItems.length === 0)) {
       const urlTab = $page.url.searchParams.get('tab');
-      if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
+      if (urlTab === 'library' || urlTab === 'for-you' || urlTab === 'trending' || urlTab === 'discover') {
         mode = urlTab;
       }
       const urlStatus = $page.url.searchParams.get('status');
@@ -330,6 +398,8 @@
 
       if (mode === 'library') {
         fetchLibrary(true);
+      } else if (mode === 'for-you') {
+        fetchForYou();
       } else if (mode === 'trending') {
         fetchTrending(true);
       } else {
@@ -363,6 +433,15 @@
           : 'text-neutral-400 hover:text-neutral-200'}"
       >
         Library
+      </button>
+      <button
+        type="button"
+        on:click={() => handleModeChange('for-you')}
+        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'for-you'
+          ? 'bg-indigo-600 text-white shadow'
+          : 'text-neutral-400 hover:text-neutral-200'}"
+      >
+        For You
       </button>
       <button
         type="button"
@@ -488,6 +567,143 @@
       {/if}
     {/if}
 
+  {:else if mode === 'for-you'}
+    <!-- For You Header / Badges / Alerts -->
+    <div class="space-y-3">
+      <!-- Degraded Notice Banner (D-11) -->
+      {#if forYouDegraded}
+        <div class="p-3.5 rounded-xl text-xs sm:text-sm font-medium bg-amber-950/60 border border-amber-800/80 text-amber-300 flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-base">⚠️</span>
+            <span>Recommendation source deadline reached (~3s timeout); showing partial recommendations ({forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'} used). Results will refresh automatically.</span>
+          </div>
+          <button
+            type="button"
+            on:click={fetchForYou}
+            class="px-2.5 py-1 rounded-lg bg-amber-900/60 hover:bg-amber-800 text-amber-200 text-xs shrink-0 ml-3 font-semibold transition-colors"
+          >
+            Refresh
+          </button>
+        </div>
+      {/if}
+
+      <!-- Starter Picks Callout Banner (D-12) -->
+      {#if forYouMode === 'starter'}
+        <div class="p-4 rounded-2xl bg-neutral-900/90 border border-indigo-900/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-inner">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 uppercase tracking-wide">
+                Starter Picks
+              </span>
+              <span class="text-xs font-semibold text-neutral-200">
+                Rate a few titles to personalise
+              </span>
+            </div>
+            <p class="text-xs text-neutral-400">
+              Personalised recommendations require at least 3 rated titles (≥ 7) or completed entries. Showing top seasonal anime titles tailored to your genre preferences.
+            </p>
+          </div>
+          <a
+            href="/settings"
+            class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium shrink-0 self-start sm:self-center transition-colors"
+          >
+            Adjust Preferences &rarr;
+          </a>
+        </div>
+      {:else}
+        <div class="flex items-center justify-between text-xs text-neutral-400 border-b border-neutral-800/80 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-neutral-300">Recommended For You</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">
+              Personalised ({forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'})
+            </span>
+          </div>
+          <a href="/settings" class="text-indigo-400 hover:text-indigo-300 transition-colors">
+            Preferences &rarr;
+          </a>
+        </div>
+      {/if}
+    </div>
+
+    <!-- For You Items Grid -->
+    {#if forYouLoading && forYouItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+        {#each Array(10) as _}
+          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+        {/each}
+      </div>
+    {:else if forYouError}
+      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+        <p class="text-sm text-rose-400">{forYouError}</p>
+        <button
+          type="button"
+          on:click={fetchForYou}
+          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+        >
+          Try Again
+        </button>
+      </div>
+    {:else if forYouItems.length === 0}
+      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400 space-y-3">
+        <p class="text-base font-semibold text-neutral-300">No anime recommendations available</p>
+        <p class="text-xs text-neutral-500 max-w-md mx-auto">
+          We couldn't find any recommendations matching your criteria. Try rating more titles (≥ 7) or adjusting your excluded genres and tags in Settings.
+        </p>
+        <div class="flex justify-center gap-3 pt-2">
+          <button
+            type="button"
+            on:click={() => handleModeChange('trending')}
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors"
+          >
+            Browse Seasonal Trending
+          </button>
+          <a
+            href="/settings"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow transition-colors"
+          >
+            Preferences
+          </a>
+        </div>
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
+        {#each forYouItems as item (item.anilist_id || item.media_id)}
+          <div class="flex flex-col gap-2">
+            <div class="relative">
+              <MediaCard
+                mediaId={item.media_id}
+                kind="anime"
+                title={item.title}
+                releaseYear={item.release_year ?? null}
+                posterPath={item.poster_path ?? null}
+                anilistId={item.anilist_id ?? undefined}
+                malScore={item.mal_score}
+                anilistScore={item.anilist_average_score}
+                isAdult={item.is_adult}
+              />
+              {#if item.replaced_from_anilist_id}
+                <span
+                  class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md text-[9px] font-bold bg-amber-950/90 text-amber-300 border border-amber-700/60 shadow"
+                  title="Recommended as the earliest unseen prequel in the series (D-4)"
+                >
+                  Prequel
+                </span>
+              {/if}
+            </div>
+            <div class="flex items-center justify-end">
+              <NotInterestedButton
+                kind="anime"
+                mediaId={item.media_id ? String(item.media_id) : null}
+                anilistId={item.anilist_id ?? null}
+                title={item.title}
+                on:dismissed={() => handleDismissForYou(item)}
+              />
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
   {:else if mode === 'trending'}
     <!-- Trending Season Subheading -->
     {#if trendingSeason && trendingYear}
@@ -534,6 +750,7 @@
             anilistScore={item.anilist_average_score}
             status={item.library_status || null}
             isAdult={item.is_adult}
+            airingStatus={item.status || null}
             rank={idx + 1}
           />
         {/each}
@@ -554,23 +771,18 @@
     {/if}
 
   {:else if mode === 'discover'}
-    <!-- Search Bar & Discover Filters -->
+    <!-- Discover Filters -->
     <div class="space-y-4">
-      <div class="relative">
-        <input
-          type="text"
-          bind:value={q}
-          on:keydown={(e) => e.key === 'Enter' && fetchDiscover(true)}
-          placeholder="Search full anime catalog by title, English name, or romaji..."
-          class="w-full px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-indigo-500"
-        />
-        <button
-          type="button"
-          on:click={() => fetchDiscover(true)}
-          class="absolute right-2.5 top-2.5 px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500"
-        >
-          Search
-        </button>
+      <div class="flex items-center justify-between">
+        <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-neutral-300">
+          <input
+            type="checkbox"
+            bind:checked={hideUnreleased}
+            on:change={() => fetchDiscover(true)}
+            class="rounded border-neutral-700 bg-neutral-900 text-indigo-600 focus:ring-0 w-3.5 h-3.5"
+          />
+          <span>Hide Unreleased</span>
+        </label>
       </div>
 
       <!-- Filter Panel -->
@@ -769,6 +981,7 @@
             anilistScore={item.anilist_average_score}
             status={item.library_status || null}
             isAdult={item.is_adult}
+            airingStatus={item.status || null}
           />
         {/each}
       </div>

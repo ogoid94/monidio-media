@@ -29,7 +29,6 @@
 
   // Global Search State
   let searchQuery = '';
-  let searchScope: 'screen' | 'anime' = 'screen';
   let isSearchFocused = false;
   let isSearching = false;
   let searchResults: Array<{
@@ -55,13 +54,6 @@
     isSearchFocused = false;
   }
 
-  // Reactively auto-scope based on current section if untouched
-  $: if ($page.url.pathname.startsWith('/anime')) {
-    if (!searchQuery) searchScope = 'anime';
-  } else if ($page.url.pathname.startsWith('/movies') || $page.url.pathname.startsWith('/tv')) {
-    if (!searchQuery) searchScope = 'screen';
-  }
-
   async function executeSearch() {
     const q = searchQuery.trim();
     if (q.length < 2) {
@@ -73,51 +65,46 @@
     isSearching = true;
 
     try {
-      if (searchScope === 'screen') {
-        const [movRes, tvRes] = await Promise.all([
-          api.GET('/api/v1/movies', { params: { query: { mode: 'search', q } } }),
-          api.GET('/api/v1/tv', { params: { query: { mode: 'search', q } } })
-        ]);
+      const [movRes, tvRes, aniRes] = await Promise.all([
+        api.GET('/api/v1/movies', { params: { query: { mode: 'search', q } } }),
+        api.GET('/api/v1/tv', { params: { query: { mode: 'search', q } } }),
+        api.GET('/api/v1/anime', { params: { query: { q, limit: 4 } } })
+      ]);
 
-        const movies = (movRes.data?.items || []).slice(0, 4).map((m) => ({
-          id: m.tmdb_id,
-          kind: 'movie' as const,
-          title: m.title,
-          year: m.release_year ?? null,
-          poster: m.poster_path ? `https://image.tmdb.org/t/p/w200${m.poster_path}` : null,
-          score: m.tmdb_vote_average ?? null,
-          status: m.library_status ?? null,
-          url: `/movies/${m.tmdb_id}`
-        }));
+      const movies = (movRes.data?.items || []).slice(0, 3).map((m) => ({
+        id: m.tmdb_id,
+        kind: 'movie' as const,
+        title: m.title,
+        year: m.release_year ?? null,
+        poster: m.poster_path ? `https://image.tmdb.org/t/p/w200${m.poster_path}` : null,
+        score: m.tmdb_vote_average ?? null,
+        status: m.library_status ?? null,
+        url: `/movies/${m.tmdb_id}`
+      }));
 
-        const shows = (tvRes.data?.items || []).slice(0, 4).map((s) => ({
-          id: s.tmdb_id,
-          kind: 'tv' as const,
-          title: s.title,
-          year: s.release_year ?? null,
-          poster: s.poster_path ? `https://image.tmdb.org/t/p/w200${s.poster_path}` : null,
-          score: s.tmdb_vote_average ?? null,
-          status: s.library_status ?? null,
-          url: `/tv/${s.tmdb_id}`
-        }));
+      const shows = (tvRes.data?.items || []).slice(0, 3).map((s) => ({
+        id: s.tmdb_id,
+        kind: 'tv' as const,
+        title: s.title,
+        year: s.release_year ?? null,
+        poster: s.poster_path ? `https://image.tmdb.org/t/p/w200${s.poster_path}` : null,
+        score: s.tmdb_vote_average ?? null,
+        status: s.library_status ?? null,
+        url: `/tv/${s.tmdb_id}`
+      }));
 
-        searchResults = [...movies, ...shows].slice(0, 6);
-      } else {
-        const { data } = await api.GET('/api/v1/anime', {
-          params: { query: { q, limit: 6 } }
-        });
+      const anime = (aniRes.data?.items || []).slice(0, 3).map((a) => ({
+        id: a.anilist_id,
+        kind: 'anime' as const,
+        title: a.display_title,
+        year: a.season_year ?? null,
+        poster: a.cover_image ?? null,
+        score: a.mal_score ?? (a.anilist_average_score ? a.anilist_average_score / 10 : null),
+        status: a.library_status ?? null,
+        url: `/anime/${a.anilist_id}`
+      }));
 
-        searchResults = (data?.items || []).slice(0, 6).map((a) => ({
-          id: a.anilist_id,
-          kind: 'anime' as const,
-          title: a.display_title,
-          year: a.season_year ?? null,
-          poster: a.cover_image ?? null,
-          score: a.mal_score ?? (a.anilist_average_score ? a.anilist_average_score / 10 : null),
-          status: a.library_status ?? null,
-          url: `/anime/${a.anilist_id}`
-        }));
-      }
+      searchResults = [...movies, ...shows, ...anime].slice(0, 8);
     } catch {
       searchResults = [];
     } finally {
@@ -132,18 +119,11 @@
     }, 250);
   }
 
-  function handleSearchScopeChange(newScope: 'screen' | 'anime') {
-    searchScope = newScope;
-    if (searchQuery.trim().length >= 2) {
-      executeSearch();
-    }
-  }
-
   function submitSearch() {
     const q = searchQuery.trim();
     if (!q) return;
     isSearchFocused = false;
-    goto(`/search?q=${encodeURIComponent(q)}&scope=${searchScope}`);
+    goto(`/search?q=${encodeURIComponent(q)}`);
   }
 </script>
 
@@ -155,7 +135,7 @@
     </h2>
   </div>
 
-  <!-- Global Search Bar with Scope Switcher -->
+  <!-- Global Search Bar -->
   <div class="relative flex-1 max-w-lg hidden sm:block">
     <div
       class="flex items-center bg-neutral-950/80 border border-neutral-800 rounded-full px-3 py-1.5 transition-all duration-200 focus-within:border-indigo-500/80 focus-within:ring-2 focus-within:ring-indigo-500/20 shadow-inner"
@@ -170,31 +150,9 @@
           if (e.key === 'Enter') submitSearch();
           if (e.key === 'Escape') isSearchFocused = false;
         }}
-        placeholder={searchScope === 'screen' ? 'Search movies and TV shows...' : 'Search anime catalog...'}
+        placeholder="Search movies, TV shows, anime..."
         class="bg-transparent border-none text-xs text-neutral-100 placeholder-neutral-500 px-3 w-full focus:outline-none"
       />
-
-      <!-- Scope Toggle Pill -->
-      <div class="inline-flex rounded-full bg-neutral-900 p-0.5 border border-neutral-800/80 shrink-0">
-        <button
-          type="button"
-          on:click={() => handleSearchScopeChange('screen')}
-          class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold transition-colors {searchScope === 'screen'
-            ? 'bg-indigo-600 text-white shadow-sm'
-            : 'text-neutral-400 hover:text-neutral-200'}"
-        >
-          Movies & TV
-        </button>
-        <button
-          type="button"
-          on:click={() => handleSearchScopeChange('anime')}
-          class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold transition-colors {searchScope === 'anime'
-            ? 'bg-indigo-600 text-white shadow-sm'
-            : 'text-neutral-400 hover:text-neutral-200'}"
-        >
-          Anime
-        </button>
-      </div>
     </div>
 
     <!-- Live Search Dropdown -->
@@ -212,9 +170,7 @@
         class="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-neutral-900/95 backdrop-blur-xl border border-neutral-800 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150"
       >
         <div class="p-2 border-b border-neutral-800/60 flex items-center justify-between text-[11px] text-neutral-400 px-3">
-          <span>
-            {searchScope === 'screen' ? 'Movies & TV Results' : 'Anime Results'}
-          </span>
+          <span>Results</span>
           {#if isSearching}
             <span class="text-indigo-400 animate-pulse text-[10px]">Searching...</span>
           {/if}
@@ -272,7 +228,7 @@
         <!-- View All Link -->
         <button
           type="button"
-          on:click={submitSearch}
+          on:mousedown|preventDefault={submitSearch}
           class="w-full p-2.5 bg-neutral-950/80 hover:bg-neutral-800/80 text-center text-xs font-semibold text-indigo-400 hover:text-indigo-300 border-t border-neutral-800/60 transition-colors flex items-center justify-center gap-1.5"
         >
           <span>View all results for "{searchQuery}"</span>

@@ -51,9 +51,6 @@
     if (resolved && resolved.tmdb_id) {
       goto(`/movies/${resolved.tmdb_id}`, { replaceState: true });
       await loadMovie(resolved.tmdb_id);
-    } else if (resolved?.is_anime) {
-      error = `IMDb title ${tconst} is an anime and tracked in the Anime catalog.`;
-      loading = false;
     } else {
       error = `IMDb title ${tconst} could not be matched with a TMDB movie entry.`;
       loading = false;
@@ -255,7 +252,7 @@
               rel="noopener noreferrer"
               class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <Icon name="tmdb" className="w-10 h-4.5 shrink-0" />
+              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
               <span class="font-bold text-neutral-100">
                 {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
@@ -271,7 +268,7 @@
                 rel="noopener noreferrer"
                 class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="imdb" className="w-10 h-4.5 shrink-0" />
+                <Icon name="imdb" className="w-11 h-5 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>

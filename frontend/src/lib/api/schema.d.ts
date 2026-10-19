@@ -231,6 +231,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Dismissals
+         * @description List titles dismissed ('Not interested') by the current user (D-7).
+         */
+        get: operations["get_my_dismissals_api_v1_dismissals_get"];
+        put?: never;
+        /**
+         * Post Dismissal
+         * @description Mark a title as 'Not interested' and bump users.data_version (D-7, R3).
+         */
+        post: operations["post_dismissal_api_v1_dismissals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dismissals/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Dismissal
+         * @description Undo a 'Not interested' dismissal and bump users.data_version (D-7).
+         */
+        delete: operations["delete_dismissal_api_v1_dismissals__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/favourites": {
         parameters: {
             query?: never;
@@ -279,10 +323,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Imdb Posters
-         * @description Resolve posters for up to 50 visible IMDb tconsts via `imdb_tmdb_map` and TMDB `/find`.
+         * Get Imdb Posters Batch
+         * @description Resolve TMDB posters for up to 50 visible IMDb tconsts (D-10).
          */
-        get: operations["get_imdb_posters_api_v1_imdb_posters_get"];
+        get: operations["get_imdb_posters_batch_api_v1_imdb_posters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -300,7 +344,7 @@ export interface paths {
         };
         /**
          * Get Imdb Discover
-         * @description Browse and filter local IMDb catalog (`imdb_titles`) with keyset pagination (D-8).
+         * @description Query local IMDb catalog with weighted rating and keyset pagination (D-8, D-9).
          */
         get: operations["get_imdb_discover_api_v1_imdb__section__discover_get"];
         put?: never;
@@ -322,7 +366,7 @@ export interface paths {
         put?: never;
         /**
          * Post Imdb To Library
-         * @description Resolve an IMDb title to TMDB of the matching kind and add it to the user's library.
+         * @description Resolve an IMDb title via TMDB /find and add it to the user's library (D-10).
          */
         post: operations["post_imdb_to_library_api_v1_imdb__tconst__library_post"];
         delete?: never;
@@ -833,6 +877,26 @@ export interface paths {
          * @description Edit the watched_at timestamp on a watch event (PRD T-6).
          */
         patch: operations["patch_watch_event_api_v1_watch_events__event_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/{section}/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Section For You
+         * @description Compute or return cached For You recommendations for the section (ARCHITECTURE §8).
+         */
+        get: operations["get_section_for_you_api_v1__section__for_you_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/healthz": {
@@ -1643,6 +1707,59 @@ export interface components {
             state: "ready" | "degraded" | "unavailable";
         };
         /**
+         * DismissalCreateRequest
+         * @description Request payload to mark a title as 'Not interested' (D-7, R3).
+         */
+        DismissalCreateRequest: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /** Kind */
+            kind?: ("movie" | "tv" | "anime") | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+        };
+        /**
+         * DismissalItemResponse
+         * @description Hydrated dismissed item for Settings undo view (D-7).
+         */
+        DismissalItemResponse: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /**
+             * Dismissed At
+             * Format: date-time
+             */
+            dismissed_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+        };
+        /**
+         * DismissalsListResponse
+         * @description List of dismissed items for the current user.
+         */
+        DismissalsListResponse: {
+            /** Items */
+            items?: components["schemas"]["DismissalItemResponse"][];
+        };
+        /**
          * EnqueueJobRequest
          * @description Payload schema for administrative job enqueue trigger.
          */
@@ -1728,6 +1845,85 @@ export interface components {
             end?: number | null;
             /** Start */
             start: number;
+        };
+        /**
+         * ForYouItem
+         * @description Recommended media card returned by GET /api/v1/{section}/for-you (M6).
+         */
+        ForYouItem: {
+            /** Anilist Average Score */
+            anilist_average_score?: number | null;
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /** Genres */
+            genres?: string[];
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /** Mal Members */
+            mal_members?: number | null;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Replaced From Anilist Id */
+            replaced_from_anilist_id?: number | null;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+            /** Tmdb Vote Count */
+            tmdb_vote_count?: number | null;
+        };
+        /**
+         * ForYouResponse
+         * @description Response payload for GET /api/v1/{section}/for-you (ARCHITECTURE §8).
+         */
+        ForYouResponse: {
+            /**
+             * Degraded
+             * @default false
+             */
+            degraded: boolean;
+            /** Items */
+            items?: components["schemas"]["ForYouItem"][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "personal" | "starter";
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "movie" | "tv" | "anime";
+            /**
+             * Seeds Used
+             * @default 0
+             */
+            seeds_used: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3647,6 +3843,99 @@ export interface operations {
             };
         };
     };
+    get_my_dismissals_api_v1_dismissals_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissalsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_dismissal_api_v1_dismissals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissalCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissalItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dismissal_api_v1_dismissals__media_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_favourite_api_v1_favourites_post: {
         parameters: {
             query?: never;
@@ -3709,10 +3998,10 @@ export interface operations {
             };
         };
     };
-    get_imdb_posters_api_v1_imdb_posters_get: {
+    get_imdb_posters_batch_api_v1_imdb_posters_get: {
         parameters: {
-            query?: {
-                tconst?: string[];
+            query: {
+                tconst: string[];
                 section?: ("movie" | "tv") | null;
             };
             header?: never;
@@ -3745,13 +4034,12 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                title_type?: string | null;
                 year_from?: number | null;
                 year_to?: number | null;
-                /** @description IMDb genre filter(s) */
                 genre?: string[] | null;
                 min_rating?: number | null;
                 min_votes?: number | null;
-                title_type?: string | null;
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 hide_tracked?: boolean;
@@ -3791,18 +4079,16 @@ export interface operations {
     };
     post_imdb_to_library_api_v1_imdb__tconst__library_post: {
         parameters: {
-            query?: {
-                section?: ("movie" | "tv") | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 tconst: string;
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["ImdbAddToLibraryRequest"];
+                "application/json": components["schemas"]["ImdbAddToLibraryRequest"] | null;
             };
         };
         responses: {
@@ -4789,6 +5075,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_section_for_you_api_v1__section__for_you_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: "movie" | "tv" | "anime";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForYouResponse"];
                 };
             };
             /** @description Validation Error */

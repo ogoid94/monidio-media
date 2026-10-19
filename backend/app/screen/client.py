@@ -297,6 +297,19 @@ class TmdbApiClient:
             self._details_cache.set(cache_key, data)
         return data
 
+    async def get_recommendations(
+        self,
+        kind: str,
+        tmdb_id: int,
+        *,
+        page: int = 1,
+    ) -> dict[str, Any]:
+        """Fetch TMDB recommendations for a movie or TV show."""
+        return await self._request(
+            f"/{kind}/{tmdb_id}/recommendations",
+            params={"page": page},
+        )
+
 
 _default_tmdb_client: TmdbApiClient | None = None
 

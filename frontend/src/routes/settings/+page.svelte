@@ -632,6 +632,14 @@
                     {/each}
                   </div>
                 </div>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      </div>
+    {/if}
+  </div>
+
   <!-- Recommendation Preferences (D-3) -->
   <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-neutral-800 pb-4">
@@ -679,9 +687,9 @@
       <div class="space-y-5">
         <!-- Liked Genres (+2 Boost) -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <div class="block text-xs font-medium text-neutral-300 mb-1.5">
             Liked Genres <span class="text-emerald-400 text-[11px] font-normal">(+2 score boost per match)</span>
-          </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             {#each ANIME_GENRES as g}
               {@const isLiked = animeLikedGenres.includes(g)}
@@ -700,9 +708,9 @@
 
         <!-- Excluded Genres (Hard Filter) -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <div class="block text-xs font-medium text-neutral-300 mb-1.5">
             Excluded Genres <span class="text-rose-400 text-[11px] font-normal">(never recommended)</span>
-          </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             {#each ANIME_GENRES as g}
               {@const isExcluded = animeExcludedGenres.includes(g)}
@@ -721,9 +729,9 @@
 
         <!-- Excluded Formats -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <div class="block text-xs font-medium text-neutral-300 mb-1.5">
             Excluded Formats <span class="text-neutral-500 text-[11px] font-normal">(exclude OVAs, movies, specials)</span>
-          </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             {#each ANIME_FORMATS as fmt}
               {@const isExFmt = animeExcludedFormats.includes(fmt)}
@@ -742,11 +750,12 @@
 
         <!-- Excluded Tags -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <label for="anime-tag-input" class="block text-xs font-medium text-neutral-300 mb-1.5">
             Excluded Tags <span class="text-neutral-500 text-[11px] font-normal">(type tag name and press Enter)</span>
           </label>
           <div class="flex gap-2">
             <input
+              id="anime-tag-input"
               type="text"
               bind:value={tagInput}
               on:keydown={(e) => e.key === 'Enter' && (e.preventDefault(), addAnimeTag())}
@@ -832,9 +841,9 @@
       <div class="space-y-5">
         <!-- Liked Genres (+2 Boost) -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <div class="block text-xs font-medium text-neutral-300 mb-1.5">
             Liked TMDB Genres <span class="text-emerald-400 text-[11px] font-normal">(+2 score boost per match)</span>
-          </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             {#each MOVIE_GENRES as g}
               {@const isLiked = movieLikedGenres.includes(g)}
@@ -853,9 +862,9 @@
 
         <!-- Excluded Genres (Hard Filter) -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <div class="block text-xs font-medium text-neutral-300 mb-1.5">
             Excluded TMDB Genres <span class="text-rose-400 text-[11px] font-normal">(never recommended)</span>
-          </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             {#each MOVIE_GENRES as g}
               {@const isExcluded = movieExcludedGenres.includes(g)}
@@ -925,9 +934,9 @@
       <div class="space-y-5">
         <!-- Liked Genres (+2 Boost) -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <div class="block text-xs font-medium text-neutral-300 mb-1.5">
             Liked TMDB Genres <span class="text-emerald-400 text-[11px] font-normal">(+2 score boost per match)</span>
-          </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             {#each TV_GENRES as g}
               {@const isLiked = tvLikedGenres.includes(g)}
@@ -946,9 +955,9 @@
 
         <!-- Excluded Genres (Hard Filter) -->
         <div>
-          <label class="block text-xs font-medium text-neutral-300 mb-1.5">
+          <div class="block text-xs font-medium text-neutral-300 mb-1.5">
             Excluded TMDB Genres <span class="text-rose-400 text-[11px] font-normal">(never recommended)</span>
-          </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             {#each TV_GENRES as g}
               {@const isExcluded = tvExcludedGenres.includes(g)}

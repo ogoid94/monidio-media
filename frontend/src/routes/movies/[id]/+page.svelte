@@ -8,7 +8,6 @@
   } from '$lib/api';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
-  import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';

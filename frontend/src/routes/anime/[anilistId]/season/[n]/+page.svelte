@@ -24,6 +24,7 @@
   let error: string | null = null;
   let markingSeason = false;
   let busyKeys: Record<string, boolean> = {};
+  let lastLoadedKey = '';
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -35,7 +36,10 @@
   $: preferredTmdbId =
     preferredTmdbParam && !isNaN(Number(preferredTmdbParam)) ? Number(preferredTmdbParam) : null;
 
-  $: if (anilistId && !isNaN(seasonNumber)) {
+  // Guard with loadKey so toggling ?part= never triggers a network reload
+  $: loadKey = `${anilistId}:${seasonNumber}:${preferredTmdbId ?? ''}`;
+  $: if (anilistId && !isNaN(seasonNumber) && loadKey !== lastLoadedKey) {
+    lastLoadedKey = loadKey;
     loadAnimeSeason(anilistId, seasonNumber, preferredTmdbId);
   }
 
@@ -82,6 +86,26 @@
   function episodeInSpans(epNum: number, spans?: EpisodeRangeSpan[] | null): boolean {
     if (!spans || spans.length === 0) return false;
     return spans.some((s) => epNum >= s.start && (s.end == null || epNum <= s.end));
+  }
+
+  function getShortPartTitle(part: ComparisonSeasonPartItem | null | undefined): string {
+    if (!part) return '';
+    const raw = (part.display_title || part.part_label || '').trim();
+    const baseShow = (comparison?.show_metadata?.name || anime?.display_title || '').trim();
+    let shortened = raw;
+    if (
+      baseShow &&
+      shortened.toLowerCase().startsWith(baseShow.toLowerCase()) &&
+      shortened.length > baseShow.length
+    ) {
+      shortened = shortened.slice(baseShow.length).replace(/^[\s:\-–—·]+/, '').trim();
+    }
+    const colonIdx = shortened.indexOf(':');
+    if (colonIdx !== -1 && /^part\s+[ivx\d]+$/i.test(shortened.slice(0, colonIdx).trim())) {
+      const afterColon = shortened.slice(colonIdx + 1).trim();
+      if (afterColon) shortened = afterColon;
+    }
+    return shortened || part.part_label || raw;
   }
 
   async function loadAnimeSeason(aid: number, sNum: number, tmdbId: number | null) {
@@ -246,6 +270,7 @@
       return Array.from({ length: total }, (_, idx) => {
         const epNum = idx + 1;
         return {
+          season_number: 1,
           episode_number: epNum,
           name: `Episode ${epNum}`,
           overview: null,
@@ -258,9 +283,11 @@
           imdb_votes: null,
           is_mapped: true,
           is_conflicting: false,
+          fallback_media_id: anime!.media_id,
           mapped_anilist_episodes: [
             {
               anilist_id: anime!.anilist_id,
+              season_number: null,
               episode_number: epNum,
               media_id: anime!.media_id,
               display_title: anime!.display_title
@@ -305,21 +332,42 @@
     comparison?.show_metadata?.backdrop_path ?? anime?.banner_image
   );
 
-  // Focal canonical anime media_id for entry-level rating (when viewing a single-part season or filtered part)
+  // Focal canonical anime media_id for entry-level or season-level rating
   $: activeEntryPart = activePart ?? (seasonParts.length === 1 ? seasonParts[0] : null);
   $: activeEntryMediaId = activeEntryPart
     ? resolveMediaIdForAnilist(activeEntryPart.anilist_id, activeEntryPart.media_id)
-    : null;
+    : (anime?.media_id ?? null);
+  $: activeRatingSeasonNumber = activeEntryPart ? null : seasonNumber;
   $: activeEntryRating = activeEntryMediaId
-    ? (trackingByMediaId[activeEntryMediaId]?.title_rating ?? null)
+    ? activeEntryPart
+      ? (trackingByMediaId[activeEntryMediaId]?.title_rating ?? null)
+      : ((trackingByMediaId[activeEntryMediaId]?.season_ratings ?? []).find(
+          (r) => r.season_number === seasonNumber
+        )?.rating ?? null)
     : null;
+
+  // Concise, non-repetitive labels for rating & mark-watched controls
+  $: ratingLabel = activePart
+    ? 'Part Rating'
+    : activeEntryPart
+      ? 'Entry Rating'
+      : 'Season Rating';
+
+  $: markWatchedNoun = activePart
+    ? seasonNumber === 0
+      ? 'Special'
+      : 'Part'
+    : 'Season';
 
   function getWatchCount(ref: MappedEpisodeRef): number {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return 0;
+    const expectedSeason = ref.season_number ?? null;
     const counts = trackingByMediaId[mid]?.watched_counts ?? [];
     const found = counts.find(
-      (c) => c.season_number == null && c.episode_number === ref.episode_number
+      (c) =>
+        (c.season_number ?? null) === expectedSeason &&
+        c.episode_number === ref.episode_number
     );
     return found?.count ?? 0;
   }
@@ -327,9 +375,12 @@
   function getEpisodeRating(ref: MappedEpisodeRef): number | null {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return null;
+    const expectedSeason = ref.season_number ?? null;
     const ratings = trackingByMediaId[mid]?.episode_ratings ?? [];
     const found = ratings.find(
-      (r) => r.season_number == null && r.episode_number === ref.episode_number
+      (r) =>
+        (r.season_number ?? null) === expectedSeason &&
+        r.episode_number === ref.episode_number
     );
     return found?.rating ?? null;
   }
@@ -340,7 +391,21 @@
       const partRefs = refs.filter((r) => r.anilist_id === activePart.anilist_id);
       if (partRefs.length > 0) return partRefs;
     }
-    return refs;
+    if (refs.length > 0) return refs;
+
+    // Universal fallback for unmapped TMDB episodes (e.g. Season 0 specials)
+    if (anime) {
+      return [
+        {
+          anilist_id: anime.anilist_id,
+          season_number: seasonNumber,
+          episode_number: ep.episode_number,
+          media_id: ep.fallback_media_id ?? anime.media_id,
+          display_title: anime.display_title
+        }
+      ];
+    }
+    return [];
   }
 
   function isEpisodeWatched(ep: TmdbEpisodeComparisonItem): boolean {
@@ -363,13 +428,13 @@
   async function logMappedEpisodeWatch(ref: MappedEpisodeRef) {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return;
-    const key = `${ref.anilist_id}-${ref.episode_number}`;
+    const key = `${ref.anilist_id}-${ref.season_number ?? 'al'}-${ref.episode_number}`;
     busyKeys = { ...busyKeys, [key]: true };
     try {
       const { response } = await api.POST('/api/v1/watch-events', {
         body: {
           media_id: mid,
-          season_number: null,
+          season_number: ref.season_number ?? null,
           episode_number: ref.episode_number
         }
       });
@@ -389,7 +454,11 @@
       const unwatched = releasedTrackable.filter((ep) => !isEpisodeWatched(ep));
       const targetEps = unwatched.length > 0 ? unwatched : releasedTrackable;
 
-      const refsToMark: Array<{ mediaId: string; episodeNumber: number }> = [];
+      const refsToMark: Array<{
+        mediaId: string;
+        seasonNumber: number | null;
+        episodeNumber: number;
+      }> = [];
       const seen = new Set<string>();
       const touchedMediaIds = new Set<string>();
 
@@ -397,11 +466,16 @@
         for (const ref of getFilteredRefsForEpisode(ep)) {
           const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
           if (!mid) continue;
-          const dedupeKey = `${mid}:${ref.episode_number}`;
+          const sNum = ref.season_number ?? null;
+          const dedupeKey = `${mid}:${sNum ?? 'al'}:${ref.episode_number}`;
           if (!seen.has(dedupeKey)) {
             seen.add(dedupeKey);
             touchedMediaIds.add(mid);
-            refsToMark.push({ mediaId: mid, episodeNumber: ref.episode_number });
+            refsToMark.push({
+              mediaId: mid,
+              seasonNumber: sNum,
+              episodeNumber: ref.episode_number
+            });
           }
         }
       }
@@ -411,7 +485,7 @@
           api.POST('/api/v1/watch-events', {
             body: {
               media_id: item.mediaId,
-              season_number: null,
+              season_number: item.seasonNumber,
               episode_number: item.episodeNumber
             }
           })
@@ -424,17 +498,23 @@
     }
   }
 
-  function clearPartFilter() {
+  async function clearPartFilter() {
     const params = new URLSearchParams($page.url.searchParams);
     params.delete('part');
     const qs = params.toString();
-    goto(`/anime/${anilistId}/season/${seasonNumber}${qs ? `?${qs}` : ''}`);
+    await goto(`/anime/${anilistId}/season/${seasonNumber}${qs ? `?${qs}` : ''}`, {
+      noScroll: true,
+      keepFocus: true
+    });
   }
 
-  function selectPartFilter(partAnilistId: number) {
+  async function selectPartFilter(partAnilistId: number) {
     const params = new URLSearchParams($page.url.searchParams);
     params.set('part', String(partAnilistId));
-    goto(`/anime/${anilistId}/season/${seasonNumber}?${params.toString()}`);
+    await goto(`/anime/${anilistId}/season/${seasonNumber}?${params.toString()}`, {
+      noScroll: true,
+      keepFocus: true
+    });
   }
 
   function scrollToEpisode(epNum: number) {
@@ -510,16 +590,19 @@
             >
               ← {comparison?.show_metadata?.name ?? anime?.display_title}
             </a>
+            <!-- Full Part / Special Title Appears Once Here -->
             <h1 class="text-2xl md:text-3xl font-bold text-neutral-100 mt-1">
               {seasonName}
-              {#if activePart && seasonParts.length > 1}
-                <span class="text-sky-400 font-semibold"> · {activePart.part_label}</span>
+              {#if activePart}
+                <span class="text-sky-400 font-semibold">
+                  · {activePart.display_title || activePart.part_label}
+                </span>
               {/if}
             </h1>
             <p class="text-xs text-neutral-400 mt-1">
               {#if mainSeason?.air_date}Premiered {mainSeason.air_date} · {/if}
-              {displayedEpisodes.length} Episodes
-              {#if seasonParts.length > 1}
+              {displayedEpisodes.length} {displayedEpisodes.length === 1 ? 'Episode' : 'Episodes'}
+              {#if seasonParts.length > 1 && !activePart}
                 · {seasonParts.length} Anime Parts
               {/if}
             </p>
@@ -565,7 +648,7 @@
             </div>
           {/if}
 
-          <!-- Controls: Mark Season/Part as Watched + Canonical Entry Rating -->
+          <!-- Controls: Concise Context-Aware Button + Concise Rating Label -->
           <div class="p-4 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
             {#if trackableEpisodes.length > 0}
               <button
@@ -581,23 +664,23 @@
                   <span>Marking...</span>
                 {:else if isAllWatched}
                   <span class="text-emerald-400 font-bold">✓</span>
-                  <span>{activePart ? 'Part Watched (+ Rewatch All)' : 'Season Watched (+ Rewatch All)'}</span>
+                  <span>{markWatchedNoun} Watched (+ Rewatch All)</span>
                 {:else}
                   <span class="font-bold">✓</span>
                   <span>
-                    Mark {activePart ? activePart.part_label : 'Season'} as Watched ({trackableEpisodes.length - watchedEpisodeCount} left)
+                    Mark {markWatchedNoun} as Watched ({trackableEpisodes.length - watchedEpisodeCount} left)
                   </span>
                 {/if}
               </button>
             {/if}
 
-            {#if activeEntryMediaId && activeEntryPart}
+            {#if activeEntryMediaId}
               <RatingInput
                 mediaId={activeEntryMediaId}
-                seasonNumber={null}
+                seasonNumber={activeRatingSeasonNumber}
                 episodeNumber={null}
                 rating={activeEntryRating}
-                label="{activeEntryPart.part_label} Rating"
+                label={ratingLabel}
                 on:change={() => activeEntryMediaId && refreshTrackingForMedia(activeEntryMediaId)}
               />
             {/if}
@@ -614,11 +697,8 @@
             Filtered View
           </span>
           <span class="font-semibold">
-            Viewing {activePart.part_label} ({formatEpisodeSpans(activePart.tmdb_episode_spans, 'Episodes')})
+            Filtered to {formatEpisodeSpans(activePart.tmdb_episode_spans, 'Ep')} ({getShortPartTitle(activePart)})
           </span>
-          {#if activePart.display_title && activePart.display_title !== activePart.part_label}
-            <span class="text-sky-300/80 hidden md:inline">· {activePart.display_title}</span>
-          {/if}
         </div>
         <button
           type="button"
@@ -644,27 +724,27 @@
             on:click={() => selectPartFilter(p.anilist_id)}
             class="px-3 py-1 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-neutral-300 border border-neutral-800 font-medium transition-colors"
           >
-            {p.part_label} ({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})
+            {seasonNumber === 0 ? getShortPartTitle(p) : p.part_label} ({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})
           </button>
         {/each}
       </div>
     {/if}
 
-    <!-- Episode Score Heatmap -->
-    {#if heatmapEpisodes.length > 0 && !isUnmappedFallback}
+    <!-- Episode Score Heatmap (hidden when fewer than 2 episodes are displayed) -->
+    {#if heatmapEpisodes.length >= 2 && !isUnmappedFallback}
       <EpisodeScoreHeatmap
         episodes={heatmapEpisodes}
         on:select={(e) => scrollToEpisode(e.detail)}
       />
     {/if}
 
-    <!-- Episodes Detailed List with Canonical Anime Tracking -->
+    <!-- Episodes Detailed List with Canonical & Universal Anime Tracking -->
     <div class="space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-lg font-semibold text-neutral-100">Episode Details</h2>
           <p class="text-xs text-neutral-400">
-            Ratings, overview, countdowns, and canonical AniList progress tracking per episode
+            Ratings, overview, countdowns, and progress tracking per episode
           </p>
         </div>
       </div>
@@ -716,11 +796,11 @@
                         <span class="text-sky-400 font-mono">E{ep.episode_number}</span> · {ep.name}
                       </h3>
 
-                      {#if refs.length > 0}
+                      <!-- Concise AL Ep X Badge (never repeats the full anime title) -->
+                      {#if ep.is_mapped && refs.length > 0}
                         {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
-                          {@const partObj = seasonParts.find((p) => p.anilist_id === ref.anilist_id)}
                           <span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-mono font-semibold">
-                            {partObj && seasonParts.length > 1 ? `${partObj.part_label} · ` : ''}AL Ep {ref.episode_number}
+                            AL Ep {ref.episode_number}
                           </span>
                         {/each}
                       {/if}
@@ -774,22 +854,18 @@
                   {/if}
                 </div>
 
-                <!-- Canonical Anime Episode Tracking & Rating Row -->
-                {#if !ep.is_mapped || refs.length === 0}
-                  <div class="pt-2 border-t border-neutral-800/50 text-xs text-neutral-400 italic">
-                    Unmapped Special — Tracking unavailable in Anime section
-                  </div>
-                {:else if !released}
+                <!-- Canonical / Universal Anime Episode Tracking & Rating Row -->
+                {#if !released}
                   <div class="pt-2 border-t border-neutral-800/50 text-[11px] text-neutral-500 italic">
                     Airs on {ep.air_date ?? 'a future date'} — tracking available upon release
                   </div>
-                {:else}
+                {:else if refs.length > 0}
                   <div class="pt-2 border-t border-neutral-800/70 space-y-2">
-                    {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
+                    {#each refs as ref (`${ref.anilist_id}-${ref.season_number ?? 'al'}-${ref.episode_number}`)}
                       {@const targetMediaId = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id)}
                       {@const count = getWatchCount(ref)}
                       {@const epRating = getEpisodeRating(ref)}
-                      {@const key = `${ref.anilist_id}-${ref.episode_number}`}
+                      {@const key = `${ref.anilist_id}-${ref.season_number ?? 'al'}-${ref.episode_number}`}
 
                       {#if targetMediaId}
                         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -820,7 +896,7 @@
 
                           <RatingInput
                             mediaId={targetMediaId}
-                            seasonNumber={null}
+                            seasonNumber={ref.season_number ?? null}
                             episodeNumber={ref.episode_number}
                             rating={epRating}
                             label={refs.length > 1 ? `AL Ep ${ref.episode_number} Score` : 'Score'}

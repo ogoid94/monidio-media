@@ -8,11 +8,13 @@
 
   export let anilistId: number;
   export let focalTitle: string = 'Season 1';
+  export let focalFormat: string | null = null;
   export let focalCoverImage: string | null = null;
   export let focalEpisodes: number | null = null;
   export let focalMalScore: number | null = null;
   export let focalAnilistScore: number | null = null;
   export let showMetadata: AnimeTmdbComparisonResponse['show_metadata'] = null;
+  export let isStandaloneMovie: boolean = false;
 
   let comparison: AnimeTmdbComparisonResponse | null = null;
   let loading = true;
@@ -23,6 +25,18 @@
   let s0Expanded = false;
   let showAllRelated = false;
   let showDatasetTooltip = false;
+
+  function buildSeasonHref(seasonNum: number, partAnilistId?: number | null): string {
+    const params = new URLSearchParams();
+    if (partAnilistId != null) {
+      params.set('part', String(partAnilistId));
+    }
+    if (comparison?.has_conflicting_tmdb_shows && selectedTmdbId != null) {
+      params.set('tmdb_id', String(selectedTmdbId));
+    }
+    const qs = params.toString();
+    return `/anime/${anilistId}/season/${seasonNum}${qs ? `?${qs}` : ''}`;
+  }
 
   $: if (anilistId) {
     loadComparison(anilistId, selectedTmdbId);
@@ -45,6 +59,8 @@
       } else {
         comparison = data;
         showMetadata = data.show_metadata ?? null;
+        isStandaloneMovie =
+          Boolean(data.is_standalone_movie) || focalFormat === 'MOVIE';
         if (data.selected_tmdb_id !== undefined) {
           selectedTmdbId = data.selected_tmdb_id ?? null;
         }
@@ -123,9 +139,13 @@
   <!-- Header & Dataset Updated Indicator -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neutral-800">
     <div class="space-y-1">
-      <h2 class="text-lg font-bold text-neutral-100">Seasons & Anime Mapping</h2>
+      <h2 class="text-lg font-bold text-neutral-100">
+        {isStandaloneMovie ? 'Franchise & Related Anime' : 'Seasons & Anime Mapping'}
+      </h2>
       <p class="text-xs text-neutral-400">
-        Select a season to view its episodes, community ratings, and track your progress.
+        {isStandaloneMovie
+          ? 'Related entries, movies, and spin-offs in this franchise.'
+          : 'Select a season to view its episodes, community ratings, and track your progress.'}
       </p>
     </div>
 
@@ -179,7 +199,8 @@
       {error}
     </div>
   {:else if comparison}
-    <!-- Conflicting TMDB Shows Disambiguation Bar -->
+    {#if !isStandaloneMovie}
+      <!-- Conflicting TMDB Shows Disambiguation Bar -->
     {#if comparison.has_conflicting_tmdb_shows}
       <div class="p-4 rounded-2xl bg-amber-950/20 border border-amber-800/60 space-y-2.5">
         <div class="text-xs font-semibold text-amber-300">
@@ -215,7 +236,7 @@
             {#if !season.is_multi_part}
               <!-- Single-Part Season Row: Entire Card Clickable -->
               <a
-                href="/anime/{anilistId}/season/{season.season_number}"
+                href={buildSeasonHref(season.season_number)}
                 class="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
               >
                 <div class="flex items-center gap-3.5 min-w-0">
@@ -262,25 +283,25 @@
                 <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                   {#if season.tmdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-cyan-950/60 border border-cyan-800/50 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-6 h-3" />
+                      <Icon name="tmdb" className="w-8 h-4 shrink-0" />
                       <span>★ {season.tmdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.imdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-6 h-3" />
+                      <Icon name="imdb" className="w-8 h-4 shrink-0" />
                       <span>★ {season.imdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.mal_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="mal" className="w-6 h-3" />
+                      <Icon name="mal" className="w-8 h-4 shrink-0" />
                       <span>★ {season.mal_score.toFixed(2)}</span>
                     </span>
                   {/if}
                   {#if season.anilist_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/50 text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="anilist" className="w-3.5 h-3.5" />
+                      <Icon name="anilist" className="w-8 h-4 shrink-0" />
                       <span>{season.anilist_score}%</span>
                     </span>
                   {/if}
@@ -338,13 +359,13 @@
                 <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                   {#if season.tmdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-cyan-950/60 border border-cyan-800/50 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-6 h-3" />
+                      <Icon name="tmdb" className="w-8 h-4 shrink-0" />
                       <span>★ {season.tmdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.imdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-6 h-3" />
+                      <Icon name="imdb" className="w-8 h-4 shrink-0" />
                       <span>★ {season.imdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
@@ -367,7 +388,7 @@
                         </p>
                       </div>
                       <a
-                        href="/anime/{anilistId}/season/{season.season_number}"
+                        href={buildSeasonHref(season.season_number)}
                         class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                       >
                         <span>View all episodes</span>
@@ -378,7 +399,7 @@
                     <!-- Child Part Rows -->
                     {#each season.parts as part (part.anilist_id)}
                       <a
-                        href="/anime/{anilistId}/season/{season.season_number}?part={part.anilist_id}"
+                        href={buildSeasonHref(season.season_number, part.anilist_id)}
                         class="p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group {part.is_focal
                           ? 'bg-sky-950/30 border-sky-500/50'
                           : 'bg-neutral-900/70 border-neutral-800 hover:border-neutral-700'}"
@@ -407,13 +428,13 @@
                         <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                           {#if part.mal_score != null}
                             <span class="px-2 py-0.5 rounded-md bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1">
-                              <Icon name="mal" className="w-5 h-2.5" />
+                              <Icon name="mal" className="w-8 h-4 shrink-0" />
                               <span>★ {part.mal_score.toFixed(2)}</span>
                             </span>
                           {/if}
                           {#if part.anilist_score != null}
                             <span class="px-2 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/50 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1">
-                              <Icon name="anilist" className="w-3 h-3" />
+                              <Icon name="anilist" className="w-8 h-4 shrink-0" />
                               <span>{part.anilist_score}%</span>
                             </span>
                           {/if}
@@ -433,7 +454,7 @@
     {:else}
       <!-- Unmapped Anime Fallback Row (Never Blocks Episode Tracking) -->
       <a
-        href="/anime/{anilistId}/season/1"
+        href={buildSeasonHref(1)}
         class="p-4 rounded-2xl bg-neutral-950 border border-sky-500/40 hover:border-sky-400 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
       >
         <div class="flex items-center gap-3.5 min-w-0">
@@ -469,13 +490,13 @@
         <div class="flex items-center gap-2 shrink-0">
           {#if focalMalScore != null}
             <span class="px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5">
-              <Icon name="mal" className="w-6 h-3" />
+              <Icon name="mal" className="w-8 h-4 shrink-0" />
               <span>★ {focalMalScore.toFixed(2)}</span>
             </span>
           {/if}
           {#if focalAnilistScore != null}
             <span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/50 text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5">
-              <Icon name="anilist" className="w-3.5 h-3.5" />
+              <Icon name="anilist" className="w-8 h-4 shrink-0" />
               <span>{focalAnilistScore}%</span>
             </span>
           {/if}
@@ -527,7 +548,7 @@
             <div class="flex items-center justify-between pt-2">
               <span class="text-xs font-semibold text-purple-200">Mapped Specials & OVAs</span>
               <a
-                href="/anime/{anilistId}/season/0"
+                href={buildSeasonHref(0)}
                 class="text-xs font-semibold text-purple-300 hover:text-purple-200 inline-flex items-center gap-1"
               >
                 <span>View all Season 0 episodes</span>
@@ -537,7 +558,7 @@
 
             {#each specialsSeason.parts ?? [] as part (part.anilist_id)}
               <a
-                href="/anime/{anilistId}/season/0?part={part.anilist_id}"
+                href={buildSeasonHref(0, part.anilist_id)}
                 class="p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group {part.is_focal
                   ? 'bg-purple-900/40 border-purple-500/60'
                   : 'bg-neutral-950/80 border-purple-900/40 hover:border-purple-700/60'}"
@@ -562,13 +583,13 @@
                 <div class="flex items-center gap-2 shrink-0">
                   {#if part.mal_score != null}
                     <span class="px-2 py-0.5 rounded-md bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1">
-                      <Icon name="mal" className="w-5 h-2.5" />
+                      <Icon name="mal" className="w-8 h-4 shrink-0" />
                       <span>★ {part.mal_score.toFixed(2)}</span>
                     </span>
                   {/if}
                   {#if part.anilist_score != null}
                     <span class="px-2 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/50 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1">
-                      <Icon name="anilist" className="w-3 h-3" />
+                      <Icon name="anilist" className="w-8 h-4 shrink-0" />
                       <span>{part.anilist_score}%</span>
                     </span>
                   {/if}
@@ -586,6 +607,70 @@
             {/if}
           </div>
         {/if}
+      </div>
+    {/if}
+    {/if}
+
+    <!-- Part of the Franchise Collection (Linear/Chronological Universe Order) -->
+    {#if comparison.franchise_collection && (comparison.franchise_collection.parts?.length ?? 0) > 1}
+      <div class="pt-4 border-t border-neutral-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-neutral-200">
+            Part of the {comparison.franchise_collection.name}
+          </h3>
+          <span class="text-xs text-neutral-400 font-mono">
+            {comparison.franchise_collection.parts?.length ?? 0} entries
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+          {#each comparison.franchise_collection.parts ?? [] as part (part.anilist_id)}
+            <a
+              href="/anime/{part.anilist_id}"
+              class="p-2.5 rounded-2xl bg-neutral-950 border transition-all flex flex-col gap-2 group {part.is_current
+                ? 'border-sky-500/60 ring-1 ring-sky-500/30'
+                : 'border-neutral-800 hover:border-neutral-700 hover:-translate-y-0.5'}"
+            >
+              <div class="aspect-[2/3] rounded-xl bg-neutral-900 overflow-hidden relative">
+                {#if part.cover_image}
+                  <img
+                    src={part.cover_image}
+                    alt={part.display_title}
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                {:else}
+                  <div class="w-full h-full flex items-center justify-center text-[10px] text-neutral-600">
+                    No Cover
+                  </div>
+                {/if}
+                <div class="absolute top-1.5 left-1.5 flex flex-col gap-1">
+                  <span class="px-1.5 py-0.5 rounded bg-neutral-900/90 border border-neutral-700/80 text-[9px] font-bold text-neutral-200 uppercase">
+                    {part.format ?? part.relation_type}
+                  </span>
+                  {#if part.is_current}
+                    <span class="px-1.5 py-0.5 rounded bg-sky-500 text-neutral-950 text-[9px] font-black uppercase">
+                      Current
+                    </span>
+                  {/if}
+                </div>
+              </div>
+
+              <div class="space-y-1 flex-1 flex flex-col justify-between">
+                <p class="text-xs font-semibold text-neutral-200 line-clamp-2 group-hover:text-sky-300 transition-colors">
+                  {part.display_title}
+                </p>
+                <div class="flex items-center justify-between text-[10px] text-neutral-400 pt-1 border-t border-neutral-800/80">
+                  <span>{part.episodes ? `${part.episodes} eps` : (part.start_date ? part.start_date.slice(0, 4) : part.relation_type)}</span>
+                  {#if part.mal_score != null}
+                    <span class="text-amber-400 font-semibold">★ {part.mal_score.toFixed(2)}</span>
+                  {:else if part.anilist_score != null}
+                    <span class="text-sky-400 font-semibold">{part.anilist_score}%</span>
+                  {/if}
+                </div>
+              </div>
+            </a>
+          {/each}
+        </div>
       </div>
     {/if}
 

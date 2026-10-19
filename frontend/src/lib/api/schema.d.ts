@@ -1127,6 +1127,54 @@ export interface components {
             title_native?: string | null;
             /** Title Romaji */
             title_romaji?: string | null;
+            /** Trailer Url */
+            trailer_url?: string | null;
+        };
+        /**
+         * AnimeFranchiseCollection
+         * @description Connected anime franchise collection (Main Series, Movies, OVAs, Spin-offs).
+         */
+        AnimeFranchiseCollection: {
+            /** Name */
+            name: string;
+            /** Parts */
+            parts?: components["schemas"]["AnimeFranchisePartItem"][];
+        };
+        /**
+         * AnimeFranchisePartItem
+         * @description Single entry in a chronological Anime Franchise Collection grid.
+         */
+        AnimeFranchisePartItem: {
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Score */
+            anilist_score?: number | null;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title: string;
+            /** Episodes */
+            episodes?: number | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Media Id */
+            media_id?: string | null;
+            /**
+             * Relation Type
+             * @default RELATED
+             */
+            relation_type: string;
+            /** Season Year */
+            season_year?: number | null;
+            /** Start Date */
+            start_date?: string | null;
         };
         /**
          * AnimePreferences
@@ -1167,7 +1215,7 @@ export interface components {
         };
         /**
          * AnimeTmdbComparisonResponse
-         * @description Season-first cross-provider comparison payload for an anime entry.
+         * @description Full response for /api/v1/anime/{anilist_id}/tmdb-comparison.
          */
         AnimeTmdbComparisonResponse: {
             /** Alignment Rows */
@@ -1179,11 +1227,19 @@ export interface components {
             dataset_status: components["schemas"]["DatasetStatusInfo"];
             /** Focal Anilist Id */
             focal_anilist_id: number;
+            /** Focal Format */
+            focal_format?: string | null;
+            franchise_collection?: components["schemas"]["AnimeFranchiseCollection"] | null;
             /**
              * Has Conflicting Tmdb Shows
              * @default false
              */
             has_conflicting_tmdb_shows: boolean;
+            /**
+             * Is Standalone Movie
+             * @default false
+             */
+            is_standalone_movie: boolean;
             /** Main Seasons */
             main_seasons?: components["schemas"]["ComparisonMainSeasonItem"][];
             /** Other Related Entries */
@@ -1466,6 +1522,8 @@ export interface components {
             tmdb_vote_average?: number | null;
             /** Tmdb Vote Count */
             tmdb_vote_count?: number | null;
+            /** Trailer Url */
+            trailer_url?: string | null;
         };
         /**
          * ComparisonSpecialsSeason
@@ -2217,7 +2275,7 @@ export interface components {
         };
         /**
          * MappedEpisodeRef
-         * @description Canonical AniList episode coordinate mapped to a TMDB episode.
+         * @description Canonical AniList episode reference (or TMDB season/episode coordinate fallback).
          */
         MappedEpisodeRef: {
             /** Anilist Id */
@@ -2228,6 +2286,8 @@ export interface components {
             episode_number: number;
             /** Media Id */
             media_id?: string | null;
+            /** Season Number */
+            season_number?: number | null;
         };
         /**
          * MediaTrackingStateResponse
@@ -2361,6 +2421,8 @@ export interface components {
             tmdb_vote_average?: number | null;
             /** Tmdb Vote Count */
             tmdb_vote_count?: number | null;
+            /** Trailer Url */
+            trailer_url?: string | null;
         };
         /**
          * NormalizedMappingRule
@@ -2408,7 +2470,7 @@ export interface components {
         };
         /**
          * OtherRelatedAnimeEntry
-         * @description Unmapped movie, recap film, or spin-off from anime_relations.
+         * @description Related anime entry not already represented in main_seasons or specials_season.
          */
         OtherRelatedAnimeEntry: {
             /** Anilist Id */
@@ -2423,12 +2485,21 @@ export interface components {
             episodes?: number | null;
             /** Format */
             format?: string | null;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
             /** Mal Score */
             mal_score?: number | null;
             /** Media Id */
             media_id?: string | null;
             /** Relation Type */
             relation_type: string;
+            /** Season Year */
+            season_year?: number | null;
+            /** Start Date */
+            start_date?: string | null;
         };
         /**
          * PositionWatchCount
@@ -2650,12 +2721,16 @@ export interface components {
              * @default 0
              */
             episode_count: number;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
             /** Name */
             name: string;
             /** Poster Path */
             poster_path?: string | null;
             /** Season Number */
             season_number: number;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
         };
         /**
          * SectionPreferences
@@ -2755,6 +2830,8 @@ export interface components {
             tmdb_vote_average?: number | null;
             /** Tmdb Vote Count */
             tmdb_vote_count?: number | null;
+            /** Trailer Url */
+            trailer_url?: string | null;
             /** Tvdb Id */
             tvdb_id?: number | null;
             /** Type */
@@ -2762,13 +2839,15 @@ export interface components {
         };
         /**
          * TmdbEpisodeComparisonItem
-         * @description Episode item within a TMDB season enriched with AniBridge mappings and IMDb ratings.
+         * @description Single TMDB episode with community ratings and mapped AniList episode refs.
          */
         TmdbEpisodeComparisonItem: {
             /** Air Date */
             air_date?: string | null;
             /** Episode Number */
             episode_number: number;
+            /** Fallback Media Id */
+            fallback_media_id?: string | null;
             /** Imdb Rating */
             imdb_rating?: number | null;
             /** Imdb Votes */
@@ -2791,6 +2870,8 @@ export interface components {
             overview?: string | null;
             /** Runtime */
             runtime?: number | null;
+            /** Season Number */
+            season_number?: number | null;
             /** Still Path */
             still_path?: string | null;
             /** Tmdb Vote Average */

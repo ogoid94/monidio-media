@@ -151,14 +151,14 @@
       {:else if kind === 'anime'}
         <div class="flex items-center gap-2 flex-wrap">
           {#if anilistScore != null}
-            <span class="flex items-center gap-1 text-sky-400 font-medium text-[10px]" title="AniList Score">
-              <Icon name="anilist" className="w-3.5 h-3.5" />
+            <span class="flex items-center gap-1.5 text-sky-400 font-medium text-[10px]" title="AniList Score">
+              <Icon name="anilist" className="w-8 h-4 shrink-0" />
               <span>{anilistScore}%</span>
             </span>
           {/if}
           {#if malScore != null}
-            <span class="flex items-center gap-1 text-neutral-200 font-medium text-[10px]" title="MyAnimeList Score">
-              <Icon name="mal" className="w-6 h-3" />
+            <span class="flex items-center gap-1.5 text-neutral-200 font-medium text-[10px]" title="MyAnimeList Score">
+              <Icon name="mal" className="w-8 h-4 shrink-0" />
               <span>{malScore.toFixed(2)}</span>
             </span>
           {/if}
@@ -169,14 +169,14 @@
       {:else if tmdbRating != null || imdbRating != null}
         <div class="flex items-center gap-2 flex-wrap">
           {#if tmdbRating != null}
-            <span class="flex items-center gap-1 text-cyan-400 font-medium text-[10px]" title="TMDB Rating">
-              <Icon name="tmdb" className="w-6 h-3" />
+            <span class="flex items-center gap-1.5 text-cyan-400 font-medium text-[10px]" title="TMDB Rating">
+              <Icon name="tmdb" className="w-8 h-4 shrink-0" />
               <span>{tmdbRating.toFixed(1)}</span>
             </span>
           {/if}
           {#if imdbRating != null}
-            <span class="flex items-center gap-1 text-amber-400 font-medium text-[10px]" title="IMDb Rating">
-              <Icon name="imdb" className="w-6 h-3" />
+            <span class="flex items-center gap-1.5 text-amber-400 font-medium text-[10px]" title="IMDb Rating">
+              <Icon name="imdb" className="w-8 h-4 shrink-0" />
               <span>{imdbRating.toFixed(1)}</span>
             </span>
           {/if}

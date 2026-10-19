@@ -24,6 +24,7 @@ later decision refined one, the later decision stays. Only these changes were ma
 | R57 | MAL data scraper | `mal_sync` uses `httpx` + `beautifulsoup4` on MAL's seasonal HTML pages (`https://myanimelist.net/anime/season/{year}/{season}`) with 2–4s polite jitter, exponential backoff on 403/429/5xx, and 5-strike abort. Initial historical stats seeded via `backend/scripts/seed_mal_csv.py`. Supersedes R28, R49, and R50 |
 | R58 | AniList sync architecture | Switch `anilist_ingest` to one-time Kaggle baseline seed + daily incremental AniList GraphQL sync. Drop `anilist_airing` and `anime_airing_state`; write directly to `anime_entries`. Schedule `anilist_ingest` daily at 04:30. Drop trending fallback season logic. Supersedes R45, R52, R53 |
 | R59 | AniBridge mappings | Daily bulk sync (04:45) of AniBridge mappings.json into anibridge_dataset_meta and anibridge_mappings; in-place season comparison navigation on anime detail; whole-show comparison scope; admin manual trigger |
+| R60 | Docker Compose Port Mapping | App service publishes port `8000:8000` on host to allow direct local access and testing. Amends NF-4 compose port restriction |
 
 ### 2026-10-12 — second review (real bugs)
 

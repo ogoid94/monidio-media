@@ -200,7 +200,7 @@ class TmdbApiClient:
         kind: Literal["movie", "tv"],
         tmdb_id: int,
         *,
-        append_to_response: str = "credits,keywords,external_ids",
+        append_to_response: str = "credits,keywords,external_ids,videos",
         use_cache: bool = True,
     ) -> dict[str, Any]:
         """Fetch TMDB movie or TV details with append_to_response."""
@@ -241,7 +241,7 @@ class TmdbApiClient:
         self,
         tmdb_id: int,
         *,
-        append_to_response: str = "credits,keywords,external_ids",
+        append_to_response: str = "credits,keywords,external_ids,videos",
     ) -> dict[str, Any]:
         """Fetch TMDB TV show details."""
         return await self.fetch_details(

@@ -94,7 +94,7 @@
   <!-- Dropdown Menu -->
   {#if open}
     <div
-      class="absolute left-0 mt-1.5 w-48 rounded-xl bg-neutral-900/95 backdrop-blur-md border border-neutral-800 p-1.5 shadow-2xl z-40 space-y-1 animate-in fade-in zoom-in-95 duration-100"
+      class="absolute left-0 mt-1.5 w-48 rounded-xl bg-neutral-900/95 backdrop-blur-md border border-neutral-700 p-1.5 shadow-2xl z-50 space-y-1 animate-in fade-in zoom-in-95 duration-100"
     >
       <div class="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
         Library Status

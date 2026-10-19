@@ -121,6 +121,7 @@ class MovieDetailResponse(BaseModel):
     imdb_votes: int | None = None
     tmdb_url: str
     imdb_url: str | None = None
+    trailer_url: str | None = None
     cast: list[CastMemberItem] = Field(default_factory=list)
     directors: list[CrewMemberItem] = Field(default_factory=list)
 
@@ -133,6 +134,8 @@ class SeasonSummaryItem(BaseModel):
     air_date: str | None = None
     episode_count: int = 0
     poster_path: str | None = None
+    tmdb_vote_average: float | None = None
+    imdb_rating: float | None = None
 
 
 class EpisodeItem(BaseModel):
@@ -188,6 +191,7 @@ class ShowDetailResponse(BaseModel):
     next_episode_air_date: str | None = None
     tmdb_url: str
     imdb_url: str | None = None
+    trailer_url: str | None = None
     seasons: list[SeasonSummaryItem] = Field(default_factory=list)
     cast: list[CastMemberItem] = Field(default_factory=list)
     creators: list[CrewMemberItem] = Field(default_factory=list)

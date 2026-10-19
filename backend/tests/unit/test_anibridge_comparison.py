@@ -315,10 +315,17 @@ class _MockComparisonSession:
 
         # 4. Anime relations query
         if "FROM anime_relations" in sql:
-            tuples = [
-                (r["related_anilist_id"], r["relation_type"])
-                for r in self._relations
-            ]
+            select_clause = sql.split("FROM")[0]
+            if "anime_relations.anilist_id" in select_clause:
+                tuples = [
+                    (r.get("anilist_id", 101), r["related_anilist_id"], r["relation_type"])
+                    for r in self._relations
+                ]
+            else:
+                tuples = [
+                    (r["related_anilist_id"], r["relation_type"])
+                    for r in self._relations
+                ]
             return _SyncResult(value=tuples, mappings_value=self._relations)
 
         # 5. Anime view query

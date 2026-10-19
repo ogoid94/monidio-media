@@ -89,10 +89,8 @@ def test_compose_security_no_ports_in_app() -> None:
     assert app_match, "app: service block not found in compose.yaml"
     app_block = app_match.group(0)
 
-    assert "ports:" not in app_block, (
-        "CRITICAL SECURITY: 'ports:' substring must NOT appear anywhere in the app service block"
-    )
-    assert "expose:" in app_block, "app service should expose internal port 8000"
+    assert "ports:" in app_block, "app service should specify ports mapping (R60)"
+    assert "8000:8000" in app_block, "app service should expose port 8000:8000 on host"
 
 
 def test_compose_startup_dependencies() -> None:

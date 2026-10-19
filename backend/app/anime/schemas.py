@@ -105,6 +105,7 @@ class AnimeDetailResponse(AnimeCardItem):
     next_airing_at: datetime | None = None
     tags: list[AnimeTagItem] = Field(default_factory=list)
     relations: list[RelatedAnimeItem] = Field(default_factory=list)
+    trailer_url: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -118,17 +119,19 @@ class EpisodeRangeSpan(BaseModel):
 
 
 class MappedEpisodeRef(BaseModel):
-    """Canonical AniList episode coordinate mapped to a TMDB episode."""
+    """Canonical AniList episode reference (or TMDB season/episode coordinate fallback)."""
 
     anilist_id: int
+    season_number: int | None = None
     episode_number: int
     media_id: uuid.UUID | None = None
     display_title: str | None = None
 
 
 class TmdbEpisodeComparisonItem(BaseModel):
-    """Episode item within a TMDB season enriched with AniBridge mappings and IMDb ratings."""
+    """Single TMDB episode with community ratings and mapped AniList episode refs."""
 
+    season_number: int | None = None
     episode_number: int
     name: str
     overview: str | None = None
@@ -141,6 +144,7 @@ class TmdbEpisodeComparisonItem(BaseModel):
     imdb_votes: int | None = None
     is_mapped: bool = False
     is_conflicting: bool = False
+    fallback_media_id: uuid.UUID | None = None
     mapped_anilist_episodes: list[MappedEpisodeRef] = Field(default_factory=list)
 
 
@@ -292,6 +296,7 @@ class ComparisonShowMetadata(BaseModel):
     imdb_rating: float | None = None
     imdb_votes: int | None = None
     imdb_url: str | None = None
+    trailer_url: str | None = None
 
 
 class ComparisonSeasonPartItem(BaseModel):
@@ -349,23 +354,52 @@ class ComparisonSpecialsSeason(BaseModel):
 
 
 class OtherRelatedAnimeEntry(BaseModel):
-    """Unmapped movie, recap film, or spin-off from anime_relations."""
+    """Related anime entry not already represented in main_seasons or specials_season."""
 
     anilist_id: int
     media_id: uuid.UUID | None = None
     display_title: str
     format: str | None = None
+    season_year: int | None = None
+    start_date: str | None = None
     episodes: int | None = None
     cover_image: str | None = None
     mal_score: float | None = None
     anilist_score: int | None = None
     relation_type: str
+    is_current: bool = False
+
+
+class AnimeFranchisePartItem(BaseModel):
+    """Single entry in a chronological Anime Franchise Collection grid."""
+
+    anilist_id: int
+    media_id: uuid.UUID | None = None
+    display_title: str
+    format: str | None = None
+    season_year: int | None = None
+    start_date: str | None = None
+    episodes: int | None = None
+    cover_image: str | None = None
+    mal_score: float | None = None
+    anilist_score: int | None = None
+    relation_type: str = "RELATED"
+    is_current: bool = False
+
+
+class AnimeFranchiseCollection(BaseModel):
+    """Connected anime franchise collection (Main Series, Movies, OVAs, Spin-offs)."""
+
+    name: str
+    parts: list[AnimeFranchisePartItem] = Field(default_factory=list)
 
 
 class AnimeTmdbComparisonResponse(BaseModel):
-    """Season-first cross-provider comparison payload for an anime entry."""
+    """Full response for /api/v1/anime/{anilist_id}/tmdb-comparison."""
 
     focal_anilist_id: int
+    focal_format: str | None = None
+    is_standalone_movie: bool = False
     selected_tmdb_id: int | None = None
     candidate_tmdb_ids: list[int] = Field(default_factory=list)
     has_conflicting_tmdb_shows: bool = False
@@ -374,6 +408,7 @@ class AnimeTmdbComparisonResponse(BaseModel):
     main_seasons: list[ComparisonMainSeasonItem] = Field(default_factory=list)
     specials_season: ComparisonSpecialsSeason | None = None
     other_related_entries: list[OtherRelatedAnimeEntry] = Field(default_factory=list)
+    franchise_collection: AnimeFranchiseCollection | None = None
     tmdb_shows: list[TmdbShowComparisonItem] = Field(default_factory=list)
     anime_entries: list[AnimeComparisonEntryItem] = Field(default_factory=list)
     alignment_rows: list[ComparisonAlignmentRow] = Field(default_factory=list)

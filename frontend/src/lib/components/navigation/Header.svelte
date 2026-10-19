@@ -45,6 +45,16 @@
 
   let searchTimeout: ReturnType<typeof setTimeout> | null = null;
 
+  let lastPathname = $page.url.pathname;
+  $: if ($page.url.pathname !== lastPathname) {
+    lastPathname = $page.url.pathname;
+    if (!$page.url.pathname.startsWith('/search')) {
+      searchQuery = '';
+      searchResults = [];
+    }
+    isSearchFocused = false;
+  }
+
   // Reactively auto-scope based on current section if untouched
   $: if ($page.url.pathname.startsWith('/anime')) {
     if (!searchQuery) searchScope = 'anime';
@@ -219,7 +229,11 @@
             {#each searchResults as item}
               <a
                 href={item.url}
-                on:click={() => (isSearchFocused = false)}
+                on:click={() => {
+                  isSearchFocused = false;
+                  searchQuery = '';
+                  searchResults = [];
+                }}
                 class="flex items-center gap-3 p-2.5 hover:bg-neutral-800/70 transition-colors group"
               >
                 <div class="w-9 h-12 rounded bg-neutral-950 overflow-hidden shrink-0">

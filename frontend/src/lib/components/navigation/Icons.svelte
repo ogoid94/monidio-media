@@ -27,28 +27,40 @@
     <path d="M6 19h12" />
   </svg>
 {:else if name === 'tmdb'}
-  <!-- Official TMDB Badge / Logo -->
-  <svg class={className} viewBox="0 0 32 16" fill="none">
-    <rect width="32" height="16" rx="3" fill="#01B4E4" />
-    <text x="16" y="11.5" text-anchor="middle" fill="#0D253F" font-size="8.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="-0.3">TMDB</text>
+  <!-- Official TMDB Badge -->
+  <svg class={className} viewBox="0 0 44 18" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="44" height="18" rx="4" fill="#0D253F" />
+    <rect x="0.75" y="0.75" width="42.5" height="16.5" rx="3.25" stroke="#01B4E4" stroke-opacity="0.6" stroke-width="1.5" />
+    <text x="22" y="12.5" text-anchor="middle" fill="#01B4E4" font-size="10" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">TMDB</text>
   </svg>
 {:else if name === 'imdb'}
   <!-- Official IMDb Yellow Badge -->
-  <svg class={className} viewBox="0 0 32 16" fill="none">
-    <rect width="32" height="16" rx="3" fill="#F5C518" />
-    <text x="16" y="11.5" text-anchor="middle" fill="#000000" font-size="9" font-weight="900" font-family="Impact, Arial Black, sans-serif" letter-spacing="-0.5">IMDb</text>
+  <svg class={className} viewBox="0 0 42 18" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="42" height="18" rx="4" fill="#F5C518" />
+    <text x="21" y="13" text-anchor="middle" fill="#000000" font-size="11" font-weight="900" font-family="Impact, Arial Black, sans-serif" letter-spacing="0.2">IMDb</text>
   </svg>
 {:else if name === 'anilist'}
-  <!-- AniList Icon -->
-  <svg class={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="5" fill="#02A9FF" />
-    <path d="M6 18L10.5 7h3L18 18h-2.5l-1.3-3.2h-4.4L8.5 18H6zm4.8-5.3h3l-1.5-3.8-1.5 3.8z" fill="#FFFFFF" />
+  <!-- Official AniList AL Badge -->
+  <svg class={className} viewBox="0 0 42 18" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="42" height="18" rx="4" fill="#151F2E" />
+    <rect x="0.75" y="0.75" width="40.5" height="16.5" rx="3.25" stroke="#02A9FF" stroke-opacity="0.5" stroke-width="1.5" />
+    <path d="M13.5 14L17.2 4H20L23.7 14H21.2L20.4 11.5H16.8L16 14H13.5ZM17.4 9.5H19.8L18.6 5.9L17.4 9.5Z" fill="#02A9FF" />
+    <path d="M24.8 4H27.3V11.8H30.8V14H24.8V4Z" fill="#FFFFFF" />
   </svg>
 {:else if name === 'mal'}
   <!-- MyAnimeList Badge -->
-  <svg class={className} viewBox="0 0 32 16" fill="none">
-    <rect width="32" height="16" rx="3" fill="#2E51A2" />
-    <text x="16" y="11.5" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="-0.3">MAL</text>
+  <svg class={className} viewBox="0 0 42 18" fill="none" preserveAspectRatio="xMidYMid meet">
+    <rect width="42" height="18" rx="4" fill="#2E51A2" />
+    <text x="21" y="12.5" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">MAL</text>
+  </svg>
+{:else if name === 'reddit'}
+  <!-- Reddit Icon -->
+  <svg class={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/>
+  </svg>
+{:else if name === 'play'}
+  <svg class={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M8 5v14l11-7z" />
   </svg>
 {:else if name === 'chevron-left'}
   <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

@@ -19,16 +19,29 @@
   let anime: AnimeDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
   let showMetadata: AnimeTmdbComparisonResponse['show_metadata'] = null;
+  let isStandaloneMovie = false;
   let loading = true;
   let error: string | null = null;
+  let loggingWatch = false;
 
   $: anilistId = Number($page.params.anilistId);
   $: if (anilistId) {
     loadDetail(anilistId);
   }
 
+  $: isMovieOrSingleStandalone =
+    anime?.format === 'MOVIE' || isStandaloneMovie;
+
+  $: movieWatchCount = (tracking?.watched_counts ?? []).reduce(
+    (sum, c) =>
+      c.season_number == null && (c.episode_number == null || c.episode_number === 1)
+        ? sum + c.count
+        : sum,
+    0
+  );
+
   $: watchedCounts = (tracking?.watched_counts ?? []).reduce<Record<number, number>>((acc, c) => {
-    if (c.episode_number != null) {
+    if (c.season_number == null && c.episode_number != null) {
       acc[c.episode_number] = c.count;
     }
     return acc;
@@ -42,6 +55,7 @@
     loading = true;
     error = null;
     showMetadata = null;
+    isStandaloneMovie = false;
     const { data, error: apiErr } = await api.GET('/api/v1/anime/{anilist_id}', {
       params: { path: { anilist_id: id } }
     });
@@ -61,6 +75,23 @@
     });
     if (data) {
       tracking = data;
+    }
+  }
+
+  async function logStandaloneAnimeWatch() {
+    if (!anime) return;
+    loggingWatch = true;
+    try {
+      await api.POST('/api/v1/watch-events', {
+        body: {
+          media_id: anime.media_id,
+          season_number: null,
+          episode_number: anime.episodes === 1 ? 1 : null
+        }
+      });
+      await loadTracking(anime.media_id);
+    } finally {
+      loggingWatch = false;
     }
   }
 </script>
@@ -133,8 +164,8 @@
             {/if}
           </div>
 
-          <!-- Overall Entry Progress Bar -->
-          {#if tracking?.library_entry && anime.episodes}
+          <!-- Overall Entry Progress Bar (for multi-episode TV/OVA entries, hidden for standalone movies) -->
+          {#if !isMovieOrSingleStandalone && tracking?.library_entry && anime.episodes}
             <div class="max-w-md p-3.5 rounded-2xl bg-neutral-950/70 border border-neutral-800/80 backdrop-blur-md">
               <ProgressBar
                 current={episodesWatched}
@@ -145,7 +176,7 @@
             </div>
           {/if}
 
-          <!-- Tracking Bar (Status, Follow, Favourite, Score, List) -->
+          <!-- Tracking Bar (Status, Follow, Favourite, Score, List, + Movie Watch Button) -->
           <div class="p-4 rounded-2xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
             <StatusPicker
               mediaId={anime.media_id}
@@ -173,6 +204,22 @@
               listIds={tracking?.list_ids ?? []}
               on:change={() => anime && loadTracking(anime.media_id)}
             />
+            {#if isMovieOrSingleStandalone}
+              <button
+                type="button"
+                disabled={loggingWatch}
+                on:click={logStandaloneAnimeWatch}
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {movieWatchCount > 0
+                  ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
+                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+              >
+                {loggingWatch
+                  ? '...'
+                  : movieWatchCount > 0
+                    ? `+ Rewatch (${movieWatchCount}×)`
+                    : 'Mark Watched'}
+              </button>
+            {/if}
           </div>
 
           <!-- Community Badges: [AniList] [MAL] [IMDb] [TMDB] -->
@@ -295,11 +342,13 @@
     <AnimeSeasonComparison
       {anilistId}
       focalTitle={anime.display_title}
+      focalFormat={anime.format ?? null}
       focalCoverImage={anime.cover_image ?? null}
       focalEpisodes={anime.episodes ?? null}
       focalMalScore={anime.mal_score ?? null}
       focalAnilistScore={anime.anilist_average_score ?? null}
       bind:showMetadata
+      bind:isStandaloneMovie
     />
 
     <!-- Personal Notes Editor -->

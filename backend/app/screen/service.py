@@ -66,6 +66,45 @@ MAX_UPSTREAM_PAGES_PER_REQUEST = 5
 LIVE_PAGE_DEADLINE_SECONDS = 3.0
 MAX_EXTERNAL_CONCURRENCY = 8
 TMDB_EXTERNAL_TTL_DAYS = 30
+TALK_SHOW_GENRE_ID = 10767
+
+
+def extract_youtube_trailer_url(raw_details: dict[str, Any]) -> str | None:
+    """Return a YouTube watch URL from TMDB videos payload if available."""
+    videos = (raw_details.get("videos") or {}).get("results") or []
+    if not isinstance(videos, list):
+        return None
+    for preferred_type in ("Trailer", "Teaser"):
+        for v in videos:
+            if (
+                isinstance(v, dict)
+                and str(v.get("site") or "").lower() == "youtube"
+                and str(v.get("type") or "") == preferred_type
+                and v.get("key")
+            ):
+                return f"https://www.youtube.com/watch?v={v['key']}"
+    return None
+
+
+def is_talk_show(raw_item: dict[str, Any], details: dict[str, Any] | None = None) -> bool:
+    """Return True if a TMDB TV item is a Talk Show (type='Talk Show' or genre 10767)."""
+    genre_ids = raw_item.get("genre_ids") or []
+    if isinstance(genre_ids, list) and TALK_SHOW_GENRE_ID in genre_ids:
+        return True
+    for src in (raw_item, details or {}):
+        show_type = str(src.get("type") or "").strip().lower()
+        if show_type == "talk show":
+            return True
+        genres = src.get("genres") or []
+        for g in genres:
+            if isinstance(g, dict) and (
+                g.get("id") == TALK_SHOW_GENRE_ID
+                or str(g.get("name") or "").strip().lower() == "talk"
+            ):
+                return True
+            if isinstance(g, str) and g.strip().lower() in ("talk", "talk show"):
+                return True
+    return False
 
 
 # ===========================================================================
@@ -700,6 +739,8 @@ async def assemble_live_page(
                 continue
             if tmdb_id in excluded_tmdb_ids:
                 continue
+            if kind == "tv" and mode == "trending" and is_talk_show(item):
+                continue
             ov_action = overrides.get(tmdb_id)
             if filter_anime(item, override_action=ov_action, has_anime_keyword=False):
                 candidates_to_resolve.append(tmdb_id)
@@ -713,21 +754,26 @@ async def assemble_live_page(
         missing_ids = [
             tid for tid in dict.fromkeys(candidates_to_resolve) if tid not in resolved_map
         ]
+        details_map: dict[int, dict[str, Any]] = {}
 
-        async def _fetch_external_http(tid: int) -> tuple[str | None, bool]:
+        async def _fetch_external_http(
+            tid: int,
+            target_map: dict[int, dict[str, Any]],
+        ) -> tuple[str | None, bool]:
             async with semaphore:
                 details = await client.fetch_details(
                     kind,
                     tid,
                     append_to_response="external_ids,keywords",
                 )
+                target_map[tid] = details
                 ext_ids = details.get("external_ids") or {}
                 imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
                 _, has_anime_kw = extract_keywords_from_details(details)
                 return imdb_id, has_anime_kw
 
         http_tasks: dict[int, asyncio.Task[tuple[str | None, bool]]] = {
-            tid: asyncio.create_task(_fetch_external_http(tid)) for tid in missing_ids
+            tid: asyncio.create_task(_fetch_external_http(tid, details_map)) for tid in missing_ids
         }
 
         timed_out_in_page = False
@@ -742,6 +788,10 @@ async def assemble_live_page(
                     continue
 
                 if tmdb_id in excluded_tmdb_ids:
+                    current_idx = idx_in_page + 1
+                    continue
+
+                if kind == "tv" and mode == "trending" and is_talk_show(item):
                     current_idx = idx_in_page + 1
                     continue
 
@@ -778,6 +828,13 @@ async def assemble_live_page(
                     item,
                     override_action=ov_action,
                     has_anime_keyword=has_anime_kw,
+                ):
+                    continue
+
+                if (
+                    kind == "tv"
+                    and mode == "trending"
+                    and is_talk_show(item, details_map.get(tmdb_id))
                 ):
                     continue
 
@@ -1239,7 +1296,7 @@ async def get_movie_detail(
     details = await client.fetch_details(
         "movie",
         tmdb_id,
-        append_to_response="credits,keywords,external_ids",
+        append_to_response="credits,keywords,external_ids,videos",
     )
 
     _, has_anime_kw = extract_keywords_from_details(details)
@@ -1391,6 +1448,7 @@ async def get_movie_detail(
         imdb_votes=imdb_info[1] if imdb_info else None,
         tmdb_url=f"https://www.themoviedb.org/movie/{tmdb_id}",
         imdb_url=f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+        trailer_url=extract_youtube_trailer_url(details),
         cast=cast_items,
         directors=directors,
     )
@@ -1412,7 +1470,7 @@ async def get_show_detail(
     details = await client.fetch_details(
         "tv",
         tmdb_id,
-        append_to_response="credits,keywords,external_ids",
+        append_to_response="credits,keywords,external_ids,videos",
     )
 
     _, has_anime_kw = extract_keywords_from_details(details)
@@ -1433,6 +1491,23 @@ async def get_show_detail(
     imdb_map = await get_imdb_ratings_by_tconsts(session, [imdb_id] if imdb_id else [])
     imdb_info = imdb_map.get(imdb_id) if imdb_id else None
 
+    season_imdb_avg: dict[int, float] = {}
+    if imdb_id:
+        imdb_rows = (
+            await session.execute(
+                select(
+                    ImdbEpisode.season,
+                    sa.func.avg(ImdbRating.rating),
+                )
+                .join(ImdbRating, ImdbRating.tconst == ImdbEpisode.tconst)
+                .where(ImdbEpisode.parent_tconst == imdb_id)
+                .group_by(ImdbEpisode.season)
+            )
+        ).all()
+        for s_no, avg_r in imdb_rows:
+            if s_no is not None and avg_r is not None:
+                season_imdb_avg[int(s_no)] = round(float(avg_r), 1)
+
     cast_items, _ = _extract_cast_and_directors(details.get("credits") or {})
     creators = [
         CrewMemberItem(id=cr.get("id"), name=str(cr["name"]), job="Creator")
@@ -1443,13 +1518,22 @@ async def get_show_detail(
     seasons: list[SeasonSummaryItem] = []
     for s in details.get("seasons") or []:
         if isinstance(s, dict) and s.get("season_number") is not None:
+            s_num = int(s["season_number"])
+            raw_vote = s.get("vote_average")
+            tmdb_v = (
+                float(raw_vote)
+                if raw_vote is not None and float(raw_vote) > 0
+                else None
+            )
             seasons.append(
                 SeasonSummaryItem(
-                    season_number=int(s["season_number"]),
-                    name=str(s.get("name") or f"Season {s['season_number']}"),
+                    season_number=s_num,
+                    name=str(s.get("name") or f"Season {s_num}"),
                     air_date=s.get("air_date"),
                     episode_count=int(s.get("episode_count") or 0),
                     poster_path=s.get("poster_path"),
+                    tmdb_vote_average=tmdb_v,
+                    imdb_rating=season_imdb_avg.get(s_num),
                 )
             )
 
@@ -1540,6 +1624,7 @@ async def get_show_detail(
         next_episode_air_date=next_air,
         tmdb_url=f"https://www.themoviedb.org/tv/{tmdb_id}",
         imdb_url=f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+        trailer_url=extract_youtube_trailer_url(details),
         seasons=seasons,
         cast=cast_items,
         creators=creators,
@@ -1777,7 +1862,7 @@ async def get_tmdb_show_seasons_for_comparison(
         try:
             raw_show = await client.get_tv_details(
                 tmdb_id,
-                append_to_response="external_ids",
+                append_to_response="external_ids,videos",
             )
         except TypeError:
             raw_show = await client.get_tv_details(tmdb_id)
@@ -2049,6 +2134,9 @@ async def get_tmdb_show_seasons_for_comparison(
         "poster_path": poster_path,
         "backdrop_path": backdrop_path,
         "first_air_date": first_air_date,
+        "trailer_url": (
+            extract_youtube_trailer_url(raw_show) if isinstance(raw_show, dict) else None
+        ),
         "tmdb_url": f"https://www.themoviedb.org/tv/{tmdb_id}",
         "tmdb_vote_average": tmdb_vote_average,
         "tmdb_vote_count": tmdb_vote_count,

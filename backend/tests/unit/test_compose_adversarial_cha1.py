@@ -28,7 +28,9 @@ RESTORE_SH_PATH = os.path.join(REPO_ROOT, "backup", "restore_test.sh")
 
 
 def test_adversarial_app_ports_absence() -> None:
-    """Stress-test compose.yaml to ensure app service NEVER publishes host ports."""
+    """Stress-test compose.yaml to ensure only app publishes port 8000:8000 (R60)
+    and other services publish none.
+    """
     assert os.path.isfile(COMPOSE_PATH), f"compose.yaml missing at {COMPOSE_PATH}"
 
     with open(COMPOSE_PATH, encoding="utf-8") as f:
@@ -40,9 +42,10 @@ def test_adversarial_app_ports_absence() -> None:
     assert "app" in services, "app service must be defined in compose.yaml"
     app_service = services["app"]
 
-    # Invariant: 'ports' key must not exist in dict
-    assert "ports" not in app_service, (
-        f"CRITICAL VIOLATION: 'ports' key found in app service: {app_service.get('ports')}"
+    # Invariant: 'ports' must expose 8000:8000 (R60)
+    assert "ports" in app_service, "app service must publish ports (R60)"
+    assert "8000:8000" in [str(p) for p in app_service["ports"]], (
+        f"app service must expose port 8000:8000: {app_service.get('ports')}"
     )
 
     # Invariant: network_mode must not be 'host'
@@ -50,47 +53,12 @@ def test_adversarial_app_ports_absence() -> None:
         "CRITICAL VIOLATION: app service cannot use host network mode"
     )
 
-    # Invariant: internal expose only
-    assert "expose" in app_service, "app service must use internal 'expose' instead of 'ports'"
-    assert "8000" in [str(p) for p in app_service["expose"]], (
-        "app service must expose internal port 8000"
-    )
-
-    # 2. Extract app text block by line indentation
-    lines = raw_text.splitlines()
-    in_app = False
-    app_lines: list[str] = []
-    for line in lines:
-        if re.match(r"^ {2}app:\s*$", line):
-            in_app = True
-            app_lines.append(line)
-            continue
-        if in_app:
-            # Service block ends when an outdented or sibling service line appears
-            if (
-                re.match(r"^ {2}[a-zA-Z0-9_-]+:\s*$", line)
-                or re.match(r"^[a-zA-Z0-9_-]+:\s*$", line)
-            ):
-                break
-            app_lines.append(line)
-
-    app_block = "\n".join(app_lines)
-
-    # Fuzzing regexes for port-publishing patterns
-    adversarial_regexes = [
-        re.compile(r"^\s*ports\s*:", re.MULTILINE | re.IGNORECASE),
-        re.compile(r"[\"']ports[\"']\s*:", re.IGNORECASE),
-        re.compile(r"ports\s*:\s*\[", re.IGNORECASE),
-        re.compile(r"-\s*[\"']?\d+:\d+[\"']?", re.IGNORECASE),  # e.g., - "8000:8000"
-        re.compile(r"published\s*:\s*\d+", re.IGNORECASE),
-    ]
-
-    for rgx in adversarial_regexes:
-        matches = rgx.findall(app_block)
-        assert not matches, (
-            f"Adversarial pattern '{rgx.pattern}' matched inside app block: {matches}\n"
-            f"Block content:\n{app_block}"
-        )
+    # Invariant: db, worker, migrate, backup must NOT publish ports
+    for svc_name in ("db", "worker", "migrate", "backup"):
+        if svc_name in services:
+            assert "ports" not in services[svc_name], (
+                f"CRITICAL VIOLATION: '{svc_name}' service must not publish host ports!"
+            )
 
 
 # ===========================================================================

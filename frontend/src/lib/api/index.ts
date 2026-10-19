@@ -58,6 +58,8 @@ export type {
   ComparisonSeasonPartItem,
   ComparisonSpecialsSeason,
   OtherRelatedAnimeEntry,
+  AnimeFranchisePartItem,
+  AnimeFranchiseCollection,
   TmdbEpisodeComparisonItem,
   MappedEpisodeRef
 } from './client';

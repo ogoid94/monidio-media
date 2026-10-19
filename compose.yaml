@@ -50,8 +50,8 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/mediatracker}
       ENV: ${ENV:-production}
-    expose:
-      - "8000"
+    ports:
+      - "8000:8000"
     volumes:
       - uploads:/app/uploads
     depends_on:

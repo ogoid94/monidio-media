@@ -21,9 +21,13 @@
     : 'w-64'}"
 >
   <!-- Brand Header -->
-  <div class="flex items-center justify-between px-4 h-16 border-b border-neutral-800 overflow-hidden">
-    <div class="flex items-center gap-3 overflow-hidden">
-      <div class="w-8 h-8 min-w-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
+  <div
+    class="relative flex items-center h-16 border-b border-neutral-800 {$sidebarCollapsed
+      ? 'justify-center px-2'
+      : 'justify-between px-4'}"
+  >
+    <a href="/" class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 shrink-0 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
         <Icon name="anime" className="w-5 h-5 text-white" />
       </div>
       {#if !$sidebarCollapsed}
@@ -32,13 +36,15 @@
           <p class="text-xs text-neutral-400 truncate">Tracker & Discovery</p>
         </div>
       {/if}
-    </div>
+    </a>
 
     <!-- Collapse Toggle Button -->
     <button
       type="button"
       on:click={toggleSidebar}
-      class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors ml-auto"
+      class="p-1.5 rounded-lg text-neutral-400 hover:text-white transition-colors {$sidebarCollapsed
+        ? 'absolute -right-3 top-5 z-40 bg-neutral-900 border border-neutral-700 shadow-lg hover:bg-neutral-800'
+        : 'hover:bg-neutral-800 ml-auto'}"
       title={$sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
     >
       <Icon name={$sidebarCollapsed ? 'chevron-right' : 'chevron-left'} className="w-4 h-4" />

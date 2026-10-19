@@ -1063,6 +1063,17 @@
               }
             ],
             "title": "Title Romaji"
+          },
+          "trailer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailer Url"
           }
         },
         "required": [
@@ -1072,6 +1083,145 @@
           "anilist_url"
         ],
         "title": "AnimeDetailResponse",
+        "type": "object"
+      },
+      "AnimeFranchiseCollection": {
+        "description": "Connected anime franchise collection (Main Series, Movies, OVAs, Spin-offs).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/AnimeFranchisePartItem"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AnimeFranchiseCollection",
+        "type": "object"
+      },
+      "AnimeFranchisePartItem": {
+        "description": "Single entry in a chronological Anime Franchise Collection grid.",
+        "properties": {
+          "anilist_id": {
+            "title": "Anilist Id",
+            "type": "integer"
+          },
+          "anilist_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Score"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "display_title": {
+            "title": "Display Title",
+            "type": "string"
+          },
+          "episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodes"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "is_current": {
+            "default": false,
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "mal_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Score"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "relation_type": {
+            "default": "RELATED",
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "season_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Year"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          }
+        },
+        "required": [
+          "anilist_id",
+          "display_title"
+        ],
+        "title": "AnimeFranchisePartItem",
         "type": "object"
       },
       "AnimePreferences": {
@@ -1190,7 +1340,7 @@
         "type": "object"
       },
       "AnimeTmdbComparisonResponse": {
-        "description": "Season-first cross-provider comparison payload for an anime entry.",
+        "description": "Full response for /api/v1/anime/{anilist_id}/tmdb-comparison.",
         "properties": {
           "alignment_rows": {
             "items": {
@@ -1220,9 +1370,35 @@
             "title": "Focal Anilist Id",
             "type": "integer"
           },
+          "focal_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focal Format"
+          },
+          "franchise_collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnimeFranchiseCollection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "has_conflicting_tmdb_shows": {
             "default": false,
             "title": "Has Conflicting Tmdb Shows",
+            "type": "boolean"
+          },
+          "is_standalone_movie": {
+            "default": false,
+            "title": "Is Standalone Movie",
             "type": "boolean"
           },
           "main_seasons": {
@@ -2064,6 +2240,17 @@
               }
             ],
             "title": "Tmdb Vote Count"
+          },
+          "trailer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailer Url"
           }
         },
         "required": [
@@ -3854,7 +4041,7 @@
         "type": "object"
       },
       "MappedEpisodeRef": {
-        "description": "Canonical AniList episode coordinate mapped to a TMDB episode.",
+        "description": "Canonical AniList episode reference (or TMDB season/episode coordinate fallback).",
         "properties": {
           "anilist_id": {
             "title": "Anilist Id",
@@ -3886,6 +4073,17 @@
               }
             ],
             "title": "Media Id"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
           }
         },
         "required": [
@@ -4334,6 +4532,17 @@
               }
             ],
             "title": "Tmdb Vote Count"
+          },
+          "trailer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailer Url"
           }
         },
         "required": [
@@ -4435,7 +4644,7 @@
         "type": "object"
       },
       "OtherRelatedAnimeEntry": {
-        "description": "Unmapped movie, recap film, or spin-off from anime_relations.",
+        "description": "Related anime entry not already represented in main_seasons or specials_season.",
         "properties": {
           "anilist_id": {
             "title": "Anilist Id",
@@ -4489,6 +4698,11 @@
             ],
             "title": "Format"
           },
+          "is_current": {
+            "default": false,
+            "title": "Is Current",
+            "type": "boolean"
+          },
           "mal_score": {
             "anyOf": [
               {
@@ -4515,6 +4729,28 @@
           "relation_type": {
             "title": "Relation Type",
             "type": "string"
+          },
+          "season_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Year"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           }
         },
         "required": [
@@ -5166,6 +5402,17 @@
             "title": "Episode Count",
             "type": "integer"
           },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -5184,6 +5431,17 @@
           "season_number": {
             "title": "Season Number",
             "type": "integer"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
           }
         },
         "required": [
@@ -5569,6 +5827,17 @@
             ],
             "title": "Tmdb Vote Count"
           },
+          "trailer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailer Url"
+          },
           "tvdb_id": {
             "anyOf": [
               {
@@ -5602,7 +5871,7 @@
         "type": "object"
       },
       "TmdbEpisodeComparisonItem": {
-        "description": "Episode item within a TMDB season enriched with AniBridge mappings and IMDb ratings.",
+        "description": "Single TMDB episode with community ratings and mapped AniList episode refs.",
         "properties": {
           "air_date": {
             "anyOf": [
@@ -5618,6 +5887,18 @@
           "episode_number": {
             "title": "Episode Number",
             "type": "integer"
+          },
+          "fallback_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Media Id"
           },
           "imdb_rating": {
             "anyOf": [
@@ -5683,6 +5964,17 @@
               }
             ],
             "title": "Runtime"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
           },
           "still_path": {
             "anyOf": [

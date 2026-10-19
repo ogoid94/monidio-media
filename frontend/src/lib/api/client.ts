@@ -70,5 +70,7 @@ export type ComparisonMainSeasonItem = components['schemas']['ComparisonMainSeas
 export type ComparisonSeasonPartItem = components['schemas']['ComparisonSeasonPartItem'];
 export type ComparisonSpecialsSeason = components['schemas']['ComparisonSpecialsSeason'];
 export type OtherRelatedAnimeEntry = components['schemas']['OtherRelatedAnimeEntry'];
+export type AnimeFranchisePartItem = components['schemas']['AnimeFranchisePartItem'];
+export type AnimeFranchiseCollection = components['schemas']['AnimeFranchiseCollection'];
 export type TmdbEpisodeComparisonItem = components['schemas']['TmdbEpisodeComparisonItem'];
 export type MappedEpisodeRef = components['schemas']['MappedEpisodeRef'];

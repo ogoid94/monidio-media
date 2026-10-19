@@ -59,4 +59,10 @@ export type ImdbDiscoverCardItem = components['schemas']['ImdbDiscoverCardItem']
 export type ImdbDiscoverPageResponse = components['schemas']['ImdbDiscoverPageResponse'];
 export type ImdbPosterItem = components['schemas']['ImdbPosterItem'];
 export type ImdbPostersResponse = components['schemas']['ImdbPostersResponse'];
+export type AnimeTmdbComparisonResponse = components['schemas']['AnimeTmdbComparisonResponse'];
+export type EpisodeRangeSpan = components['schemas']['EpisodeRangeSpan'];
+export type ComparisonAlignmentRow = components['schemas']['ComparisonAlignmentRow'];
+export type TmdbShowComparisonItem = components['schemas']['TmdbShowComparisonItem'];
+export type AnimeComparisonEntryItem = components['schemas']['AnimeComparisonEntryItem'];
+export type TmdbSeasonComparisonItem = components['schemas']['TmdbSeasonComparisonItem'];
 

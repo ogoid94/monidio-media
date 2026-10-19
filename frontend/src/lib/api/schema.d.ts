@@ -211,6 +211,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/anime/{anilist_id}/tmdb-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Anime Tmdb Comparison Endpoint
+         * @description Return normalized AniList <-> TMDB season and episode-range comparison data.
+         */
+        get: operations["get_anime_tmdb_comparison_endpoint_api_v1_anime__anilist_id__tmdb_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/favourites": {
         parameters: {
             query?: never;
@@ -800,6 +820,89 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AlignmentAnimeBlock
+         * @description Right-hand (Anime View) cell in a comparison alignment row.
+         */
+        AlignmentAnimeBlock: {
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Score */
+            anilist_score?: number | null;
+            /** Anilist Url */
+            anilist_url: string;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title: string;
+            /**
+             * Episode Count
+             * @default 0
+             */
+            episode_count: number;
+            /** Episode Numbers */
+            episode_numbers?: number[];
+            /** Episode Ranges */
+            episode_ranges?: components["schemas"]["EpisodeRangeSpan"][];
+            /** Episodes Total */
+            episodes_total?: number | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Is Focal
+             * @default false
+             */
+            is_focal: boolean;
+            /** Mal Id */
+            mal_id?: number | null;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Mal Url */
+            mal_url?: string | null;
+            /**
+             * Mapping Status
+             * @default complete
+             * @enum {string}
+             */
+            mapping_status: "complete" | "partial" | "unmapped" | "conflicting";
+            /** Media Id */
+            media_id?: string | null;
+            /** Ratio */
+            ratio?: number | null;
+            /**
+             * Ratio Label
+             * @default 1:1
+             */
+            ratio_label: string;
+        };
+        /**
+         * AlignmentTmdbBlock
+         * @description Left-hand (Main View) cell in a comparison alignment row.
+         */
+        AlignmentTmdbBlock: {
+            /**
+             * Episode Count
+             * @default 0
+             */
+            episode_count: number;
+            /** Episode Numbers */
+            episode_numbers?: number[];
+            /** Episode Ranges */
+            episode_ranges?: components["schemas"]["EpisodeRangeSpan"][];
+            /**
+             * Is Mapped
+             * @default true
+             */
+            is_mapped: boolean;
+            /** Season Name */
+            season_name: string;
+            /** Season Number */
+            season_number: number;
+            /** Season Scope */
+            season_scope: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+        };
+        /**
          * AnimeCardItem
          * @description Summary card representation of an anime entry from anime_view.
          */
@@ -875,6 +978,63 @@ export interface components {
             season?: string | null;
             /** Season Year */
             season_year?: number | null;
+        };
+        /**
+         * AnimeComparisonEntryItem
+         * @description Related or focal AniList entry in Anime View with retained MAL associations.
+         */
+        AnimeComparisonEntryItem: {
+            /** Anilist Average Score */
+            anilist_average_score?: number | null;
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Url */
+            anilist_url: string;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title: string;
+            /** Episodes */
+            episodes?: number | null;
+            /** Format */
+            format?: string | null;
+            /**
+             * Is Focal
+             * @default false
+             */
+            is_focal: boolean;
+            /** Mal Id */
+            mal_id?: number | null;
+            /** Mal Members */
+            mal_members?: number | null;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Mal Url */
+            mal_url?: string | null;
+            /** Mapped Rules */
+            mapped_rules?: components["schemas"]["NormalizedMappingRule"][];
+            /**
+             * Mapping Status
+             * @default unmapped
+             * @enum {string}
+             */
+            mapping_status: "complete" | "partial" | "unmapped" | "conflicting";
+            /** Media Id */
+            media_id?: string | null;
+            /** Relation Type */
+            relation_type?: string | null;
+            /** Season */
+            season?: string | null;
+            /** Season Year */
+            season_year?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Title English */
+            title_english?: string | null;
+            /** Title Romaji */
+            title_romaji?: string | null;
+            /** Unmapped Ranges */
+            unmapped_ranges?: components["schemas"]["EpisodeRangeSpan"][];
         };
         /**
          * AnimeDetailResponse
@@ -1003,6 +1163,30 @@ export interface components {
             tag: string;
         };
         /**
+         * AnimeTmdbComparisonResponse
+         * @description Stable normalized API response for the Anime component comparison view.
+         */
+        AnimeTmdbComparisonResponse: {
+            /** Alignment Rows */
+            alignment_rows?: components["schemas"]["ComparisonAlignmentRow"][];
+            /** Anime Entries */
+            anime_entries?: components["schemas"]["AnimeComparisonEntryItem"][];
+            /** Candidate Tmdb Ids */
+            candidate_tmdb_ids?: number[];
+            dataset_status: components["schemas"]["DatasetStatusInfo"];
+            /** Focal Anilist Id */
+            focal_anilist_id: number;
+            /**
+             * Has Conflicting Tmdb Shows
+             * @default false
+             */
+            has_conflicting_tmdb_shows: boolean;
+            /** Selected Tmdb Id */
+            selected_tmdb_id?: number | null;
+            /** Tmdb Shows */
+            tmdb_shows?: components["schemas"]["TmdbShowComparisonItem"][];
+        };
+        /**
          * BackupHistoryResponse
          * @description Response schema for backup run history inspection.
          */
@@ -1126,6 +1310,34 @@ export interface components {
             tmdb_vote_average?: number | null;
         };
         /**
+         * ComparisonAlignmentRow
+         * @description Aligned row pairing TMDB season episode spans with AniList entry episode spans.
+         */
+        ComparisonAlignmentRow: {
+            /** Anime Blocks */
+            anime_blocks?: components["schemas"]["AlignmentAnimeBlock"][];
+            /** Conflict Reason */
+            conflict_reason?: string | null;
+            /**
+             * Is Conflicting
+             * @default false
+             */
+            is_conflicting: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mapped" | "unmapped_tmdb" | "unmapped_anime" | "conflict";
+            /**
+             * Ratio Label
+             * @default 1:1
+             */
+            ratio_label: string;
+            /** Row Id */
+            row_id: string;
+            tmdb_block?: components["schemas"]["AlignmentTmdbBlock"] | null;
+        };
+        /**
          * CrewMemberItem
          * @description Director or key crew member summary.
          */
@@ -1136,6 +1348,27 @@ export interface components {
             job?: string | null;
             /** Name */
             name: string;
+        };
+        /**
+         * DatasetStatusInfo
+         * @description Operational state of the AniBridge dataset.
+         */
+        DatasetStatusInfo: {
+            /** Dataset Version */
+            dataset_version?: string | null;
+            /** Last Refresh Error */
+            last_refresh_error?: string | null;
+            /** Last Refresh Status */
+            last_refresh_status?: string | null;
+            /** Last Updated At */
+            last_updated_at?: string | null;
+            /** Schema Version */
+            schema_version?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "degraded" | "unavailable";
         };
         /**
          * EnqueueJobRequest
@@ -1213,6 +1446,16 @@ export interface components {
             episode_number: number;
             /** Season Number */
             season_number?: number | null;
+        };
+        /**
+         * EpisodeRangeSpan
+         * @description Normalized 1-based inclusive episode range (`end=None` when open-ended).
+         */
+        EpisodeRangeSpan: {
+            /** End */
+            end?: number | null;
+            /** Start */
+            start: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1932,6 +2175,46 @@ export interface components {
             tmdb_vote_count?: number | null;
         };
         /**
+         * NormalizedMappingRule
+         * @description Normalized representation of a cross-provider episode mapping rule.
+         */
+        NormalizedMappingRule: {
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Ranges */
+            anilist_ranges?: components["schemas"]["EpisodeRangeSpan"][];
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "anilist_to_tmdb" | "tmdb_to_anilist" | "bidirectional";
+            /**
+             * Is Non Contiguous
+             * @default false
+             */
+            is_non_contiguous: boolean;
+            /**
+             * Is Open Ended
+             * @default false
+             */
+            is_open_ended: boolean;
+            /** Ratio */
+            ratio?: number | null;
+            /**
+             * Ratio Label
+             * @default 1:1
+             */
+            ratio_label: string;
+            /** Season Number */
+            season_number: number;
+            /** Season Scope */
+            season_scope: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Ranges */
+            tmdb_ranges?: components["schemas"]["EpisodeRangeSpan"][];
+        };
+        /**
          * PositionWatchCount
          * @description Aggregated play count for a specific (season_number, episode_number) position.
          */
@@ -2258,6 +2541,36 @@ export interface components {
             type?: string | null;
         };
         /**
+         * TmdbEpisodeComparisonItem
+         * @description Single TMDB episode inside a season with mapped AniList episode coordinates.
+         */
+        TmdbEpisodeComparisonItem: {
+            /** Air Date */
+            air_date?: string | null;
+            /** Episode Number */
+            episode_number: number;
+            /**
+             * Is Conflicting
+             * @default false
+             */
+            is_conflicting: boolean;
+            /**
+             * Is Mapped
+             * @default false
+             */
+            is_mapped: boolean;
+            /** Mapped Anilist Episodes */
+            mapped_anilist_episodes?: {
+                [key: string]: number;
+            }[];
+            /** Name */
+            name: string;
+            /** Runtime */
+            runtime?: number | null;
+            /** Vote Average */
+            vote_average?: number | null;
+        };
+        /**
          * TmdbOverrideCreate
          * @description Request schema to create or update a TMDB anime override (AN-SEG-3).
          */
@@ -2309,6 +2622,62 @@ export interface components {
         TmdbOverridesResponse: {
             /** Items */
             items: components["schemas"]["TmdbOverrideItem"][];
+        };
+        /**
+         * TmdbSeasonComparisonItem
+         * @description TMDB season in Main View with episode coverage and unmapped ranges.
+         */
+        TmdbSeasonComparisonItem: {
+            /** Air Date */
+            air_date?: string | null;
+            /**
+             * Episode Count
+             * @default 0
+             */
+            episode_count: number;
+            /** Episodes */
+            episodes?: components["schemas"]["TmdbEpisodeComparisonItem"][];
+            /**
+             * Mapped Episode Count
+             * @default 0
+             */
+            mapped_episode_count: number;
+            /**
+             * Mapping Status
+             * @default unmapped
+             * @enum {string}
+             */
+            mapping_status: "complete" | "partial" | "unmapped" | "conflicting";
+            /** Name */
+            name: string;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Scope */
+            scope: string;
+            /** Season Number */
+            season_number: number;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Unmapped Ranges */
+            unmapped_ranges?: components["schemas"]["EpisodeRangeSpan"][];
+        };
+        /**
+         * TmdbShowComparisonItem
+         * @description Resolved TMDB show and its season structure for Main View.
+         */
+        TmdbShowComparisonItem: {
+            /** First Air Date */
+            first_air_date?: string | null;
+            /** Name */
+            name: string;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Seasons */
+            seasons?: components["schemas"]["TmdbSeasonComparisonItem"][];
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Url */
+            tmdb_url: string;
         };
         /**
          * UserPreferences
@@ -2839,6 +3208,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnimeDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_anime_tmdb_comparison_endpoint_api_v1_anime__anilist_id__tmdb_comparison_get: {
+        parameters: {
+            query?: {
+                tmdb_id?: number | null;
+            };
+            header?: never;
+            path: {
+                anilist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeTmdbComparisonResponse"];
                 };
             };
             /** @description Validation Error */

@@ -46,5 +46,11 @@ export type {
   ImdbDiscoverCardItem,
   ImdbDiscoverPageResponse,
   ImdbPosterItem,
-  ImdbPostersResponse
+  ImdbPostersResponse,
+  AnimeTmdbComparisonResponse,
+  EpisodeRangeSpan,
+  ComparisonAlignmentRow,
+  TmdbShowComparisonItem,
+  AnimeComparisonEntryItem,
+  TmdbSeasonComparisonItem
 } from './client';

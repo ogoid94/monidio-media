@@ -13,6 +13,7 @@
   import EpisodeGrid from '$lib/components/tracking/EpisodeGrid.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import AnimeSeasonComparison from '$lib/components/tracking/AnimeSeasonComparison.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   let anime: AnimeDetailResponse | null = null;
@@ -273,6 +274,9 @@
         </div>
       </div>
     </div>
+
+    <!-- AniBridge Season & Cour Comparison -->
+    <AnimeSeasonComparison {anilistId} />
 
     <!-- Episode Tracking Grid -->
     <div class="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">

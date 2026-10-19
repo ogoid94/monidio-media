@@ -29,6 +29,7 @@
     { type: 'anilist_ingest', label: 'AniList Sync' },
     { type: 'mal_sync', label: 'MAL Sync' },
     { type: 'imdb_refresh', label: 'IMDb Refresh' },
+    { type: 'anibridge_sync', label: 'AniBridge Sync' },
     { type: 'tmdb_refresh_library', label: 'TMDB Library Refresh' }
   ];
 

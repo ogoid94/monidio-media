@@ -5,10 +5,12 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.anime.comparison import build_anime_tmdb_comparison
 from app.anime.schemas import (
     AnimeCatalogResponse,
     AnimeDetailResponse,
     AnimeSortField,
+    AnimeTmdbComparisonResponse,
     SortDirection,
 )
 from app.anime.service import get_anime_detail, list_anime, list_trending_anime
@@ -123,3 +125,26 @@ async def get_anime_entry(
             detail=f"Anime entry {anilist_id} not found.",
         )
     return detail
+
+
+@router.get(
+    "/{anilist_id}/tmdb-comparison",
+    response_model=AnimeTmdbComparisonResponse,
+)
+async def get_anime_tmdb_comparison_endpoint(
+    anilist_id: int,
+    tmdb_id: int | None = Query(default=None, gt=0),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> AnimeTmdbComparisonResponse:
+    """Return normalized AniList <-> TMDB season and episode-range comparison data."""
+    if anilist_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="anilist_id must be a positive integer.",
+        )
+    return await build_anime_tmdb_comparison(
+        session,
+        focal_anilist_id=anilist_id,
+        preferred_tmdb_id=tmdb_id,
+    )

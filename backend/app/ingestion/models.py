@@ -29,7 +29,7 @@ class IngestionRun(Base):
     __tablename__ = "ingestion_runs"
     __table_args__ = (
         CheckConstraint(
-            "source IN ('anilist', 'mal', 'imdb')",
+            "source IN ('anilist', 'mal', 'imdb', 'anibridge')",
             name="ck_ingestion_runs_source",
         ),
         CheckConstraint(
@@ -145,4 +145,33 @@ library_entries_table = sa.table(
     "library_entries",
     sa.column("media_id", UUID(as_uuid=True)),
     sa.column("is_followed", sa.Boolean),
+)
+
+anibridge_dataset_meta_table = sa.table(
+    "anibridge_dataset_meta",
+    sa.column("id", sa.Integer),
+    sa.column("schema_version", sa.String),
+    sa.column("dataset_version", sa.String),
+    sa.column("source_url", sa.String),
+    sa.column("entry_count", sa.Integer),
+    sa.column("updated_at", sa.DateTime(timezone=True)),
+)
+
+anibridge_mappings_table = sa.table(
+    "anibridge_mappings",
+    sa.column("id", UUID(as_uuid=True)),
+    sa.column("source_provider", sa.String),
+    sa.column("source_id", sa.Integer),
+    sa.column("source_scope", sa.String),
+    sa.column("source_descriptor", sa.String),
+    sa.column("target_provider", sa.String),
+    sa.column("target_id", sa.Integer),
+    sa.column("target_scope", sa.String),
+    sa.column("target_descriptor", sa.String),
+    sa.column("source_range_raw", sa.String),
+    sa.column("target_range_raw", sa.String),
+    sa.column("source_start", sa.Integer),
+    sa.column("source_end", sa.Integer),
+    sa.column("target_segments", JSONB),
+    sa.column("ratio", sa.Integer),
 )

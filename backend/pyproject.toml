@@ -103,9 +103,22 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "screen and anime are independent"
-type = "independence"
-modules = ["app.screen", "app.anime"]
+name = "screen never imports anime"
+type = "forbidden"
+source_modules = ["app.screen"]
+forbidden_modules = ["app.anime"]
+
+[[tool.importlinter.contracts]]
+name = "anime imports screen only via screen.service"
+type = "forbidden"
+source_modules = ["app.anime"]
+forbidden_modules = [
+    "app.screen.router",
+    "app.screen.models",
+    "app.screen.client",
+    "app.screen.tmdb_client",
+]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "users never imports tracking"

@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     mal_client_id: str = ""
     imdb_min_votes: int = 100
     imdb_wr_m: int = 1000
+    anibridge_mappings_url: str = (
+        "https://github.com/anibridge/anibridge-mappings/releases/latest/download/mappings.json"
+    )
 
     # Storage paths
     uploads_dir: Path = Path("uploads")

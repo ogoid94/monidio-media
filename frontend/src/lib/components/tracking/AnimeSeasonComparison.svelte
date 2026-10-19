@@ -286,25 +286,25 @@
                 <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                   {#if season.tmdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-cyan-950/60 border border-cyan-800/50 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-8 h-4 shrink-0" />
+                      <Icon name="tmdb" className="w-9 h-4 shrink-0" />
                       <span>★ {season.tmdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.imdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-8 h-4 shrink-0" />
+                      <Icon name="imdb" className="w-9 h-4 shrink-0" />
                       <span>★ {season.imdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.mal_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="mal" className="w-8 h-4 shrink-0" />
+                      <Icon name="mal" className="w-9 h-4 shrink-0" />
                       <span>★ {season.mal_score.toFixed(2)}</span>
                     </span>
                   {/if}
                   {#if season.anilist_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/50 text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="anilist" className="w-8 h-4 shrink-0" />
+                      <Icon name="anilist" className="w-9 h-4 shrink-0" />
                       <span>{season.anilist_score}%</span>
                     </span>
                   {/if}
@@ -362,13 +362,13 @@
                 <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                   {#if season.tmdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-cyan-950/60 border border-cyan-800/50 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-8 h-4 shrink-0" />
+                      <Icon name="tmdb" className="w-9 h-4 shrink-0" />
                       <span>★ {season.tmdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.imdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-8 h-4 shrink-0" />
+                      <Icon name="imdb" className="w-9 h-4 shrink-0" />
                       <span>★ {season.imdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
@@ -431,13 +431,13 @@
                         <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                           {#if part.mal_score != null}
                             <span class="px-2 py-0.5 rounded-md bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1">
-                              <Icon name="mal" className="w-8 h-4 shrink-0" />
+                              <Icon name="mal" className="w-9 h-4 shrink-0" />
                               <span>★ {part.mal_score.toFixed(2)}</span>
                             </span>
                           {/if}
                           {#if part.anilist_score != null}
                             <span class="px-2 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/50 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1">
-                              <Icon name="anilist" className="w-8 h-4 shrink-0" />
+                              <Icon name="anilist" className="w-9 h-4 shrink-0" />
                               <span>{part.anilist_score}%</span>
                             </span>
                           {/if}
@@ -493,13 +493,13 @@
         <div class="flex items-center gap-2 shrink-0">
           {#if focalMalScore != null}
             <span class="px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5">
-              <Icon name="mal" className="w-8 h-4 shrink-0" />
+              <Icon name="mal" className="w-9 h-4 shrink-0" />
               <span>★ {focalMalScore.toFixed(2)}</span>
             </span>
           {/if}
           {#if focalAnilistScore != null}
             <span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/50 text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5">
-              <Icon name="anilist" className="w-8 h-4 shrink-0" />
+              <Icon name="anilist" className="w-9 h-4 shrink-0" />
               <span>{focalAnilistScore}%</span>
             </span>
           {/if}
@@ -586,13 +586,13 @@
                 <div class="flex items-center gap-2 shrink-0">
                   {#if part.mal_score != null}
                     <span class="px-2 py-0.5 rounded-md bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1">
-                      <Icon name="mal" className="w-8 h-4 shrink-0" />
+                      <Icon name="mal" className="w-9 h-4 shrink-0" />
                       <span>★ {part.mal_score.toFixed(2)}</span>
                     </span>
                   {/if}
                   {#if part.anilist_score != null}
                     <span class="px-2 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/50 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1">
-                      <Icon name="anilist" className="w-8 h-4 shrink-0" />
+                      <Icon name="anilist" className="w-9 h-4 shrink-0" />
                       <span>{part.anilist_score}%</span>
                     </span>
                   {/if}

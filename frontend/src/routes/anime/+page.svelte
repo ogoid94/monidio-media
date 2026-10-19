@@ -6,7 +6,7 @@
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
-  import { getDiscoverState, saveDiscoverState } from '$lib/stores/discoverState';
+  import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
 
   // Mode: library | trending | discover
   let mode: 'library' | 'trending' | 'discover' = 'trending';
@@ -293,6 +293,7 @@
   }
 
   onMount(() => {
+    clearOtherSections('anime');
     const saved = getDiscoverState('anime');
     if (saved) {
       restoredFromStorage = true;

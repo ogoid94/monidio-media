@@ -21,6 +21,7 @@ export interface DiscoverState {
 const memoryStore: Record<string, DiscoverState> = {};
 
 export function getDiscoverState(sectionKey: string): DiscoverState | null {
+  clearOtherSections(sectionKey);
   if (memoryStore[sectionKey]) {
     return memoryStore[sectionKey];
   }

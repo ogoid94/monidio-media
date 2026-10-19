@@ -64,22 +64,36 @@ def test_validate_position_movies() -> None:
 
 
 def test_validate_position_anime() -> None:
-    """Anime allows (None, None) for entry rating and (None, m>=1) for episodes; forbids season."""
+    """Anime allows (None, None) for entry rating and standalone movie watch,
+    (None, m>=1) for native AniList episodes, (s>=0, None) for season ratings,
+    and (s>=0, m>=1) for TMDB-coordinated or unmapped special episodes.
+    """
+    # Ratings: entry, native episode, season rating, coordinated episode
     validate_position("anime", None, None, target_type="rating")
     validate_position("anime", None, 1, target_type="rating")
+    validate_position("anime", 1, None, target_type="rating")
+    validate_position("anime", 0, None, target_type="rating")
+    validate_position("anime", 1, 1, target_type="rating")
+    validate_position("anime", 0, 1, target_type="rating")
+
+    # Watch events: standalone movie, native episode, coordinated/unmapped episode
+    validate_position("anime", None, None, target_type="watch_event")
     validate_position("anime", None, 12, target_type="watch_event")
+    validate_position("anime", 1, 1, target_type="watch_event")
+    validate_position("anime", 0, 2, target_type="watch_event")
 
-    with pytest.raises(InvalidPositionError, match="does not accept season_number"):
-        validate_position("anime", 1, 1, target_type="watch_event")
-
-    with pytest.raises(InvalidPositionError, match="does not accept season_number"):
-        validate_position("anime", 1, None, target_type="rating")
-
-    with pytest.raises(InvalidPositionError, match="require episode_number >= 1"):
-        validate_position("anime", None, None, target_type="watch_event")
+    # Invalid positions
+    with pytest.raises(InvalidPositionError, match="must be >= 0"):
+        validate_position("anime", -1, 1, target_type="watch_event")
 
     with pytest.raises(InvalidPositionError, match="must be >= 1"):
         validate_position("anime", None, 0, target_type="rating")
+
+    with pytest.raises(InvalidPositionError, match="must be >= 1"):
+        validate_position("anime", 1, 0, target_type="watch_event")
+
+    with pytest.raises(InvalidPositionError, match="require episode_number >= 1"):
+        validate_position("anime", 1, None, target_type="watch_event")
 
 
 def test_validate_position_tv_show_season_episode() -> None:
@@ -191,7 +205,16 @@ class InMemoryTrackingStore:
                 id=uuid.uuid4(),
                 user_id=user_id,
                 media_id=m.id,
-                status="completed" if m.kind == "movie" else "watching",
+                status="completed"
+                if (
+                    m.kind == "movie"
+                    or (
+                        m.kind == "anime"
+                        and req.season_number is None
+                        and req.episode_number is None
+                    )
+                )
+                else "watching",
                 is_followed=False,
                 status_updated_at=now,
                 created_at=now,

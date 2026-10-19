@@ -233,7 +233,7 @@
         <h2 class="text-lg font-bold text-neutral-100 tracking-tight">Trending Movies This Week</h2>
         <p class="text-xs text-neutral-400">Popular releases and highest-rated films</p>
       </div>
-      <a href="/movies" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
+      <a href="/movies?tab=trending" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
         View all movies →
       </a>
     </div>
@@ -269,7 +269,7 @@
         <h2 class="text-lg font-bold text-neutral-100 tracking-tight">Trending Shows This Week</h2>
         <p class="text-xs text-neutral-400">Most-watched series and newly broadcast seasons</p>
       </div>
-      <a href="/tv" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
+      <a href="/tv?tab=trending" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
         View all shows →
       </a>
     </div>
@@ -305,7 +305,7 @@
         <h2 class="text-lg font-bold text-neutral-100 tracking-tight">Trending Animes This Week</h2>
         <p class="text-xs text-neutral-400">Community favorites and currently airing anime</p>
       </div>
-      <a href="/anime" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
+      <a href="/anime?tab=trending" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
         View all animes →
       </a>
     </div>

@@ -38,8 +38,11 @@
     return `/anime/${anilistId}/season/${seasonNum}${qs ? `?${qs}` : ''}`;
   }
 
-  $: if (anilistId) {
-    loadComparison(anilistId, selectedTmdbId);
+  let lastAnilistId: number | null = null;
+  $: if (anilistId && anilistId !== lastAnilistId) {
+    lastAnilistId = anilistId;
+    selectedTmdbId = null;
+    loadComparison(anilistId, null);
   }
 
   async function loadComparison(aid: number, preferredId: number | null) {
@@ -609,6 +612,13 @@
         {/if}
       </div>
     {/if}
+    {/if}
+
+    <!-- Empty state for standalone movie without franchise relations or other related entries -->
+    {#if isStandaloneMovie && (!comparison.franchise_collection || (comparison.franchise_collection.parts?.length ?? 0) <= 1) && otherRelated.length === 0}
+      <div class="p-6 rounded-2xl bg-neutral-950/60 border border-neutral-800 text-center text-xs text-neutral-400">
+        No related franchise entries found.
+      </div>
     {/if}
 
     <!-- Part of the Franchise Collection (Linear/Chronological Universe Order) -->

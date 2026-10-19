@@ -66,7 +66,7 @@
 
   function formatBackdropUrl(path: string | null | undefined): string | null {
     if (!path) return null;
-    return path.startsWith('http') ? path : `https://image.tmdb.org/t/p/w1280${path}`;
+    return path.startsWith('http') ? path : `https://image.tmdb.org/t/p/original${path}`;
   }
 
   function formatEpisodeSpans(spans?: EpisodeRangeSpan[] | null, prefix = 'Episodes'): string {
@@ -337,13 +337,9 @@
   $: activeEntryMediaId = activeEntryPart
     ? resolveMediaIdForAnilist(activeEntryPart.anilist_id, activeEntryPart.media_id)
     : (anime?.media_id ?? null);
-  $: activeRatingSeasonNumber = activeEntryPart ? null : seasonNumber;
+  $: activeRatingSeasonNumber = null;
   $: activeEntryRating = activeEntryMediaId
-    ? activeEntryPart
-      ? (trackingByMediaId[activeEntryMediaId]?.title_rating ?? null)
-      : ((trackingByMediaId[activeEntryMediaId]?.season_ratings ?? []).find(
-          (r) => r.season_number === seasonNumber
-        )?.rating ?? null)
+    ? (trackingByMediaId[activeEntryMediaId]?.title_rating ?? null)
     : null;
 
   // Concise, non-repetitive labels for rating & mark-watched controls
@@ -398,7 +394,7 @@
       return [
         {
           anilist_id: anime.anilist_id,
-          season_number: seasonNumber,
+          season_number: null,
           episode_number: ep.episode_number,
           media_id: ep.fallback_media_id ?? anime.media_id,
           display_title: anime.display_title

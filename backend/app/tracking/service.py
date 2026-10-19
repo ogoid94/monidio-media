@@ -79,9 +79,14 @@ def validate_position(
     """Validate (season_number, episode_number) according to DATA_MODEL §6.
 
     - movie: season_number IS NULL and episode_number IS NULL.
-    - anime: season_number IS NULL;
-      - rating: episode_number IS NULL (entry rating) or >= 1 (episode rating).
-      - watch_event: episode_number >= 1 (or None for single movie-format anime if no ep).
+    - anime:
+      - season_number may be NULL (native AniList episode / title level / movie) or >= 0
+        (TMDB-season-coordinated episode or season rating).
+      - rating: (NULL, NULL) entry rating, (NULL, m) AniList episode rating,
+        (n, NULL) season rating, or (n, m) TMDB-coordinated episode rating.
+      - watch_event: (NULL, NULL) for standalone anime movie, (NULL, m) for
+        AniList episode, or (n, m) for unmapped TMDB season/special episode.
+        (n, NULL) is forbidden on watch_event.
     - tv:
       - rating: (NULL, NULL) show rating, (n, NULL) season rating, or (n, m) episode rating.
         (NULL, m) is forbidden on TV.
@@ -95,12 +100,14 @@ def validate_position(
         return
 
     if kind == "anime":
-        if season_number is not None:
-            raise InvalidPositionError("Anime does not accept season_number.")
-        if target_type == "watch_event" and episode_number is None:
-            raise InvalidPositionError("Anime watch events require episode_number >= 1.")
+        if season_number is not None and season_number < 0:
+            raise InvalidPositionError("Anime season_number must be >= 0.")
         if episode_number is not None and episode_number < 1:
             raise InvalidPositionError("Anime episode_number must be >= 1.")
+        if target_type == "watch_event" and season_number is not None and episode_number is None:
+            raise InvalidPositionError(
+                "Anime watch events with a season_number require episode_number >= 1."
+            )
         return
 
     if kind == "tv":
@@ -173,6 +180,8 @@ async def _ensure_auto_library_entry(
     user_id: uuid.UUID,
     media: Media,
     now: datetime,
+    *,
+    mark_completed: bool = False,
 ) -> LibraryEntry:
     """Auto-create library entry on first watch event or rating (PRD T-14, R8)."""
     stmt = select(LibraryEntry).where(
@@ -183,7 +192,7 @@ async def _ensure_auto_library_entry(
     if entry is not None:
         return entry
 
-    default_status = "completed" if media.kind == "movie" else "watching"
+    default_status = "completed" if (media.kind == "movie" or mark_completed) else "watching"
     entry = LibraryEntry(
         user_id=user_id,
         media_id=media.id,
@@ -284,20 +293,38 @@ async def _hydrate_library_entries(
         mid: set() for mid in media_ids
     }
     for mid, s_num, e_num in (await session.execute(events_stmt)).all():
-        if e_num is not None and (s_num is None or s_num > 0):
+        if e_num is not None:
             watched_positions.setdefault(mid, set()).add((s_num, e_num))
+        elif s_num is None and e_num is None:
+            watched_positions.setdefault(mid, set()).add((None, None))
 
     hydrated: list[LibraryEntryResponse] = []
     for entry in entries:
         meta = meta_map.get(entry.media_id, {})
         kind = meta.get("kind", "movie")
         pos_set = watched_positions.get(entry.media_id, set())
-        ep_watched_count = len(pos_set)
         total_eps = meta.get("total_episodes")
+
+        if kind == "anime":
+            native_eps = {ep for s_num, ep in pos_set if s_num is None and ep is not None}
+            if native_eps:
+                ep_watched_count = len(native_eps)
+            elif (None, None) in pos_set:
+                ep_watched_count = 1
+            else:
+                ep_watched_count = len(
+                    {ep for s_num, ep in pos_set if ep is not None and s_num != 0}
+                )
+        else:
+            ep_watched_count = len(
+                {(s, e) for s, e in pos_set if e is not None and (s is None or s > 0)}
+            )
+            if (None, None) in pos_set and ep_watched_count == 0:
+                ep_watched_count = 1
 
         next_ep: EpisodePosition | None = None
         if kind == "anime":
-            watched_ep_nums = {ep for _, ep in pos_set if ep is not None}
+            watched_ep_nums = {ep for s_num, ep in pos_set if s_num is None and ep is not None}
             candidate_ep = 1
             while candidate_ep in watched_ep_nums:
                 candidate_ep += 1
@@ -487,7 +514,10 @@ async def record_watch_event(
         target_type="watch_event",
     )
 
-    await _ensure_auto_library_entry(session, user_id, media, now)
+    is_movie_watch = (media.kind == "movie") or (
+        media.kind == "anime" and req.season_number is None and req.episode_number is None
+    )
+    await _ensure_auto_library_entry(session, user_id, media, now, mark_completed=is_movie_watch)
 
     if req.unknown_date:
         watched_at: datetime | None = None

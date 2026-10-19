@@ -37,6 +37,29 @@
       busyEp = null;
     }
   }
+
+  async function unwatchEpisode(epNum: number) {
+    busyEp = epNum;
+    errorMsg = null;
+    try {
+      const { response } = await api.POST('/api/v1/watch-events/unwatch', {
+        body: {
+          media_id: mediaId,
+          season_number: seasonNumber,
+          episode_number: epNum
+        }
+      });
+      if (!response.ok) {
+        errorMsg = `Failed to unwatch episode ${epNum} (${response.status}).`;
+        return;
+      }
+      dispatch('updated');
+    } catch {
+      errorMsg = 'Network error while unwatching episode.';
+    } finally {
+      busyEp = null;
+    }
+  }
 </script>
 
 <div class="space-y-3" role="region" aria-label="Episode progress grid">
@@ -60,17 +83,30 @@
           {/if}
         </div>
 
-        <button
-          type="button"
-          disabled={busyEp === ep}
-          on:click={() => logEpisodeWatch(ep)}
-          aria-label="Log watch for episode {ep}"
-          class="w-full py-1 rounded-lg text-[11px] font-semibold transition-colors {count > 0
-            ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
-            : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
-        >
-          {busyEp === ep ? '...' : count > 0 ? '+ Rewatch' : 'Mark Watched'}
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={busyEp === ep}
+            on:click={() => logEpisodeWatch(ep)}
+            aria-label="Log watch for episode {ep}"
+            class="flex-1 py-1 rounded-lg text-[11px] font-semibold transition-colors {count > 0
+              ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
+              : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+          >
+            {busyEp === ep ? '...' : count > 0 ? '+ Rewatch' : 'Mark Watched'}
+          </button>
+          {#if count > 0}
+            <button
+              type="button"
+              disabled={busyEp === ep}
+              on:click={() => unwatchEpisode(ep)}
+              aria-label="Unwatch episode {ep}"
+              class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors"
+            >
+              Unwatch
+            </button>
+          {/if}
+        </div>
 
         <RatingInput
           {mediaId}

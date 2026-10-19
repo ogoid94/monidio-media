@@ -247,6 +247,7 @@
     } else {
       libraryItems = reset ? data.items : [...libraryItems, ...data.items];
       nextCursor = data.next_cursor ?? null;
+      persistCurrentState();
     }
   }
 
@@ -392,6 +393,7 @@
         imdbItems = imdbItems.map((it) =>
           it.tconst === tconst ? { ...it, in_library: true, library_status: 'plan_to_watch' } : it
         );
+        persistCurrentState();
       } else {
         actionMessage = { text: 'Could not add title to library.', type: 'error' };
       }
@@ -525,16 +527,8 @@
         libraryStatus = saved.libraryStatus as any;
       }
       hiddenStatuses = saved.hiddenStatuses || [];
-      if (saved.tmdbItems) tmdbItems = saved.tmdbItems;
-      if (saved.imdbItems) imdbItems = saved.imdbItems;
-      if (saved.mode === 'for-you') {
-        fetchForYou();
-      } else if (saved.mode === 'trending') {
-        tmdbItems = saved.items || [];
-      } else if (saved.mode === 'library') {
-        fetchLibrary(true);
-      } else if (discoverSource === 'tmdb') {
-        tmdbSearchQuery = saved.query || '';
+
+      if (discoverSource === 'tmdb') {
         tmdbSelectedGenres = saved.selectedGenres || [];
         if (saved.yearFrom != null) tmdbYearFrom = saved.yearFrom;
         if (saved.yearTo != null) tmdbYearTo = saved.yearTo;
@@ -543,9 +537,7 @@
         if (saved.minRating != null) tmdbMinRating = String(saved.minRating);
         if (saved.minVotes != null) tmdbMinVotes = String(saved.minVotes);
         if (saved.sortBy) tmdbSortBy = saved.sortBy;
-        tmdbItems = saved.tmdbItems || saved.items || [];
       } else {
-        imdbSearchQuery = saved.query || '';
         imdbSelectedGenres = saved.selectedGenres || [];
         if (saved.yearFrom != null) imdbYearFrom = saved.yearFrom;
         if (saved.yearTo != null) imdbYearTo = saved.yearTo;
@@ -555,37 +547,44 @@
         if (saved.minVotes != null) imdbMinVotes = String(saved.minVotes);
         if (saved.sortBy) imdbSort = saved.sortBy as any;
         if (saved.sortDir) imdbSortDir = saved.sortDir;
-        imdbItems = saved.imdbItems || saved.items || [];
       }
+
+      tmdbItems = (saved.tmdbItems || (discoverSource === 'tmdb' ? saved.items : []) || []).filter(
+        (it: any) => it && typeof it.tmdb_id === 'number' && typeof it.title === 'string'
+      );
+      imdbItems = (saved.imdbItems || (discoverSource === 'imdb' ? saved.items : []) || []).filter(
+        (it: any) => it && typeof it.tconst === 'string' && typeof it.primary_title === 'string'
+      );
       nextCursor = saved.cursor || null;
     }
 
-    if (!restoredFromStorage || (mode === 'for-you' && forYouItems.length === 0) || (mode === 'trending' && tmdbItems.length === 0) || (mode === 'discover' && (discoverSource === 'tmdb' ? tmdbItems.length === 0 : imdbItems.length === 0)) || (mode === 'library' && libraryItems.length === 0)) {
-      const urlTab = $page.url.searchParams.get('tab');
-      if (urlTab === 'library' || urlTab === 'for-you' || urlTab === 'trending' || urlTab === 'discover') {
-        mode = urlTab;
+    const urlTab = $page.url.searchParams.get('tab');
+    if (urlTab === 'library' || urlTab === 'for-you' || urlTab === 'trending' || urlTab === 'discover') {
+      if (urlTab !== mode) {
+        tmdbItems = [];
       }
-      const urlSource = $page.url.searchParams.get('source');
-      if (urlSource === 'imdb' || urlSource === 'tmdb') {
-        discoverSource = urlSource;
-      }
-      const urlStatus = $page.url.searchParams.get('status');
-      if (urlStatus && ['watching', 'completed', 'plan_to_watch', 'dropped'].includes(urlStatus)) {
-        libraryStatus = urlStatus as any;
-      }
+      mode = urlTab;
+    }
+    const urlSource = $page.url.searchParams.get('source');
+    if (urlSource === 'imdb' || urlSource === 'tmdb') {
+      discoverSource = urlSource;
+    }
+    const urlStatus = $page.url.searchParams.get('status');
+    if (urlStatus && ['watching', 'completed', 'plan_to_watch', 'dropped'].includes(urlStatus)) {
+      libraryStatus = urlStatus as any;
+    }
 
-      if (mode === 'library') {
-        fetchLibrary(true);
-      } else if (mode === 'for-you') {
-        fetchForYou();
-      } else if (mode === 'trending') {
-        fetchTmdb(true);
+    if (mode === 'library') {
+      fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      if (forYouItems.length === 0) fetchForYou();
+    } else if (mode === 'trending') {
+      if (tmdbItems.length === 0) fetchTmdb(true);
+    } else if (mode === 'discover') {
+      if (discoverSource === 'imdb') {
+        if (imdbItems.length === 0) fetchImdb(true);
       } else {
-        if (discoverSource === 'imdb') {
-          fetchImdb(true);
-        } else {
-          fetchTmdb(true);
-        }
+        if (tmdbItems.length === 0) fetchTmdb(true);
       }
     }
   });
@@ -695,6 +694,8 @@
           type="button"
           on:click={() => {
             libraryStatus = opt.value as any;
+            syncUrl();
+            persistCurrentState();
             fetchLibrary(true);
           }}
           class="px-3 py-1 rounded-lg text-xs font-medium transition-colors {libraryStatus === opt.value
@@ -778,7 +779,7 @@
         <div class="p-3.5 rounded-xl text-xs sm:text-sm font-medium bg-amber-950/60 border border-amber-800/80 text-amber-300 flex items-center justify-between shadow-sm">
           <div class="flex items-center gap-2">
             <span class="text-base">⚠️</span>
-            <span>Recommendation source deadline reached (~3s timeout); showing partial recommendations ({forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'} used). Results will refresh automatically.</span>
+            <span>Some recommendations couldn't load (source deadline reached; showing partial recommendations with {forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'} used).</span>
           </div>
           <button
             type="button"
@@ -795,11 +796,8 @@
         <div class="p-4 rounded-2xl bg-neutral-900/90 border border-indigo-900/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-inner">
           <div class="space-y-1">
             <div class="flex items-center gap-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 uppercase tracking-wide">
-                Starter Picks
-              </span>
-              <span class="text-xs font-semibold text-neutral-200">
-                Rate a few titles to personalise
+              <span class="text-sm font-bold text-neutral-200">
+                Starter picks — rate a few titles to personalise
               </span>
             </div>
             <p class="text-xs text-neutral-400">
@@ -873,6 +871,7 @@
         {#each forYouItems as item (item.tmdb_id || item.media_id)}
           <div class="flex flex-col gap-2">
             <MediaCard
+              mediaId={item.media_id ? String(item.media_id) : null}
               kind={section}
               title={item.title}
               releaseYear={item.release_year ?? null}
@@ -1293,35 +1292,19 @@
       {:else}
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
           {#each imdbItems as item (item.tconst)}
-            <div class="relative group flex flex-col">
-              <MediaCard
-                kind={section}
-                title={item.primary_title}
-                releaseYear={item.start_year ?? null}
-                posterPath={item.poster_path ?? null}
-                tmdbId={item.tmdb_id ?? null}
-                tconst={item.tconst}
-                imdbRating={item.rating ?? null}
-                status={item.library_status || null}
-              />
-
-              <!-- Fast Add to Library overlay button if not in library -->
-              {#if !item.in_library}
-                <button
-                  type="button"
-                  disabled={addingTconst === item.tconst}
-                  on:click={() => handleAddImdbToLibrary(item.tconst)}
-                  class="mt-2 w-full py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-amber-500/60 hover:text-amber-300 text-neutral-300 transition-colors flex items-center justify-center gap-1 shadow-sm disabled:opacity-50"
-                >
-                  {#if addingTconst === item.tconst}
-                    <span>Adding...</span>
-                  {:else}
-                    <span class="text-amber-400 font-bold">+</span>
-                    <span>Add to Library</span>
-                  {/if}
-                </button>
-              {/if}
-            </div>
+            <MediaCard
+              kind={section}
+              title={item.primary_title}
+              releaseYear={item.start_year ?? null}
+              posterPath={item.poster_path ?? null}
+              tmdbId={item.tmdb_id ?? null}
+              tconst={item.tconst}
+              imdbRating={item.rating ?? null}
+              status={item.library_status || null}
+              showAddButton={!item.in_library && !item.library_status}
+              addingToLibrary={addingTconst === item.tconst}
+              on:add={() => handleAddImdbToLibrary(item.tconst)}
+            />
           {/each}
         </div>
 

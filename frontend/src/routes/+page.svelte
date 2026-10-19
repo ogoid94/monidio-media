@@ -329,6 +329,7 @@
             anilistScore={item.anilist_average_score ?? null}
             malScore={item.mal_score ?? null}
             status={item.library_status ?? null}
+            airingStatus={item.status ?? null}
             isAdult={item.is_adult ?? false}
           />
         {/each}

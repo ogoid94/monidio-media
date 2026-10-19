@@ -171,7 +171,10 @@
     }
   }
 
-  $: if ($currentUser?.settings && !savingPreferences) {
+  let lastSyncedVersion: number | null = null;
+
+  $: if ($currentUser?.settings && !savingPreferences && $currentUser.data_version !== lastSyncedVersion) {
+    lastSyncedVersion = $currentUser.data_version;
     const prefs = ($currentUser.settings.preferences || {}) as any;
     const a = prefs.anime || {};
     animeLikedGenres = a.liked_genres || [];
@@ -236,7 +239,10 @@
       if (error) {
         prefErrorMessage = 'Failed to save recommendation preferences.';
       } else {
-        await authStore.fetchMe();
+        const updated = await authStore.fetchMe();
+        if (updated?.data_version != null) {
+          lastSyncedVersion = updated.data_version;
+        }
         prefStatusMessage = 'Recommendation preferences saved.';
       }
     } catch {
@@ -792,7 +798,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label for="anime-min-score" class="block text-xs font-medium text-neutral-300 mb-1">
-              Minimum MAL Score
+              Minimum AniList Score (0–10)
             </label>
             <input
               id="anime-min-score"

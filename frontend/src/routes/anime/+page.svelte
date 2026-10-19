@@ -357,6 +357,9 @@
 
   onMount(() => {
     clearOtherSections('anime');
+    const urlTab = $page.url.searchParams.get('tab');
+    const urlStatus = $page.url.searchParams.get('status');
+
     const saved = getDiscoverState('anime');
     if (saved) {
       restoredFromStorage = true;
@@ -376,35 +379,29 @@
       if (saved.hideUnreleased !== undefined) {
         hideUnreleased = saved.hideUnreleased;
       }
-      if (mode === 'for-you') {
-        fetchForYou();
-      } else if (mode === 'trending') {
+      if (saved.mode === 'trending') {
         trendingItems = saved.items || [];
-      } else if (mode === 'discover') {
+      } else if (saved.mode === 'discover') {
         discoverItems = saved.items || [];
       }
       nextCursor = saved.cursor || null;
     }
 
-    if (!restoredFromStorage || (mode === 'for-you' && forYouItems.length === 0) || (mode === 'trending' && trendingItems.length === 0) || (mode === 'discover' && discoverItems.length === 0)) {
-      const urlTab = $page.url.searchParams.get('tab');
-      if (urlTab === 'library' || urlTab === 'for-you' || urlTab === 'trending' || urlTab === 'discover') {
-        mode = urlTab;
-      }
-      const urlStatus = $page.url.searchParams.get('status');
-      if (urlStatus && ['watching', 'completed', 'plan_to_watch', 'dropped'].includes(urlStatus)) {
-        libraryStatus = urlStatus as any;
-      }
+    if (urlTab === 'library' || urlTab === 'for-you' || urlTab === 'trending' || urlTab === 'discover') {
+      mode = urlTab;
+    }
+    if (urlStatus && ['watching', 'completed', 'plan_to_watch', 'dropped'].includes(urlStatus)) {
+      libraryStatus = urlStatus as any;
+    }
 
-      if (mode === 'library') {
-        fetchLibrary(true);
-      } else if (mode === 'for-you') {
-        fetchForYou();
-      } else if (mode === 'trending') {
-        fetchTrending(true);
-      } else {
-        fetchDiscover(true);
-      }
+    if (mode === 'library') {
+      fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      fetchForYou();
+    } else if (mode === 'trending') {
+      if (trendingItems.length === 0) fetchTrending(true);
+    } else {
+      if (discoverItems.length === 0) fetchDiscover(true);
     }
   });
 </script>
@@ -575,7 +572,7 @@
         <div class="p-3.5 rounded-xl text-xs sm:text-sm font-medium bg-amber-950/60 border border-amber-800/80 text-amber-300 flex items-center justify-between shadow-sm">
           <div class="flex items-center gap-2">
             <span class="text-base">⚠️</span>
-            <span>Recommendation source deadline reached (~3s timeout); showing partial recommendations ({forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'} used). Results will refresh automatically.</span>
+            <span>Some recommendations couldn't load (source deadline reached; showing partial recommendations with {forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'} used).</span>
           </div>
           <button
             type="button"
@@ -592,11 +589,8 @@
         <div class="p-4 rounded-2xl bg-neutral-900/90 border border-indigo-900/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-inner">
           <div class="space-y-1">
             <div class="flex items-center gap-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 uppercase tracking-wide">
-                Starter Picks
-              </span>
-              <span class="text-xs font-semibold text-neutral-200">
-                Rate a few titles to personalise
+              <span class="text-sm font-bold text-neutral-200">
+                Starter picks — rate a few titles to personalise
               </span>
             </div>
             <p class="text-xs text-neutral-400">

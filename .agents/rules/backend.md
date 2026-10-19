@@ -10,7 +10,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 
 - Modules: users, catalog, ingestion, screen, anime, tracking, imports, discovery, calendar,
   stats, admin. Each has router.py (HTTP only), service.py (public API), models.py, schemas.py.
-- screen and anime never import each other; others use them only via service.py.
+- screen never imports anime; anime may import screen.service only (for read-only TMDB show/season comparison lookups); others use them only via service.py.
 - catalog imports only core. ingestion imports only core and catalog.service.
   core imports no feature module.
 

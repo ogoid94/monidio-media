@@ -113,7 +113,7 @@ mediatracker/
 
 Boundary rules:
 
-- `screen` and `anime` never import each other; other modules use them only via `service.py`.
+- `screen` never imports `anime`; `anime` may import `screen.service` (for read-only TMDB show/season comparison lookups); other modules use them only via `service.py`.
 - `catalog` imports only `core`. `ingestion` imports only `core` and `catalog.service`.
 - `core` imports no feature module.
 - `catalog` creates **identity rows only**. Storing TMDB details is
@@ -139,6 +139,7 @@ Boundary rules:
 | `anilist_ingest` | bulk | Daily 04:30 (enqueued) + admin button | INGESTION §1 (one-time Kaggle seed + incremental GraphQL sync) |
 | `mal_sync` | bulk | Admin button | INGESTION §2 (MAL seasonal HTML scraper) |
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
+| `anibridge_sync` | bulk | Daily 04:45 (enqueued) + admin button | INGESTION §4 (AniBridge mappings.json) |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
 | `import_file` | other | User upload | Trakt/MAL |
 

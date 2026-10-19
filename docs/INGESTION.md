@@ -10,6 +10,7 @@ APScheduler in the worker).
 | `anilist_ingest` | bulk | One-time Kaggle CSV baseline + daily AniList GraphQL API | `media` (via `catalog`), `anime_entries`, `anime_tags`, `anime_relations`, `anime_recommendations` |
 | `mal_sync` | bulk | MAL seasonal HTML scraper | `mal_stats` |
 | `imdb_refresh` | bulk | `datasets.imdbws.com`: `title.ratings.tsv.gz`, `title.basics.tsv.gz`, `title.episode.tsv.gz` | `imdb_ratings`, `imdb_titles`, `imdb_episodes` |
+| `anibridge_sync` | bulk | AniBridge GitHub release: `mappings.json` | `anibridge_dataset_meta`, `anibridge_mappings` |
 
 Every run writes an `ingestion_runs` row (source, start/end, counts, status, log tail).
 One run per source at a time.
@@ -110,6 +111,15 @@ For followed entries with status `RELEASING` or `NOT_YET_RELEASED`:
   (episode 1, `start_date`).
 - Episode *n* date = anchor + 7 × (n − anchor episode) days, up to `episodes`
   (or 12 weeks ahead if unknown). Shown as "estimated", date only.
+
+## 4. `anibridge_sync` (AniBridge Cross-Provider Episode Mappings)
+
+Module: `backend/app/ingestion/anibridge/`. Scheduled daily at 04:45 Europe/Zurich and triggerable from Admin.
+Downloads `mappings.json` from the AniBridge repository release. Parses and validates `$meta`, descriptors (`anilist:{id}`, `tmdb_show:{id}:s{n}`), ranges (`e1`, `1-12`, `13-`, `1-6,8-13|2`, `1-12|-2`), and ratios.
+Atomic replacement in a single database transaction:
+- Replaces all rows in `anibridge_mappings` and upserts `anibridge_dataset_meta`.
+- If download, JSON parsing, or validation fails, transaction rolls back and the last valid dataset remains completely intact.
+- Writes an `ingestion_runs` row with source `'anibridge'`.
 
 ## 5. User imports
 

@@ -355,15 +355,14 @@
       : 'Part'
     : 'Season';
 
+  let unwatchingSeason = false;
+
   function getWatchCount(ref: MappedEpisodeRef): number {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return 0;
-    const expectedSeason = ref.season_number ?? null;
     const counts = trackingByMediaId[mid]?.watched_counts ?? [];
     const found = counts.find(
-      (c) =>
-        (c.season_number ?? null) === expectedSeason &&
-        c.episode_number === ref.episode_number
+      (c) => c.season_number == null && c.episode_number === ref.episode_number
     );
     return found?.count ?? 0;
   }
@@ -371,12 +370,9 @@
   function getEpisodeRating(ref: MappedEpisodeRef): number | null {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return null;
-    const expectedSeason = ref.season_number ?? null;
     const ratings = trackingByMediaId[mid]?.episode_ratings ?? [];
     const found = ratings.find(
-      (r) =>
-        (r.season_number ?? null) === expectedSeason &&
-        r.episode_number === ref.episode_number
+      (r) => r.season_number == null && r.episode_number === ref.episode_number
     );
     return found?.rating ?? null;
   }
@@ -424,13 +420,34 @@
   async function logMappedEpisodeWatch(ref: MappedEpisodeRef) {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return;
-    const key = `${ref.anilist_id}-${ref.season_number ?? 'al'}-${ref.episode_number}`;
+    const key = `${ref.anilist_id}-${ref.episode_number}`;
     busyKeys = { ...busyKeys, [key]: true };
     try {
       const { response } = await api.POST('/api/v1/watch-events', {
         body: {
           media_id: mid,
-          season_number: ref.season_number ?? null,
+          season_number: null,
+          episode_number: ref.episode_number
+        }
+      });
+      if (response.ok) {
+        await refreshTrackingForMedia(mid);
+      }
+    } finally {
+      busyKeys = { ...busyKeys, [key]: false };
+    }
+  }
+
+  async function unwatchMappedEpisode(ref: MappedEpisodeRef) {
+    const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
+    if (!mid) return;
+    const key = `${ref.anilist_id}-${ref.episode_number}`;
+    busyKeys = { ...busyKeys, [key]: true };
+    try {
+      const { response } = await api.POST('/api/v1/watch-events/unwatch', {
+        body: {
+          media_id: mid,
+          season_number: null,
           episode_number: ref.episode_number
         }
       });
@@ -450,10 +467,10 @@
       const unwatched = releasedTrackable.filter((ep) => !isEpisodeWatched(ep));
       const targetEps = unwatched.length > 0 ? unwatched : releasedTrackable;
 
-      const refsToMark: Array<{
-        mediaId: string;
-        seasonNumber: number | null;
-        episodeNumber: number;
+      const items: Array<{
+        media_id: string;
+        season_number: null;
+        episode_number: number;
       }> = [];
       const seen = new Set<string>();
       const touchedMediaIds = new Set<string>();
@@ -462,35 +479,57 @@
         for (const ref of getFilteredRefsForEpisode(ep)) {
           const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
           if (!mid) continue;
-          const sNum = ref.season_number ?? null;
-          const dedupeKey = `${mid}:${sNum ?? 'al'}:${ref.episode_number}`;
+          const dedupeKey = `${mid}:${ref.episode_number}`;
           if (!seen.has(dedupeKey)) {
             seen.add(dedupeKey);
             touchedMediaIds.add(mid);
-            refsToMark.push({
-              mediaId: mid,
-              seasonNumber: sNum,
-              episodeNumber: ref.episode_number
+            items.push({
+              media_id: mid,
+              season_number: null,
+              episode_number: ref.episode_number
             });
           }
         }
       }
 
-      await Promise.all(
-        refsToMark.map((item) =>
-          api.POST('/api/v1/watch-events', {
-            body: {
-              media_id: item.mediaId,
-              season_number: item.seasonNumber,
-              episode_number: item.episodeNumber
-            }
-          })
-        )
-      );
+      if (items.length > 0) {
+        await api.POST('/api/v1/watch-events/bulk', {
+          body: { items }
+        });
+      }
 
       await Promise.all(Array.from(touchedMediaIds).map((mid) => refreshTrackingForMedia(mid)));
     } finally {
       markingSeason = false;
+    }
+  }
+
+  async function unwatchDisplayedEpisodes() {
+    if (trackableEpisodes.length === 0) return;
+    unwatchingSeason = true;
+    try {
+      const byMedia = new Map<string, Set<number>>();
+      for (const ep of trackableEpisodes) {
+        for (const ref of getFilteredRefsForEpisode(ep)) {
+          const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
+          if (!mid) continue;
+          if (!byMedia.has(mid)) byMedia.set(mid, new Set());
+          byMedia.get(mid)!.add(ref.episode_number);
+        }
+      }
+
+      for (const [mid, epSet] of byMedia.entries()) {
+        await api.POST('/api/v1/watch-events/unwatch', {
+          body: {
+            media_id: mid,
+            season_number: null,
+            episode_numbers: Array.from(epSet)
+          }
+        });
+        await refreshTrackingForMedia(mid);
+      }
+    } finally {
+      unwatchingSeason = false;
     }
   }
 
@@ -668,6 +707,17 @@
                     Mark {markWatchedNoun} as Watched ({trackableEpisodes.length - watchedEpisodeCount} left)
                   </span>
                 {/if}
+              </button>
+            {/if}
+
+            {#if watchedEpisodeCount > 0}
+              <button
+                type="button"
+                disabled={unwatchingSeason}
+                on:click={unwatchDisplayedEpisodes}
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors disabled:opacity-50"
+              >
+                {unwatchingSeason ? 'Unwatching...' : `Unwatch ${markWatchedNoun}`}
               </button>
             {/if}
 
@@ -871,11 +921,11 @@
                   </div>
                 {:else if refs.length > 0}
                   <div class="pt-2 border-t border-neutral-800/70 space-y-2">
-                    {#each refs as ref (`${ref.anilist_id}-${ref.season_number ?? 'al'}-${ref.episode_number}`)}
+                    {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
                       {@const targetMediaId = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id)}
                       {@const count = getWatchCount(ref)}
                       {@const epRating = getEpisodeRating(ref)}
-                      {@const key = `${ref.anilist_id}-${ref.season_number ?? 'al'}-${ref.episode_number}`}
+                      {@const key = `${ref.anilist_id}-${ref.episode_number}`}
 
                       {#if targetMediaId}
                         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -901,6 +951,14 @@
                               <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-950/60 border border-emerald-800/50 text-emerald-400">
                                 Watched
                               </span>
+                              <button
+                                type="button"
+                                disabled={busyKeys[key]}
+                                on:click={() => unwatchMappedEpisode(ref)}
+                                class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors disabled:opacity-50"
+                              >
+                                Unwatch
+                              </button>
                             {/if}
 
                             <a
@@ -916,7 +974,7 @@
 
                           <RatingInput
                             mediaId={targetMediaId}
-                            seasonNumber={ref.season_number ?? null}
+                            seasonNumber={null}
                             episodeNumber={ref.episode_number}
                             rating={epRating}
                             label={refs.length > 1 ? `AL Ep ${ref.episode_number} Score` : 'Score'}

@@ -1,6 +1,10 @@
 <script lang="ts">
+  import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ProgressBar from './ProgressBar.svelte';
+  import { api } from '$lib/api';
+
+  const dispatch = createEventDispatcher<{ add: void }>();
 
   export let mediaId: string | null = null;
   export let kind: 'movie' | 'tv' | 'anime';
@@ -21,6 +25,36 @@
   export let episodesWatched = 0;
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
+  export let airingStatus: string | null = null;
+  export let showAddButton: boolean = false;
+  export let addingToLibrary: boolean = false;
+
+  let localAdding = false;
+  let addError: string | null = null;
+
+  async function handleQuickAdd(e: MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    dispatch('add');
+    if (!tconst || addingToLibrary || localAdding) return;
+    localAdding = true;
+    addError = null;
+    try {
+      const res = await api.POST('/api/v1/imdb/{tconst}/library', {
+        params: { path: { tconst } },
+        body: { status: 'plan_to_watch' }
+      });
+      if (res.error) {
+        addError = 'Failed to add';
+      } else {
+        status = 'plan_to_watch';
+      }
+    } catch {
+      addError = 'Error';
+    } finally {
+      localAdding = false;
+    }
+  }
 
   function computeHref(
     k: 'movie' | 'tv' | 'anime',
@@ -52,6 +86,12 @@
         ? posterPath
         : `https://image.tmdb.org/t/p/w500${posterPath}`
       : null;
+
+  const currentYear = new Date().getFullYear();
+  $: isUnreleased =
+    (releaseYear != null && releaseYear > currentYear) ||
+    airingStatus === 'NOT_YET_AIRED' ||
+    airingStatus === 'not_yet_released';
 
   function formatStatus(s: string): string {
     switch (s) {
@@ -94,7 +134,7 @@
     <!-- Gradient Vignette -->
     <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-black/20 pointer-events-none"></div>
 
-    <!-- Status Badge (Top Left) -->
+    <!-- Status Badge or Quick Add Button (Top Left) -->
     {#if status}
       <span
         class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-semibold shadow-lg backdrop-blur-md border {status === 'completed'
@@ -109,6 +149,22 @@
       >
         {formatStatus(status)}
       </span>
+    {:else if showAddButton || tconst}
+      <button
+        type="button"
+        on:click={handleQuickAdd}
+        disabled={addingToLibrary || localAdding}
+        class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-semibold shadow-lg backdrop-blur-md border bg-neutral-900/90 hover:bg-indigo-600 border-neutral-700/60 hover:border-indigo-400/40 text-neutral-200 hover:text-white transition-all duration-150 z-10"
+        title="Quick add to Plan to Watch"
+      >
+        {#if addingToLibrary || localAdding}
+          Adding...
+        {:else if addError}
+          {addError}
+        {:else}
+          + Add to Library
+        {/if}
+      </button>
     {/if}
 
     <!-- Rank or Adult Badge (Top Right) -->
@@ -151,38 +207,38 @@
       {:else if kind === 'anime'}
         <div class="flex items-center gap-2 flex-wrap">
           {#if anilistScore != null}
-            <span class="flex items-center gap-1.5 text-sky-400 font-medium text-[10px]" title="AniList Score">
-              <Icon name="anilist" className="w-8 h-4 shrink-0" />
+            <span class="flex items-center gap-1 text-sky-400 font-medium text-[10px]" title="AniList Score">
+              <Icon name="anilist" className="w-10 h-4 shrink-0" />
               <span>{anilistScore}%</span>
             </span>
           {/if}
           {#if malScore != null}
-            <span class="flex items-center gap-1.5 text-neutral-200 font-medium text-[10px]" title="MyAnimeList Score">
-              <Icon name="mal" className="w-8 h-4 shrink-0" />
+            <span class="flex items-center gap-1 text-neutral-200 font-medium text-[10px]" title="MyAnimeList Score">
+              <Icon name="mal" className="w-10 h-4 shrink-0" />
               <span>{malScore.toFixed(2)}</span>
             </span>
           {/if}
           {#if anilistScore == null && malScore == null}
-            <span class="text-neutral-500 text-[10px]">Unrated</span>
+            <span class="text-neutral-500 text-[10px]">{isUnreleased ? 'Unreleased' : 'Unrated'}</span>
           {/if}
         </div>
       {:else if tmdbRating != null || imdbRating != null}
         <div class="flex items-center gap-2 flex-wrap">
           {#if tmdbRating != null}
-            <span class="flex items-center gap-1.5 text-cyan-400 font-medium text-[10px]" title="TMDB Rating">
-              <Icon name="tmdb" className="w-8 h-4 shrink-0" />
+            <span class="flex items-center gap-1 text-cyan-400 font-medium text-[10px]" title="TMDB Rating">
+              <Icon name="tmdb" className="w-10 h-4 shrink-0" />
               <span>{tmdbRating.toFixed(1)}</span>
             </span>
           {/if}
           {#if imdbRating != null}
-            <span class="flex items-center gap-1.5 text-amber-400 font-medium text-[10px]" title="IMDb Rating">
-              <Icon name="imdb" className="w-8 h-4 shrink-0" />
+            <span class="flex items-center gap-1 text-amber-400 font-medium text-[10px]" title="IMDb Rating">
+              <Icon name="imdb" className="w-10 h-4 shrink-0" />
               <span>{imdbRating.toFixed(1)}</span>
             </span>
           {/if}
         </div>
       {:else}
-        <span class="text-neutral-500 text-[10px]">Unrated</span>
+        <span class="text-neutral-500 text-[10px]">{isUnreleased ? 'Unreleased' : 'Unrated'}</span>
       {/if}
 
       {#if nextEpisode}

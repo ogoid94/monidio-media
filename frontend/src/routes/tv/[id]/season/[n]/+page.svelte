@@ -100,6 +100,8 @@
     }
   }
 
+  let unwatchingSeason = false;
+
   async function markSeasonWatched() {
     if (!season?.episodes || !season.media_id) return;
     markingSeason = true;
@@ -107,21 +109,58 @@
       const unwatched = season.episodes.filter(
         (ep) => (watchedCounts[ep.episode_number] ?? 0) === 0 && isReleased(ep.air_date)
       );
-      const toMark = unwatched.length > 0 ? unwatched : season.episodes.filter(ep => isReleased(ep.air_date));
-      await Promise.all(
-        toMark.map((ep) =>
-          api.POST('/api/v1/watch-events', {
-            body: {
+      const toMark =
+        unwatched.length > 0
+          ? unwatched
+          : season.episodes.filter((ep) => isReleased(ep.air_date));
+      if (toMark.length > 0) {
+        await api.POST('/api/v1/watch-events/bulk', {
+          body: {
+            items: toMark.map((ep) => ({
               media_id: season!.media_id,
               season_number: season!.season_number,
               episode_number: ep.episode_number
-            }
-          })
-        )
-      );
+            }))
+          }
+        });
+      }
       await loadTracking(season.media_id);
     } finally {
       markingSeason = false;
+    }
+  }
+
+  async function unwatchSeason() {
+    if (!season?.episodes || !season.media_id) return;
+    unwatchingSeason = true;
+    try {
+      await api.POST('/api/v1/watch-events/unwatch', {
+        body: {
+          media_id: season.media_id,
+          season_number: season.season_number,
+          episode_numbers: season.episodes.map((ep) => ep.episode_number)
+        }
+      });
+      await loadTracking(season.media_id);
+    } finally {
+      unwatchingSeason = false;
+    }
+  }
+
+  async function unwatchEpisode(epNum: number) {
+    if (!season?.media_id) return;
+    busyEps = { ...busyEps, [epNum]: true };
+    try {
+      await api.POST('/api/v1/watch-events/unwatch', {
+        body: {
+          media_id: season.media_id,
+          season_number: season.season_number,
+          episode_number: epNum
+        }
+      });
+      await loadTracking(season.media_id);
+    } finally {
+      busyEps = { ...busyEps, [epNum]: false };
     }
   }
 
@@ -256,6 +295,17 @@
                 <span>Mark Season as Watched ({season.episodes ? season.episodes.length - watchedEpisodeCount : 0} left)</span>
               {/if}
             </button>
+
+            {#if watchedEpisodeCount > 0}
+              <button
+                type="button"
+                disabled={unwatchingSeason}
+                on:click={unwatchSeason}
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors disabled:opacity-50"
+              >
+                {unwatchingSeason ? 'Unwatching...' : 'Unwatch Season'}
+              </button>
+            {/if}
 
             <RatingInput
               mediaId={season.media_id}
@@ -417,6 +467,14 @@
                         <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-950/60 border border-emerald-800/50 text-emerald-400">
                           Watched
                         </span>
+                        <button
+                          type="button"
+                          disabled={busyEps[ep.episode_number]}
+                          on:click={() => unwatchEpisode(ep.episode_number)}
+                          class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors disabled:opacity-50"
+                        >
+                          Unwatch
+                        </button>
                       {/if}
 
                       <a

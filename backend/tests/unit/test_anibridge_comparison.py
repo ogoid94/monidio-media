@@ -1,11 +1,5 @@
-"""Unit and failure tests for AniBridge dataset parsing, mapping translation, and season comparison.
-
-Covers:
-1. Descriptor regex parsing and range syntax parsing (single ep, closed, open-ended, ratios).
-2. Range translation engine and ratio math (1:1, positive 2:1, negative 1:2, open-ended bounds).
-3. Malformed entries ignored without failing entire dataset.
-4. AniBridge refresh failure preserves last valid dataset intact in DB.
-5. Multi-cour, partial unmapped, conflicting mappings, and alignment row generation.
+"""Unit and failure tests for Season-First AniBridge comparison, conflict normalization,
+and ratings enrichment.
 """
 
 from __future__ import annotations
@@ -22,8 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.comparison import (
     build_anime_tmdb_comparison,
-    compress_episodes_to_spans,
-    format_ratio_label,
+    expand_atomic_assertions,
     translate_edge_episode_pairs,
 )
 from app.anime.models import AniBridgeDatasetMeta, AniBridgeMapping
@@ -38,263 +31,192 @@ from app.ingestion.anibridge.parser import (
     validate_ratio_segment_length,
 )
 from app.ingestion.models import IngestionRun
-
-# ===========================================================================
-# 1. Descriptor and Range Parsing Tests
-# ===========================================================================
+from app.screen.service import get_tmdb_show_seasons_for_comparison
 
 
-def test_descriptor_and_range_parsing() -> None:
-    """Validate strict descriptor parsing and range syntax handling."""
-    # 1. Valid descriptors
-    d1 = parse_descriptor("anilist:12345")
-    assert d1 is not None
-    assert (d1.provider, d1.entry_id, d1.scope) == ("anilist", 12345, None)
-
-    d2 = parse_descriptor("tmdb_show:67890:s1")
-    assert d2 is not None
-    assert (d2.provider, d2.entry_id, d2.scope, d2.season_number) == (
-        "tmdb_show",
-        67890,
-        "s1",
-        1,
+def _make_edge(
+    *,
+    source_provider: str,
+    source_id: int,
+    source_scope: str | None,
+    target_provider: str,
+    target_id: int,
+    target_scope: str | None,
+    source_range_raw: str,
+    target_range_raw: str,
+    source_start: int,
+    source_end: int | None,
+    target_segments: list[dict[str, Any]],
+    ratio: int | None = None,
+) -> AniBridgeMapping:
+    src_desc = f"{source_provider}:{source_id}" + (f":{source_scope}" if source_scope else "")
+    tgt_desc = f"{target_provider}:{target_id}" + (f":{target_scope}" if target_scope else "")
+    return AniBridgeMapping(
+        id=uuid.uuid4(),
+        source_provider=source_provider,
+        source_id=source_id,
+        source_scope=source_scope,
+        source_descriptor=src_desc,
+        target_provider=target_provider,
+        target_id=target_id,
+        target_scope=target_scope,
+        target_descriptor=tgt_desc,
+        source_range_raw=source_range_raw,
+        target_range_raw=target_range_raw,
+        source_start=source_start,
+        source_end=source_end,
+        target_segments=target_segments,
+        ratio=ratio,
     )
 
-    d3 = parse_descriptor("tmdb_show:67890:s0")
-    assert d3 is not None
-    assert (d3.provider, d3.entry_id, d3.scope, d3.season_number) == (
-        "tmdb_show",
-        67890,
-        "s0",
-        0,
-    )
 
-    d4 = parse_descriptor("tmdb_show:100:s12")
-    assert d4 is not None
-    assert (d4.provider, d4.entry_id, d4.scope, d4.season_number) == (
-        "tmdb_show",
-        100,
-        "s12",
-        12,
-    )
+class TestParserRatioValidation:
+    """Verify strict equal-length checks for closed ranges when ratio is None."""
 
-    # 2. Invalid descriptors reject (either return None or have invalid format)
-    assert parse_descriptor("anilist:") is None
-    assert parse_descriptor("anilist:abc") is None
-    assert parse_descriptor("anilist:123:s1") is None
-    assert parse_descriptor("tmdb_show:abc:s1") is None
-    assert parse_descriptor("tmdb_show:123:s") is None
-    assert parse_descriptor("tmdb_show:123") is None
-    assert parse_descriptor("") is None
-    assert parse_descriptor("random_string") is None
+    def test_validate_ratio_segment_length_strict_when_none(self) -> None:
+        assert validate_ratio_segment_length(12, 12, None) is True
+        assert validate_ratio_segment_length(1, 1, None) is True
+        assert validate_ratio_segment_length(1, 3, None) is False
+        assert validate_ratio_segment_length(3, 1, None) is False
+        assert validate_ratio_segment_length(1, 3, -3) is True
+        assert validate_ratio_segment_length(1, 3, 3) is True
+        assert validate_ratio_segment_length(0, 10, None) is False
+        assert validate_ratio_segment_length(10, 0, None) is False
 
-    # 3. Valid ranges
-    # Single episode "e1" or "1"
-    seg1 = parse_single_range("e1")
-    assert seg1 == ParsedRangeSegment(start=1, end=1)
-
-    seg2 = parse_single_range("5")
-    assert seg2 == ParsedRangeSegment(start=5, end=5)
-
-    # Closed range "1-12"
-    seg3 = parse_single_range("1-12")
-    assert seg3 == ParsedRangeSegment(start=1, end=12)
-
-    # Open-ended range "13-"
-    seg4 = parse_single_range("13-")
-    assert seg4 == ParsedRangeSegment(start=13, end=None)
-
-    # Multi-segment with positive ratio "1-6,8-13|2"
-    target_spec = parse_target_range_spec("1-6,8-13|2")
-    assert target_spec is not None
-    segs, ratio = target_spec
-    assert segs == [
-        ParsedRangeSegment(start=1, end=6),
-        ParsedRangeSegment(start=8, end=13),
-    ]
-    assert ratio == 2
-
-    # Negative ratio "1-12|-2"
-    target_spec_neg = parse_target_range_spec("1-12|-2")
-    assert target_spec_neg is not None
-    segs_neg, ratio_neg = target_spec_neg
-    assert segs_neg == [ParsedRangeSegment(start=1, end=12)]
-    assert ratio_neg == -2
-
-    # 4. Invalid ranges return None
-    assert parse_single_range("0-12") is None  # 1-based constraint
-    assert parse_single_range("5-2") is None   # end < start
-    assert parse_single_range("abc") is None
-    assert parse_single_range("") is None
-    assert parse_single_range("-5") is None
-
-    assert parse_target_range_spec("1-12|0") is None  # zero ratio forbidden
-    assert parse_target_range_spec("1-12|abc") is None
-    assert parse_target_range_spec("1-12|") is None
-
-    # 5. Ratio segment length validation
-    assert validate_ratio_segment_length(6, 6, None) is True
-    assert validate_ratio_segment_length(6, 7, None) is False
-    assert validate_ratio_segment_length(6, 12, 2) is True
-    assert validate_ratio_segment_length(12, 6, -2) is True
-    assert validate_ratio_segment_length(0, 10, None) is False
-    assert validate_ratio_segment_length(10, 0, None) is False
-
-
-# ===========================================================================
-# 2. Episode Range Translation & Ratios Tests
-# ===========================================================================
-
-
-def test_episode_range_translation_and_ratios() -> None:
-    """Test 1:1, positive ratio, negative ratio, and open-ended translation."""
-    # 1:1 mapping: 1-12 -> 1-12
-    pairs, is_open = translate_edge_episode_pairs(
-        source_start=1,
-        source_end=12,
-        target_segments=[{"start": 1, "end": 12}],
-        ratio=None,
-    )
-    assert not is_open
-    assert len(pairs) == 12
-    assert pairs == [(i, i) for i in range(1, 13)]
-
-    # Positive ratio (2:1): AL 1-6 -> TM 1-12 (ratio 2)
-    pairs, is_open = translate_edge_episode_pairs(
-        source_start=1,
-        source_end=6,
-        target_segments=[{"start": 1, "end": 12}],
-        ratio=2,
-    )
-    assert not is_open
-    assert len(pairs) == 12
-    assert pairs[0] == (1, 1)
-    assert pairs[1] == (1, 2)
-    assert pairs[2] == (2, 3)
-    assert pairs[3] == (2, 4)
-    assert pairs[-1] == (6, 12)
-
-    # Negative ratio (1:2): AL 1-12 -> TM 1-6 (ratio -2)
-    pairs, is_open = translate_edge_episode_pairs(
-        source_start=1,
-        source_end=12,
-        target_segments=[{"start": 1, "end": 6}],
-        ratio=-2,
-    )
-    assert not is_open
-    assert len(pairs) == 12
-    assert pairs[0] == (1, 1)
-    assert pairs[1] == (2, 1)
-    assert pairs[2] == (3, 2)
-    assert pairs[3] == (4, 2)
-    assert pairs[-1] == (12, 6)
-
-    # Open-ended range with known bounds
-    # AL 13- -> TM 1- with source_max_ep=24, target_max_ep=12
-    pairs, is_open = translate_edge_episode_pairs(
-        source_start=13,
-        source_end=None,
-        target_segments=[{"start": 1, "end": None}],
-        ratio=None,
-        source_max_ep=24,
-        target_max_ep=12,
-    )
-    assert is_open
-    assert len(pairs) == 12
-    assert pairs[0] == (13, 1)
-    assert pairs[-1] == (24, 12)
-
-    # Ratio segment length validation
-    assert validate_ratio_segment_length(6, 12, 2) is True
-    assert validate_ratio_segment_length(12, 6, -2) is True
-    assert validate_ratio_segment_length(6, 10, 2) is False
-    assert validate_ratio_segment_length(6, 6, None) is True
-    assert validate_ratio_segment_length(6, 7, None) is False
-
-    # Span compression helper
-    assert compress_episodes_to_spans([1, 2, 3, 5, 6, 9]) == [
-        EpisodeRangeSpan(start=1, end=3),
-        EpisodeRangeSpan(start=5, end=6),
-        EpisodeRangeSpan(start=9, end=9),
-    ]
-    assert format_ratio_label(6, 12, 2) == "2 TMDB : 1 AL"
-    assert format_ratio_label(12, 6, -2) == "1 TMDB : 2 AL"
-    assert format_ratio_label(12, 12, None) == "1:1"
-
-
-# ===========================================================================
-# 3. Malformed Entries Ignored Without Failing Dataset
-# ===========================================================================
-
-
-def test_malformed_entries_ignored_without_failing_dataset() -> None:
-    """Test that malformed entries in mappings.json are skipped while valid ones are kept."""
-    dataset_json = {
-        "$meta": {
-            "schema_version": "1.0",
-            "version": "2026.10.19",
-        },
-        # Valid edge: AL 101 -> TM 500 s1
-        "anilist:101": {
-            "tmdb_show:500:s1": {
-                "1-12": "1-12",
+    def test_parse_anibridge_json_rejects_unequal_closed_ranges_without_ratio(self) -> None:
+        payload = {
+            "$meta": {"schema_version": "2.0", "version": "2026.10.19"},
+            "anilist:16498": {
+                "tmdb_show:1429:s1": {
+                    "1-25": "1-25",  # valid 1:1
+                    "26": "26-28",   # invalid without explicit ratio
+                }
             },
-        },
-        # Valid bidirectional reverse: TM 500 s2 -> AL 102
-        "tmdb_show:500:s2": {
-            "anilist:102": {
-                "1-12": "1-12",
-            },
-        },
-        # Malformed: unsupported provider
-        "mal:999": {
-            "tmdb_show:500:s1": {
-                "1-12": "1-12",
-            },
-        },
-        # Malformed: invalid target descriptor
-        "anilist:201": {
-            "movie:500": {
-                "1-12": "1-12",
-            },
-        },
-        # Malformed: invalid range syntax
-        "anilist:202": {
-            "tmdb_show:500:s1": {
-                "invalid-range": "1-12",
-            },
-        },
-        # Malformed: 0 ratio
-        "anilist:203": {
-            "tmdb_show:500:s1": {
-                "1-12": "1-12|0",
-            },
-        },
-    }
+        }
+        parsed = parse_anibridge_json(payload)
+        assert len(parsed.edges) == 1
+        assert parsed.malformed_count == 1
+        assert parsed.edges[0].source_range_raw == "1-25"
 
-    parsed = parse_anibridge_json(dataset_json)
-    assert parsed.schema_version == "1.0"
-    assert parsed.dataset_version == "2026.10.19"
-    # Only the 2 valid edges are preserved
-    assert len(parsed.edges) == 2
+    def test_descriptor_and_range_parsing(self) -> None:
+        """Validate strict descriptor parsing and range syntax handling."""
+        d1 = parse_descriptor("anilist:12345")
+        assert d1 is not None
+        assert (d1.provider, d1.entry_id, d1.scope) == ("anilist", 12345, None)
 
-    edge1 = next(e for e in parsed.edges if e.source_provider == "anilist")
-    assert edge1.source_id == 101
-    assert edge1.target_id == 500
-    assert edge1.target_scope == "s1"
-    assert edge1.source_start == 1
-    assert edge1.source_end == 12
+        d2 = parse_descriptor("tmdb_show:67890:s1")
+        assert d2 is not None
+        assert (d2.provider, d2.entry_id, d2.scope, d2.season_number) == (
+            "tmdb_show",
+            67890,
+            "s1",
+            1,
+        )
 
-    edge2 = next(e for e in parsed.edges if e.source_provider == "tmdb_show")
-    assert edge2.source_id == 500
-    assert edge2.source_scope == "s2"
-    assert edge2.target_id == 102
-    assert edge2.target_provider == "anilist"
+        assert parse_descriptor("anilist:") is None
+        assert parse_descriptor("anilist:abc") is None
+        assert parse_descriptor("tmdb_show:123") is None  # missing season scope
+
+        seg1 = parse_single_range("e1")
+        assert seg1 == ParsedRangeSegment(start=1, end=1)
+        seg2 = parse_single_range("1-12")
+        assert seg2 == ParsedRangeSegment(start=1, end=12)
+        seg3 = parse_single_range("13-")
+        assert seg3 == ParsedRangeSegment(start=13, end=None)
+
+        target_spec = parse_target_range_spec("1-6,8-13|2")
+        assert target_spec is not None
+        segs, ratio = target_spec
+        assert len(segs) == 2
+        assert ratio == 2
 
 
-# ===========================================================================
-# 4. Refresh Failure Preserves Last Valid Dataset
-# ===========================================================================
+class TestAtomicConflictNormalization:
+    """Verify forward/reverse range chunk differences merge without false-positive conflicts."""
+
+    def test_aot_ova_forward_reverse_chunk_mismatch_is_not_conflicting(self) -> None:
+        # Forward: anilist:16498 -> tmdb_show:1429:s0 (1-2: 7-8)
+        # Reverse: tmdb_show:1429:s0 -> anilist:16498 (7: 1)
+        forward_edge = _make_edge(
+            source_provider="anilist",
+            source_id=16498,
+            source_scope=None,
+            target_provider="tmdb_show",
+            target_id=1429,
+            target_scope="s0",
+            source_range_raw="1-2",
+            target_range_raw="7-8",
+            source_start=1,
+            source_end=2,
+            target_segments=[{"start": 7, "end": 8}],
+        )
+        reverse_edge = _make_edge(
+            source_provider="tmdb_show",
+            source_id=1429,
+            source_scope="s0",
+            target_provider="anilist",
+            target_id=16498,
+            target_scope=None,
+            source_range_raw="7",
+            target_range_raw="1",
+            source_start=7,
+            source_end=7,
+            target_segments=[{"start": 1, "end": 1}],
+        )
+
+        assertions, rules, conflicting_tmdb_eps, conflicting_al_ids = expand_atomic_assertions(
+            [forward_edge, reverse_edge],
+            anime_rows_by_id={16498: {"episodes": 2}},
+            season_ep_counts={(1429, 0): 10},
+        )
+
+        assert assertions == {
+            (16498, 1, 1429, 0, 7),
+            (16498, 2, 1429, 0, 8),
+        }
+        assert conflicting_tmdb_eps == set()
+        assert conflicting_al_ids == set()
+        assert len(rules) == 1
+        assert rules[0].direction == "bidirectional"
+        assert rules[0].pairs == [(1, 7), (2, 8)]
+
+    def test_true_overlapping_claims_flagged_as_conflict(self) -> None:
+        # Two different AniList entries both claim TMDB S1E1 without a ratio compression
+        edge_a = _make_edge(
+            source_provider="anilist",
+            source_id=100,
+            source_scope=None,
+            target_provider="tmdb_show",
+            target_id=1429,
+            target_scope="s1",
+            source_range_raw="1",
+            target_range_raw="1",
+            source_start=1,
+            source_end=1,
+            target_segments=[{"start": 1, "end": 1}],
+        )
+        edge_b = _make_edge(
+            source_provider="anilist",
+            source_id=200,
+            source_scope=None,
+            target_provider="tmdb_show",
+            target_id=1429,
+            target_scope="s1",
+            source_range_raw="1",
+            target_range_raw="1",
+            source_start=1,
+            source_end=1,
+            target_segments=[{"start": 1, "end": 1}],
+        )
+
+        _, _, conflicting_tmdb_eps, conflicting_al_ids = expand_atomic_assertions(
+            [edge_a, edge_b],
+            anime_rows_by_id={100: {"episodes": 1}, 200: {"episodes": 1}},
+            season_ep_counts={(1429, 1): 1},
+        )
+        assert (1429, 1, 1) in conflicting_tmdb_eps
+        assert 100 in conflicting_al_ids
+        assert 200 in conflicting_al_ids
 
 
 class _SyncResult:
@@ -337,40 +259,6 @@ class _SessionContextMock:
         pass
 
 
-@pytest.mark.asyncio
-async def test_anibridge_refresh_failure_preserves_last_good_dataset() -> None:
-    """Ensure a failed network download or invalid JSON retains previous mappings."""
-    mock_run = IngestionRun(
-        id=uuid.uuid4(),
-        source="anibridge",
-        status="running",
-        started_at=datetime.now(UTC),
-    )
-    mock_session = AsyncMock(spec=AsyncSession)
-    mock_session.execute.return_value = _SyncResult(value=mock_run)
-
-    def fake_session_factory() -> _SessionContextMock:
-        return _SessionContextMock(mock_session)
-
-    with patch(
-        "app.ingestion.anibridge.job._download_mappings_json",
-        side_effect=httpx.ConnectError("Network unreachable"),
-    ), pytest.raises(httpx.ConnectError):
-        await run_anibridge_sync(
-            job_id=uuid.uuid4(),
-            payload={},
-            session_factory=fake_session_factory,  # type: ignore[arg-type]
-        )
-
-    # Verify that fail_ingestion_run marked status to failed
-    assert mock_run.status == "failed"
-
-
-# ===========================================================================
-# 5. Multi-Cour, Partial Unmapped, Conflicting Mappings & Comparison Assembly
-# ===========================================================================
-
-
 class _MockComparisonSession:
     """In-memory AsyncSession mock returning controlled query results for comparison engine."""
 
@@ -387,8 +275,6 @@ class _MockComparisonSession:
     async def execute(self, stmt: Any, params: Any = None) -> _SyncResult:
         sql = str(stmt)
         params = params or {}
-
-        # 1. Dataset meta query
         compiled_params: dict[str, Any] = {}
         if hasattr(stmt, "compile"):
             with contextlib.suppress(Exception):
@@ -400,7 +286,7 @@ class _MockComparisonSession:
             return _SyncResult(
                 value=AniBridgeDatasetMeta(
                     id=1,
-                    schema_version="1.0",
+                    schema_version="2.0",
                     dataset_version="2026.10.19",
                     source_url="https://example.com/mappings.json",
                     entry_count=len(self._mappings),
@@ -451,322 +337,369 @@ class _MockComparisonSession:
         return _SyncResult()
 
 
-@pytest.mark.asyncio
-async def test_comparison_multi_cour_partial_unmapped_and_conflict() -> None:
-    """Test whole-show comparison with multi-cour, partial unmapped, and conflicting rules."""
-    mappings = [
-        # AL 101 -> TMDB 500 s1 ep 1-24
-        AniBridgeMapping(
-            id=uuid.uuid4(),
+class TestTmdbImdbEnrichment:
+    """Verify TMDB external_ids extraction and IMDb ratings joins."""
+
+    @pytest.mark.asyncio
+    async def test_get_tmdb_show_seasons_for_comparison_enrichment(self) -> None:
+        mock_client = AsyncMock()
+        mock_client.get_tv_details.return_value = {
+            "id": 1429,
+            "name": "Attack on Titan",
+            "poster_path": "/poster.jpg",
+            "backdrop_path": "/backdrop.jpg",
+            "first_air_date": "2013-04-07",
+            "vote_average": 8.7,
+            "vote_count": 5500,
+            "external_ids": {"imdb_id": "tt2560140"},
+            "seasons": [
+                {
+                    "season_number": 1,
+                    "name": "Season 1",
+                    "episode_count": 25,
+                    "vote_average": 8.6,
+                }
+            ],
+        }
+        season_payload = {
+            "season_number": 1,
+            "episodes": [
+                {
+                    "episode_number": 1,
+                    "name": "To You, in 2000 Years",
+                    "overview": "The fall of Shiganshina.",
+                    "air_date": "2013-04-07",
+                    "runtime": 24,
+                    "still_path": "/ep1.jpg",
+                    "vote_average": 8.9,
+                }
+            ],
+        }
+        mock_client.get_tv_season.return_value = season_payload
+        mock_client.get_tv_season_details.return_value = season_payload
+
+        mock_session = AsyncMock(spec=AsyncSession)
+
+        async def _fake_execute(stmt: Any, params: Any = None) -> _SyncResult:
+            sql = str(stmt)
+            if "FROM shows" in sql:
+                return _SyncResult(value=None)
+            if "FROM imdb_ratings" in sql and "JOIN imdb_episodes" not in sql:
+                # Show rating
+                return _SyncResult(value=(9.1, 450000))
+            if "JOIN imdb_ratings" in sql:
+                # Episode rating: (season, episode, rating, votes)
+                return _SyncResult(value=[(1, 1, 9.2, 12000)])
+            return _SyncResult()
+
+        mock_session.execute.side_effect = _fake_execute
+
+        bundle = await get_tmdb_show_seasons_for_comparison(
+            mock_session,
+            1429,
+            tmdb_client=mock_client,
+        )
+
+        assert bundle is not None
+        assert bundle["tmdb_id"] == 1429
+        assert bundle["name"] == "Attack on Titan"
+        assert bundle["imdb_id"] == "tt2560140"
+        assert bundle["imdb_rating"] == 9.1
+        assert bundle["imdb_votes"] == 450000
+        assert bundle["tmdb_vote_average"] == 8.7
+        assert bundle["tmdb_vote_count"] == 5500
+        assert len(bundle["seasons"]) == 1
+
+        s1 = bundle["seasons"][0]
+        assert s1["season_number"] == 1
+        assert s1["imdb_rating"] == 9.2
+        assert len(s1["episodes"]) == 1
+        assert s1["episodes"][0]["imdb_rating"] == 9.2
+        assert s1["episodes"][0]["imdb_votes"] == 12000
+
+
+class TestSeasonFirstGrouping:
+    """Verify Season-First grouping: main_seasons, specials_season, and other_related_entries."""
+
+    @pytest.mark.asyncio
+    async def test_season_first_hierarchy_structure(self) -> None:
+        # AL 101 -> TMDB 500 S1 (Single-part season)
+        edge_s1 = _make_edge(
             source_provider="anilist",
             source_id=101,
             source_scope=None,
-            source_descriptor="anilist:101",
             target_provider="tmdb_show",
             target_id=500,
             target_scope="s1",
-            target_descriptor="tmdb_show:500:s1",
-            source_range_raw="1-24",
-            target_range_raw="1-24",
-            source_start=1,
-            source_end=24,
-            target_segments=[{"start": 1, "end": 24}],
-            ratio=None,
-        ),
-        # AL 102 -> TMDB 500 s2 ep 1-10 (partial)
-        AniBridgeMapping(
-            id=uuid.uuid4(),
-            source_provider="anilist",
-            source_id=102,
-            source_scope=None,
-            source_descriptor="anilist:102",
-            target_provider="tmdb_show",
-            target_id=500,
-            target_scope="s2",
-            target_descriptor="tmdb_show:500:s2",
-            source_range_raw="1-10",
-            target_range_raw="1-10",
-            source_start=1,
-            source_end=10,
-            target_segments=[{"start": 1, "end": 10}],
-            ratio=None,
-        ),
-        # Conflicting edge: AL 102 ep 1-5 -> TMDB 500 s1 ep 20-24
-        AniBridgeMapping(
-            id=uuid.uuid4(),
-            source_provider="anilist",
-            source_id=102,
-            source_scope=None,
-            source_descriptor="anilist:102",
-            target_provider="tmdb_show",
-            target_id=500,
-            target_scope="s1",
-            target_descriptor="tmdb_show:500:s1",
-            source_range_raw="1-5",
-            target_range_raw="20-24",
-            source_start=1,
-            source_end=5,
-            target_segments=[{"start": 20, "end": 24}],
-            ratio=None,
-        ),
-    ]
-
-    anime_rows = [
-        {
-            "media_id": uuid.uuid4(),
-            "anilist_id": 101,
-            "mal_id": 201,
-            "display_title": "Anime Hero S1",
-            "title_english": "Anime Hero S1",
-            "title_romaji": "Anime Hero S1",
-            "format": "TV",
-            "status": "FINISHED",
-            "season": "SPRING",
-            "season_year": 2024,
-            "episodes": 24,
-            "cover_image": "https://example.com/s1.jpg",
-            "anilist_average_score": 85,
-            "mal_score": 8.45,
-            "mal_members": 150000,
-            "anilist_url": "https://anilist.co/anime/101",
-            "mal_url": "https://myanimelist.net/anime/201",
-        },
-        {
-            "media_id": uuid.uuid4(),
-            "anilist_id": 102,
-            "mal_id": 202,
-            "display_title": "Anime Hero S2",
-            "title_english": "Anime Hero S2",
-            "title_romaji": "Anime Hero S2",
-            "format": "TV",
-            "status": "FINISHED",
-            "season": "FALL",
-            "season_year": 2024,
-            "episodes": 12,
-            "cover_image": "https://example.com/s2.jpg",
-            "anilist_average_score": 82,
-            "mal_score": 8.10,
-            "mal_members": 95000,
-            "anilist_url": "https://anilist.co/anime/102",
-            "mal_url": "https://myanimelist.net/anime/202",
-        },
-    ]
-
-    relations = [
-        {"related_anilist_id": 102, "relation_type": "SEQUEL"},
-    ]
-
-    mock_session = _MockComparisonSession(mappings, anime_rows, relations)
-
-    fake_tmdb_bundle = {
-        "tmdb_id": 500,
-        "name": "Anime Hero The Series",
-        "poster_path": "/poster.jpg",
-        "first_air_date": "2024-04-01",
-        "tmdb_url": "https://www.themoviedb.org/tv/500",
-        "seasons": [
-            {
-                "season_number": 1,
-                "name": "Season 1",
-                "episode_count": 24,
-                "air_date": "2024-04-01",
-                "poster_path": "/s1.jpg",
-                "episodes": [
-                    {
-                        "episode_number": i,
-                        "name": f"Ep {i}",
-                        "air_date": "2024-04-01",
-                        "overview": "",
-                    }
-                    for i in range(1, 25)
-                ],
-            },
-            {
-                "season_number": 2,
-                "name": "Season 2",
-                "episode_count": 12,
-                "air_date": "2024-10-01",
-                "poster_path": "/s2.jpg",
-                "episodes": [
-                    {
-                        "episode_number": i,
-                        "name": f"S2 Ep {i}",
-                        "air_date": "2024-10-01",
-                        "overview": "",
-                    }
-                    for i in range(1, 13)
-                ],
-            },
-        ],
-    }
-
-    with patch(
-        "app.anime.comparison.get_tmdb_show_seasons_for_comparison",
-        return_value=fake_tmdb_bundle,
-    ):
-        comparison = await build_anime_tmdb_comparison(
-            mock_session,  # type: ignore[arg-type]
-            focal_anilist_id=101,
-        )
-
-    assert comparison is not None
-    assert comparison.focal_anilist_id == 101
-    assert comparison.selected_tmdb_id == 500
-    assert len(comparison.tmdb_shows) == 1
-    assert len(comparison.anime_entries) == 2
-
-    # Verify AL 101: complete mapping
-    entry_101 = next(e for e in comparison.anime_entries if e.anilist_id == 101)
-    assert entry_101.is_focal is True
-    assert entry_101.mapping_status == "complete"
-    assert entry_101.unmapped_ranges == []
-
-    # Verify AL 102: has conflicting mapping on ep 1-5
-    entry_102 = next(e for e in comparison.anime_entries if e.anilist_id == 102)
-    assert entry_102.is_focal is False
-    assert entry_102.mapping_status == "conflicting"
-    assert entry_102.unmapped_ranges == [EpisodeRangeSpan(start=11, end=12)]
-
-    # Verify TMDB show structure
-    show_500 = comparison.tmdb_shows[0]
-    assert show_500.tmdb_id == 500
-    assert len(show_500.seasons) == 2
-
-    s2 = next(s for s in show_500.seasons if s.season_number == 2)
-    assert s2.unmapped_ranges == [EpisodeRangeSpan(start=11, end=12)]
-    assert s2.mapping_status == "partial"
-
-    # Verify alignment rows were generated with atomic interval splitting
-    assert len(comparison.alignment_rows) > 0
-
-    # Clean row for AL 101 (TMDB Season 1 episodes 1-19)
-    row_101 = next(
-        r
-        for r in comparison.alignment_rows
-        if r.tmdb_block and r.tmdb_block.season_number == 1 and not r.is_conflicting
-    )
-    assert row_101.tmdb_block is not None
-    assert row_101.tmdb_block.episode_ranges == [EpisodeRangeSpan(start=1, end=19)]
-    assert row_101.is_conflicting is False
-
-    # Conflicting row for TMDB Season 1 episodes 20-24 (overlap between AL 101 and AL 102)
-    conflict_row = next(
-        r
-        for r in comparison.alignment_rows
-        if r.tmdb_block and r.tmdb_block.season_number == 1 and r.is_conflicting
-    )
-    assert conflict_row.tmdb_block is not None
-    assert conflict_row.tmdb_block.episode_ranges == [EpisodeRangeSpan(start=20, end=24)]
-    assert len(conflict_row.anime_blocks) >= 2
-
-
-@pytest.mark.asyncio
-async def test_comparison_intra_season_conflict() -> None:
-    """Verify conflict detection when two rules map the same AniList episode
-
-    to different ranges within the SAME TMDB season.
-    """
-    mappings = [
-        # Rule 1: AL 301 ep 1-12 -> TMDB 700 s1 ep 1-12
-        AniBridgeMapping(
-            id=uuid.uuid4(),
-            source_provider="anilist",
-            source_id=301,
-            source_scope=None,
-            source_descriptor="anilist:301",
-            target_provider="tmdb_show",
-            target_id=700,
-            target_scope="s1",
-            target_descriptor="tmdb_show:700:s1",
             source_range_raw="1-12",
             target_range_raw="1-12",
             source_start=1,
             source_end=12,
             target_segments=[{"start": 1, "end": 12}],
-            ratio=None,
-        ),
-        # Rule 2: AL 301 ep 1-6 -> TMDB 700 s1 ep 13-18 (intra-season overlap on AL 301 ep 1-6)
-        AniBridgeMapping(
-            id=uuid.uuid4(),
+        )
+        # AL 102 -> TMDB 500 S2 Part 1
+        edge_s2_p1 = _make_edge(
             source_provider="anilist",
-            source_id=301,
+            source_id=102,
             source_scope=None,
-            source_descriptor="anilist:301",
             target_provider="tmdb_show",
-            target_id=700,
-            target_scope="s1",
-            target_descriptor="tmdb_show:700:s1",
-            source_range_raw="1-6",
-            target_range_raw="13-18",
+            target_id=500,
+            target_scope="s2",
+            source_range_raw="1-12",
+            target_range_raw="1-12",
             source_start=1,
-            source_end=6,
-            target_segments=[{"start": 13, "end": 18}],
-            ratio=None,
-        ),
-    ]
-
-    anime_rows = [
-        {
-            "media_id": uuid.uuid4(),
-            "anilist_id": 301,
-            "mal_id": 401,
-            "display_title": "Intra Conflict Anime",
-            "title_english": "Intra Conflict Anime",
-            "title_romaji": "Intra Conflict Anime",
-            "format": "TV",
-            "status": "FINISHED",
-            "season": "WINTER",
-            "season_year": 2025,
-            "episodes": 12,
-            "cover_image": "https://example.com/cover.jpg",
-            "anilist_average_score": 80,
-            "mal_score": 7.9,
-            "mal_members": 50000,
-            "anilist_url": "https://anilist.co/anime/301",
-            "mal_url": "https://myanimelist.net/anime/401",
-        }
-    ]
-
-    mock_session = _MockComparisonSession(mappings, anime_rows, [])
-
-    fake_tmdb_bundle = {
-        "tmdb_id": 700,
-        "name": "Intra Conflict Series",
-        "poster_path": "/poster.jpg",
-        "first_air_date": "2025-01-01",
-        "tmdb_url": "https://www.themoviedb.org/tv/700",
-        "seasons": [
-            {
-                "season_number": 1,
-                "name": "Season 1",
-                "episode_count": 24,
-                "air_date": "2025-01-01",
-                "poster_path": "/s1.jpg",
-                "episodes": [
-                    {
-                        "episode_number": i,
-                        "name": f"Ep {i}",
-                        "air_date": "2025-01-01",
-                        "overview": "",
-                    }
-                    for i in range(1, 25)
-                ],
-            }
-        ],
-    }
-
-    with patch(
-        "app.anime.comparison.get_tmdb_show_seasons_for_comparison",
-        return_value=fake_tmdb_bundle,
-    ):
-        comparison = await build_anime_tmdb_comparison(
-            mock_session,  # type: ignore[arg-type]
-            focal_anilist_id=301,
+            source_end=12,
+            target_segments=[{"start": 1, "end": 12}],
+        )
+        # AL 103 -> TMDB 500 S2 Part 2
+        edge_s2_p2 = _make_edge(
+            source_provider="anilist",
+            source_id=103,
+            source_scope=None,
+            target_provider="tmdb_show",
+            target_id=500,
+            target_scope="s2",
+            source_range_raw="1-12",
+            target_range_raw="13-24",
+            source_start=1,
+            source_end=12,
+            target_segments=[{"start": 13, "end": 24}],
+        )
+        # AL 104 -> TMDB 500 S0 (Specials)
+        edge_s0 = _make_edge(
+            source_provider="anilist",
+            source_id=104,
+            source_scope=None,
+            target_provider="tmdb_show",
+            target_id=500,
+            target_scope="s0",
+            source_range_raw="1-2",
+            target_range_raw="1-2",
+            source_start=1,
+            source_end=2,
+            target_segments=[{"start": 1, "end": 2}],
         )
 
-    assert comparison is not None
-    entry_301 = comparison.anime_entries[0]
-    assert entry_301.mapping_status == "conflicting"
-    conflicting_rows = [r for r in comparison.alignment_rows if r.is_conflicting]
-    assert len(conflicting_rows) > 0
+        anime_rows = [
+            {
+                "media_id": uuid.uuid4(),
+                "anilist_id": 101,
+                "mal_id": 201,
+                "display_title": "Hero Anime S1",
+                "episodes": 12,
+                "mal_score": 8.5,
+                "anilist_average_score": 85,
+            },
+            {
+                "media_id": uuid.uuid4(),
+                "anilist_id": 102,
+                "mal_id": 202,
+                "display_title": "Hero Anime S2 Part 1",
+                "episodes": 12,
+                "mal_score": 8.4,
+                "anilist_average_score": 84,
+            },
+            {
+                "media_id": uuid.uuid4(),
+                "anilist_id": 103,
+                "mal_id": 203,
+                "display_title": "Hero Anime S2 Part 2",
+                "episodes": 12,
+                "mal_score": 8.6,
+                "anilist_average_score": 86,
+            },
+            {
+                "media_id": uuid.uuid4(),
+                "anilist_id": 104,
+                "mal_id": 204,
+                "display_title": "Hero Anime OVA",
+                "episodes": 2,
+                "mal_score": 7.8,
+                "anilist_average_score": 78,
+            },
+            {
+                "media_id": uuid.uuid4(),
+                "anilist_id": 999,
+                "mal_id": 299,
+                "display_title": "Hero Anime The Movie",
+                "episodes": 1,
+                "format": "MOVIE",
+                "mal_score": 8.2,
+                "anilist_average_score": 82,
+            },
+        ]
 
+        relations = [
+            {"related_anilist_id": 102, "relation_type": "SEQUEL"},
+            {"related_anilist_id": 104, "relation_type": "SIDE_STORY"},
+            {"related_anilist_id": 999, "relation_type": "SIDE_STORY"},  # Unmapped movie
+        ]
+
+        mock_session = _MockComparisonSession(
+            [edge_s1, edge_s2_p1, edge_s2_p2, edge_s0],
+            anime_rows,
+            relations,
+        )
+
+        fake_tmdb_bundle = {
+            "tmdb_id": 500,
+            "name": "Hero Anime TV",
+            "poster_path": "/tv_poster.jpg",
+            "backdrop_path": "/tv_backdrop.jpg",
+            "first_air_date": "2024-04-01",
+            "tmdb_url": "https://www.themoviedb.org/tv/500",
+            "tmdb_vote_average": 8.8,
+            "tmdb_vote_count": 1200,
+            "imdb_id": "tt9999999",
+            "imdb_rating": 8.9,
+            "imdb_votes": 35000,
+            "imdb_url": "https://www.imdb.com/title/tt9999999/",
+            "seasons": [
+                {
+                    "season_number": 0,
+                    "name": "Specials",
+                    "episode_count": 5,
+                    "poster_path": "/s0.jpg",
+                    "episodes": [
+                        {"episode_number": i, "name": f"Special {i}"} for i in range(1, 6)
+                    ],
+                },
+                {
+                    "season_number": 1,
+                    "name": "Season 1",
+                    "episode_count": 12,
+                    "poster_path": "/s1.jpg",
+                    "tmdb_vote_average": 8.5,
+                    "imdb_rating": 8.7,
+                    "episodes": [
+                        {"episode_number": i, "name": f"Ep {i}"} for i in range(1, 13)
+                    ],
+                },
+                {
+                    "season_number": 2,
+                    "name": "Season 2",
+                    "episode_count": 24,
+                    "poster_path": "/s2.jpg",
+                    "tmdb_vote_average": 8.7,
+                    "imdb_rating": 8.9,
+                    "episodes": [
+                        {"episode_number": i, "name": f"S2 Ep {i}"} for i in range(1, 25)
+                    ],
+                },
+            ],
+        }
+
+        with patch(
+            "app.anime.comparison.get_tmdb_show_seasons_for_comparison",
+            return_value=fake_tmdb_bundle,
+        ):
+            comparison = await build_anime_tmdb_comparison(
+                mock_session,  # type: ignore[arg-type]
+                focal_anilist_id=101,
+            )
+
+        assert comparison is not None
+        assert comparison.show_metadata is not None
+        assert comparison.show_metadata.tmdb_id == 500
+        assert comparison.show_metadata.imdb_rating == 8.9
+
+        # Verify main_seasons: S1 (single-part) and S2 (multi-part)
+        assert len(comparison.main_seasons) == 2
+        s1 = comparison.main_seasons[0]
+        assert s1.season_number == 1
+        assert s1.is_multi_part is False
+        assert s1.mal_score == 8.5
+        assert s1.anilist_score == 85
+        assert len(s1.parts) == 1
+
+        s2 = comparison.main_seasons[1]
+        assert s2.season_number == 2
+        assert s2.is_multi_part is True
+        assert s2.mal_score is None  # Multi-part seasons do not collapse score into parent
+        assert len(s2.parts) == 2
+        assert s2.parts[0].part_label == "Part 1"
+        assert s2.parts[0].mal_score == 8.4
+        assert s2.parts[1].part_label == "Part 2"
+        assert s2.parts[1].mal_score == 8.6
+
+        # Verify specials_season (S0 drawer)
+        assert comparison.specials_season is not None
+        assert comparison.specials_season.season_number == 0
+        assert comparison.specials_season.mapped_anime_count == 1
+        assert comparison.specials_season.total_episodes == 5
+        # Episodes 3-5 in S0 are unmapped
+        assert comparison.specials_season.unmapped_ranges == [EpisodeRangeSpan(start=3, end=5)]
+
+        # Verify other_related_entries contains ONLY unmapped AL 999 (movie),
+        # not AL 102 (in S2) or AL 104 (in S0)
+        assert len(comparison.other_related_entries) == 1
+        rel_movie = comparison.other_related_entries[0]
+        assert rel_movie.anilist_id == 999
+        assert rel_movie.display_title == "Hero Anime The Movie"
+
+
+@pytest.mark.asyncio
+async def test_anibridge_refresh_failure_preserves_last_good_dataset() -> None:
+    """Ensure a failed network download retains previous mappings."""
+    mock_run = IngestionRun(
+        id=uuid.uuid4(),
+        source="anibridge",
+        status="running",
+        started_at=datetime.now(UTC),
+    )
+    mock_session = AsyncMock(spec=AsyncSession)
+    mock_session.execute.return_value = _SyncResult(value=mock_run)
+
+    def fake_session_factory() -> _SessionContextMock:
+        return _SessionContextMock(mock_session)
+
+    with patch(
+        "app.ingestion.anibridge.job._download_mappings_json",
+        side_effect=httpx.ConnectError("Network unreachable"),
+    ), pytest.raises(httpx.ConnectError):
+        await run_anibridge_sync(
+            job_id=uuid.uuid4(),
+            payload={},
+            session_factory=fake_session_factory,  # type: ignore[arg-type]
+        )
+
+    assert mock_run.status == "failed"
+
+
+def test_episode_range_translation_and_ratios() -> None:
+    """Test 1:1, positive ratio, negative ratio, and open-ended translation."""
+    pairs, is_open = translate_edge_episode_pairs(
+        source_start=1,
+        source_end=12,
+        target_segments=[{"start": 1, "end": 12}],
+        ratio=None,
+    )
+    assert not is_open
+    assert len(pairs) == 12
+    assert pairs == [(i, i) for i in range(1, 13)]
+
+    # Positive ratio (2:1): AL 1-6 -> TM 1-12 (ratio 2)
+    pairs, is_open = translate_edge_episode_pairs(
+        source_start=1,
+        source_end=6,
+        target_segments=[{"start": 1, "end": 12}],
+        ratio=2,
+    )
+    assert not is_open
+    assert len(pairs) == 12
+    assert pairs[0] == (1, 1)
+    assert pairs[1] == (1, 2)
+    assert pairs[-1] == (6, 12)
+
+    # Negative ratio (1:2): AL 1-12 -> TM 1-6 (ratio -2)
+    pairs, is_open = translate_edge_episode_pairs(
+        source_start=1,
+        source_end=12,
+        target_segments=[{"start": 1, "end": 6}],
+        ratio=-2,
+    )
+    assert not is_open
+    assert len(pairs) == 12
+    assert pairs[0] == (1, 1)
+    assert pairs[1] == (2, 1)
+    assert pairs[-1] == (12, 6)

@@ -2,7 +2,7 @@
   "components": {
     "schemas": {
       "AlignmentAnimeBlock": {
-        "description": "Right-hand (Anime View) cell in a comparison alignment row.",
+        "description": "AniList block in a comparison alignment row.",
         "properties": {
           "anilist_id": {
             "title": "Anilist Id",
@@ -166,7 +166,7 @@
         "type": "object"
       },
       "AlignmentTmdbBlock": {
-        "description": "Left-hand (Main View) cell in a comparison alignment row.",
+        "description": "TMDB block in a comparison alignment row.",
         "properties": {
           "episode_count": {
             "default": 0,
@@ -219,7 +219,7 @@
         "type": "object"
       },
       "AnimeCardItem": {
-        "description": "Summary card representation of an anime entry from anime_view.",
+        "description": "Card representation of an anime entry in catalog/trending lists.",
         "properties": {
           "anilist_average_score": {
             "anyOf": [
@@ -449,7 +449,7 @@
         "type": "object"
       },
       "AnimeCatalogResponse": {
-        "description": "Keyset-paginated anime catalog or trending response.",
+        "description": "Keyset-paginated response for anime catalog and trending endpoints.",
         "properties": {
           "items": {
             "items": {
@@ -499,7 +499,7 @@
         "type": "object"
       },
       "AnimeComparisonEntryItem": {
-        "description": "Related or focal AniList entry in Anime View with retained MAL associations.",
+        "description": "AniList entry with MAL scores and normalized mapping rules.",
         "properties": {
           "anilist_average_score": {
             "anyOf": [
@@ -637,15 +637,9 @@
             "title": "Media Id"
           },
           "relation_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Relation Type"
+            "default": "MAPPED",
+            "title": "Relation Type",
+            "type": "string"
           },
           "season": {
             "anyOf": [
@@ -719,7 +713,7 @@
         "type": "object"
       },
       "AnimeDetailResponse": {
-        "description": "Full standalone anime entry detail representation.",
+        "description": "Full anime entry detail representation.",
         "properties": {
           "anilist_average_score": {
             "anyOf": [
@@ -1155,7 +1149,7 @@
         "type": "object"
       },
       "AnimeTagItem": {
-        "description": "Tag metadata attached to an anime entry.",
+        "description": "Tag entry attached to an anime detail response.",
         "properties": {
           "category": {
             "anyOf": [
@@ -1196,7 +1190,7 @@
         "type": "object"
       },
       "AnimeTmdbComparisonResponse": {
-        "description": "Stable normalized API response for the Anime component comparison view.",
+        "description": "Season-first cross-provider comparison payload for an anime entry.",
         "properties": {
           "alignment_rows": {
             "items": {
@@ -1231,6 +1225,20 @@
             "title": "Has Conflicting Tmdb Shows",
             "type": "boolean"
           },
+          "main_seasons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonMainSeasonItem"
+            },
+            "title": "Main Seasons",
+            "type": "array"
+          },
+          "other_related_entries": {
+            "items": {
+              "$ref": "#/components/schemas/OtherRelatedAnimeEntry"
+            },
+            "title": "Other Related Entries",
+            "type": "array"
+          },
           "selected_tmdb_id": {
             "anyOf": [
               {
@@ -1241,6 +1249,26 @@
               }
             ],
             "title": "Selected Tmdb Id"
+          },
+          "show_metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonShowMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "specials_season": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonSpecialsSeason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tmdb_shows": {
             "items": {
@@ -1615,7 +1643,7 @@
         "type": "object"
       },
       "ComparisonAlignmentRow": {
-        "description": "Aligned row pairing TMDB season episode spans with AniList entry episode spans.",
+        "description": "Contiguous alignment slice between TMDB and AniList.",
         "properties": {
           "anime_blocks": {
             "items": {
@@ -1677,6 +1705,444 @@
         "title": "ComparisonAlignmentRow",
         "type": "object"
       },
+      "ComparisonMainSeasonItem": {
+        "description": "Cohesive parent row for a main TMDB TV season (S1..Sn).",
+        "properties": {
+          "air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Air Date"
+          },
+          "anilist_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Score"
+          },
+          "episode_count": {
+            "default": 0,
+            "title": "Episode Count",
+            "type": "integer"
+          },
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/TmdbEpisodeComparisonItem"
+            },
+            "title": "Episodes",
+            "type": "array"
+          },
+          "imdb_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Score"
+          },
+          "is_conflicting": {
+            "default": false,
+            "title": "Is Conflicting",
+            "type": "boolean"
+          },
+          "is_multi_part": {
+            "default": false,
+            "title": "Is Multi Part",
+            "type": "boolean"
+          },
+          "mal_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Score"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonSeasonPartItem"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "season_number": {
+            "title": "Season Number",
+            "type": "integer"
+          },
+          "status_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Note"
+          },
+          "tmdb_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Score"
+          },
+          "unmapped_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeRangeSpan"
+            },
+            "title": "Unmapped Ranges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "season_number",
+          "scope",
+          "name"
+        ],
+        "title": "ComparisonMainSeasonItem",
+        "type": "object"
+      },
+      "ComparisonSeasonPartItem": {
+        "description": "Single anime part/cour mapped within a TMDB season or Season 0 drawer.",
+        "properties": {
+          "anilist_episode_spans": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeRangeSpan"
+            },
+            "title": "Anilist Episode Spans",
+            "type": "array"
+          },
+          "anilist_id": {
+            "title": "Anilist Id",
+            "type": "integer"
+          },
+          "anilist_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Score"
+          },
+          "anilist_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Url"
+          },
+          "display_title": {
+            "default": "",
+            "title": "Display Title",
+            "type": "string"
+          },
+          "episode_count": {
+            "default": 0,
+            "title": "Episode Count",
+            "type": "integer"
+          },
+          "is_conflicting": {
+            "default": false,
+            "title": "Is Conflicting",
+            "type": "boolean"
+          },
+          "is_focal": {
+            "default": false,
+            "title": "Is Focal",
+            "type": "boolean"
+          },
+          "mal_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Score"
+          },
+          "mal_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Url"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "part_label": {
+            "title": "Part Label",
+            "type": "string"
+          },
+          "tmdb_episode_spans": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeRangeSpan"
+            },
+            "title": "Tmdb Episode Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "anilist_id",
+          "part_label"
+        ],
+        "title": "ComparisonSeasonPartItem",
+        "type": "object"
+      },
+      "ComparisonShowMetadata": {
+        "description": "Show-level TMDB and IMDb metadata for the anime detail hero badges.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "first_air_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Air Date"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Url"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_url": {
+            "title": "Tmdb Url",
+            "type": "string"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
+          "tmdb_vote_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Count"
+          }
+        },
+        "required": [
+          "tmdb_id",
+          "name",
+          "tmdb_url"
+        ],
+        "title": "ComparisonShowMetadata",
+        "type": "object"
+      },
+      "ComparisonSpecialsSeason": {
+        "description": "Consolidated Season 0 (Specials & OVAs) collapsible drawer payload.",
+        "properties": {
+          "auto_expand": {
+            "default": false,
+            "title": "Auto Expand",
+            "type": "boolean"
+          },
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/TmdbEpisodeComparisonItem"
+            },
+            "title": "Episodes",
+            "type": "array"
+          },
+          "mapped_anime_count": {
+            "default": 0,
+            "title": "Mapped Anime Count",
+            "type": "integer"
+          },
+          "name": {
+            "default": "Specials & OVAs (Season 0)",
+            "title": "Name",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonSeasonPartItem"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "scope": {
+            "default": "s0",
+            "title": "Scope",
+            "type": "string"
+          },
+          "season_number": {
+            "default": 0,
+            "title": "Season Number",
+            "type": "integer"
+          },
+          "total_episodes": {
+            "default": 0,
+            "title": "Total Episodes",
+            "type": "integer"
+          },
+          "unmapped_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/EpisodeRangeSpan"
+            },
+            "title": "Unmapped Ranges",
+            "type": "array"
+          }
+        },
+        "title": "ComparisonSpecialsSeason",
+        "type": "object"
+      },
       "CrewMemberItem": {
         "description": "Director or key crew member summary.",
         "properties": {
@@ -1714,7 +2180,7 @@
         "type": "object"
       },
       "DatasetStatusInfo": {
-        "description": "Operational state of the AniBridge dataset.",
+        "description": "Operational state of the local AniBridge dataset.",
         "properties": {
           "dataset_version": {
             "anyOf": [
@@ -1994,12 +2460,11 @@
         "type": "object"
       },
       "EpisodeRangeSpan": {
-        "description": "Normalized 1-based inclusive episode range (`end=None` when open-ended).",
+        "description": "Inclusive 1-based episode span (`end=None` indicates open-ended range).",
         "properties": {
           "end": {
             "anyOf": [
               {
-                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -2009,7 +2474,6 @@
             "title": "End"
           },
           "start": {
-            "minimum": 1.0,
             "title": "Start",
             "type": "integer"
           }
@@ -3389,6 +3853,48 @@
         "title": "ListUpdateRequest",
         "type": "object"
       },
+      "MappedEpisodeRef": {
+        "description": "Canonical AniList episode coordinate mapped to a TMDB episode.",
+        "properties": {
+          "anilist_id": {
+            "title": "Anilist Id",
+            "type": "integer"
+          },
+          "display_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Title"
+          },
+          "episode_number": {
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          }
+        },
+        "required": [
+          "anilist_id",
+          "episode_number"
+        ],
+        "title": "MappedEpisodeRef",
+        "type": "object"
+      },
       "MediaTrackingStateResponse": {
         "description": "Complete tracking state for a single media_id on detail pages.",
         "properties": {
@@ -3840,7 +4346,7 @@
         "type": "object"
       },
       "NormalizedMappingRule": {
-        "description": "Normalized representation of a cross-provider episode mapping rule.",
+        "description": "Consolidated episode range mapping between an AniList entry and a TMDB season.",
         "properties": {
           "anilist_id": {
             "title": "Anilist Id",
@@ -3897,12 +4403,10 @@
             "type": "string"
           },
           "source_range_raw": {
-            "default": "",
             "title": "Source Range Raw",
             "type": "string"
           },
           "target_range_raw": {
-            "default": "",
             "title": "Target Range Raw",
             "type": "string"
           },
@@ -3923,9 +4427,102 @@
           "tmdb_id",
           "season_number",
           "season_scope",
-          "direction"
+          "direction",
+          "source_range_raw",
+          "target_range_raw"
         ],
         "title": "NormalizedMappingRule",
+        "type": "object"
+      },
+      "OtherRelatedAnimeEntry": {
+        "description": "Unmapped movie, recap film, or spin-off from anime_relations.",
+        "properties": {
+          "anilist_id": {
+            "title": "Anilist Id",
+            "type": "integer"
+          },
+          "anilist_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Score"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "display_title": {
+            "title": "Display Title",
+            "type": "string"
+          },
+          "episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodes"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "mal_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Score"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "relation_type": {
+            "title": "Relation Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "anilist_id",
+          "display_title",
+          "relation_type"
+        ],
+        "title": "OtherRelatedAnimeEntry",
         "type": "object"
       },
       "PositionWatchCount": {
@@ -4141,8 +4738,19 @@
         "type": "object"
       },
       "RelatedAnimeItem": {
-        "description": "Related anime entry link representation (T-3).",
+        "description": "Related anime entry linked via anime_relations.",
         "properties": {
+          "anilist_average_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Average Score"
+          },
           "anilist_id": {
             "title": "Anilist Id",
             "type": "integer"
@@ -4184,6 +4792,17 @@
             "default": false,
             "title": "Is Adult",
             "type": "boolean"
+          },
+          "mal_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Score"
           },
           "media_id": {
             "anyOf": [
@@ -4983,7 +5602,7 @@
         "type": "object"
       },
       "TmdbEpisodeComparisonItem": {
-        "description": "Single TMDB episode inside a season with mapped AniList episode coordinates.",
+        "description": "Episode item within a TMDB season enriched with AniBridge mappings and IMDb ratings.",
         "properties": {
           "air_date": {
             "anyOf": [
@@ -5000,6 +5619,28 @@
             "title": "Episode Number",
             "type": "integer"
           },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
           "is_conflicting": {
             "default": false,
             "title": "Is Conflicting",
@@ -5012,10 +5653,7 @@
           },
           "mapped_anilist_episodes": {
             "items": {
-              "additionalProperties": {
-                "type": "integer"
-              },
-              "type": "object"
+              "$ref": "#/components/schemas/MappedEpisodeRef"
             },
             "title": "Mapped Anilist Episodes",
             "type": "array"
@@ -5023,6 +5661,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
           },
           "runtime": {
             "anyOf": [
@@ -5034,6 +5683,28 @@
               }
             ],
             "title": "Runtime"
+          },
+          "still_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Path"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
           },
           "vote_average": {
             "anyOf": [
@@ -5166,7 +5837,7 @@
         "type": "object"
       },
       "TmdbSeasonComparisonItem": {
-        "description": "TMDB season in Main View with episode coverage and unmapped ranges.",
+        "description": "TMDB season summary and episode list for comparison.",
         "properties": {
           "air_date": {
             "anyOf": [
@@ -5190,6 +5861,17 @@
             },
             "title": "Episodes",
             "type": "array"
+          },
+          "imdb_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Score"
           },
           "mapped_episode_count": {
             "default": 0,
@@ -5234,6 +5916,17 @@
             "title": "Tmdb Id",
             "type": "integer"
           },
+          "tmdb_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Score"
+          },
           "unmapped_ranges": {
             "items": {
               "$ref": "#/components/schemas/EpisodeRangeSpan"
@@ -5252,7 +5945,7 @@
         "type": "object"
       },
       "TmdbShowComparisonItem": {
-        "description": "Resolved TMDB show and its season structure for Main View.",
+        "description": "TMDB show item with all seasons for comparison.",
         "properties": {
           "first_air_date": {
             "anyOf": [

@@ -65,4 +65,10 @@ export type ComparisonAlignmentRow = components['schemas']['ComparisonAlignmentR
 export type TmdbShowComparisonItem = components['schemas']['TmdbShowComparisonItem'];
 export type AnimeComparisonEntryItem = components['schemas']['AnimeComparisonEntryItem'];
 export type TmdbSeasonComparisonItem = components['schemas']['TmdbSeasonComparisonItem'];
-
+export type ComparisonShowMetadata = components['schemas']['ComparisonShowMetadata'];
+export type ComparisonMainSeasonItem = components['schemas']['ComparisonMainSeasonItem'];
+export type ComparisonSeasonPartItem = components['schemas']['ComparisonSeasonPartItem'];
+export type ComparisonSpecialsSeason = components['schemas']['ComparisonSpecialsSeason'];
+export type OtherRelatedAnimeEntry = components['schemas']['OtherRelatedAnimeEntry'];
+export type TmdbEpisodeComparisonItem = components['schemas']['TmdbEpisodeComparisonItem'];
+export type MappedEpisodeRef = components['schemas']['MappedEpisodeRef'];

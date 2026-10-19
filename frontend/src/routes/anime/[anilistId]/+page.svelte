@@ -3,6 +3,7 @@
   import {
     api,
     type AnimeDetailResponse,
+    type AnimeTmdbComparisonResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
@@ -10,7 +11,6 @@
   import FavouriteButton from '$lib/components/tracking/FavouriteButton.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
-  import EpisodeGrid from '$lib/components/tracking/EpisodeGrid.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import AnimeSeasonComparison from '$lib/components/tracking/AnimeSeasonComparison.svelte';
@@ -18,6 +18,7 @@
 
   let anime: AnimeDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
+  let showMetadata: AnimeTmdbComparisonResponse['show_metadata'] = null;
   let loading = true;
   let error: string | null = null;
 
@@ -33,24 +34,14 @@
     return acc;
   }, {});
 
-  $: maxWatchedEp = Object.keys(watchedCounts).reduce(
-    (max, k) => Math.max(max, Number(k)),
-    0
-  );
-  $: nextEpNumber = tracking?.library_entry?.next_episode?.episode_number ?? maxWatchedEp + 1;
-  $: effectiveTotalEpisodes = anime?.episodes ?? Math.max(maxWatchedEp + 1, nextEpNumber, 12);
-  $: episodesWatched = tracking?.library_entry?.episodes_watched ?? Object.values(watchedCounts).filter(c => c > 0).length;
-
-  $: epRatings = (tracking?.episode_ratings ?? []).reduce<Record<number, number>>((acc, r) => {
-    if (r.episode_number != null) {
-      acc[r.episode_number] = r.rating;
-    }
-    return acc;
-  }, {});
+  $: episodesWatched =
+    tracking?.library_entry?.episodes_watched ??
+    Object.values(watchedCounts).filter((c) => c > 0).length;
 
   async function loadDetail(id: number) {
     loading = true;
     error = null;
+    showMetadata = null;
     const { data, error: apiErr } = await api.GET('/api/v1/anime/{anilist_id}', {
       params: { path: { anilist_id: id } }
     });
@@ -142,7 +133,7 @@
             {/if}
           </div>
 
-          <!-- Overall Series Progress Bar -->
+          <!-- Overall Entry Progress Bar -->
           {#if tracking?.library_entry && anime.episodes}
             <div class="max-w-md p-3.5 rounded-2xl bg-neutral-950/70 border border-neutral-800/80 backdrop-blur-md">
               <ProgressBar
@@ -154,7 +145,7 @@
             </div>
           {/if}
 
-          <!-- Tracking Bar (Status, Follow, Favourite, Score) -->
+          <!-- Tracking Bar (Status, Follow, Favourite, Score, List) -->
           <div class="p-4 rounded-2xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
             <StatusPicker
               mediaId={anime.media_id}
@@ -184,7 +175,7 @@
             />
           </div>
 
-          <!-- Official Community Ratings (AniList & MAL brand badges) -->
+          <!-- Community Badges: [AniList] [MAL] [IMDb] [TMDB] -->
           <div class="flex flex-wrap gap-3 items-center">
             <a
               href={anime.anilist_url}
@@ -218,13 +209,38 @@
               </a>
             {/if}
 
-            {#if anime.anilist_average_score != null && anime.mal_score != null}
-              {@const avgScore = ((anime.anilist_average_score / 10 + anime.mal_score) / 2).toFixed(2)}
-              <div class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800/80 text-xs flex items-center gap-2">
-                <span class="text-neutral-400 font-medium">Avg:</span>
-                <span class="text-amber-400 font-bold">★ {avgScore}</span>
-                <span class="text-neutral-500 text-[11px]">/ 10</span>
-              </div>
+            {#if showMetadata?.imdb_url || showMetadata?.imdb_rating != null}
+              <a
+                href={showMetadata?.imdb_url || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              >
+                <Icon name="imdb" className="w-8 h-4" />
+                <span class="font-bold text-neutral-100">
+                  {showMetadata?.imdb_rating != null ? `★ ${showMetadata.imdb_rating.toFixed(1)}` : 'N/A'}
+                </span>
+                {#if showMetadata?.imdb_votes != null}
+                  <span class="text-neutral-400 text-[11px]">({showMetadata.imdb_votes.toLocaleString()} votes)</span>
+                {/if}
+              </a>
+            {/if}
+
+            {#if showMetadata?.tmdb_url || showMetadata?.tmdb_vote_average != null}
+              <a
+                href={showMetadata?.tmdb_url || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              >
+                <Icon name="tmdb" className="w-8 h-4" />
+                <span class="font-bold text-neutral-100">
+                  {showMetadata?.tmdb_vote_average != null ? `★ ${showMetadata.tmdb_vote_average.toFixed(1)}` : 'N/A'}
+                </span>
+                {#if showMetadata?.tmdb_vote_count != null}
+                  <span class="text-neutral-400 text-[11px]">({showMetadata.tmdb_vote_count.toLocaleString()} votes)</span>
+                {/if}
+              </a>
             {/if}
           </div>
 
@@ -275,31 +291,16 @@
       </div>
     </div>
 
-    <!-- AniBridge Season & Cour Comparison -->
+    <!-- Season-First Navigation Hierarchy & Deduplicated Related Strip -->
     <AnimeSeasonComparison
       {anilistId}
-      focalMediaId={anime.media_id}
-      {watchedCounts}
-      episodeRatings={epRatings}
-      on:updated={() => anime && loadTracking(anime.media_id)}
+      focalTitle={anime.display_title}
+      focalCoverImage={anime.cover_image ?? null}
+      focalEpisodes={anime.episodes ?? null}
+      focalMalScore={anime.mal_score ?? null}
+      focalAnilistScore={anime.anilist_average_score ?? null}
+      bind:showMetadata
     />
-
-    <!-- Episode Tracking Grid -->
-    <div class="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-semibold text-neutral-100">Episodes</h2>
-        <span class="text-xs text-neutral-400">
-          Click an episode number to mark watched; click again for rewatch.
-        </span>
-      </div>
-      <EpisodeGrid
-        mediaId={anime.media_id}
-        totalEpisodes={effectiveTotalEpisodes}
-        watchedCounts={watchedCounts}
-        episodeRatings={epRatings}
-        on:updated={() => anime && loadTracking(anime.media_id)}
-      />
-    </div>
 
     <!-- Personal Notes Editor -->
     <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
@@ -322,46 +323,6 @@
                 <span class="text-indigo-400 text-[10px] ml-1">{tag.rank}%</span>
               {/if}
             </span>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Related Anime Links -->
-    {#if anime.relations && anime.relations.length > 0}
-      <div class="space-y-4">
-        <h2 class="text-lg font-semibold text-neutral-100">Related Anime</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {#each anime.relations as rel}
-            <a
-              href="/anime/{rel.anilist_id}"
-              class="p-3 rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 hover:-translate-y-1 transition-all duration-200 flex flex-col gap-2 shadow-md group"
-            >
-              <div class="aspect-[2/3] rounded-xl bg-neutral-950 overflow-hidden relative">
-                {#if rel.cover_image}
-                  <img
-                    src={rel.cover_image}
-                    alt={rel.display_title}
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                  />
-                {:else}
-                  <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
-                    No Cover
-                  </div>
-                {/if}
-                <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-neutral-900/90 border border-neutral-700/80 text-[10px] font-bold text-neutral-300">
-                  {rel.relation_type}
-                </span>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-neutral-200 line-clamp-1 group-hover:text-indigo-400">
-                  {rel.display_title}
-                </p>
-                {#if rel.format}
-                  <p class="text-[10px] text-neutral-500 mt-0.5">{rel.format}</p>
-                {/if}
-              </div>
-            </a>
           {/each}
         </div>
       </div>

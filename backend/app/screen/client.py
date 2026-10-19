@@ -237,9 +237,18 @@ class TmdbApiClient:
             self._details_cache.set(cache_key, data)
         return data
 
-    async def get_tv_details(self, tmdb_id: int) -> dict[str, Any]:
+    async def get_tv_details(
+        self,
+        tmdb_id: int,
+        *,
+        append_to_response: str = "credits,keywords,external_ids",
+    ) -> dict[str, Any]:
         """Fetch TMDB TV show details."""
-        return await self.fetch_details("tv", tmdb_id)
+        return await self.fetch_details(
+            "tv",
+            tmdb_id,
+            append_to_response=append_to_response,
+        )
 
     async def get_tv_season_details(
         self, tmdb_id: int, season_number: int

@@ -1,8 +1,9 @@
-"""AniBridge episode-range translation, ratio math, and comparison alignment engine."""
+"""AniBridge episode-range translation, atomic conflict normalization, and season-first engine."""
 
 from __future__ import annotations
 
 import re
+import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -18,19 +19,27 @@ from app.anime.schemas import (
     AnimeComparisonEntryItem,
     AnimeTmdbComparisonResponse,
     ComparisonAlignmentRow,
+    ComparisonMainSeasonItem,
+    ComparisonSeasonPartItem,
+    ComparisonShowMetadata,
+    ComparisonSpecialsSeason,
     DatasetStatusInfo,
     EpisodeRangeSpan,
+    MappedEpisodeRef,
     MappingCompletenessStatus,
     NormalizedMappingRule,
+    OtherRelatedAnimeEntry,
     TmdbEpisodeComparisonItem,
     TmdbSeasonComparisonItem,
     TmdbShowComparisonItem,
 )
+from app.catalog.service import get_or_create
 from app.screen.service import get_tmdb_show_seasons_for_comparison
 
 __all__ = [
     "build_anime_tmdb_comparison",
     "compress_episodes_to_spans",
+    "expand_atomic_assertions",
     "translate_edge_episode_pairs",
 ]
 
@@ -209,6 +218,184 @@ class _ResolvedRulePair:
     is_non_contiguous: bool
 
 
+def expand_atomic_assertions(
+    edges: list[AniBridgeMapping],
+    *,
+    anime_rows_by_id: dict[int, dict[str, Any]],
+    season_ep_counts: dict[tuple[int, int], int],
+) -> tuple[
+    set[tuple[int, int, int, int, int]],
+    list[_ResolvedRulePair],
+    set[tuple[int, int, int]],
+    set[int],
+]:
+    """Expand forward & reverse edges into deduplicated atomic assertions and detect conflicts.
+
+    Atomic tuple format: (anilist_id, al_ep, tmdb_id, season_number, tmdb_ep).
+
+    A mapping is flagged conflicting strictly if:
+    - A single (anilist_id, al_ep) maps to > 1 distinct (tmdb_id, season_number, tmdb_ep)
+      (excluding explicit 1:N ratio expansions).
+    - A single (tmdb_id, season_number, tmdb_ep) maps to > 1 distinct (anilist_id, al_ep)
+      (excluding explicit N:1 ratio compressions).
+    - Differing range chunk sizes between forward and reverse edges are merged, never flagged.
+    """
+    canonical_assertions: set[tuple[int, int, int, int, int]] = set()
+    authorized_1_to_n: dict[tuple[int, int], set[tuple[int, int, int]]] = defaultdict(set)
+    authorized_n_to_1: dict[tuple[int, int, int], set[tuple[int, int]]] = defaultdict(set)
+
+    # Group edges by (anilist_id, tmdb_id, season_number) so differing forward/reverse chunking
+    # consolidates into unified rules per (anilist_id, tmdb_id, season_number).
+    edges_by_group: dict[tuple[int, int, int], list[AniBridgeMapping]] = defaultdict(list)
+    pairs_by_group: dict[tuple[int, int, int], set[tuple[int, int]]] = defaultdict(set)
+    open_flags_by_group: dict[tuple[int, int, int], list[tuple[bool, bool, bool]]] = defaultdict(
+        list
+    )
+
+    for edge in edges:
+        if edge.source_provider == "anilist":
+            al_id = edge.source_id
+            tm_id = edge.target_id
+            s_num = _scope_to_season_number(edge.target_scope)
+            if s_num is None:
+                continue
+            al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
+            tm_max = season_ep_counts.get((tm_id, s_num))
+            raw_pairs, is_open = translate_edge_episode_pairs(
+                source_start=edge.source_start,
+                source_end=edge.source_end,
+                target_segments=edge.target_segments,
+                ratio=edge.ratio,
+                source_max_ep=al_max,
+                target_max_ep=tm_max,
+            )
+            al_tm_pairs = raw_pairs
+            al_open_unbounded = edge.source_end is None and al_max is None
+            tm_open_unbounded = (
+                any(s.get("end") is None for s in edge.target_segments) and tm_max is None
+            )
+        else:
+            tm_id = edge.source_id
+            al_id = edge.target_id
+            s_num = _scope_to_season_number(edge.source_scope)
+            if s_num is None:
+                continue
+            tm_max = season_ep_counts.get((tm_id, s_num))
+            al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
+            raw_pairs, is_open = translate_edge_episode_pairs(
+                source_start=edge.source_start,
+                source_end=edge.source_end,
+                target_segments=edge.target_segments,
+                ratio=edge.ratio,
+                source_max_ep=tm_max,
+                target_max_ep=al_max,
+            )
+            al_tm_pairs = [(al_ep, tm_ep) for tm_ep, al_ep in raw_pairs]
+            tm_open_unbounded = edge.source_end is None and tm_max is None
+            al_open_unbounded = (
+                any(s.get("end") is None for s in edge.target_segments) and al_max is None
+            )
+
+        if not al_tm_pairs:
+            continue
+
+        g_key = (al_id, tm_id, s_num)
+        edges_by_group[g_key].append(edge)
+        open_flags_by_group[g_key].append((is_open, al_open_unbounded, tm_open_unbounded))
+
+        # Track ratio-authorized 1:N or N:1 expansions within this edge
+        edge_al_to_tm: dict[int, set[int]] = defaultdict(set)
+        edge_tm_to_al: dict[int, set[int]] = defaultdict(set)
+        for al_ep, tm_ep in al_tm_pairs:
+            canonical_assertions.add((al_id, al_ep, tm_id, s_num, tm_ep))
+            pairs_by_group[g_key].add((al_ep, tm_ep))
+            edge_al_to_tm[al_ep].add(tm_ep)
+            edge_tm_to_al[tm_ep].add(al_ep)
+
+        if edge.ratio is not None and abs(edge.ratio) > 1:
+            for al_ep, tm_eps in edge_al_to_tm.items():
+                if len(tm_eps) > 1:
+                    for tm_ep in tm_eps:
+                        authorized_1_to_n[(al_id, al_ep)].add((tm_id, s_num, tm_ep))
+            for tm_ep, al_eps in edge_tm_to_al.items():
+                if len(al_eps) > 1:
+                    for al_ep in al_eps:
+                        authorized_n_to_1[(tm_id, s_num, tm_ep)].add((al_id, al_ep))
+
+    # Evaluate conflict invalidation rule strictly on canonical atomic assertions
+    al_ep_to_targets: dict[tuple[int, int], set[tuple[int, int, int]]] = defaultdict(set)
+    tmdb_ep_to_sources: dict[tuple[int, int, int], set[tuple[int, int]]] = defaultdict(set)
+
+    for al_id, al_ep, tm_id, s_num, tm_ep in canonical_assertions:
+        al_ep_to_targets[(al_id, al_ep)].add((tm_id, s_num, tm_ep))
+        tmdb_ep_to_sources[(tm_id, s_num, tm_ep)].add((al_id, al_ep))
+
+    conflicting_tmdb_eps: set[tuple[int, int, int]] = set()
+    conflicting_al_ids: set[int] = set()
+
+    for (al_id, al_ep), targets in al_ep_to_targets.items():
+        if len(targets) > 1:
+            auth_targets = authorized_1_to_n.get((al_id, al_ep), set())
+            if not targets.issubset(auth_targets):
+                conflicting_al_ids.add(al_id)
+                conflicting_tmdb_eps.update(targets)
+
+    for t_key, sources in tmdb_ep_to_sources.items():
+        if len(sources) > 1:
+            auth_sources = authorized_n_to_1.get(t_key, set())
+            if not sources.issubset(auth_sources):
+                conflicting_tmdb_eps.add(t_key)
+                for al_id, _ in sources:
+                    conflicting_al_ids.add(al_id)
+
+    resolved_rules: list[_ResolvedRulePair] = []
+    for rule_idx, ((al_id, tm_id, s_num), group_edges) in enumerate(
+        sorted(edges_by_group.items())
+    ):
+        dirs = {
+            "anilist_to_tmdb" if e.source_provider == "anilist" else "tmdb_to_anilist"
+            for e in group_edges
+        }
+        if len(dirs) > 1:
+            merged_dir: Literal["anilist_to_tmdb", "tmdb_to_anilist", "bidirectional"] = (
+                "bidirectional"
+            )
+        elif "anilist_to_tmdb" in dirs:
+            merged_dir = "anilist_to_tmdb"
+        else:
+            merged_dir = "tmdb_to_anilist"
+
+        sorted_pairs = sorted(pairs_by_group[(al_id, tm_id, s_num)])
+        flags = open_flags_by_group[(al_id, tm_id, s_num)]
+        is_open = any(f[0] for f in flags)
+        al_open_unb = any(f[1] for f in flags)
+        tm_open_unb = any(f[2] for f in flags)
+        is_non_contig = any(len(e.target_segments) > 1 for e in group_edges)
+        ratio_val = next((e.ratio for e in group_edges if e.ratio is not None), None)
+        rep = group_edges[0]
+
+        resolved_rules.append(
+            _ResolvedRulePair(
+                rule_index=rule_idx,
+                anilist_id=al_id,
+                tmdb_id=tm_id,
+                season_number=s_num,
+                season_scope=f"s{s_num}",
+                direction=merged_dir,
+                source_range_raw=rep.source_range_raw,
+                target_range_raw=rep.target_range_raw,
+                pairs=sorted_pairs,
+                anilist_open_unbounded=al_open_unb,
+                tmdb_open_unbounded=tm_open_unb,
+                ratio=ratio_val,
+                is_open_ended=is_open,
+                is_non_contiguous=is_non_contig,
+            )
+        )
+
+    return canonical_assertions, resolved_rules, conflicting_tmdb_eps, conflicting_al_ids
+
+
 async def _get_dataset_status(session: AsyncSession) -> DatasetStatusInfo:
     meta = (
         await session.execute(
@@ -383,6 +570,22 @@ async def build_anime_tmdb_comparison(
         for db_row in av_res.mappings().all():
             anime_rows_by_id[int(db_row["anilist_id"])] = dict(db_row)
 
+    # Ensure canonical kind='anime' media_id is available for mapped AniList IDs
+    resolved_media_ids: dict[int, uuid.UUID | None] = {}
+    for aid in all_anilist_ids:
+        row = anime_rows_by_id.get(aid)
+        if row and row.get("media_id") is not None:
+            raw_mid = row["media_id"]
+            resolved_media_ids[aid] = (
+                raw_mid if isinstance(raw_mid, uuid.UUID) else uuid.UUID(str(raw_mid))
+            )
+        else:
+            try:
+                media_obj = await get_or_create(session, kind="anime", anilist_id=aid)
+                resolved_media_ids[aid] = media_obj.id
+            except Exception:
+                resolved_media_ids[aid] = None
+
     tmdb_bundles: dict[int, dict[str, Any]] = {}
     for tid in active_tmdb_ids:
         bundle = await get_tmdb_show_seasons_for_comparison(
@@ -400,145 +603,24 @@ async def build_anime_tmdb_comparison(
             if cnt > 0:
                 season_ep_counts[(tid, int(s["season_number"]))] = cnt
 
-    grouped_raw_edges: dict[
-        tuple[int, int, int, str, str], list[AniBridgeMapping]
-    ] = defaultdict(list)
+    (
+        canonical_assertions,
+        resolved_rules,
+        conflicting_tmdb_eps,
+        conflicting_al_ids,
+    ) = expand_atomic_assertions(
+        all_show_edges,
+        anime_rows_by_id=anime_rows_by_id,
+        season_ep_counts=season_ep_counts,
+    )
 
-    for edge in all_show_edges:
-        if edge.source_provider == "anilist":
-            al_id = edge.source_id
-            tm_id = edge.target_id
-            s_num = _scope_to_season_number(edge.target_scope)
-            if s_num is None:
-                continue
-            al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
-            tm_max = season_ep_counts.get((tm_id, s_num))
-            raw_pairs, _ = translate_edge_episode_pairs(
-                source_start=edge.source_start,
-                source_end=edge.source_end,
-                target_segments=edge.target_segments,
-                ratio=edge.ratio,
-                source_max_ep=al_max,
-                target_max_ep=tm_max,
-            )
-            al_tm_pairs = raw_pairs
-        else:
-            tm_id = edge.source_id
-            al_id = edge.target_id
-            s_num = _scope_to_season_number(edge.source_scope)
-            if s_num is None:
-                continue
-            tm_max = season_ep_counts.get((tm_id, s_num))
-            al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
-            raw_pairs, _ = translate_edge_episode_pairs(
-                source_start=edge.source_start,
-                source_end=edge.source_end,
-                target_segments=edge.target_segments,
-                ratio=edge.ratio,
-                source_max_ep=tm_max,
-                target_max_ep=al_max,
-            )
-            al_tm_pairs = [(al_ep, tm_ep) for tm_ep, al_ep in raw_pairs]
-
-        if not al_tm_pairs:
-            continue
-
-        pair_sig = ",".join(f"{a}:{t}" for a, t in sorted(set(al_tm_pairs)))
-        key = (al_id, tm_id, s_num, f"s{s_num}", pair_sig)
-        grouped_raw_edges[key].append(edge)
-
-    resolved_rules: list[_ResolvedRulePair] = []
-    for rule_idx, ((al_id, tm_id, s_num, s_scope, _sig), edges_group) in enumerate(
-        grouped_raw_edges.items()
-    ):
-        dirs = {
-            "anilist_to_tmdb" if e.source_provider == "anilist" else "tmdb_to_anilist"
-            for e in edges_group
-        }
-        if len(dirs) > 1:
-            merged_dir: Literal["anilist_to_tmdb", "tmdb_to_anilist", "bidirectional"] = (
-                "bidirectional"
-            )
-        elif "anilist_to_tmdb" in dirs:
-            merged_dir = "anilist_to_tmdb"
-        else:
-            merged_dir = "tmdb_to_anilist"
-
-        rep = edges_group[0]
-        al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
-        tm_max = season_ep_counts.get((tm_id, s_num))
-        if rep.source_provider == "anilist":
-            pairs, is_open = translate_edge_episode_pairs(
-                source_start=rep.source_start,
-                source_end=rep.source_end,
-                target_segments=rep.target_segments,
-                ratio=rep.ratio,
-                source_max_ep=al_max,
-                target_max_ep=tm_max,
-            )
-            al_open_unbounded = rep.source_end is None and al_max is None
-            tm_open_unbounded = (
-                any(s.get("end") is None for s in rep.target_segments)
-                and tm_max is None
-            )
-        else:
-            inv_pairs, is_open = translate_edge_episode_pairs(
-                source_start=rep.source_start,
-                source_end=rep.source_end,
-                target_segments=rep.target_segments,
-                ratio=rep.ratio,
-                source_max_ep=tm_max,
-                target_max_ep=al_max,
-            )
-            pairs = [(a, t) for t, a in inv_pairs]
-            tm_open_unbounded = rep.source_end is None and tm_max is None
-            al_open_unbounded = (
-                any(s.get("end") is None for s in rep.target_segments)
-                and al_max is None
-            )
-
-        is_non_contig = any(len(e.target_segments) > 1 for e in edges_group)
-        ratio_val = next((e.ratio for e in edges_group if e.ratio is not None), None)
-        resolved_rules.append(
-            _ResolvedRulePair(
-                rule_index=rule_idx,
-                anilist_id=al_id,
-                tmdb_id=tm_id,
-                season_number=s_num,
-                season_scope=s_scope,
-                direction=merged_dir,
-                source_range_raw=rep.source_range_raw,
-                target_range_raw=rep.target_range_raw,
-                pairs=sorted(set(pairs)),
-                anilist_open_unbounded=al_open_unbounded,
-                tmdb_open_unbounded=tm_open_unbounded,
-                ratio=ratio_val,
-                is_open_ended=is_open,
-                is_non_contiguous=is_non_contig,
-            )
-        )
-
-    # Track episode-level mappings and detect both cross-season and intra-season conflicts
     tmdb_ep_to_al: dict[tuple[int, int, int], list[tuple[int, int]]] = defaultdict(list)
-    tmdb_ep_to_rules: dict[tuple[int, int, int], set[int]] = defaultdict(set)
-    al_ep_to_rules: dict[tuple[int, int], set[int]] = defaultdict(set)
+    for al_id, al_ep, tm_id, s_num, tm_ep in sorted(canonical_assertions):
+        t_key = (tm_id, s_num, tm_ep)
+        if (al_id, al_ep) not in tmdb_ep_to_al[t_key]:
+            tmdb_ep_to_al[t_key].append((al_id, al_ep))
 
-    for rule in resolved_rules:
-        for al_ep, tm_ep in rule.pairs:
-            t_key = (rule.tmdb_id, rule.season_number, tm_ep)
-            if (rule.anilist_id, al_ep) not in tmdb_ep_to_al[t_key]:
-                tmdb_ep_to_al[t_key].append((rule.anilist_id, al_ep))
-            tmdb_ep_to_rules[t_key].add(rule.rule_index)
-            al_ep_to_rules[(rule.anilist_id, al_ep)].add(rule.rule_index)
-
-    conflicting_tmdb_eps: set[tuple[int, int, int]] = {
-        t_key for t_key, r_set in tmdb_ep_to_rules.items() if len(r_set) > 1
-    }
-    conflicting_al_ids: set[int] = {
-        aid for (aid, _aep), r_set in al_ep_to_rules.items() if len(r_set) > 1
-    }
-
-    # Build TmdbShowComparisonItem list (Main View)
+    # Build TmdbShowComparisonItem list
     tmdb_shows_out: list[TmdbShowComparisonItem] = []
     for tid in active_tmdb_ids:
         bundle = tmdb_bundles.get(tid)
@@ -566,7 +648,14 @@ async def build_anime_tmdb_comparison(
                         is_mapped=True,
                         is_conflicting=(tid, s_num, ep_n) in conflicting_tmdb_eps,
                         mapped_anilist_episodes=[
-                            {"anilist_id": aid, "episode_number": aep}
+                            MappedEpisodeRef(
+                                anilist_id=aid,
+                                episode_number=aep,
+                                media_id=resolved_media_ids.get(aid),
+                                display_title=(anime_rows_by_id.get(aid) or {}).get(
+                                    "display_title"
+                                ),
+                            )
                             for aid, aep in tmdb_ep_to_al[(tid, s_num, ep_n)]
                         ],
                     )
@@ -627,17 +716,30 @@ async def build_anime_tmdb_comparison(
                     unmapped_ep_nums.append(ep_num)
 
                 ep_meta = raw_ep_by_num.get(ep_num, {})
+                vote_avg = ep_meta.get("vote_average")
                 ep_items.append(
                     TmdbEpisodeComparisonItem(
                         episode_number=ep_num,
                         name=str(ep_meta.get("name") or f"Episode {ep_num}"),
+                        overview=ep_meta.get("overview"),
                         air_date=ep_meta.get("air_date"),
                         runtime=ep_meta.get("runtime"),
-                        vote_average=ep_meta.get("vote_average"),
+                        still_path=ep_meta.get("still_path"),
+                        vote_average=vote_avg,
+                        tmdb_vote_average=ep_meta.get("tmdb_vote_average", vote_avg),
+                        imdb_rating=ep_meta.get("imdb_rating"),
+                        imdb_votes=ep_meta.get("imdb_votes"),
                         is_mapped=is_mapped,
                         is_conflicting=is_conf,
                         mapped_anilist_episodes=[
-                            {"anilist_id": aid, "episode_number": aep}
+                            MappedEpisodeRef(
+                                anilist_id=aid,
+                                episode_number=aep,
+                                media_id=resolved_media_ids.get(aid),
+                                display_title=(anime_rows_by_id.get(aid) or {}).get(
+                                    "display_title"
+                                ),
+                            )
                             for aid, aep in al_targets
                         ],
                     )
@@ -661,6 +763,8 @@ async def build_anime_tmdb_comparison(
                     air_date=s_data.get("air_date"),
                     episode_count=len(ep_nums),
                     poster_path=s_data.get("poster_path"),
+                    tmdb_score=s_data.get("tmdb_vote_average"),
+                    imdb_score=s_data.get("imdb_rating"),
                     mapping_status=s_status,
                     mapped_episode_count=len(mapped_ep_nums),
                     unmapped_ranges=compress_episodes_to_spans(unmapped_ep_nums),
@@ -679,7 +783,7 @@ async def build_anime_tmdb_comparison(
             )
         )
 
-    # Build AnimeComparisonEntryItem list (Anime View)
+    # Build AnimeComparisonEntryItem list
     anime_entries_out: list[AnimeComparisonEntryItem] = []
     for aid in all_anilist_ids:
         anime_row = anime_rows_by_id.get(aid)
@@ -735,7 +839,7 @@ async def build_anime_tmdb_comparison(
 
         anime_entries_out.append(
             AnimeComparisonEntryItem(
-                media_id=anime_row["media_id"] if anime_row else None,
+                media_id=resolved_media_ids.get(aid),
                 anilist_id=aid,
                 mal_id=anime_row.get("mal_id") if anime_row else None,
                 display_title=(
@@ -752,7 +856,9 @@ async def build_anime_tmdb_comparison(
                 episodes=total_eps,
                 cover_image=anime_row.get("cover_image") if anime_row else None,
                 anilist_average_score=(
-                    anime_row.get("anilist_average_score") if anime_row else None
+                    int(anime_row["anilist_average_score"])
+                    if anime_row and anime_row.get("anilist_average_score") is not None
+                    else None
                 ),
                 anilist_url=(
                     str(anime_row["anilist_url"])
@@ -797,8 +903,230 @@ async def build_anime_tmdb_comparison(
     anime_entries_out.sort(key=_anime_sort_key)
     anime_by_id = {a.anilist_id: a for a in anime_entries_out}
 
-    alignment_rows: list[ComparisonAlignmentRow] = []
+    # -----------------------------------------------------------------------
+    # Build Season-First Hierarchy: show_metadata, main_seasons,
+    # specials_season, other_related_entries
+    # -----------------------------------------------------------------------
+    focal_tmdb_id = selected_tmdb_id or (active_tmdb_ids[0] if len(active_tmdb_ids) == 1 else None)
+    show_metadata: ComparisonShowMetadata | None = None
+    main_seasons: list[ComparisonMainSeasonItem] = []
+    specials_season: ComparisonSpecialsSeason | None = None
+    mapped_in_hierarchy_ids: set[int] = set()
 
+    if focal_tmdb_id is not None:
+        focal_bundle = tmdb_bundles.get(focal_tmdb_id)
+        focal_show_item = next(
+            (s for s in tmdb_shows_out if s.tmdb_id == focal_tmdb_id),
+            None,
+        )
+        if focal_bundle is not None:
+            show_metadata = ComparisonShowMetadata(
+                tmdb_id=focal_tmdb_id,
+                name=str(focal_bundle["name"]),
+                poster_path=focal_bundle.get("poster_path"),
+                backdrop_path=focal_bundle.get("backdrop_path"),
+                first_air_date=focal_bundle.get("first_air_date"),
+                tmdb_url=str(focal_bundle["tmdb_url"]),
+                tmdb_vote_average=focal_bundle.get("tmdb_vote_average"),
+                tmdb_vote_count=focal_bundle.get("tmdb_vote_count"),
+                imdb_id=focal_bundle.get("imdb_id"),
+                imdb_rating=focal_bundle.get("imdb_rating"),
+                imdb_votes=focal_bundle.get("imdb_votes"),
+                imdb_url=focal_bundle.get("imdb_url"),
+            )
+        elif focal_show_item is not None:
+            show_metadata = ComparisonShowMetadata(
+                tmdb_id=focal_tmdb_id,
+                name=focal_show_item.name,
+                poster_path=focal_show_item.poster_path,
+                first_air_date=focal_show_item.first_air_date,
+                tmdb_url=focal_show_item.tmdb_url,
+            )
+
+        if focal_show_item is not None:
+            for s_item in focal_show_item.seasons:
+                s_num = s_item.season_number
+                s_rules = [
+                    r
+                    for r in resolved_rules
+                    if r.tmdb_id == focal_tmdb_id and r.season_number == s_num
+                ]
+                s_rules.sort(
+                    key=lambda r: (
+                        min((tm_ep for _, tm_ep in r.pairs), default=9999),
+                        r.anilist_id,
+                    )
+                )
+
+                if s_num == 0:
+                    if s_item.episode_count == 0 and not s_rules:
+                        continue
+                    s0_parts: list[ComparisonSeasonPartItem] = []
+                    for r in s_rules:
+                        a_entry = anime_by_id.get(r.anilist_id)
+                        al_eps = sorted({a for a, _ in r.pairs})
+                        tm_eps = sorted({t for _, t in r.pairs})
+                        title = (
+                            a_entry.display_title
+                            if a_entry
+                            else f"AniList #{r.anilist_id}"
+                        )
+                        mapped_in_hierarchy_ids.add(r.anilist_id)
+                        s0_parts.append(
+                            ComparisonSeasonPartItem(
+                                anilist_id=r.anilist_id,
+                                media_id=resolved_media_ids.get(r.anilist_id),
+                                part_label=title,
+                                display_title=title,
+                                tmdb_episode_spans=compress_episodes_to_spans(
+                                    tm_eps, open_ended=r.tmdb_open_unbounded
+                                ),
+                                anilist_episode_spans=compress_episodes_to_spans(
+                                    al_eps, open_ended=r.anilist_open_unbounded
+                                ),
+                                episode_count=len(tm_eps),
+                                mal_score=a_entry.mal_score if a_entry else None,
+                                anilist_score=(
+                                    a_entry.anilist_average_score if a_entry else None
+                                ),
+                                mal_url=a_entry.mal_url if a_entry else None,
+                                anilist_url=a_entry.anilist_url if a_entry else None,
+                                is_focal=(r.anilist_id == focal_anilist_id),
+                                is_conflicting=(
+                                    r.anilist_id in conflicting_al_ids
+                                    or any(
+                                        (focal_tmdb_id, 0, t_ep) in conflicting_tmdb_eps
+                                        for t_ep in tm_eps
+                                    )
+                                ),
+                            )
+                        )
+
+                    specials_season = ComparisonSpecialsSeason(
+                        season_number=0,
+                        scope="s0",
+                        name="Specials & OVAs (Season 0)",
+                        poster_path=s_item.poster_path,
+                        total_episodes=s_item.episode_count,
+                        mapped_anime_count=len(s0_parts),
+                        auto_expand=any(p.is_focal for p in s0_parts),
+                        unmapped_ranges=s_item.unmapped_ranges,
+                        parts=s0_parts,
+                        episodes=s_item.episodes,
+                    )
+                    continue
+
+                # Main Season (S1..Sn)
+                is_multi_part = len(s_rules) > 1
+                season_parts: list[ComparisonSeasonPartItem] = []
+                for idx, r in enumerate(s_rules, start=1):
+                    a_entry = anime_by_id.get(r.anilist_id)
+                    al_eps = sorted({a for a, _ in r.pairs})
+                    tm_eps = sorted({t for _, t in r.pairs})
+                    title = (
+                        a_entry.display_title
+                        if a_entry
+                        else f"AniList #{r.anilist_id}"
+                    )
+                    p_label = f"Part {idx}" if is_multi_part else s_item.name
+                    mapped_in_hierarchy_ids.add(r.anilist_id)
+                    season_parts.append(
+                        ComparisonSeasonPartItem(
+                            anilist_id=r.anilist_id,
+                            media_id=resolved_media_ids.get(r.anilist_id),
+                            part_label=p_label,
+                            display_title=title,
+                            tmdb_episode_spans=compress_episodes_to_spans(
+                                tm_eps, open_ended=r.tmdb_open_unbounded
+                            ),
+                            anilist_episode_spans=compress_episodes_to_spans(
+                                al_eps, open_ended=r.anilist_open_unbounded
+                            ),
+                            episode_count=len(tm_eps),
+                            mal_score=a_entry.mal_score if a_entry else None,
+                            anilist_score=(
+                                a_entry.anilist_average_score if a_entry else None
+                            ),
+                            mal_url=a_entry.mal_url if a_entry else None,
+                            anilist_url=a_entry.anilist_url if a_entry else None,
+                            is_focal=(r.anilist_id == focal_anilist_id),
+                            is_conflicting=(
+                                r.anilist_id in conflicting_al_ids
+                                or any(
+                                    (focal_tmdb_id, s_num, t_ep) in conflicting_tmdb_eps
+                                    for t_ep in tm_eps
+                                )
+                            ),
+                        )
+                    )
+
+                single_mal = (
+                    season_parts[0].mal_score
+                    if len(season_parts) == 1
+                    else None
+                )
+                single_al = (
+                    season_parts[0].anilist_score
+                    if len(season_parts) == 1
+                    else None
+                )
+                is_s_conflicting = s_item.mapping_status == "conflicting" or any(
+                    p.is_conflicting for p in season_parts
+                )
+                status_note: str | None = None
+                if is_s_conflicting:
+                    status_note = "Conflicting episode mappings detected"
+                elif not season_parts:
+                    status_note = "Unmapped in AniBridge"
+
+                main_seasons.append(
+                    ComparisonMainSeasonItem(
+                        season_number=s_num,
+                        scope=s_item.scope,
+                        name=s_item.name,
+                        poster_path=s_item.poster_path,
+                        air_date=s_item.air_date,
+                        episode_count=s_item.episode_count,
+                        tmdb_score=s_item.tmdb_score,
+                        imdb_score=s_item.imdb_score,
+                        mal_score=single_mal,
+                        anilist_score=single_al,
+                        is_multi_part=is_multi_part,
+                        is_conflicting=is_s_conflicting,
+                        status_note=status_note,
+                        unmapped_ranges=s_item.unmapped_ranges,
+                        parts=season_parts,
+                        episodes=s_item.episodes,
+                    )
+                )
+
+    # Build deduplicated other_related_entries (strictly entries from direct_relations
+    # that are NOT present in main_seasons and NOT present in specials_season)
+    other_related_entries: list[OtherRelatedAnimeEntry] = []
+    for rel_aid, rel_type in sorted(direct_relations.items()):
+        if rel_aid == focal_anilist_id or rel_aid in mapped_in_hierarchy_ids:
+            continue
+        a_entry = anime_by_id.get(rel_aid)
+        other_related_entries.append(
+            OtherRelatedAnimeEntry(
+                anilist_id=rel_aid,
+                media_id=resolved_media_ids.get(rel_aid),
+                display_title=(
+                    a_entry.display_title
+                    if a_entry
+                    else f"AniList #{rel_aid}"
+                ),
+                format=a_entry.format if a_entry else None,
+                episodes=a_entry.episodes if a_entry else None,
+                cover_image=a_entry.cover_image if a_entry else None,
+                mal_score=a_entry.mal_score if a_entry else None,
+                anilist_score=a_entry.anilist_average_score if a_entry else None,
+                relation_type=rel_type,
+            )
+        )
+
+    # Build legacy alignment_rows for backwards compatibility
+    alignment_rows: list[ComparisonAlignmentRow] = []
     for show_item in tmdb_shows_out:
         for season_item in show_item.seasons:
             tid = show_item.tmdb_id
@@ -1043,7 +1371,11 @@ async def build_anime_tmdb_comparison(
         selected_tmdb_id=selected_tmdb_id,
         candidate_tmdb_ids=candidate_tmdb_ids,
         has_conflicting_tmdb_shows=has_conflicting_tmdb_shows,
+        show_metadata=show_metadata,
         dataset_status=dataset_status,
+        main_seasons=main_seasons,
+        specials_season=specials_season,
+        other_related_entries=other_related_entries,
         tmdb_shows=tmdb_shows_out,
         anime_entries=anime_entries_out,
         alignment_rows=alignment_rows,

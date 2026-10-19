@@ -52,5 +52,12 @@ export type {
   ComparisonAlignmentRow,
   TmdbShowComparisonItem,
   AnimeComparisonEntryItem,
-  TmdbSeasonComparisonItem
+  TmdbSeasonComparisonItem,
+  ComparisonShowMetadata,
+  ComparisonMainSeasonItem,
+  ComparisonSeasonPartItem,
+  ComparisonSpecialsSeason,
+  OtherRelatedAnimeEntry,
+  TmdbEpisodeComparisonItem,
+  MappedEpisodeRef
 } from './client';

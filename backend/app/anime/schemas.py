@@ -1,4 +1,4 @@
-"""Pydantic schemas for anime catalog and detail endpoints."""
+"""Pydantic v2 schemas for the Anime catalog and Season-First AniBridge comparison."""
 
 from __future__ import annotations
 
@@ -8,36 +8,20 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
-class AnimeTagItem(BaseModel):
-    """Tag metadata attached to an anime entry."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    tag: str
-    category: str | None = None
-    rank: int | None = None
-    is_spoiler: bool = False
-
-
-class RelatedAnimeItem(BaseModel):
-    """Related anime entry link representation (T-3)."""
-
-    anilist_id: int
-    relation_type: str
-    media_id: uuid.UUID | None = None
-    display_title: str | None = None
-    title_english: str | None = None
-    title_romaji: str | None = None
-    format: str | None = None
-    status: str | None = None
-    season_year: int | None = None
-    cover_image: str | None = None
-    is_adult: bool = False
+AnimeSortField = Literal[
+    "popularity",
+    "anilist_score",
+    "mal_score",
+    "mal_members",
+    "season_year",
+    "title",
+]
+SortDirection = Literal["asc", "desc"]
+MappingCompletenessStatus = Literal["complete", "partial", "unmapped", "conflicting"]
 
 
 class AnimeCardItem(BaseModel):
-    """Summary card representation of an anime entry from anime_view."""
+    """Card representation of an anime entry in catalog/trending lists."""
 
     media_id: uuid.UUID
     anilist_id: int
@@ -57,16 +41,16 @@ class AnimeCardItem(BaseModel):
     is_adult: bool = False
     anilist_average_score: int | None = None
     anilist_popularity: int | None = None
-    anilist_url: str
     mal_score: float | None = None
     mal_members: int | None = None
+    anilist_url: str
     mal_url: str | None = None
     in_library: bool = False
     library_status: str | None = None
 
 
 class AnimeCatalogResponse(BaseModel):
-    """Keyset-paginated anime catalog or trending response."""
+    """Keyset-paginated response for anime catalog and trending endpoints."""
 
     items: list[AnimeCardItem]
     next_cursor: str | None = None
@@ -74,8 +58,39 @@ class AnimeCatalogResponse(BaseModel):
     season_year: int | None = None
 
 
+class AnimeTagItem(BaseModel):
+    """Tag entry attached to an anime detail response."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    tag: str
+    category: str | None = None
+    rank: int | None = None
+    is_spoiler: bool = False
+
+
+class RelatedAnimeItem(BaseModel):
+    """Related anime entry linked via anime_relations."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    anilist_id: int
+    relation_type: str
+    media_id: uuid.UUID | None = None
+    display_title: str | None = None
+    title_english: str | None = None
+    title_romaji: str | None = None
+    format: str | None = None
+    status: str | None = None
+    season_year: int | None = None
+    cover_image: str | None = None
+    anilist_average_score: int | None = None
+    mal_score: float | None = None
+    is_adult: bool = False
+
+
 class AnimeDetailResponse(AnimeCardItem):
-    """Full standalone anime entry detail representation."""
+    """Full anime entry detail representation."""
 
     title_native: str | None = None
     synonyms: list[str] = Field(default_factory=list)
@@ -92,61 +107,45 @@ class AnimeDetailResponse(AnimeCardItem):
     relations: list[RelatedAnimeItem] = Field(default_factory=list)
 
 
-AnimeSortField = Literal[
-    "popularity",
-    "anilist_score",
-    "mal_score",
-    "mal_members",
-    "season_year",
-    "title",
-]
-
-SortDirection = Literal["asc", "desc"]
-
-MappingCompletenessStatus = Literal["complete", "partial", "unmapped", "conflicting"]
-DatasetAvailabilityState = Literal["ready", "degraded", "unavailable"]
-
-
+# ---------------------------------------------------------------------------
+# AniBridge Season-First Comparison Schemas
+# ---------------------------------------------------------------------------
 class EpisodeRangeSpan(BaseModel):
-    """Normalized 1-based inclusive episode range (`end=None` when open-ended)."""
+    """Inclusive 1-based episode span (`end=None` indicates open-ended range)."""
 
-    start: int = Field(..., ge=1)
-    end: int | None = Field(default=None, ge=1)
+    start: int
+    end: int | None = None
 
 
-class NormalizedMappingRule(BaseModel):
-    """Normalized representation of a cross-provider episode mapping rule."""
+class MappedEpisodeRef(BaseModel):
+    """Canonical AniList episode coordinate mapped to a TMDB episode."""
 
     anilist_id: int
-    tmdb_id: int
-    season_number: int
-    season_scope: str
-    direction: Literal["anilist_to_tmdb", "tmdb_to_anilist", "bidirectional"]
-    source_range_raw: str = ""
-    target_range_raw: str = ""
-    anilist_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
-    tmdb_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
-    ratio: int | None = None
-    ratio_label: str = "1:1"
-    is_open_ended: bool = False
-    is_non_contiguous: bool = False
+    episode_number: int
+    media_id: uuid.UUID | None = None
+    display_title: str | None = None
 
 
 class TmdbEpisodeComparisonItem(BaseModel):
-    """Single TMDB episode inside a season with mapped AniList episode coordinates."""
+    """Episode item within a TMDB season enriched with AniBridge mappings and IMDb ratings."""
 
     episode_number: int
     name: str
+    overview: str | None = None
     air_date: str | None = None
     runtime: int | None = None
+    still_path: str | None = None
     vote_average: float | None = None
+    tmdb_vote_average: float | None = None
+    imdb_rating: float | None = None
+    imdb_votes: int | None = None
     is_mapped: bool = False
     is_conflicting: bool = False
-    mapped_anilist_episodes: list[dict[str, int]] = Field(default_factory=list)
+    mapped_anilist_episodes: list[MappedEpisodeRef] = Field(default_factory=list)
 
 
 class TmdbSeasonComparisonItem(BaseModel):
-    """TMDB season in Main View with episode coverage and unmapped ranges."""
+    """TMDB season summary and episode list for comparison."""
 
     tmdb_id: int
     season_number: int
@@ -155,6 +154,8 @@ class TmdbSeasonComparisonItem(BaseModel):
     air_date: str | None = None
     episode_count: int = 0
     poster_path: str | None = None
+    tmdb_score: float | None = None
+    imdb_score: float | None = None
     mapping_status: MappingCompletenessStatus = "unmapped"
     mapped_episode_count: int = 0
     unmapped_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
@@ -162,7 +163,7 @@ class TmdbSeasonComparisonItem(BaseModel):
 
 
 class TmdbShowComparisonItem(BaseModel):
-    """Resolved TMDB show and its season structure for Main View."""
+    """TMDB show item with all seasons for comparison."""
 
     tmdb_id: int
     name: str
@@ -172,8 +173,26 @@ class TmdbShowComparisonItem(BaseModel):
     seasons: list[TmdbSeasonComparisonItem] = Field(default_factory=list)
 
 
+class NormalizedMappingRule(BaseModel):
+    """Consolidated episode range mapping between an AniList entry and a TMDB season."""
+
+    anilist_id: int
+    tmdb_id: int
+    season_number: int
+    season_scope: str
+    direction: Literal["anilist_to_tmdb", "tmdb_to_anilist", "bidirectional"]
+    source_range_raw: str
+    target_range_raw: str
+    anilist_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
+    tmdb_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
+    ratio: int | None = None
+    ratio_label: str = "1:1"
+    is_open_ended: bool = False
+    is_non_contiguous: bool = False
+
+
 class AnimeComparisonEntryItem(BaseModel):
-    """Related or focal AniList entry in Anime View with retained MAL associations."""
+    """AniList entry with MAL scores and normalized mapping rules."""
 
     media_id: uuid.UUID | None = None
     anilist_id: int
@@ -192,7 +211,7 @@ class AnimeComparisonEntryItem(BaseModel):
     mal_score: float | None = None
     mal_members: int | None = None
     mal_url: str | None = None
-    relation_type: str | None = None
+    relation_type: str = "MAPPED"
     is_focal: bool = False
     mapping_status: MappingCompletenessStatus = "unmapped"
     mapped_rules: list[NormalizedMappingRule] = Field(default_factory=list)
@@ -200,7 +219,7 @@ class AnimeComparisonEntryItem(BaseModel):
 
 
 class AlignmentTmdbBlock(BaseModel):
-    """Left-hand (Main View) cell in a comparison alignment row."""
+    """TMDB block in a comparison alignment row."""
 
     tmdb_id: int
     season_number: int
@@ -213,7 +232,7 @@ class AlignmentTmdbBlock(BaseModel):
 
 
 class AlignmentAnimeBlock(BaseModel):
-    """Right-hand (Anime View) cell in a comparison alignment row."""
+    """AniList block in a comparison alignment row."""
 
     anilist_id: int
     media_id: uuid.UUID | None = None
@@ -236,7 +255,7 @@ class AlignmentAnimeBlock(BaseModel):
 
 
 class ComparisonAlignmentRow(BaseModel):
-    """Aligned row pairing TMDB season episode spans with AniList entry episode spans."""
+    """Contiguous alignment slice between TMDB and AniList."""
 
     row_id: str
     kind: Literal["mapped", "unmapped_tmdb", "unmapped_anime", "conflict"]
@@ -248,9 +267,9 @@ class ComparisonAlignmentRow(BaseModel):
 
 
 class DatasetStatusInfo(BaseModel):
-    """Operational state of the AniBridge dataset."""
+    """Operational state of the local AniBridge dataset."""
 
-    state: DatasetAvailabilityState
+    state: Literal["ready", "degraded", "unavailable"]
     schema_version: str | None = None
     dataset_version: str | None = None
     last_updated_at: datetime | None = None
@@ -258,14 +277,103 @@ class DatasetStatusInfo(BaseModel):
     last_refresh_error: str | None = None
 
 
+class ComparisonShowMetadata(BaseModel):
+    """Show-level TMDB and IMDb metadata for the anime detail hero badges."""
+
+    tmdb_id: int
+    name: str
+    poster_path: str | None = None
+    backdrop_path: str | None = None
+    first_air_date: str | None = None
+    tmdb_url: str
+    tmdb_vote_average: float | None = None
+    tmdb_vote_count: int | None = None
+    imdb_id: str | None = None
+    imdb_rating: float | None = None
+    imdb_votes: int | None = None
+    imdb_url: str | None = None
+
+
+class ComparisonSeasonPartItem(BaseModel):
+    """Single anime part/cour mapped within a TMDB season or Season 0 drawer."""
+
+    anilist_id: int
+    media_id: uuid.UUID | None = None
+    part_label: str
+    display_title: str = ""
+    tmdb_episode_spans: list[EpisodeRangeSpan] = Field(default_factory=list)
+    anilist_episode_spans: list[EpisodeRangeSpan] = Field(default_factory=list)
+    episode_count: int = 0
+    mal_score: float | None = None
+    anilist_score: int | None = None
+    mal_url: str | None = None
+    anilist_url: str | None = None
+    is_focal: bool = False
+    is_conflicting: bool = False
+
+
+class ComparisonMainSeasonItem(BaseModel):
+    """Cohesive parent row for a main TMDB TV season (S1..Sn)."""
+
+    season_number: int
+    scope: str
+    name: str
+    poster_path: str | None = None
+    air_date: str | None = None
+    episode_count: int = 0
+    tmdb_score: float | None = None
+    imdb_score: float | None = None
+    mal_score: float | None = None
+    anilist_score: int | None = None
+    is_multi_part: bool = False
+    is_conflicting: bool = False
+    status_note: str | None = None
+    unmapped_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
+    parts: list[ComparisonSeasonPartItem] = Field(default_factory=list)
+    episodes: list[TmdbEpisodeComparisonItem] = Field(default_factory=list)
+
+
+class ComparisonSpecialsSeason(BaseModel):
+    """Consolidated Season 0 (Specials & OVAs) collapsible drawer payload."""
+
+    season_number: int = 0
+    scope: str = "s0"
+    name: str = "Specials & OVAs (Season 0)"
+    poster_path: str | None = None
+    total_episodes: int = 0
+    mapped_anime_count: int = 0
+    auto_expand: bool = False
+    unmapped_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
+    parts: list[ComparisonSeasonPartItem] = Field(default_factory=list)
+    episodes: list[TmdbEpisodeComparisonItem] = Field(default_factory=list)
+
+
+class OtherRelatedAnimeEntry(BaseModel):
+    """Unmapped movie, recap film, or spin-off from anime_relations."""
+
+    anilist_id: int
+    media_id: uuid.UUID | None = None
+    display_title: str
+    format: str | None = None
+    episodes: int | None = None
+    cover_image: str | None = None
+    mal_score: float | None = None
+    anilist_score: int | None = None
+    relation_type: str
+
+
 class AnimeTmdbComparisonResponse(BaseModel):
-    """Stable normalized API response for the Anime component comparison view."""
+    """Season-first cross-provider comparison payload for an anime entry."""
 
     focal_anilist_id: int
     selected_tmdb_id: int | None = None
     candidate_tmdb_ids: list[int] = Field(default_factory=list)
     has_conflicting_tmdb_shows: bool = False
+    show_metadata: ComparisonShowMetadata | None = None
     dataset_status: DatasetStatusInfo
+    main_seasons: list[ComparisonMainSeasonItem] = Field(default_factory=list)
+    specials_season: ComparisonSpecialsSeason | None = None
+    other_related_entries: list[OtherRelatedAnimeEntry] = Field(default_factory=list)
     tmdb_shows: list[TmdbShowComparisonItem] = Field(default_factory=list)
     anime_entries: list[AnimeComparisonEntryItem] = Field(default_factory=list)
     alignment_rows: list[ComparisonAlignmentRow] = Field(default_factory=list)

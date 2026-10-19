@@ -197,10 +197,15 @@ def validate_ratio_segment_length(
     tgt_len: int,
     ratio: int | None,
 ) -> bool:
-    """Verify closed source/target episode counts are compatible with declared ratio."""
+    """Verify closed source/target episode counts are compatible with declared ratio.
+
+    When `ratio` is None (or +/-1), closed ranges must strictly have equal length.
+    """
     if src_len <= 0 or tgt_len <= 0:
         return False
-    if ratio is None or ratio in (1, -1):
+    if ratio is None:
+        return src_len == tgt_len
+    if ratio in (1, -1):
         return src_len == tgt_len
     if ratio > 0:
         return (src_len == tgt_len * ratio) or (tgt_len == src_len * ratio)

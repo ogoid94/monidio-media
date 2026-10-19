@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import sqlalchemy as sa
 from sqlalchemy import delete, select
@@ -22,7 +22,6 @@ from app.catalog.exceptions import AnimeSegregationError
 from app.catalog.service import (
     get_or_create as catalog_get_or_create,
 )
-from app.core.cache import tmdb_details_cache
 from app.screen.client import (
     AFTER_CREDITS_KEYWORD_ID,
     ANIMATION_GENRE_ID,
@@ -30,8 +29,6 @@ from app.screen.client import (
     DURING_CREDITS_KEYWORD_ID,
     TMDB_MOVIE_GENRES,
     TMDB_TV_GENRES,
-    TmdbApiError,
-    TmdbNotFoundError,
     get_tmdb_client,
 )
 from app.screen.client import (
@@ -1769,205 +1766,296 @@ async def get_tmdb_show_seasons_for_comparison(
     *,
     tmdb_client: TmdbApiClient | None = None,
 ) -> dict[str, Any] | None:
-    """Fetch TMDB show and per-season episode lists for Anime comparison without segregation.
+    """Fetch read-only TMDB show, season, and episode metadata for AniBridge comparison.
 
-    Reads stored `shows`/`seasons`/`episodes` first if present; otherwise fetches live
-    via `tmdb_details_cache` without writing untracked titles to Postgres.
+    Does not apply anime exclusion (AN-SEG-1) and does not persist rows to `shows`.
+    Enriches show, season, and episode ratings from TMDB and local IMDb tables.
     """
     client = tmdb_client or get_tmdb_client()
-    show_cache_key = f"cmp_show:{tmdb_id}"
-    cached_bundle = tmdb_details_cache.get(show_cache_key)
-    if isinstance(cached_bundle, dict):
-        return cached_bundle
-
-    # 1. Read stored shows/seasons/episodes first if present
-    show_stmt = select(Show).where(Show.tmdb_id == tmdb_id)
-    stored_show = (await session.execute(show_stmt)).scalar_one_or_none()
-    if stored_show is not None:
-        seasons_stmt = (
-            select(Season)
-            .where(Season.show_media_id == stored_show.media_id)
-            .order_by(Season.season_number)
-        )
-        stored_seasons = list((await session.execute(seasons_stmt)).scalars().all())
-        episodes_stmt = (
-            select(Episode)
-            .where(Episode.show_media_id == stored_show.media_id)
-            .order_by(Episode.season_number, Episode.episode_number)
-        )
-        stored_episodes = list((await session.execute(episodes_stmt)).scalars().all())
-        if stored_seasons:
-            from collections import defaultdict
-            eps_by_season: dict[int, list[dict[str, Any]]] = defaultdict(list)
-            for ep in stored_episodes:
-                eps_by_season[ep.season_number].append({
-                    "episode_number": ep.episode_number,
-                    "name": ep.name or f"Episode {ep.episode_number}",
-                    "air_date": ep.air_date.isoformat() if ep.air_date else None,
-                    "runtime": ep.runtime,
-                    "vote_average": float(ep.vote_average) if ep.vote_average is not None else None,
-                })
-            seasons_out = []
-            for s in stored_seasons:
-                s_eps = eps_by_season[s.season_number]
-                ep_count = max(s.episode_count or 0, len(s_eps))
-                seasons_out.append({
-                    "season_number": s.season_number,
-                    "scope": f"s{s.season_number}",
-                    "name": s.name or (
-                        f"Season {s.season_number}" if s.season_number > 0 else "Specials"
-                    ),
-                    "air_date": s.air_date.isoformat() if s.air_date else None,
-                    "episode_count": ep_count,
-                    "poster_path": s.poster_path,
-                    "episodes": sorted(s_eps, key=lambda e: e["episode_number"]),
-                })
-            first_air = (
-                stored_show.first_air_date.isoformat()
-                if stored_show.first_air_date
-                else None
-            )
-            bundle = {
-                "tmdb_id": tmdb_id,
-                "name": stored_show.name,
-                "poster_path": stored_show.poster_path,
-                "first_air_date": first_air,
-                "tmdb_url": f"https://www.themoviedb.org/tv/{tmdb_id}",
-                "seasons": sorted(
-                    seasons_out, key=lambda s: (s["season_number"] == 0, s["season_number"])
-                ),
-            }
-            tmdb_details_cache.set(show_cache_key, bundle)
-            return bundle
-
+    raw_show: dict[str, Any] | None = None
     try:
-        raw_show = await client.get_tv_details(tmdb_id)
-    except (TmdbNotFoundError, TmdbApiError) as exc:
-        logger.warning("TMDB comparison show lookup failed for %d: %s", tmdb_id, exc)
+        try:
+            raw_show = await client.get_tv_details(
+                tmdb_id,
+                append_to_response="external_ids",
+            )
+        except TypeError:
+            raw_show = await client.get_tv_details(tmdb_id)
+    except Exception as exc:
+        logger.warning(
+            "TMDB TV comparison lookup failed for tmdb_id=%d: %s",
+            tmdb_id,
+            exc,
+        )
+        raw_show = None
+
+    stored_show = (
+        await session.execute(select(Show).where(Show.tmdb_id == tmdb_id))
+    ).scalar_one_or_none()
+
+    if not isinstance(raw_show, dict) and stored_show is None:
         return None
 
-    raw_seasons_val = raw_show.get("seasons")
-    raw_seasons: list[Any] = (
-        raw_seasons_val if isinstance(raw_seasons_val, list) else []
-    )
-    season_nums = sorted(
-        {
-            int(s["season_number"])
-            for s in raw_seasons
-            if isinstance(s, dict)
-            and isinstance(s.get("season_number"), int)
-            and int(s["season_number"]) >= 0
-        }
-    )
+    # 1. Extract show-level fields & external_ids
+    if isinstance(raw_show, dict):
+        name = str(
+            raw_show.get("name")
+            or (stored_show.name if stored_show else f"TMDB #{tmdb_id}")
+        )
+        poster_path = (
+            str(raw_show["poster_path"])
+            if isinstance(raw_show.get("poster_path"), str)
+            else (stored_show.poster_path if stored_show else None)
+        )
+        backdrop_path = (
+            str(raw_show["backdrop_path"])
+            if isinstance(raw_show.get("backdrop_path"), str)
+            else (stored_show.backdrop_path if stored_show else None)
+        )
+        first_air_date = (
+            str(raw_show["first_air_date"])
+            if raw_show.get("first_air_date")
+            else (
+                stored_show.first_air_date.isoformat()
+                if stored_show and stored_show.first_air_date
+                else None
+            )
+        )
+        raw_vote_avg = raw_show.get("vote_average")
+        tmdb_vote_average: float | None = (
+            round(float(raw_vote_avg), 1)
+            if isinstance(raw_vote_avg, (int, float, Decimal)) and float(raw_vote_avg) > 0
+            else (
+                round(float(stored_show.vote_average), 1)
+                if stored_show and stored_show.vote_average is not None
+                else None
+            )
+        )
+        raw_vote_cnt = raw_show.get("vote_count")
+        tmdb_vote_count: int | None = (
+            int(raw_vote_cnt)
+            if isinstance(raw_vote_cnt, int) and raw_vote_cnt >= 0
+            else (stored_show.vote_count if stored_show else None)
+        )
+        ext_ids_raw = raw_show.get("external_ids")
+        ext_ids: dict[str, Any] = (
+            cast(dict[str, Any], ext_ids_raw)
+            if isinstance(ext_ids_raw, dict)
+            else {}
+        )
+        raw_imdb_id = ext_ids.get("imdb_id") or raw_show.get("imdb_id")
+        imdb_id: str | None = (
+            str(raw_imdb_id).strip()
+            if isinstance(raw_imdb_id, str) and str(raw_imdb_id).strip()
+            else (stored_show.imdb_id if stored_show else None)
+        )
+    else:
+        assert stored_show is not None
+        name = stored_show.name
+        poster_path = stored_show.poster_path
+        backdrop_path = stored_show.backdrop_path
+        first_air_date = (
+            stored_show.first_air_date.isoformat()
+            if stored_show.first_air_date
+            else None
+        )
+        tmdb_vote_average = (
+            round(float(stored_show.vote_average), 1)
+            if stored_show.vote_average is not None
+            else None
+        )
+        tmdb_vote_count = stored_show.vote_count
+        imdb_id = stored_show.imdb_id
 
-    sem = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
-
-    async def _fetch_season(s_num: int) -> tuple[int, dict[str, Any] | None]:
-        s_key = f"cmp_season:{tmdb_id}:{s_num}"
-        cached_s = tmdb_details_cache.get(s_key)
-        if isinstance(cached_s, dict):
-            return s_num, cached_s
-        async with sem:
-            try:
-                s_data = await client.get_tv_season_details(tmdb_id, s_num)
-                tmdb_details_cache.set(s_key, s_data)
-                return s_num, s_data
-            except Exception as exc:
-                logger.warning(
-                    "TMDB comparison season lookup failed for show=%d s=%d: %s",
-                    tmdb_id,
-                    s_num,
-                    exc,
+    if not imdb_id:
+        ext_row = (
+            await session.execute(
+                select(TmdbExternal.imdb_id).where(
+                    TmdbExternal.kind == "tv",
+                    TmdbExternal.tmdb_id == tmdb_id,
                 )
-                return s_num, None
+            )
+        ).scalar_one_or_none()
+        if ext_row:
+            imdb_id = str(ext_row)
 
-    fetched_seasons = dict(await asyncio.gather(*(_fetch_season(n) for n in season_nums)))
+    # 2. Show-level IMDb rating & single batch join for all episode IMDb ratings
+    show_imdb_rating: float | None = None
+    show_imdb_votes: int | None = None
+    episode_imdb_map: dict[tuple[int, int], tuple[float, int]] = {}
+    season_imdb_scores: dict[int, list[float]] = {}
 
-    seasons_out_list: list[dict[str, Any]] = []
+    if imdb_id:
+        show_imdb_row = (
+            await session.execute(
+                select(ImdbRating.rating, ImdbRating.votes).where(
+                    ImdbRating.tconst == imdb_id
+                )
+            )
+        ).first()
+        if show_imdb_row is not None:
+            show_imdb_rating = round(float(show_imdb_row[0]), 1)
+            show_imdb_votes = int(show_imdb_row[1])
+
+        ep_imdb_rows = (
+            await session.execute(
+                select(
+                    ImdbEpisode.season,
+                    ImdbEpisode.episode,
+                    ImdbRating.rating,
+                    ImdbRating.votes,
+                )
+                .join(ImdbRating, ImdbRating.tconst == ImdbEpisode.tconst)
+                .where(
+                    ImdbEpisode.parent_tconst == imdb_id,
+                    ImdbRating.votes >= 100,
+                )
+            )
+        ).all()
+        for s_no, ep_no, ep_rating, ep_votes in ep_imdb_rows:
+            s_int = int(s_no)
+            e_int = int(ep_no)
+            r_float = round(float(ep_rating), 1)
+            v_int = int(ep_votes)
+            episode_imdb_map[(s_int, e_int)] = (r_float, v_int)
+            season_imdb_scores.setdefault(s_int, []).append(r_float)
+
+    # 3. Fetch seasons & attach season/episode ratings
+    raw_seasons_val = raw_show.get("seasons") if isinstance(raw_show, dict) else None
+    raw_seasons: list[Any] = (
+        raw_seasons_val
+        if isinstance(raw_seasons_val, list)
+        else []
+    )
+
+    seasons_out: list[dict[str, Any]] = []
     for s_summary in raw_seasons:
-        if not isinstance(s_summary, dict):
+        if not isinstance(s_summary, dict) or s_summary.get("season_number") is None:
             continue
-        s_num = s_summary.get("season_number")
-        if not isinstance(s_num, int) or s_num < 0:
+        s_num = int(s_summary["season_number"])
+        if s_num < 0:
             continue
-        s_detail = fetched_seasons.get(s_num) or {}
-        raw_eps_val = s_detail.get("episodes")
-        raw_eps: list[Any] = raw_eps_val if isinstance(raw_eps_val, list) else []
+
+        s_name = str(
+            s_summary.get("name")
+            or (f"Season {s_num}" if s_num > 0 else "Specials")
+        )
+        s_air_date = (
+            str(s_summary["air_date"]) if s_summary.get("air_date") else None
+        )
+        s_ep_count = int(s_summary.get("episode_count") or 0)
+        s_poster = (
+            str(s_summary["poster_path"])
+            if isinstance(s_summary.get("poster_path"), str)
+            else None
+        )
+        raw_s_vote = s_summary.get("vote_average")
+        season_tmdb_vote_avg: float | None = (
+            round(float(raw_s_vote), 1)
+            if isinstance(raw_s_vote, (int, float, Decimal)) and float(raw_s_vote) > 0
+            else None
+        )
+
+        # Fetch season episode list from TMDB client if available
+        s_detail: dict[str, Any] | None = None
+        if hasattr(client, "get_tv_season_details"):
+            try:
+                s_detail = await client.get_tv_season_details(tmdb_id, s_num)
+            except Exception:
+                s_detail = None
+
+        raw_eps: list[Any] = []
+        if isinstance(s_detail, dict) and isinstance(s_detail.get("episodes"), list):
+            raw_eps = cast(list[Any], s_detail["episodes"])
+        elif isinstance(s_summary.get("episodes"), list):
+            raw_eps = cast(list[Any], s_summary["episodes"])
+
         episodes_out: list[dict[str, Any]] = []
-        for ep in raw_eps:
-            if not isinstance(ep, dict):
+        ep_tmdb_votes: list[float] = []
+        for ep_obj in raw_eps:
+            if not isinstance(ep_obj, dict) or ep_obj.get("episode_number") is None:
                 continue
-            ep_num = ep.get("episode_number")
-            if not isinstance(ep_num, int) or ep_num < 1:
+            ep_num = int(ep_obj["episode_number"])
+            if ep_num < 1:
                 continue
+            raw_ep_vote = ep_obj.get("vote_average")
+            ep_vote_avg: float | None = (
+                round(float(raw_ep_vote), 1)
+                if isinstance(raw_ep_vote, (int, float, Decimal)) and float(raw_ep_vote) > 0
+                else None
+            )
+            if ep_vote_avg is not None:
+                ep_tmdb_votes.append(ep_vote_avg)
+
+            imdb_ep_pair = episode_imdb_map.get((s_num, ep_num))
+            ep_imdb_rating = imdb_ep_pair[0] if imdb_ep_pair else None
+            ep_imdb_votes = imdb_ep_pair[1] if imdb_ep_pair else None
+
             episodes_out.append(
                 {
                     "episode_number": ep_num,
-                    "name": str(ep.get("name") or f"Episode {ep_num}"),
-                    "air_date": (
-                        str(ep["air_date"])
-                        if isinstance(ep.get("air_date"), str) and ep["air_date"]
+                    "name": str(ep_obj.get("name") or f"Episode {ep_num}"),
+                    "overview": (
+                        str(ep_obj["overview"])
+                        if isinstance(ep_obj.get("overview"), str) and ep_obj["overview"].strip()
                         else None
+                    ),
+                    "air_date": (
+                        str(ep_obj["air_date"]) if ep_obj.get("air_date") else None
                     ),
                     "runtime": (
-                        int(ep["runtime"])
-                        if isinstance(ep.get("runtime"), int) and ep["runtime"] > 0
+                        int(ep_obj["runtime"])
+                        if isinstance(ep_obj.get("runtime"), int) and ep_obj["runtime"] > 0
                         else None
                     ),
-                    "vote_average": (
-                        float(ep["vote_average"])
-                        if isinstance(ep.get("vote_average"), (int, float))
+                    "still_path": (
+                        str(ep_obj["still_path"])
+                        if isinstance(ep_obj.get("still_path"), str)
                         else None
                     ),
+                    "vote_average": ep_vote_avg,
+                    "tmdb_vote_average": ep_vote_avg,
+                    "imdb_rating": ep_imdb_rating,
+                    "imdb_votes": ep_imdb_votes,
                 }
             )
 
-        ep_count = max(
-            int(s_summary.get("episode_count") or 0),
-            len(episodes_out),
+        if season_tmdb_vote_avg is None and ep_tmdb_votes:
+            season_tmdb_vote_avg = round(sum(ep_tmdb_votes) / len(ep_tmdb_votes), 1)
+
+        s_imdb_list = season_imdb_scores.get(s_num, [])
+        season_imdb_rating: float | None = (
+            round(sum(s_imdb_list) / len(s_imdb_list), 1) if s_imdb_list else None
         )
-        seasons_out_list.append(
+
+        seasons_out.append(
             {
                 "season_number": s_num,
-                "scope": f"s{s_num}",
-                "name": str(
-                    s_summary.get("name")
-                    or (f"Season {s_num}" if s_num > 0 else "Specials")
-                ),
-                "air_date": (
-                    str(s_summary["air_date"])
-                    if isinstance(s_summary.get("air_date"), str) and s_summary["air_date"]
-                    else None
-                ),
-                "episode_count": ep_count,
-                "poster_path": (
-                    str(s_summary["poster_path"])
-                    if isinstance(s_summary.get("poster_path"), str)
-                    else None
-                ),
-                "episodes": sorted(episodes_out, key=lambda e: e["episode_number"]),
+                "name": s_name,
+                "air_date": s_air_date,
+                "episode_count": max(s_ep_count, len(episodes_out)),
+                "poster_path": s_poster,
+                "tmdb_vote_average": season_tmdb_vote_avg,
+                "imdb_rating": season_imdb_rating,
+                "episodes": episodes_out,
             }
         )
 
-    bundle = {
+    seasons_out.sort(key=lambda s: int(s["season_number"]))
+
+    return {
         "tmdb_id": tmdb_id,
-        "name": str(raw_show.get("name") or f"TMDB Show #{tmdb_id}"),
-        "poster_path": (
-            str(raw_show["poster_path"])
-            if isinstance(raw_show.get("poster_path"), str)
-            else None
-        ),
-        "first_air_date": (
-            str(raw_show["first_air_date"])
-            if isinstance(raw_show.get("first_air_date"), str)
-            else None
-        ),
+        "name": name,
+        "poster_path": poster_path,
+        "backdrop_path": backdrop_path,
+        "first_air_date": first_air_date,
         "tmdb_url": f"https://www.themoviedb.org/tv/{tmdb_id}",
-        "seasons": sorted(
-            seasons_out_list,
-            key=lambda s: (s["season_number"] == 0, s["season_number"]),
-        ),
+        "tmdb_vote_average": tmdb_vote_average,
+        "tmdb_vote_count": tmdb_vote_count,
+        "imdb_id": imdb_id,
+        "imdb_rating": show_imdb_rating,
+        "imdb_votes": show_imdb_votes,
+        "imdb_url": f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+        "seasons": seasons_out,
     }
-    tmdb_details_cache.set(show_cache_key, bundle)
-    return bundle
 

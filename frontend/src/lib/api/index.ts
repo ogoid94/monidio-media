@@ -64,5 +64,21 @@ export type {
   MappedEpisodeRef,
   CalendarReleaseItem,
   CalendarDayBucket,
-  CalendarResponse
+  CalendarResponse,
+  StatsResponse,
+  WatchTimeTotals,
+  SectionWatchTime,
+  TimePeriodBucket,
+  StatsBreakdowns,
+  BreakdownItem,
+  RatingsStats,
+  RatingBucketItem,
+  ProviderRatingComparison,
+  SectionCompletionItem,
+  StreakAndHeatmapStats,
+  HeatmapDayItem,
+  PeopleStats,
+  PersonStatItem,
+  YearlyRecapStats,
+  RecapTopTitleItem
 } from './client';

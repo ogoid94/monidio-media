@@ -1562,6 +1562,51 @@
         "title": "Body_upload_import_file_api_v1_imports__source__post",
         "type": "object"
       },
+      "BreakdownItem": {
+        "description": "Single bucket in a genre, studio, network, decade, or country breakdown.",
+        "properties": {
+          "average_user_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average User Rating"
+          },
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "hours": {
+            "default": 0.0,
+            "title": "Hours",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "title_count": {
+            "default": 0,
+            "title": "Title Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "BreakdownItem",
+        "type": "object"
+      },
       "CacheMetrics": {
         "description": "Pydantic model representing operational cache metrics.",
         "properties": {
@@ -2855,6 +2900,31 @@
           "migration"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "HeatmapDayItem": {
+        "description": "Single day entry in the user's activity heatmap.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "title": "HeatmapDayItem",
         "type": "object"
       },
       "ImdbAddToLibraryRequest": {
@@ -4910,6 +4980,72 @@
         "title": "OtherRelatedAnimeEntry",
         "type": "object"
       },
+      "PeopleStats": {
+        "description": "Most-watched actors and directors across Movies and TV (PRD \u00a79).",
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/PersonStatItem"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "directors": {
+            "items": {
+              "$ref": "#/components/schemas/PersonStatItem"
+            },
+            "title": "Directors",
+            "type": "array"
+          }
+        },
+        "title": "PeopleStats",
+        "type": "object"
+      },
+      "PersonStatItem": {
+        "description": "Most-watched actor or director from Movies and TV shows (PRD \u00a79).",
+        "properties": {
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "hours": {
+            "default": 0.0,
+            "title": "Hours",
+            "type": "number"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "profile_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Path"
+          },
+          "title_count": {
+            "default": 0,
+            "title": "Title Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PersonStatItem",
+        "type": "object"
+      },
       "PositionWatchCount": {
         "description": "Aggregated play count for a specific (season_number, episode_number) position.",
         "properties": {
@@ -4991,6 +5127,105 @@
           "name"
         ],
         "title": "ProductionCompanyItem",
+        "type": "object"
+      },
+      "ProviderRatingComparison": {
+        "description": "Comparison of the user's average score against an external rating provider.",
+        "properties": {
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "mal",
+              "anilist",
+              "tmdb",
+              "imdb"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Average"
+          },
+          "shared_count": {
+            "default": 0,
+            "title": "Shared Count",
+            "type": "integer"
+          },
+          "user_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Average"
+          }
+        },
+        "required": [
+          "provider",
+          "label"
+        ],
+        "title": "ProviderRatingComparison",
+        "type": "object"
+      },
+      "RatingBucketItem": {
+        "description": "Count of user ratings for a specific 1..10 score.",
+        "properties": {
+          "anime_count": {
+            "default": 0,
+            "title": "Anime Count",
+            "type": "integer"
+          },
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "movie_count": {
+            "default": 0,
+            "title": "Movie Count",
+            "type": "integer"
+          },
+          "rating": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "tv_count": {
+            "default": 0,
+            "title": "Tv Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "RatingBucketItem",
         "type": "object"
       },
       "RatingResponse": {
@@ -5120,6 +5355,141 @@
           "rating"
         ],
         "title": "RatingUpsertRequest",
+        "type": "object"
+      },
+      "RatingsStats": {
+        "description": "User rating distribution (1..10) and external provider comparisons (PRD \u00a79).",
+        "properties": {
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/RatingBucketItem"
+            },
+            "title": "Distribution",
+            "type": "array"
+          },
+          "episode_ratings_count": {
+            "default": 0,
+            "title": "Episode Ratings Count",
+            "type": "integer"
+          },
+          "overall_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Average"
+          },
+          "provider_comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderRatingComparison"
+            },
+            "title": "Provider Comparisons",
+            "type": "array"
+          },
+          "season_ratings_count": {
+            "default": 0,
+            "title": "Season Ratings Count",
+            "type": "integer"
+          },
+          "title_ratings_count": {
+            "default": 0,
+            "title": "Title Ratings Count",
+            "type": "integer"
+          },
+          "total_ratings": {
+            "default": 0,
+            "title": "Total Ratings",
+            "type": "integer"
+          }
+        },
+        "title": "RatingsStats",
+        "type": "object"
+      },
+      "RecapTopTitleItem": {
+        "description": "Highlighted title in the user's yearly recap.",
+        "properties": {
+          "anilist_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Id"
+          },
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_id": {
+            "title": "Media Id",
+            "type": "string"
+          },
+          "minutes_watched": {
+            "default": 0,
+            "title": "Minutes Watched",
+            "type": "integer"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Id"
+          },
+          "user_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Rating"
+          }
+        },
+        "required": [
+          "media_id",
+          "kind",
+          "title"
+        ],
+        "title": "RecapTopTitleItem",
         "type": "object"
       },
       "RelatedAnimeItem": {
@@ -5600,6 +5970,100 @@
         "title": "SeasonSummaryItem",
         "type": "object"
       },
+      "SectionCompletionItem": {
+        "description": "Status counts, completion rate, and drop rate for a section or overall library.",
+        "properties": {
+          "completed": {
+            "default": 0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "completion_rate": {
+            "default": 0.0,
+            "title": "Completion Rate",
+            "type": "number"
+          },
+          "drop_rate": {
+            "default": 0.0,
+            "title": "Drop Rate",
+            "type": "number"
+          },
+          "dropped": {
+            "default": 0,
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "plan_to_watch": {
+            "default": 0,
+            "title": "Plan To Watch",
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "all",
+              "movie",
+              "tv",
+              "anime"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "watching": {
+            "default": 0,
+            "title": "Watching",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "title": "SectionCompletionItem",
+        "type": "object"
+      },
+      "SectionWatchTime": {
+        "description": "Watch time and play counts for a single media section.",
+        "properties": {
+          "distinct_titles": {
+            "default": 0,
+            "title": "Distinct Titles",
+            "type": "integer"
+          },
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "hours": {
+            "default": 0.0,
+            "title": "Hours",
+            "type": "number"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "title": "SectionWatchTime",
+        "type": "object"
+      },
       "ShowDetailResponse": {
         "description": "Full TV Show detail response combining TMDB and IMDb ratings.",
         "properties": {
@@ -5957,6 +6421,186 @@
           "tmdb_url"
         ],
         "title": "ShowDetailResponse",
+        "type": "object"
+      },
+      "StatsBreakdowns": {
+        "description": "Categorical breakdowns across watched and tracked media (PRD \u00a79).",
+        "properties": {
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "decades": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Decades",
+            "type": "array"
+          },
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Networks",
+            "type": "array"
+          },
+          "studios": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Studios",
+            "type": "array"
+          }
+        },
+        "title": "StatsBreakdowns",
+        "type": "object"
+      },
+      "StatsResponse": {
+        "description": "Complete payload for GET /api/v1/stats (M8, PRD \u00a79).",
+        "properties": {
+          "breakdowns": {
+            "$ref": "#/components/schemas/StatsBreakdowns"
+          },
+          "completion": {
+            "items": {
+              "$ref": "#/components/schemas/SectionCompletionItem"
+            },
+            "title": "Completion",
+            "type": "array"
+          },
+          "people": {
+            "$ref": "#/components/schemas/PeopleStats"
+          },
+          "ratings": {
+            "$ref": "#/components/schemas/RatingsStats"
+          },
+          "recap": {
+            "$ref": "#/components/schemas/YearlyRecapStats"
+          },
+          "streaks": {
+            "$ref": "#/components/schemas/StreakAndHeatmapStats"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "watch_time": {
+            "$ref": "#/components/schemas/WatchTimeTotals"
+          }
+        },
+        "required": [
+          "timezone",
+          "watch_time",
+          "breakdowns",
+          "ratings",
+          "streaks",
+          "people",
+          "recap"
+        ],
+        "title": "StatsResponse",
+        "type": "object"
+      },
+      "StreakAndHeatmapStats": {
+        "description": "Daily watch streaks and 365-day activity heatmap in user timezone (PRD \u00a79).",
+        "properties": {
+          "current_streak_days": {
+            "default": 0,
+            "title": "Current Streak Days",
+            "type": "integer"
+          },
+          "heatmap": {
+            "items": {
+              "$ref": "#/components/schemas/HeatmapDayItem"
+            },
+            "title": "Heatmap",
+            "type": "array"
+          },
+          "longest_streak_days": {
+            "default": 0,
+            "title": "Longest Streak Days",
+            "type": "integer"
+          },
+          "longest_streak_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest Streak End"
+          },
+          "longest_streak_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest Streak Start"
+          },
+          "total_active_days": {
+            "default": 0,
+            "title": "Total Active Days",
+            "type": "integer"
+          }
+        },
+        "title": "StreakAndHeatmapStats",
+        "type": "object"
+      },
+      "TimePeriodBucket": {
+        "description": "Aggregated watch time for a week, month, or year bucket.",
+        "properties": {
+          "anime_minutes": {
+            "default": 0,
+            "title": "Anime Minutes",
+            "type": "integer"
+          },
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "movie_minutes": {
+            "default": 0,
+            "title": "Movie Minutes",
+            "type": "integer"
+          },
+          "period": {
+            "description": "ISO period label (e.g. '2026-W42', '2026-10', '2026')",
+            "title": "Period",
+            "type": "string"
+          },
+          "total_minutes": {
+            "default": 0,
+            "title": "Total Minutes",
+            "type": "integer"
+          },
+          "tv_minutes": {
+            "default": 0,
+            "title": "Tv Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "title": "TimePeriodBucket",
         "type": "object"
       },
       "TmdbEpisodeComparisonItem": {
@@ -6950,6 +7594,209 @@
           "items"
         ],
         "title": "WatchEventsPageResponse",
+        "type": "object"
+      },
+      "WatchTimeTotals": {
+        "description": "Overall watch time summary and temporal series (PRD \u00a79, DATA_MODEL \u00a77).",
+        "properties": {
+          "by_month": {
+            "items": {
+              "$ref": "#/components/schemas/TimePeriodBucket"
+            },
+            "title": "By Month",
+            "type": "array"
+          },
+          "by_week": {
+            "items": {
+              "$ref": "#/components/schemas/TimePeriodBucket"
+            },
+            "title": "By Week",
+            "type": "array"
+          },
+          "by_year": {
+            "items": {
+              "$ref": "#/components/schemas/TimePeriodBucket"
+            },
+            "title": "By Year",
+            "type": "array"
+          },
+          "per_section": {
+            "items": {
+              "$ref": "#/components/schemas/SectionWatchTime"
+            },
+            "title": "Per Section",
+            "type": "array"
+          },
+          "this_month_minutes": {
+            "default": 0,
+            "title": "This Month Minutes",
+            "type": "integer"
+          },
+          "this_week_minutes": {
+            "default": 0,
+            "title": "This Week Minutes",
+            "type": "integer"
+          },
+          "this_year_minutes": {
+            "default": 0,
+            "title": "This Year Minutes",
+            "type": "integer"
+          },
+          "total_days": {
+            "default": 0.0,
+            "title": "Total Days",
+            "type": "number"
+          },
+          "total_events": {
+            "default": 0,
+            "title": "Total Events",
+            "type": "integer"
+          },
+          "total_hours": {
+            "default": 0.0,
+            "title": "Total Hours",
+            "type": "number"
+          },
+          "total_minutes": {
+            "default": 0,
+            "title": "Total Minutes",
+            "type": "integer"
+          }
+        },
+        "title": "WatchTimeTotals",
+        "type": "object"
+      },
+      "YearlyRecapStats": {
+        "description": "Annual summary for a selected calendar year in the user's timezone (PRD \u00a79).",
+        "properties": {
+          "active_days": {
+            "default": 0,
+            "title": "Active Days",
+            "type": "integer"
+          },
+          "anime_episodes_watched": {
+            "default": 0,
+            "title": "Anime Episodes Watched",
+            "type": "integer"
+          },
+          "available_years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Available Years",
+            "type": "array"
+          },
+          "average_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rating"
+          },
+          "by_month": {
+            "items": {
+              "$ref": "#/components/schemas/TimePeriodBucket"
+            },
+            "title": "By Month",
+            "type": "array"
+          },
+          "distinct_titles": {
+            "default": 0,
+            "title": "Distinct Titles",
+            "type": "integer"
+          },
+          "longest_streak_days": {
+            "default": 0,
+            "title": "Longest Streak Days",
+            "type": "integer"
+          },
+          "movies_watched": {
+            "default": 0,
+            "title": "Movies Watched",
+            "type": "integer"
+          },
+          "per_section": {
+            "items": {
+              "$ref": "#/components/schemas/SectionWatchTime"
+            },
+            "title": "Per Section",
+            "type": "array"
+          },
+          "top_actors": {
+            "items": {
+              "$ref": "#/components/schemas/PersonStatItem"
+            },
+            "title": "Top Actors",
+            "type": "array"
+          },
+          "top_directors": {
+            "items": {
+              "$ref": "#/components/schemas/PersonStatItem"
+            },
+            "title": "Top Directors",
+            "type": "array"
+          },
+          "top_genres": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Top Genres",
+            "type": "array"
+          },
+          "top_networks": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Top Networks",
+            "type": "array"
+          },
+          "top_studios": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            },
+            "title": "Top Studios",
+            "type": "array"
+          },
+          "top_titles": {
+            "items": {
+              "$ref": "#/components/schemas/RecapTopTitleItem"
+            },
+            "title": "Top Titles",
+            "type": "array"
+          },
+          "total_events": {
+            "default": 0,
+            "title": "Total Events",
+            "type": "integer"
+          },
+          "total_hours": {
+            "default": 0.0,
+            "title": "Total Hours",
+            "type": "number"
+          },
+          "total_minutes": {
+            "default": 0,
+            "title": "Total Minutes",
+            "type": "integer"
+          },
+          "tv_episodes_watched": {
+            "default": 0,
+            "title": "Tv Episodes Watched",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "title": "YearlyRecapStats",
         "type": "object"
       }
     }
@@ -9581,6 +10428,60 @@
         "summary": "Remove Rating",
         "tags": [
           "tracking"
+        ]
+      }
+    },
+    "/api/v1/stats": {
+      "get": {
+        "description": "Return personal watch statistics, provider comparisons, streaks, and yearly recap.",
+        "operationId": "get_stats_api_v1_stats_get",
+        "parameters": [
+          {
+            "description": "Calendar year for the Yearly Recap section (defaults to latest active year).",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1970,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar year for the Yearly Recap section (defaults to latest active year).",
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Stats",
+        "tags": [
+          "stats"
         ]
       }
     },

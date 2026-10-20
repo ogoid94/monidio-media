@@ -687,6 +687,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stats
+         * @description Return personal watch statistics, provider comparisons, streaks, and yearly recap.
+         */
+        get: operations["get_stats_api_v1_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tracking/{media_id}": {
         parameters: {
             query?: never;
@@ -1357,6 +1377,36 @@ export interface components {
             file: string;
         };
         /**
+         * BreakdownItem
+         * @description Single bucket in a genre, studio, network, decade, or country breakdown.
+         */
+        BreakdownItem: {
+            /** Average User Rating */
+            average_user_rating?: number | null;
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Hours
+             * @default 0
+             */
+            hours: number;
+            /** Label */
+            label: string;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /**
+             * Title Count
+             * @default 0
+             */
+            title_count: number;
+        };
+        /**
          * CacheMetrics
          * @description Pydantic model representing operational cache metrics.
          */
@@ -1849,6 +1899,27 @@ export interface components {
             migration: string;
             /** Status */
             status: string;
+        };
+        /**
+         * HeatmapDayItem
+         * @description Single day entry in the user's activity heatmap.
+         */
+        HeatmapDayItem: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
         };
         /**
          * ImdbAddToLibraryRequest
@@ -2646,6 +2717,46 @@ export interface components {
             start_date?: string | null;
         };
         /**
+         * PeopleStats
+         * @description Most-watched actors and directors across Movies and TV (PRD §9).
+         */
+        PeopleStats: {
+            /** Actors */
+            actors?: components["schemas"]["PersonStatItem"][];
+            /** Directors */
+            directors?: components["schemas"]["PersonStatItem"][];
+        };
+        /**
+         * PersonStatItem
+         * @description Most-watched actor or director from Movies and TV shows (PRD §9).
+         */
+        PersonStatItem: {
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Hours
+             * @default 0
+             */
+            hours: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /** Name */
+            name: string;
+            /** Profile Path */
+            profile_path?: string | null;
+            /**
+             * Title Count
+             * @default 0
+             */
+            title_count: number;
+        };
+        /**
          * PositionWatchCount
          * @description Aggregated play count for a specific (season_number, episode_number) position.
          */
@@ -2670,6 +2781,58 @@ export interface components {
             name: string;
             /** Origin Country */
             origin_country?: string | null;
+        };
+        /**
+         * ProviderRatingComparison
+         * @description Comparison of the user's average score against an external rating provider.
+         */
+        ProviderRatingComparison: {
+            /** Difference */
+            difference?: number | null;
+            /** Label */
+            label: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "mal" | "anilist" | "tmdb" | "imdb";
+            /** Provider Average */
+            provider_average?: number | null;
+            /**
+             * Shared Count
+             * @default 0
+             */
+            shared_count: number;
+            /** User Average */
+            user_average?: number | null;
+        };
+        /**
+         * RatingBucketItem
+         * @description Count of user ratings for a specific 1..10 score.
+         */
+        RatingBucketItem: {
+            /**
+             * Anime Count
+             * @default 0
+             */
+            anime_count: number;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Movie Count
+             * @default 0
+             */
+            movie_count: number;
+            /** Rating */
+            rating: number;
+            /**
+             * Tv Count
+             * @default 0
+             */
+            tv_count: number;
         };
         /**
          * RatingResponse
@@ -2734,6 +2897,71 @@ export interface components {
             rating: number;
             /** Season Number */
             season_number?: number | null;
+        };
+        /**
+         * RatingsStats
+         * @description User rating distribution (1..10) and external provider comparisons (PRD §9).
+         */
+        RatingsStats: {
+            /** Distribution */
+            distribution?: components["schemas"]["RatingBucketItem"][];
+            /**
+             * Episode Ratings Count
+             * @default 0
+             */
+            episode_ratings_count: number;
+            /** Overall Average */
+            overall_average?: number | null;
+            /** Provider Comparisons */
+            provider_comparisons?: components["schemas"]["ProviderRatingComparison"][];
+            /**
+             * Season Ratings Count
+             * @default 0
+             */
+            season_ratings_count: number;
+            /**
+             * Title Ratings Count
+             * @default 0
+             */
+            title_ratings_count: number;
+            /**
+             * Total Ratings
+             * @default 0
+             */
+            total_ratings: number;
+        };
+        /**
+         * RecapTopTitleItem
+         * @description Highlighted title in the user's yearly recap.
+         */
+        RecapTopTitleItem: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /** Media Id */
+            media_id: string;
+            /**
+             * Minutes Watched
+             * @default 0
+             */
+            minutes_watched: number;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+            /** User Rating */
+            user_rating?: number | null;
         };
         /**
          * RelatedAnimeItem
@@ -2877,6 +3105,83 @@ export interface components {
             tmdb_vote_average?: number | null;
         };
         /**
+         * SectionCompletionItem
+         * @description Status counts, completion rate, and drop rate for a section or overall library.
+         */
+        SectionCompletionItem: {
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /**
+             * Completion Rate
+             * @default 0
+             */
+            completion_rate: number;
+            /**
+             * Drop Rate
+             * @default 0
+             */
+            drop_rate: number;
+            /**
+             * Dropped
+             * @default 0
+             */
+            dropped: number;
+            /**
+             * Plan To Watch
+             * @default 0
+             */
+            plan_to_watch: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "all" | "movie" | "tv" | "anime";
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Watching
+             * @default 0
+             */
+            watching: number;
+        };
+        /**
+         * SectionWatchTime
+         * @description Watch time and play counts for a single media section.
+         */
+        SectionWatchTime: {
+            /**
+             * Distinct Titles
+             * @default 0
+             */
+            distinct_titles: number;
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Hours
+             * @default 0
+             */
+            hours: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "movie" | "tv" | "anime";
+        };
+        /**
          * ShowDetailResponse
          * @description Full TV Show detail response combining TMDB and IMDb ratings.
          */
@@ -2964,6 +3269,101 @@ export interface components {
             tvdb_id?: number | null;
             /** Type */
             type?: string | null;
+        };
+        /**
+         * StatsBreakdowns
+         * @description Categorical breakdowns across watched and tracked media (PRD §9).
+         */
+        StatsBreakdowns: {
+            /** Countries */
+            countries?: components["schemas"]["BreakdownItem"][];
+            /** Decades */
+            decades?: components["schemas"]["BreakdownItem"][];
+            /** Genres */
+            genres?: components["schemas"]["BreakdownItem"][];
+            /** Networks */
+            networks?: components["schemas"]["BreakdownItem"][];
+            /** Studios */
+            studios?: components["schemas"]["BreakdownItem"][];
+        };
+        /**
+         * StatsResponse
+         * @description Complete payload for GET /api/v1/stats (M8, PRD §9).
+         */
+        StatsResponse: {
+            breakdowns: components["schemas"]["StatsBreakdowns"];
+            /** Completion */
+            completion?: components["schemas"]["SectionCompletionItem"][];
+            people: components["schemas"]["PeopleStats"];
+            ratings: components["schemas"]["RatingsStats"];
+            recap: components["schemas"]["YearlyRecapStats"];
+            streaks: components["schemas"]["StreakAndHeatmapStats"];
+            /** Timezone */
+            timezone: string;
+            watch_time: components["schemas"]["WatchTimeTotals"];
+        };
+        /**
+         * StreakAndHeatmapStats
+         * @description Daily watch streaks and 365-day activity heatmap in user timezone (PRD §9).
+         */
+        StreakAndHeatmapStats: {
+            /**
+             * Current Streak Days
+             * @default 0
+             */
+            current_streak_days: number;
+            /** Heatmap */
+            heatmap?: components["schemas"]["HeatmapDayItem"][];
+            /**
+             * Longest Streak Days
+             * @default 0
+             */
+            longest_streak_days: number;
+            /** Longest Streak End */
+            longest_streak_end?: string | null;
+            /** Longest Streak Start */
+            longest_streak_start?: string | null;
+            /**
+             * Total Active Days
+             * @default 0
+             */
+            total_active_days: number;
+        };
+        /**
+         * TimePeriodBucket
+         * @description Aggregated watch time for a week, month, or year bucket.
+         */
+        TimePeriodBucket: {
+            /**
+             * Anime Minutes
+             * @default 0
+             */
+            anime_minutes: number;
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Movie Minutes
+             * @default 0
+             */
+            movie_minutes: number;
+            /**
+             * Period
+             * @description ISO period label (e.g. '2026-W42', '2026-10', '2026')
+             */
+            period: string;
+            /**
+             * Total Minutes
+             * @default 0
+             */
+            total_minutes: number;
+            /**
+             * Tv Minutes
+             * @default 0
+             */
+            tv_minutes: number;
         };
         /**
          * TmdbEpisodeComparisonItem
@@ -3354,6 +3754,128 @@ export interface components {
             items: components["schemas"]["WatchEventResponse"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * WatchTimeTotals
+         * @description Overall watch time summary and temporal series (PRD §9, DATA_MODEL §7).
+         */
+        WatchTimeTotals: {
+            /** By Month */
+            by_month?: components["schemas"]["TimePeriodBucket"][];
+            /** By Week */
+            by_week?: components["schemas"]["TimePeriodBucket"][];
+            /** By Year */
+            by_year?: components["schemas"]["TimePeriodBucket"][];
+            /** Per Section */
+            per_section?: components["schemas"]["SectionWatchTime"][];
+            /**
+             * This Month Minutes
+             * @default 0
+             */
+            this_month_minutes: number;
+            /**
+             * This Week Minutes
+             * @default 0
+             */
+            this_week_minutes: number;
+            /**
+             * This Year Minutes
+             * @default 0
+             */
+            this_year_minutes: number;
+            /**
+             * Total Days
+             * @default 0
+             */
+            total_days: number;
+            /**
+             * Total Events
+             * @default 0
+             */
+            total_events: number;
+            /**
+             * Total Hours
+             * @default 0
+             */
+            total_hours: number;
+            /**
+             * Total Minutes
+             * @default 0
+             */
+            total_minutes: number;
+        };
+        /**
+         * YearlyRecapStats
+         * @description Annual summary for a selected calendar year in the user's timezone (PRD §9).
+         */
+        YearlyRecapStats: {
+            /**
+             * Active Days
+             * @default 0
+             */
+            active_days: number;
+            /**
+             * Anime Episodes Watched
+             * @default 0
+             */
+            anime_episodes_watched: number;
+            /** Available Years */
+            available_years?: number[];
+            /** Average Rating */
+            average_rating?: number | null;
+            /** By Month */
+            by_month?: components["schemas"]["TimePeriodBucket"][];
+            /**
+             * Distinct Titles
+             * @default 0
+             */
+            distinct_titles: number;
+            /**
+             * Longest Streak Days
+             * @default 0
+             */
+            longest_streak_days: number;
+            /**
+             * Movies Watched
+             * @default 0
+             */
+            movies_watched: number;
+            /** Per Section */
+            per_section?: components["schemas"]["SectionWatchTime"][];
+            /** Top Actors */
+            top_actors?: components["schemas"]["PersonStatItem"][];
+            /** Top Directors */
+            top_directors?: components["schemas"]["PersonStatItem"][];
+            /** Top Genres */
+            top_genres?: components["schemas"]["BreakdownItem"][];
+            /** Top Networks */
+            top_networks?: components["schemas"]["BreakdownItem"][];
+            /** Top Studios */
+            top_studios?: components["schemas"]["BreakdownItem"][];
+            /** Top Titles */
+            top_titles?: components["schemas"]["RecapTopTitleItem"][];
+            /**
+             * Total Events
+             * @default 0
+             */
+            total_events: number;
+            /**
+             * Total Hours
+             * @default 0
+             */
+            total_hours: number;
+            /**
+             * Total Minutes
+             * @default 0
+             */
+            total_minutes: number;
+            /**
+             * Tv Episodes Watched
+             * @default 0
+             */
+            tv_episodes_watched: number;
+            /** Year */
+            year: number;
         };
     };
     responses: never;
@@ -4567,6 +5089,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stats_api_v1_stats_get: {
+        parameters: {
+            query?: {
+                /** @description Calendar year for the Yearly Recap section (defaults to latest active year). */
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

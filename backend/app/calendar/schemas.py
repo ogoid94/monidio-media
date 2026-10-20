@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.tracking.schemas import LibraryStatus
 
-CalendarViewLiteral = Literal["month", "week"]
+CalendarViewLiteral = Literal["month", "week", "list"]
 CalendarMediaKindLiteral = Literal["movie", "tv", "anime"]
 
 

@@ -146,6 +146,11 @@ def test_calendar_bounds_computation_week_and_month() -> None:
     assert w_end == date(2026, 10, 25)
     assert (w_end - w_start).days == 6
 
+    # List bounds: full target month (2026-10-01 to 2026-10-31)
+    l_start, l_end = compute_calendar_bounds("list", ref)
+    assert l_start == date(2026, 10, 1)
+    assert l_end == date(2026, 10, 31)
+
     # Month bounds: October 2026 begins on Thursday (2026-10-01) -> grid starts Monday 2026-09-28
     # October 2026 ends on Saturday (2026-10-31) -> grid ends Sunday 2026-11-01
     m_start, m_end = compute_calendar_bounds("month", ref)
@@ -442,12 +447,16 @@ class _MockCalendarDbSession:
         tv_ep_rows: list[dict[str, Any]] | None = None,
         tv_next_rows: list[dict[str, Any]] | None = None,
         anime_rows: list[dict[str, Any]] | None = None,
+        anibridge_rows: list[dict[str, Any]] | None = None,
+        stored_ep_rows: list[dict[str, Any]] | None = None,
     ) -> None:
         self.user_timezone = user_timezone
         self.movie_rows = movie_rows or []
         self.tv_ep_rows = tv_ep_rows or []
         self.tv_next_rows = tv_next_rows or []
         self.anime_rows = anime_rows or []
+        self.anibridge_rows = anibridge_rows or []
+        self.stored_ep_rows = stored_ep_rows or []
 
     async def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> Any:
         s_str = str(stmt).lower()
@@ -455,10 +464,14 @@ class _MockCalendarDbSession:
             return _MockSqlAlchemyResult([{"timezone": self.user_timezone}])
         if "join movies m" in s_str:
             return _MockSqlAlchemyResult(self.movie_rows)
+        if "s.tmdb_id = any(:tids)" in s_str:
+            return _MockSqlAlchemyResult(self.stored_ep_rows)
         if "join episodes e" in s_str:
             return _MockSqlAlchemyResult(self.tv_ep_rows)
         if "s.next_episode_air_date is not null" in s_str:
             return _MockSqlAlchemyResult(self.tv_next_rows)
+        if "from anibridge_mappings" in s_str:
+            return _MockSqlAlchemyResult(self.anibridge_rows)
         if "join anime_view av" in s_str:
             return _MockSqlAlchemyResult(self.anime_rows)
         return _MockSqlAlchemyResult([])
@@ -466,7 +479,7 @@ class _MockCalendarDbSession:
 
 @pytest.mark.asyncio
 async def test_get_user_calendar_c1_c2_c3_integration() -> None:
-    """Verify followed titles only (C-1), movie/tv releases (C-2), and estimated anime (C-3)."""
+    """Verify followed titles (C-1), movie/tv releases (C-2), TMDB anime via AniBridge (C-3)."""
     user_id = uuid.uuid4()
     now_utc = datetime(2026, 10, 20, 10, 0, tzinfo=UTC)
 
@@ -506,12 +519,31 @@ async def test_get_user_calendar_c1_c2_c3_integration() -> None:
                 "anilist_id": 16498,
                 "display_title": "Attack on Titan",
                 "cover_image": "/aot.jpg",
-                "status": "RELEASING",
                 "episodes": 12,
-                "start_date": "2026-10-01",
-                "next_airing_episode": 4,
-                "next_airing_at": datetime(2026, 10, 22, 15, 0, tzinfo=UTC),
                 "library_status": "watching",
+            }
+        ],
+        anibridge_rows=[
+            {
+                "source_provider": "anilist",
+                "source_id": "16498",
+                "source_scope": None,
+                "target_provider": "tmdb_show",
+                "target_id": "1429",
+                "target_scope": "s1",
+                "source_start": 1,
+                "source_end": 12,
+                "target_segments": [{"start": 1, "end": 12}],
+                "ratio": None,
+            }
+        ],
+        stored_ep_rows=[
+            {
+                "tmdb_id": 1429,
+                "season_number": 1,
+                "episode_number": 4,
+                "name": "The Night of the Closing Ceremony",
+                "air_date": date(2026, 10, 22),
             }
         ],
     )
@@ -531,16 +563,20 @@ async def test_get_user_calendar_c1_c2_c3_integration() -> None:
     assert res.end_date == date(2026, 10, 25)
 
     # 3 total releases in this week:
-    # 1. Anime Episode 4 on 2026-10-22 (is_estimated=True)
+    # 1. Anime Episode 4 on 2026-10-22 (TMDB via AniBridge, is_estimated=False)
     # 2. Movie Fight Club on 2026-10-23 (is_estimated=False)
     # 3. TV Game of Thrones S1E5 on 2026-10-25 (is_estimated=False)
     assert len(res.items) == 3
 
     anime_item = next(it for it in res.items if it.kind == "anime")
     assert anime_item.title == "Attack on Titan"
+    assert anime_item.season_number == 1
     assert anime_item.episode_number == 4
+    assert anime_item.episode_title == "The Night of the Closing Ceremony"
     assert anime_item.release_date == date(2026, 10, 22)
-    assert anime_item.is_estimated is True
+    assert anime_item.is_estimated is False
+    assert anime_item.anilist_id == 16498
+    assert anime_item.tmdb_id == 1429
 
     movie_item = next(it for it in res.items if it.kind == "movie")
     assert movie_item.title == "Fight Club"
@@ -559,6 +595,99 @@ async def test_get_user_calendar_c1_c2_c3_integration() -> None:
     thursday = next(d for d in res.days if d.date == date(2026, 10, 22))
     assert len(thursday.items) == 1
     assert thursday.items[0].id == anime_item.id
+
+
+@pytest.mark.asyncio
+async def test_get_user_calendar_list_view_returns_only_release_days() -> None:
+    """Verify view='list' spans the target month but returns only days with releases (C-4, R62)."""
+    user_id = uuid.uuid4()
+    now_utc = datetime(2026, 10, 20, 10, 0, tzinfo=UTC)
+
+    movie_id = uuid.uuid4()
+    tv_id = uuid.uuid4()
+    anime_id = uuid.uuid4()
+
+    mock_session = _MockCalendarDbSession(
+        user_timezone="Europe/Zurich",
+        movie_rows=[
+            {
+                "media_id": movie_id,
+                "tmdb_id": 550,
+                "title": "Fight Club",
+                "poster_path": "/poster.jpg",
+                "release_date": date(2026, 10, 23),
+                "library_status": "plan_to_watch",
+            }
+        ],
+        tv_ep_rows=[
+            {
+                "media_id": tv_id,
+                "tmdb_id": 1399,
+                "show_name": "Game of Thrones",
+                "poster_path": "/got.jpg",
+                "season_number": 1,
+                "episode_number": 5,
+                "episode_name": "The Wolf and the Lion",
+                "air_date": date(2026, 10, 25),
+                "library_status": "watching",
+            }
+        ],
+        tv_next_rows=[],
+        anime_rows=[
+            {
+                "media_id": anime_id,
+                "anilist_id": 16498,
+                "display_title": "Attack on Titan",
+                "cover_image": "/aot.jpg",
+                "episodes": 12,
+                "library_status": "watching",
+            }
+        ],
+        anibridge_rows=[
+            {
+                "source_provider": "anilist",
+                "source_id": "16498",
+                "source_scope": None,
+                "target_provider": "tmdb_show",
+                "target_id": "1429",
+                "target_scope": "s1",
+                "source_start": 1,
+                "source_end": 12,
+                "target_segments": [{"start": 1, "end": 12}],
+                "ratio": None,
+            }
+        ],
+        stored_ep_rows=[
+            {
+                "tmdb_id": 1429,
+                "season_number": 1,
+                "episode_number": 4,
+                "name": "The Night of the Closing Ceremony",
+                "air_date": date(2026, 10, 22),
+            }
+        ],
+    )
+
+    res = await get_user_calendar(
+        mock_session,  # type: ignore[arg-type]
+        user_id,
+        view="list",
+        reference_date=date(2026, 10, 20),
+        now_utc=now_utc,
+    )
+
+    assert isinstance(res, CalendarResponse)
+    assert res.view == "list"
+    assert res.start_date == date(2026, 10, 1)
+    assert res.end_date == date(2026, 10, 31)
+    assert len(res.items) == 3
+
+    # List view must only include days that have at least one release
+    assert len(res.days) == 3
+    day_dates = [d.date for d in res.days]
+    assert day_dates == [date(2026, 10, 22), date(2026, 10, 23), date(2026, 10, 25)]
+    for day in res.days:
+        assert len(day.items) > 0
 
 
 # ===========================================================================
@@ -603,6 +732,16 @@ async def test_calendar_api_router_endpoint() -> None:
         assert data["timezone"] == "Europe/Zurich"
         assert data["reference_date"] == "2026-10-20"
         assert "days" in data
+
+        resp_list = await client.get(
+            "/api/v1/calendar",
+            params={"view": "list", "date": "2026-10-20"},
+        )
+        assert resp_list.status_code == status.HTTP_200_OK
+        data_list = resp_list.json()
+        assert data_list["view"] == "list"
+        assert data_list["start_date"] == "2026-10-01"
+        assert data_list["end_date"] == "2026-10-31"
 
         # Invalid range returns 400 Bad Request
         bad_resp = await client.get(

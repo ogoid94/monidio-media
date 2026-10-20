@@ -12,7 +12,6 @@
 | Ingestion | Worker jobs writing directly to Postgres: AniList (Kaggle baseline + GraphQL sync), MAL seasonal scraper, IMDb | No SQLite, no subprocess, no scraping. |
 | Background jobs | Postgres `jobs` table + worker container (same image), `SELECT … FOR UPDATE SKIP LOCKED`, two lanes (`bulk` = 1, `other` = 2), heartbeat + lease token + reaper. APScheduler **in the worker** only enqueues jobs | No Redis; a reassigned job can't be completed by its old runner. |
 | Caching | In-process **size-bounded** TTL caches (`cachetools`), stats on the admin page | Fixed memory ceiling inside the 512 MB limit. |
-| Recommendations | *(Dropped per R61)* Algorithmic recommendations de-scoped and removed from project | Simplified scope and maintenance. |
 | Auth | Cloudflare Access JWT from the `Cf-Access-Jwt-Assertion` **header only**, verified by a FastAPI dependency (PyJWT) | No passwords/sessions; no cookie CSRF surface. |
 | Admins | `ADMIN_EMAILS` env var (comma list), evaluated on every request | Deterministic; no first-login race. |
 | API contract | REST `/api/v1`; TS types generated from OpenAPI | Frontend and backend stay in sync. |
@@ -102,7 +101,7 @@ mediatracker/
       anime/             # anime catalog queries
       tracking/          # library, watch events, ratings, lists (incl. Favourites), follow
       imports/           # trakt, mal parsers + reconciler
-      discovery/         # trending, discover, recommendations, dismissals
+      discovery/         # trending, discover
       calendar/
       stats/
       admin/
@@ -178,13 +177,12 @@ Boundary rules:
 ## 6. TMDB usage & caching
 
 - **Stored** (`movies`/`shows` + seasons, episodes, credits, keywords, `imdb_id`): titles in
-  at least one library, list, rating or watch history. A **dismissal creates only the `media`
-  row**; the Settings undo list fetches details live (cached 1 day).
+  at least one library, list, rating or watch history.
 - **Refresh** (`tmdb_refresh_library`): followed shows, shows with status Returning Series /
   In Production and movies with a future release date → daily (with seasons/episodes and next
   air date). All other stored titles → when `fetched_at` is older than 7 days. One details
   call per title with `append_to_response=credits,keywords,external_ids`. No `/changes`.
-- **Live:** search, discover, trending, recommendation candidates, cached in process.
+- **Live:** search, discover, trending, cached in process.
 - **`tmdb_external` cache** (`imdb_id`, anime keyword flag per TMDB ID; refreshed after
   30 days). TMDB list endpoints do not return `imdb_id` or keywords, so the server resolves
   them before returning a page (below).
@@ -232,8 +230,6 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | TMDB trending | 6 h | 50 |
 | TMDB search / discover | 1 h | 500 |
 | TMDB details (non-stored) | 1 day | 2 000 |
-| TMDB recommendations per seed | 1 day | 2 000 |
-| For You results | 1 h | 200 |
 | CF Access keys | 1 h | 1 |
 
 The admin page shows entry count, maxsize and hit rate per cache.
@@ -244,9 +240,9 @@ One policy for all sources:
 
 | Source | Behaviour |
 |---|---|
-| TMDB search, discover, trending, recommendations | Always `include_adult=false`; no user toggle |
+| TMDB search, discover, trending | Always `include_adult=false`; no user toggle |
 | IMDb Discover | `is_adult` titles hidden unless `user_settings.show_adult` |
-| Anime catalog, Trending, For You | `is_adult` entries hidden unless `show_adult` |
+| Anime catalog, Trending | `is_adult` entries hidden unless `show_adult` |
 | Imports | Imported regardless of the setting |
 | Titles already in the user's library, lists, ratings or history | Always visible on Library, Lists, Calendar, Stats and detail pages; the setting only filters discovery surfaces |
 
@@ -258,77 +254,10 @@ One policy for all sources:
 | TV episodes | TMDB + IMDb (if ≥ 100 votes and numbering matches) |
 | Anime | AniList + MAL (score and members) |
 
-## 8. Recommendations (computed on request)
-
-> [!NOTE]
-> **De-scoped (R61)**: M6 recommendations (including personal and starter picks, `/for-you` endpoints, scoring formulas, prequel walks, and dismissals) were de-scoped and removed per user decision. The specifications below are preserved for historical reference.
-
-`GET /api/v1/{section}/for-you` runs:
-
-1. **Seeds** (per section):
-   - Eligible: titles with a **title-level** rating (position NULL, NULL) ≥ 7, and Completed
-     titles without a title-level rating (counted as 7). Season/episode ratings are never seeds.
-   - One seed per title. A title that is rated and Completed uses its real rating; a title
-     rated < 7 is not a seed even if Completed.
-   - Recency = `max(rating.rated_at, library_entries.status_updated_at)`.
-   - Take the 30 most recent; fewer is fine.
-   - **Cold start:** if the user has **fewer than 3 seeds**, skip steps 2–6 and return
-     **Starter picks**: the section's Trending list (TMDB weekly trending for Movies/TV;
-     current anime season by MAL members) with the normal filters applied (library,
-     dismissed, preferences, adult policy, anime exclusion) and a +2 boost per liked-genre
-     match for ordering. Response has `mode: "starter"` (otherwise `mode: "personal"`).
-2. **Candidates** — Movies/TV: TMDB `recommendations` per seed (each call cached 1 day,
-   fetched concurrently, max 8 in flight). Anime: one SQL query over `anime_recommendations`
-   of the seeds.
-3. **Score** for candidate *c*, where *S(c)* = seeds that recommend *c*:
-
-   ```
-   score(c) = Σ_{s ∈ S(c)} (r_s − 5)
-            + 2 × |genres(c) ∩ liked_genres|          # counted once per candidate
-            + Σ_{s ∈ S(c)} log(1 + rec_rating(s, c))  # anime only
-   ```
-
-   Movies/TV genres = TMDB genres (from `genre_ids` in the list result).
-4. **Prequel rule (anime, D-4):** if *c* has a direct PREQUEL the user has not completed,
-   walk PREQUEL links back (visited set, max depth 20) to the earliest entry not completed
-   whose own prequel is completed or absent. Replace *c* with that entry, keeping *c*'s score
-   (sum if several candidates map to it). Drop it if it is in the library or dismissed.
-5. **Filters:** in library, dismissed, user preferences (excluded genres/tags/formats,
-   min score, year range), adult policy (§6).
-   - `min_score` source — Movies/TV: IMDb rating if available, else TMDB `vote_average`
-     if `vote_count ≥ 50`; a title with neither fails the filter when `min_score` is set.
-     Anime: AniList average score / 10.
-6. **Enrich + tie-break** (Movies/TV): take the top 100 by score, resolve them via
-   `tmdb_external` (anime keyword filter, IMDb rating), then break ties by IMDb rating.
-   Anime ties: MAL score.
-7. Return top 50.
-
-### Deadline and partial results
-
-- The whole request has a **3 s deadline** (`asyncio.timeout`).
-- A seed whose TMDB call fails or is still pending at **2 s** is dropped; scoring uses the
-  seeds that succeeded. Enrichment that misses the deadline leaves candidates unenriched
-  (AN-SEG-2 still applied; no IMDb tie-break).
-- A partial result is returned with `degraded: true` and the number of seeds used, logged at
-  WARNING, and **cached for only 5 min** instead of 1 h.
-- If no seed succeeded, return an empty list with `degraded: true` (not an error).
-
-### Diagnostics
-
-At DEBUG level, log per returned candidate: contributing seed IDs and each score component
-(seed sum, genre bonus, AniList link bonus, prequel replacement). Not shown in the UI.
-
-### Cache invalidation
-
-Cache key `(user_id, section, data_version)`. Every write that can change recommendations —
-library entries, watch events, ratings, dismissals, preferences — in the app **or** in the
-worker increments `users.data_version` in the same transaction. **List and list-item changes
-do not** (lists are not inputs to recommendations).
-
-## 9. Frontend routes
+## 8. Frontend routes
 
 ```
-/anime /movies /tv   -> tabs: Library | For You | Trending | Discover
+/anime /movies /tv   -> tabs: Library | Trending | Discover
 /movies/[id]  /tv/[id]  /tv/[id]/season/[n]  /anime/[anilistId]
 /calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
 ```

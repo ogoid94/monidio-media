@@ -42,7 +42,7 @@ Module: `backend/app/ingestion/anilist/`. Scheduled daily at 04:30 Europe/Zurich
    - Upserts all entries directly into `anime_entries` (including live `status`, `episodes`, `next_airing_episode`, `next_airing_at`).
    - Updates watermark in `ingestion_runs.counts`.
 3. Respects rate-limit headers; exponential backoff on 429/5xx.
-4. No cache clearing needed: catalog changes don't change user data, and recommendations expire within 1 h.
+4. No cache clearing needed: catalog changes don't change user data.
 
 ## 2. `mal_sync` (MAL seasonal HTML scraper)
 

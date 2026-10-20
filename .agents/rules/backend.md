@@ -48,16 +48,12 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 - timestamptz in UTC. Use UNIQUE NULLS NOT DISTINCT where positions are in a key.
 - All user tables: FK to users with ON DELETE CASCADE.
 - Create the indexes listed in DATA_MODEL; check new screen queries with `EXPLAIN ANALYZE`.
-- Preferences = user_settings.preferences JSON, always read/written through its Pydantic model.
-  Movie/TV genres are TMDB genre names.
 
 ## Caching
 
 - All in-memory caches in core/cache.py: `cachetools.TTLCache` with the TTL and `maxsize`
   from ARCHITECTURE §6. Never use an unbounded dict as a cache. Count hits/misses.
-- Recommendations: computed on request, cached 1 h by `(user_id, section, data_version)`;
-  degraded results cached 5 min.
-- Writes to library entries, watch events, ratings, dismissals or preferences — in the app or
+- Writes to library entries, watch events, or ratings — in the app or
   the worker — increment `users.data_version` in the same transaction. List writes don't.
 
 ## Jobs
@@ -76,14 +72,6 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 - Never run Alembic from app or worker; only the `migrate` service does. App and worker exit
   at startup if the DB revision isn't the code's head.
 
-## Recommendations
-
-- Seeds: title-level ratings ≥ 7 + unrated Completed (= 7), one per title, recency =
-  max(rated_at, status_updated_at), max 30. Fewer than 3 seeds → Starter picks
-  (`mode: "starter"`).
-- 3 s request deadline; drop seeds not answered by 2 s; return partial results with
-  `degraded: true` instead of an error. Log score components per candidate at DEBUG.
-
 ## External calls
 
 - TMDB only via screen/tmdb_client.py, always `include_adult=false`; all results through
@@ -100,7 +88,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 ## Adult content
 
 - Follow ARCHITECTURE §6 (Adult content): `show_adult` filters discovery surfaces only
-  (IMDb Discover, anime Discover/Trending/For You). Never hide titles the user already tracks.
+  (IMDb Discover, anime Discover/Trending). Never hide titles the user already tracks.
 
 ## Imports
 
@@ -124,7 +112,6 @@ description: Backend conventions for FastAPI/SQLAlchemy code
   mapping + swap, IMDb discover filters/sorts + weighted rating + keyset pagination,
   IMDb→TMDB mapping (kind match, negative re-check), tmdb_external resolution, import parsers +
   conflict rule + ±1 h dedupe + play_index idempotency + concurrent imports per user, upload limits, anime exclusion, adult
-  policy, recommendation scoring + seeds + Starter picks + prequel replacement + data_version
-  invalidation + deadline and partial results, live list page assembly (full pages, cursor),
+  policy, live list page assembly (full pages, cursor),
   job lanes + lease + reaper + enqueue de-duplication, anime_view airing precedence, cache maxsize, calendar estimate.
 - Plus the failure tests listed per milestone in ROADMAP.

@@ -185,7 +185,7 @@
       <div>
         <label for="show-adult" class="text-sm font-medium text-neutral-200">Show 18+ adult content</label>
         <p class="text-xs text-neutral-400">
-          Affects discovery surfaces only (IMDb Discover and Anime Discover/Trending/For You). Titles you already track remain visible.
+          Affects discovery surfaces only (IMDb Discover and Anime Discover/Trending). Titles you already track remain visible.
         </p>
       </div>
     </div>

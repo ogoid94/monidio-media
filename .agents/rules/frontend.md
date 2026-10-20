@@ -10,14 +10,11 @@ description: Frontend conventions for the SvelteKit SPA
 - TypeScript strict. API calls only via the generated client in src/lib/api/
   (`npm run gen:api`).
 - Shared components: MediaCard, EpisodeGrid, RatingInput (1–10), StatusPicker,
-  FollowToggle, FavouriteButton, NotInterestedButton, NotesEditor, FilterPanel,
+  FollowToggle, FavouriteButton, NotesEditor, FilterPanel,
   CommunityRatings. Section differences via props, not copies. Components take a
   mediaId (+ optional season/episode), never section-specific IDs for user actions.
 - No login/sign-up pages; logout links to
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.
-- For You shows a loading skeleton (first load can take ~2 s, max 3 s). When the response has
-  `degraded: true`, show a small unobtrusive note ("Some recommendations couldn't load").
-  When `mode: "starter"`, label the list "Starter picks — rate a few titles to personalise".
 - Anime: standalone entries; related entries as links; English title, fallback romaji;
   MAL + AniList scores and links.
 - Movies/TV/episodes: TMDB + IMDb rating and votes (IMDb hidden when missing).
@@ -28,8 +25,7 @@ description: Frontend conventions for the SvelteKit SPA
 - Discover (Movies/TV): TMDB / IMDb source switch; each source has its own FilterPanel
   config. IMDb results render immediately as text, posters load afterwards (placeholder).
   Use the cursor from the API; never page by offset.
-- Settings: Movie/TV genre preferences use TMDB genre names. The 18+ toggle is described as
-  affecting discovery only (tracked titles stay visible).
+- Settings: The 18+ toggle is described as affecting discovery only (tracked titles stay visible).
 - Imports: show the upload limits next to the file picker; show 413/rejection reasons clearly.
 - Import report: show the Trakt "anime skipped" warning prominently, and the ambiguous list.
 - Calendar anime items show an "estimated" badge.

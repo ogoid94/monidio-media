@@ -10,7 +10,7 @@ API sync), MAL seasonal HTML scraper.
 Read before any task and follow exactly:
 
 - @docs/PRD.md — requirements (IDs like T-4, D-5)
-- @docs/ARCHITECTURE.md — stack, containers, auth, boundaries, jobs, recommendations
+- @docs/ARCHITECTURE.md — stack, containers, auth, boundaries, jobs
 - @docs/DATA_MODEL.md — tables, indexes, media identity, conflict rule
 - @docs/INGESTION.md — AniList, MAL, IMDb jobs and user imports
 - @docs/ROADMAP.md — milestones and acceptance checks

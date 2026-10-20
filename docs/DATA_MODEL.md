@@ -30,9 +30,8 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
 - Users are identified by `email`; `cf_sub` is stored and updated on each login.
 - `is_admin` is **not stored**: it is `email ∈ ADMIN_EMAILS`.
 - `data_version` is incremented by every write to the user's library entries, watch events,
-  ratings, dismissals or preferences (app and worker), in the same transaction. **List and
-  list-item writes don't increment it.** It is part of the recommendation cache key
-  (ARCHITECTURE §8).
+  or ratings (app and worker), in the same transaction. **List and
+  list-item writes don't increment it.**
 - `jobs.lease_token` is set to a new UUID on every claim and cleared when the reaper requeues
   the job. Heartbeat and finish updates must match it (ARCHITECTURE §5). The lane is stored
   in `jobs.lane` (derived from `type` in code at enqueue).
@@ -41,23 +40,6 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
 - `backup_runs` is written only by the `backup` service; rows older than 90 days are deleted
   by the backup script.
 - `show_adult` applies to discovery surfaces only (ARCHITECTURE §6, Adult content).
-
-### Preferences JSON (validated by a Pydantic model)
-
-```json
-{
-  "anime": { "liked_genres": [], "excluded_genres": [], "excluded_tags": [],
-             "excluded_formats": [], "min_score": null, "year_from": null, "year_to": null },
-  "movie": { "liked_genres": [], "excluded_genres": [], "min_score": null,
-             "year_from": null, "year_to": null },
-  "tv":    { "liked_genres": [], "excluded_genres": [], "min_score": null,
-             "year_from": null, "year_to": null }
-}
-```
-
-- Missing keys use defaults. `min_score` is on a 0–10 scale (AniList scores divided by 10).
-- Movie/TV genres are **TMDB genre names** (movie and TV genre lists respectively).
-  No mapping to IMDb genres; preferences apply to For You only, not to IMDb Discover.
 
 ## 2. Media identity
 
@@ -75,7 +57,7 @@ media(id uuid PK, kind[movie|tv|anime], title, release_year, tmdb_id int NULL,
   - `catalog.service.bulk_upsert_anime(anilist_ids)` → `{anilist_id: media_id}`
     (insert missing, then select all; used by `anilist_ingest`).
 - Movies/TV details are stored by `screen.service.ensure_stored()` when the title enters a
-  library, list, rating or watch history. A dismissal creates only the `media` row.
+  library, list, rating or watch history.
 
 ## 3. Screen catalog (stored titles only)
 
@@ -193,8 +175,6 @@ ratings(id, user_id, media_id, season_number NULL, episode_number NULL,
 lists(id, user_id, name, description, kind[custom|favourites], created_at,
       UNIQUE(user_id) WHERE kind = 'favourites')
 list_items(list_id, media_id, position, added_at, PK(list_id, media_id))
-rec_dismissals(user_id, media_id, dismissed_at, PK(user_id, media_id),
-               INDEX(user_id, dismissed_at DESC))
 import_runs(id, user_id, source[trakt|mal], file_name, started_at, finished_at,
             counts jsonb, report jsonb, status)
 user_source_sync(user_id, source, last_import_at, PK(user_id, source))

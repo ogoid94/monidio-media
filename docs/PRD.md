@@ -5,7 +5,7 @@ Status: v8 · Owner: Diogo · Updated 2026-10-12
 ## 1. Purpose
 
 A self-hosted, customizable replacement for Trakt: track Movies, TV shows and Anime at
-episode level, and discover new titles through recommendations, trending lists and custom
+episode level, and discover new titles through trending lists and custom
 filtering. Personal project, runs on a home mini PC.
 
 ## 2. Users & access
@@ -18,12 +18,12 @@ filtering. Personal project, runs on a home mini PC.
 | U-4 | A user record is created automatically on the first valid request, identified by email. The JWT `sub` is stored and updated on each login. |
 | U-5 | Admins are the emails listed in `ADMIN_EMAILS`. Admin can disable or delete users (delete removes all their data; if Access still allows the email, a new empty user is created on next login). The delete confirmation dialog warns that deletion is permanent and cannot be undone. Who may log in is managed in the Access policy. |
 | U-6 | All user data is private. |
-| U-7 | Users never influence each other's recommendations or trending. |
+| U-7 | Users never influence each other's trending lists. |
 | U-8 | Dev only: `DEV_AUTH_EMAIL` bypass, refused when `ENV=production`. |
 
 ## 3. Structure
 
-Three sections: **Anime**, **Movies**, **TV**. Each has Library, For You, Trending,
+Three sections: **Anime**, **Movies**, **TV**. Each has Library, Trending,
 Discover. Global pages: Calendar, Stats, Lists, Settings, Admin, About.
 
 ## 4. Data sources
@@ -40,7 +40,7 @@ All data is written directly to Postgres (INGESTION.md).
 ### 4.1 Anime segregation
 
 - AN-SEG-1 TMDB results with the TMDB "anime" keyword are hidden everywhere (search,
-  discover, trending, recommendations, imports). Live lists are filtered on the server before
+  discover, trending, imports). Live lists are filtered on the server before
   the page is returned, so anime never appears, even briefly, and pages stay full
   (ARCHITECTURE §6).
 - AN-SEG-2 Fallback, applied immediately on every list: hide TMDB items with genre
@@ -51,9 +51,9 @@ All data is written directly to Postgres (INGESTION.md).
 
 ### 4.2 Adult content
 
-- AD-1 TMDB (search, discover, trending, recommendations) never returns adult titles
+- AD-1 TMDB (search, discover, trending) never returns adult titles
   (`include_adult=false`, no toggle).
-- AD-2 IMDb Discover and the anime catalog (Discover, Trending, For You) hide adult titles
+- AD-2 IMDb Discover and the anime catalog (Discover, Trending) hide adult titles
   unless the user enables 18+ in Settings (default off).
 - AD-3 Imports bring in adult titles regardless of the setting.
 - AD-4 Titles already in the user's library, lists, ratings or history always stay visible;
@@ -96,18 +96,11 @@ All data is written directly to Postgres (INGESTION.md).
 
 | ID | Requirement |
 |---|---|
-| D-1 | *(Dropped per R61)* **For You** recommendations removed. |
-| D-2 | *(Dropped per R61)* Cross-section recommendations removed. |
-| D-3 | *(Dropped per R61)* Per-section recommendation preferences removed. |
-| D-4 | *(Dropped per R61)* Prequel chain walk recommendations removed. |
 | D-5 | **Trending** — Anime: current season ranked by MAL members (fallback AniList popularity). Movies/TV: TMDB weekly trending, anime excluded. |
 | D-6 | **Discover** — Movies/TV: **source switch TMDB / IMDb** (default TMDB). TMDB = live TMDB discover. Anime: local catalog, full filter/sort. |
-| D-7 | *(Dropped per R61)* Recommendation dismissals ("Not interested") and undo list removed. |
-| D-8 | **IMDb Discover** (local imdb_titles): Movies = movie, tvMovie, short, tvSpecial; TV = tvSeries, tvMiniSeries. Filters: year range, genres (IMDb genre list), min rating, min votes, title type, runtime range, title text. Sorts: votes, rating, **weighted rating**, year, title, runtime (asc/desc). Year only — no full release date. 18+ per §4.2. Library and dismissed titles marked or hidden (toggle). |
+| D-8 | **IMDb Discover** (local imdb_titles): Movies = movie, tvMovie, short, tvSpecial; TV = tvSeries, tvMiniSeries. Filters: year range, genres (IMDb genre list), min rating, min votes, title type, runtime range, title text. Sorts: votes, rating, **weighted rating**, year, title, runtime (asc/desc). Year only — no full release date. 18+ per §4.2. Library titles marked or hidden (toggle). |
 | D-9 | Weighted rating: WR = (v/(v+m))·R + (m/(v+m))·C, with v = votes, R = rating, m = 1 000 (config), C = mean rating of the section. Precomputed at each IMDb refresh. |
 | D-10 | IMDb results show posters fetched from TMDB for the visible page only (loaded after the list). Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind (movie/TV) counts. Titles without such a match, or detected as anime, can't be added (clear message). "No match" is re-checked after 30 days. Some anime may appear in IMDb results (accepted). |
-| D-11 | *(Dropped per R61)* For You deadline and partial degraded results removed. |
-| D-12 | *(Dropped per R61)* Starter picks removed. |
 
 ## 8. Calendar
 
@@ -146,7 +139,7 @@ Stats count every stored watch event (no de-duplication in stats).
 |---|---|
 | NF-1 | Docker Compose on an i5 / 16 GB shared mini PC: app + worker + Postgres + backup under ~2.6 GB RAM (limits set); all in-memory caches size-bounded. |
 | NF-2 | Responsive web UI; online only. |
-| NF-3 | p95 < 300 ms for local data; For You first load after a change may take up to ~2 s, hard limit 3 s (partial results after that). |
+| NF-3 | p95 < 300 ms for local data. |
 | NF-4 | Every request authenticated via CF Access JWT; app port not published on the host. |
 | NF-5 | About page: TMDB attribution and _"Information courtesy of IMDb (https://www.imdb.com). Used with permission."_ The app is never made public (IMDb licence). |
 | NF-6 | Nightly `pg_dump` of user data (catalog tables schema-only), 14 days kept, on a local volume; every attempt recorded in the database. Restore tested from M0. Off-site copy is out of scope. |
@@ -156,7 +149,7 @@ Stats count every stored watch event (no de-duplication in stats).
 
 ## 12. Out of scope (v1)
 
-Social, notifications, LLMs/embeddings, algorithmic/For You recommendations (M6 dropped per R61), streaming availability, offline, native apps,
+Social, notifications, LLMs/embeddings, recommendations, streaming availability, offline, native apps,
 push-back sync, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,

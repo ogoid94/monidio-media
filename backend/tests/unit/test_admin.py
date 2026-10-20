@@ -487,8 +487,6 @@ async def test_admin_cache_metrics(api_client: httpx.AsyncClient) -> None:
         "tmdb_trending",
         "tmdb_search",
         "tmdb_details",
-        "tmdb_recommendations",
-        "for_you",
     }
     assert expected_caches.issubset(data.keys())
 

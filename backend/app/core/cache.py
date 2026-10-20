@@ -239,26 +239,18 @@ tmdb_search_cache = register_cache(
 tmdb_details_cache = register_cache(
     BoundedTTLCache(name="tmdb_details", maxsize=2000, ttl=86400)
 )
-tmdb_recommendations_cache = register_cache(
-    BoundedTTLCache(name="tmdb_recommendations", maxsize=2000, ttl=86400)
-)
-for_you_cache = register_cache(
-    BoundedTTLCache(name="for_you", maxsize=200, ttl=3600)
-)
 
 __all__ = [
     "BoundedTTLCache",
     "CacheMetrics",
     "cf_access_keys_cache",
     "clear_all_caches",
-    "for_you_cache",
     "get_all_cache_stats",
     "get_cache",
     "get_cache_stats",
     "get_or_create_cache",
     "register_cache",
     "tmdb_details_cache",
-    "tmdb_recommendations_cache",
     "tmdb_search_cache",
     "tmdb_trending_cache",
 ]

@@ -161,14 +161,12 @@ def test_bounded_ttl_cache_invalid_args() -> None:
 
 
 def test_cache_registry_and_stats() -> None:
-    """Test global registry holds the 6 specification caches and statistics."""
+    """Test global registry holds the 4 specification caches and statistics."""
     expected_caches = {
         "cf_access_keys",
         "tmdb_trending",
         "tmdb_search",
         "tmdb_details",
-        "tmdb_recommendations",
-        "for_you",
     }
     stats = get_cache_stats()
     assert expected_caches.issubset(stats.keys())
@@ -176,8 +174,6 @@ def test_cache_registry_and_stats() -> None:
     assert stats["tmdb_trending"].maxsize == 50
     assert stats["tmdb_search"].maxsize == 500
     assert stats["tmdb_details"].maxsize == 2000
-    assert stats["tmdb_recommendations"].maxsize == 2000
-    assert stats["for_you"].maxsize == 200
 
     assert get_cache("cf_access_keys").maxsize == 1
 

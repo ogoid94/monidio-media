@@ -7,11 +7,9 @@
     type ScreenCardItem,
     type LibraryEntryResponse,
     type ImdbDiscoverCardItem,
-    type ImdbPosterItem,
-    type ForYouItem
+    type ImdbPosterItem
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
-  import NotInterestedButton from '$lib/components/tracking/NotInterestedButton.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
@@ -24,16 +22,8 @@
       ? 'Browse, track, and discover movies with dual TMDB live and IMDb local catalogs.'
       : 'Browse, track, and discover television series with dual TMDB live and IMDb local catalogs.';
 
-  // Modes: library | for-you | trending | discover
-  let mode: 'library' | 'for-you' | 'trending' | 'discover' = 'discover';
-
-  // For You state (M6)
-  let forYouItems: ForYouItem[] = [];
-  let forYouMode: 'personal' | 'starter' = 'personal';
-  let forYouDegraded = false;
-  let forYouSeedsUsed = 0;
-  let forYouLoading = false;
-  let forYouError: string | null = null;
+  // Modes: library | trending | discover
+  let mode: 'library' | 'trending' | 'discover' = 'discover';
 
   // Discover Source: tmdb (Live) | imdb (Local Catalog)
   let discoverSource: 'tmdb' | 'imdb' = 'tmdb';
@@ -404,48 +394,7 @@
     }
   }
 
-  async function fetchForYou() {
-    const reqId = ++activeRequestId;
-    forYouLoading = true;
-    forYouError = null;
-
-    try {
-      const res = await api.GET('/api/v1/{section}/for-you', {
-        params: { path: { section } }
-      });
-
-      if (reqId !== activeRequestId) return;
-
-      if (res.error || !res.data) {
-        forYouError = 'Failed to load recommendations.';
-        forYouItems = [];
-      } else {
-        forYouItems = res.data.items ?? [];
-        forYouMode = res.data.mode;
-        forYouDegraded = res.data.degraded;
-        forYouSeedsUsed = res.data.seeds_used;
-      }
-    } catch {
-      if (reqId === activeRequestId) {
-        forYouError = 'An unexpected error occurred while fetching recommendations.';
-        forYouItems = [];
-      }
-    } finally {
-      if (reqId === activeRequestId) {
-        forYouLoading = false;
-      }
-    }
-  }
-
-  function handleDismissForYou(item: ForYouItem) {
-    forYouItems = forYouItems.filter((i) => {
-      if (item.media_id && i.media_id === item.media_id) return false;
-      if (item.tmdb_id && i.tmdb_id === item.tmdb_id) return false;
-      return true;
-    });
-  }
-
-  function handleModeChange(newMode: 'library' | 'for-you' | 'trending' | 'discover') {
+  function handleModeChange(newMode: 'library' | 'trending' | 'discover') {
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
@@ -454,8 +403,6 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
-    } else if (mode === 'for-you') {
-      fetchForYou();
     } else if (mode === 'trending') {
       fetchTmdb(true);
     } else {
@@ -517,7 +464,7 @@
     const saved = getDiscoverState(section);
     if (saved) {
       restoredFromStorage = true;
-      if (saved.mode === 'library' || saved.mode === 'for-you' || saved.mode === 'trending' || saved.mode === 'discover') {
+      if (saved.mode === 'library' || saved.mode === 'trending' || saved.mode === 'discover') {
         mode = saved.mode as any;
       }
       if (saved.discoverSource === 'imdb' || saved.discoverSource === 'tmdb') {
@@ -559,7 +506,7 @@
     }
 
     const urlTab = $page.url.searchParams.get('tab');
-    if (urlTab === 'library' || urlTab === 'for-you' || urlTab === 'trending' || urlTab === 'discover') {
+    if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
       if (urlTab !== mode) {
         tmdbItems = [];
       }
@@ -576,8 +523,6 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
-    } else if (mode === 'for-you') {
-      if (forYouItems.length === 0) fetchForYou();
     } else if (mode === 'trending') {
       if (tmdbItems.length === 0) fetchTmdb(true);
     } else if (mode === 'discover') {
@@ -612,15 +557,6 @@
           : 'text-neutral-400 hover:text-neutral-200'}"
       >
         Library
-      </button>
-      <button
-        type="button"
-        on:click={() => handleModeChange('for-you')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'for-you'
-          ? 'bg-indigo-600 text-white shadow'
-          : 'text-neutral-400 hover:text-neutral-200'}"
-      >
-        For You
       </button>
       <button
         type="button"
@@ -769,130 +705,6 @@
           </button>
         </div>
       {/if}
-    {/if}
-
-  {:else if mode === 'for-you'}
-    <!-- For You Header / Badges / Alerts -->
-    <div class="space-y-3">
-      <!-- Degraded Notice Banner (D-11) -->
-      {#if forYouDegraded}
-        <div class="p-3.5 rounded-xl text-xs sm:text-sm font-medium bg-amber-950/60 border border-amber-800/80 text-amber-300 flex items-center justify-between shadow-sm">
-          <div class="flex items-center gap-2">
-            <span class="text-base">⚠️</span>
-            <span>Some recommendations couldn't load (source deadline reached; showing partial recommendations with {forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'} used).</span>
-          </div>
-          <button
-            type="button"
-            on:click={fetchForYou}
-            class="px-2.5 py-1 rounded-lg bg-amber-900/60 hover:bg-amber-800 text-amber-200 text-xs shrink-0 ml-3 font-semibold transition-colors"
-          >
-            Refresh
-          </button>
-        </div>
-      {/if}
-
-      <!-- Starter Picks Callout Banner (D-12) -->
-      {#if forYouMode === 'starter'}
-        <div class="p-4 rounded-2xl bg-neutral-900/90 border border-indigo-900/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-inner">
-          <div class="space-y-1">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-bold text-neutral-200">
-                Starter picks — rate a few titles to personalise
-              </span>
-            </div>
-            <p class="text-xs text-neutral-400">
-              Personalised recommendations require at least 3 rated titles (≥ 7) or completed entries. Showing top weekly trending titles tailored to your genre preferences.
-            </p>
-          </div>
-          <a
-            href="/settings"
-            class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium shrink-0 self-start sm:self-center transition-colors"
-          >
-            Adjust Preferences &rarr;
-          </a>
-        </div>
-      {:else}
-        <div class="flex items-center justify-between text-xs text-neutral-400 border-b border-neutral-800/80 pb-2">
-          <div class="flex items-center gap-2">
-            <span class="text-sm font-semibold text-neutral-300">Recommended For You</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">
-              Personalised ({forYouSeedsUsed} seed{forYouSeedsUsed === 1 ? '' : 's'})
-            </span>
-          </div>
-          <a href="/settings" class="text-indigo-400 hover:text-indigo-300 transition-colors">
-            Preferences &rarr;
-          </a>
-        </div>
-      {/if}
-    </div>
-
-    <!-- For You Items Grid -->
-    {#if forYouLoading && forYouItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
-        {#each Array(10) as _}
-          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
-        {/each}
-      </div>
-    {:else if forYouError}
-      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
-        <p class="text-sm text-rose-400">{forYouError}</p>
-        <button
-          type="button"
-          on:click={fetchForYou}
-          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
-        >
-          Try Again
-        </button>
-      </div>
-    {:else if forYouItems.length === 0}
-      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400 space-y-3">
-        <p class="text-base font-semibold text-neutral-300">No recommendations available</p>
-        <p class="text-xs text-neutral-500 max-w-md mx-auto">
-          We couldn't find any recommendations matching your criteria. Try rating more titles (≥ 7) or adjusting your excluded genres and filters in Settings.
-        </p>
-        <div class="flex justify-center gap-3 pt-2">
-          <button
-            type="button"
-            on:click={() => handleModeChange('trending')}
-            class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors"
-          >
-            Browse Trending
-          </button>
-          <a
-            href="/settings"
-            class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow transition-colors"
-          >
-            Preferences
-          </a>
-        </div>
-      </div>
-    {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
-        {#each forYouItems as item (item.tmdb_id || item.media_id)}
-          <div class="flex flex-col gap-2">
-            <MediaCard
-              mediaId={item.media_id ? String(item.media_id) : null}
-              kind={section}
-              title={item.title}
-              releaseYear={item.release_year ?? null}
-              posterPath={item.poster_path ?? null}
-              tmdbId={item.tmdb_id ?? null}
-              tmdbRating={item.tmdb_vote_average ?? null}
-              imdbRating={item.imdb_rating ?? null}
-              isAdult={item.is_adult}
-            />
-            <div class="flex items-center justify-end">
-              <NotInterestedButton
-                kind={section}
-                mediaId={item.media_id ? String(item.media_id) : null}
-                tmdbId={item.tmdb_id ?? null}
-                title={item.title}
-                on:dismissed={() => handleDismissForYou(item)}
-              />
-            </div>
-          </div>
-        {/each}
-      </div>
     {/if}
 
   {:else if mode === 'trending'}

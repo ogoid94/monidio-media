@@ -96,18 +96,18 @@ All data is written directly to Postgres (INGESTION.md).
 
 | ID | Requirement |
 |---|---|
-| D-1 | **For You** per section from ratings, history and explicit preferences (ARCHITECTURE §8), computed when the page is opened. No LLM/embeddings/explanations. |
-| D-2 | Never crosses sections. |
-| D-3 | Preferences in Settings per section: liked genres (boost), excluded genres/tags/formats, min community score, year range. Movies/TV use **TMDB genres**. Preferences apply to For You only. |
-| D-4 | Anime: if an entry's direct prequel isn't completed, recommend the **earliest unseen entry** of that chain instead. |
+| D-1 | *(Dropped per R61)* **For You** recommendations removed. |
+| D-2 | *(Dropped per R61)* Cross-section recommendations removed. |
+| D-3 | *(Dropped per R61)* Per-section recommendation preferences removed. |
+| D-4 | *(Dropped per R61)* Prequel chain walk recommendations removed. |
 | D-5 | **Trending** — Anime: current season ranked by MAL members (fallback AniList popularity). Movies/TV: TMDB weekly trending, anime excluded. |
 | D-6 | **Discover** — Movies/TV: **source switch TMDB / IMDb** (default TMDB). TMDB = live TMDB discover. Anime: local catalog, full filter/sort. |
-| D-7 | Library items excluded from For You; **Not interested** button hides permanently (undo in Settings). |
+| D-7 | *(Dropped per R61)* Recommendation dismissals ("Not interested") and undo list removed. |
 | D-8 | **IMDb Discover** (local imdb_titles): Movies = movie, tvMovie, short, tvSpecial; TV = tvSeries, tvMiniSeries. Filters: year range, genres (IMDb genre list), min rating, min votes, title type, runtime range, title text. Sorts: votes, rating, **weighted rating**, year, title, runtime (asc/desc). Year only — no full release date. 18+ per §4.2. Library and dismissed titles marked or hidden (toggle). |
 | D-9 | Weighted rating: WR = (v/(v+m))·R + (m/(v+m))·C, with v = votes, R = rating, m = 1 000 (config), C = mean rating of the section. Precomputed at each IMDb refresh. |
 | D-10 | IMDb results show posters fetched from TMDB for the visible page only (loaded after the list). Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind (movie/TV) counts. Titles without such a match, or detected as anime, can't be added (clear message). "No match" is re-checked after 30 days. Some anime may appear in IMDb results (accepted). |
-| D-11 | For You never fails because of TMDB: it returns within ~3 s, using the seeds that answered in time, and marks the result as partial. |
-| D-12 | **Starter picks:** with fewer than 3 seeds, For You shows the section's trending titles filtered by the user's preferences, labelled "Starter picks — rate a few titles to personalise". Seeds are title-level ratings ≥ 7 and Completed titles (ARCHITECTURE §8). |
+| D-11 | *(Dropped per R61)* For You deadline and partial degraded results removed. |
+| D-12 | *(Dropped per R61)* Starter picks removed. |
 
 ## 8. Calendar
 
@@ -156,7 +156,7 @@ Stats count every stored watch event (no de-duplication in stats).
 
 ## 12. Out of scope (v1)
 
-Social, notifications, LLMs/embeddings, streaming availability, offline, native apps,
+Social, notifications, LLMs/embeddings, algorithmic/For You recommendations (M6 dropped per R61), streaming availability, offline, native apps,
 push-back sync, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,

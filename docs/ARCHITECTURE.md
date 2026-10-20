@@ -12,7 +12,7 @@
 | Ingestion | Worker jobs writing directly to Postgres: AniList (Kaggle baseline + GraphQL sync), MAL seasonal scraper, IMDb | No SQLite, no subprocess, no scraping. |
 | Background jobs | Postgres `jobs` table + worker container (same image), `SELECT … FOR UPDATE SKIP LOCKED`, two lanes (`bulk` = 1, `other` = 2), heartbeat + lease token + reaper. APScheduler **in the worker** only enqueues jobs | No Redis; a reassigned job can't be completed by its old runner. |
 | Caching | In-process **size-bounded** TTL caches (`cachetools`), stats on the admin page | Fixed memory ceiling inside the 512 MB limit. |
-| Recommendations | **Computed on request** with a 3 s deadline, cached in memory (TTL 1 h) keyed by `(user_id, section, users.data_version)` | Invalidation works across app and worker; slow TMDB never fails the page. |
+| Recommendations | *(Dropped per R61)* Algorithmic recommendations de-scoped and removed from project | Simplified scope and maintenance. |
 | Auth | Cloudflare Access JWT from the `Cf-Access-Jwt-Assertion` **header only**, verified by a FastAPI dependency (PyJWT) | No passwords/sessions; no cookie CSRF surface. |
 | Admins | `ADMIN_EMAILS` env var (comma list), evaluated on every request | Deterministic; no first-login race. |
 | API contract | REST `/api/v1`; TS types generated from OpenAPI | Frontend and backend stay in sync. |
@@ -259,6 +259,9 @@ One policy for all sources:
 | Anime | AniList + MAL (score and members) |
 
 ## 8. Recommendations (computed on request)
+
+> [!NOTE]
+> **De-scoped (R61)**: M6 recommendations (including personal and starter picks, `/for-you` endpoints, scoring formulas, prequel walks, and dismissals) were de-scoped and removed per user decision. The specifications below are preserved for historical reference.
 
 `GET /api/v1/{section}/for-you` runs:
 

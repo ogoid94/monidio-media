@@ -61,10 +61,5 @@ export type {
   AnimeFranchisePartItem,
   AnimeFranchiseCollection,
   TmdbEpisodeComparisonItem,
-  MappedEpisodeRef,
-  ForYouItem,
-  ForYouResponse,
-  DismissalCreateRequest,
-  DismissalItemResponse,
-  DismissalsListResponse
+  MappedEpisodeRef
 } from './client';

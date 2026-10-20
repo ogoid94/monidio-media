@@ -231,50 +231,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dismissals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get My Dismissals
-         * @description List titles dismissed ('Not interested') by the current user (D-7).
-         */
-        get: operations["get_my_dismissals_api_v1_dismissals_get"];
-        put?: never;
-        /**
-         * Post Dismissal
-         * @description Mark a title as 'Not interested' and bump users.data_version (D-7, R3).
-         */
-        post: operations["post_dismissal_api_v1_dismissals_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dismissals/{media_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Dismissal
-         * @description Undo a 'Not interested' dismissal and bump users.data_version (D-7).
-         */
-        delete: operations["delete_dismissal_api_v1_dismissals__media_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/favourites": {
         parameters: {
             query?: never;
@@ -877,26 +833,6 @@ export interface paths {
          * @description Edit the watched_at timestamp on a watch event (PRD T-6).
          */
         patch: operations["patch_watch_event_api_v1_watch_events__event_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/{section}/for-you": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Section For You
-         * @description Compute or return cached For You recommendations for the section (ARCHITECTURE §8).
-         */
-        get: operations["get_section_for_you_api_v1__section__for_you_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/healthz": {
@@ -1707,59 +1643,6 @@ export interface components {
             state: "ready" | "degraded" | "unavailable";
         };
         /**
-         * DismissalCreateRequest
-         * @description Request payload to mark a title as 'Not interested' (D-7, R3).
-         */
-        DismissalCreateRequest: {
-            /** Anilist Id */
-            anilist_id?: number | null;
-            /** Kind */
-            kind?: ("movie" | "tv" | "anime") | null;
-            /** Media Id */
-            media_id?: string | null;
-            /** Tmdb Id */
-            tmdb_id?: number | null;
-        };
-        /**
-         * DismissalItemResponse
-         * @description Hydrated dismissed item for Settings undo view (D-7).
-         */
-        DismissalItemResponse: {
-            /** Anilist Id */
-            anilist_id?: number | null;
-            /**
-             * Dismissed At
-             * Format: date-time
-             */
-            dismissed_at: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "movie" | "tv" | "anime";
-            /**
-             * Media Id
-             * Format: uuid
-             */
-            media_id: string;
-            /** Poster Path */
-            poster_path?: string | null;
-            /** Release Year */
-            release_year?: number | null;
-            /** Title */
-            title: string;
-            /** Tmdb Id */
-            tmdb_id?: number | null;
-        };
-        /**
-         * DismissalsListResponse
-         * @description List of dismissed items for the current user.
-         */
-        DismissalsListResponse: {
-            /** Items */
-            items?: components["schemas"]["DismissalItemResponse"][];
-        };
-        /**
          * EnqueueJobRequest
          * @description Payload schema for administrative job enqueue trigger.
          */
@@ -1845,85 +1728,6 @@ export interface components {
             end?: number | null;
             /** Start */
             start: number;
-        };
-        /**
-         * ForYouItem
-         * @description Recommended media card returned by GET /api/v1/{section}/for-you (M6).
-         */
-        ForYouItem: {
-            /** Anilist Average Score */
-            anilist_average_score?: number | null;
-            /** Anilist Id */
-            anilist_id?: number | null;
-            /** Genres */
-            genres?: string[];
-            /** Imdb Rating */
-            imdb_rating?: number | null;
-            /** Imdb Votes */
-            imdb_votes?: number | null;
-            /**
-             * Is Adult
-             * @default false
-             */
-            is_adult: boolean;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "movie" | "tv" | "anime";
-            /** Mal Members */
-            mal_members?: number | null;
-            /** Mal Score */
-            mal_score?: number | null;
-            /** Media Id */
-            media_id?: string | null;
-            /** Poster Path */
-            poster_path?: string | null;
-            /** Release Year */
-            release_year?: number | null;
-            /** Replaced From Anilist Id */
-            replaced_from_anilist_id?: number | null;
-            /**
-             * Score
-             * @default 0
-             */
-            score: number;
-            /** Title */
-            title: string;
-            /** Tmdb Id */
-            tmdb_id?: number | null;
-            /** Tmdb Vote Average */
-            tmdb_vote_average?: number | null;
-            /** Tmdb Vote Count */
-            tmdb_vote_count?: number | null;
-        };
-        /**
-         * ForYouResponse
-         * @description Response payload for GET /api/v1/{section}/for-you (ARCHITECTURE §8).
-         */
-        ForYouResponse: {
-            /**
-             * Degraded
-             * @default false
-             */
-            degraded: boolean;
-            /** Items */
-            items?: components["schemas"]["ForYouItem"][];
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "personal" | "starter";
-            /**
-             * Section
-             * @enum {string}
-             */
-            section: "movie" | "tv" | "anime";
-            /**
-             * Seeds Used
-             * @default 0
-             */
-            seeds_used: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3843,99 +3647,6 @@ export interface operations {
             };
         };
     };
-    get_my_dismissals_api_v1_dismissals_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DismissalsListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_dismissal_api_v1_dismissals_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DismissalCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DismissalItemResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_dismissal_api_v1_dismissals__media_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     post_favourite_api_v1_favourites_post: {
         parameters: {
             query?: never;
@@ -5075,37 +4786,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchEventResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_section_for_you_api_v1__section__for_you_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                section: "movie" | "tv" | "anime";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ForYouResponse"];
                 };
             };
             /** @description Validation Error */

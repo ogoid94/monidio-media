@@ -14,9 +14,9 @@ from decimal import Decimal
 from typing import Any, Literal, cast
 
 import sqlalchemy as sa
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog.exceptions import AnimeSegregationError
 from app.catalog.service import (
@@ -973,8 +973,28 @@ async def ensure_stored(
     tmdb_id: int,
     *,
     tmdb_client: TmdbApiClient | None = None,
+    force_refresh: bool = False,
+    now: datetime | None = None,
 ) -> uuid.UUID:
     """Fetch full TMDB details and store/update Movie or Show (+ Seasons/Episodes) in Postgres."""
+    if not force_refresh:
+        if kind == "movie":
+            existing_movie_id = (
+                await session.execute(
+                    select(Movie.media_id).where(Movie.tmdb_id == tmdb_id)
+                )
+            ).scalar_one_or_none()
+            if existing_movie_id is not None:
+                return getattr(existing_movie_id, "media_id", existing_movie_id)
+        else:
+            existing_show_id = (
+                await session.execute(
+                    select(Show.media_id).where(Show.tmdb_id == tmdb_id)
+                )
+            ).scalar_one_or_none()
+            if existing_show_id is not None:
+                return getattr(existing_show_id, "media_id", existing_show_id)
+
     client = tmdb_client or get_tmdb_client()
     details = await client.fetch_details(
         kind,
@@ -1010,7 +1030,9 @@ async def ensure_stored(
         if isinstance(g, dict) and g.get("name")
     ]
     credits_raw = details.get("credits") or {}
-    now = datetime.now(UTC)
+    current_time = now or datetime.now(UTC)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=UTC)
 
     if kind == "movie":
         title = str(details.get("title") or "Untitled")
@@ -1056,7 +1078,7 @@ async def ensure_stored(
             existing_movie.vote_average = vote_avg
             existing_movie.vote_count = details.get("vote_count")
             existing_movie.credits = credits_raw
-            existing_movie.fetched_at = now
+            existing_movie.fetched_at = current_time
         else:
             session.add(
                 Movie(
@@ -1076,7 +1098,7 @@ async def ensure_stored(
                     vote_average=vote_avg,
                     vote_count=details.get("vote_count"),
                     credits=credits_raw,
-                    fetched_at=now,
+                    fetched_at=current_time,
                 )
             )
 
@@ -1145,7 +1167,7 @@ async def ensure_stored(
         existing_show.vote_count = details.get("vote_count")
         existing_show.credits = credits_raw
         existing_show.next_episode_air_date = next_air_date
-        existing_show.fetched_at = now
+        existing_show.fetched_at = current_time
     else:
         session.add(
             Show(
@@ -1169,7 +1191,7 @@ async def ensure_stored(
                 vote_count=details.get("vote_count"),
                 credits=credits_raw,
                 next_episode_air_date=next_air_date,
-                fetched_at=now,
+                fetched_at=current_time,
             )
         )
 
@@ -1232,6 +1254,142 @@ async def ensure_stored(
     )
     await session.commit()
     return media_id
+
+
+async def run_tmdb_refresh_library(
+    job_id: uuid.UUID | None = None,
+    payload: dict[str, Any] | None = None,
+    *,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+    tmdb_client: TmdbApiClient | None = None,
+    now: datetime | None = None,
+) -> dict[str, int]:
+    """Refresh stored Movies and TV Shows per ARCHITECTURE §6.
+
+    - Followed shows, shows with status in ('Returning Series', 'In Production'),
+      followed movies, and movies with a future release_date -> refreshed daily.
+    - All other stored movies and shows -> refreshed when fetched_at is older than 7 days.
+    - Uses one details call per title with append_to_response=credits,keywords,external_ids
+      (plus season details for refreshed shows).
+    """
+    from app.core.db import async_session_maker
+
+    maker = session_factory or async_session_maker
+    current_time = now or datetime.now(UTC)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=UTC)
+    today_date = current_time.date()
+    stale_cutoff = current_time - timedelta(days=7)
+
+    async with maker() as session:
+        followed_rows = (
+            await session.execute(
+                text(
+                    """
+                    SELECT DISTINCT media_id
+                    FROM library_entries
+                    WHERE is_followed = true
+                    """
+                )
+            )
+        ).all()
+        followed_media_ids = {
+            r[0] if isinstance(r[0], uuid.UUID) else uuid.UUID(str(r[0]))
+            for r in followed_rows
+            if r[0] is not None
+        }
+
+        movie_rows = (
+            await session.execute(
+                select(
+                    Movie.media_id,
+                    Movie.tmdb_id,
+                    Movie.release_date,
+                    Movie.fetched_at,
+                )
+            )
+        ).all()
+
+        show_rows = (
+            await session.execute(
+                select(
+                    Show.media_id,
+                    Show.tmdb_id,
+                    Show.status,
+                    Show.fetched_at,
+                )
+            )
+        ).all()
+
+    movies_to_refresh: list[int] = []
+    for m_mid, m_tmdb_id, m_rel_date, m_fetched in movie_rows:
+        fetched_utc = (
+            m_fetched.replace(tzinfo=UTC)
+            if m_fetched.tzinfo is None
+            else m_fetched.astimezone(UTC)
+        )
+        is_daily = (
+            m_mid in followed_media_ids
+            or (m_rel_date is not None and m_rel_date >= today_date)
+        )
+        if is_daily or fetched_utc < stale_cutoff:
+            movies_to_refresh.append(int(m_tmdb_id))
+
+    shows_to_refresh: list[int] = []
+    for s_mid, s_tmdb_id, s_status, s_fetched in show_rows:
+        fetched_utc = (
+            s_fetched.replace(tzinfo=UTC)
+            if s_fetched.tzinfo is None
+            else s_fetched.astimezone(UTC)
+        )
+        is_daily = (
+            s_mid in followed_media_ids
+            or (s_status in ("Returning Series", "In Production"))
+        )
+        if is_daily or fetched_utc < stale_cutoff:
+            shows_to_refresh.append(int(s_tmdb_id))
+
+    movies_refreshed = 0
+    shows_refreshed = 0
+    errors = 0
+
+    for tmdb_id in movies_to_refresh:
+        try:
+            async with maker() as session:
+                await ensure_stored(
+                    session,
+                    "movie",
+                    tmdb_id,
+                    tmdb_client=tmdb_client,
+                    force_refresh=True,
+                    now=current_time,
+                )
+                movies_refreshed += 1
+        except Exception as exc:
+            logger.warning("Failed to refresh movie tmdb_id=%s: %s", tmdb_id, exc)
+            errors += 1
+
+    for tmdb_id in shows_to_refresh:
+        try:
+            async with maker() as session:
+                await ensure_stored(
+                    session,
+                    "tv",
+                    tmdb_id,
+                    tmdb_client=tmdb_client,
+                    force_refresh=True,
+                    now=current_time,
+                )
+                shows_refreshed += 1
+        except Exception as exc:
+            logger.warning("Failed to refresh show tmdb_id=%s: %s", tmdb_id, exc)
+            errors += 1
+
+    return {
+        "movies_refreshed": movies_refreshed,
+        "shows_refreshed": shows_refreshed,
+        "errors": errors,
+    }
 
 
 # ===========================================================================

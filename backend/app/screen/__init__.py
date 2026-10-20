@@ -12,6 +12,7 @@ from app.screen.service import (
     get_show_detail,
     get_stored_aired_episode_positions,
     resolve_tmdb_external,
+    run_tmdb_refresh_library,
 )
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "get_show_detail",
     "get_stored_aired_episode_positions",
     "resolve_tmdb_external",
+    "run_tmdb_refresh_library",
     "screen_router",
 ]

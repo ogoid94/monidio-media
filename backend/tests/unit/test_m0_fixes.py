@@ -51,7 +51,7 @@ async def test_unregistered_job_lifecycle_marks_failed() -> None:
         (),
         {
             "id": test_id,
-            "type": "tmdb_refresh_library",  # Not registered until M7
+            "type": "unregistered_test_job_type",
             "lane": "other",
             "status": JobStatus.RUNNING.value,
             "lease_token": test_lease,
@@ -64,7 +64,7 @@ async def test_unregistered_job_lifecycle_marks_failed() -> None:
 
     await run_job_lifecycle(
         job_id=test_id,
-        job_type="tmdb_refresh_library",
+        job_type="unregistered_test_job_type",
         payload={},
         lease_token=test_lease,
         session_factory=session_factory,

@@ -19,10 +19,13 @@ import logging
 import signal
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
@@ -30,6 +33,7 @@ from app.core.db import assert_db_at_head, async_session_maker, engine
 from app.core.jobs import (
     BULK_LANE_CONCURRENCY,
     OTHER_LANE_CONCURRENCY,
+    Job,
     JobAlreadyActiveError,
     JobStatus,
     JobType,
@@ -47,6 +51,7 @@ from app.ingestion.anibridge.job import run_anibridge_sync
 from app.ingestion.anilist.job import run_anilist_ingest
 from app.ingestion.imdb.job import run_imdb_refresh
 from app.ingestion.mal.job import run_mal_sync
+from app.screen.service import run_tmdb_refresh_library
 
 logger = logging.getLogger(__name__)
 
@@ -76,33 +81,77 @@ register_handler(JobType.ANILIST_INGEST, run_anilist_ingest)
 register_handler(JobType.MAL_SYNC, run_mal_sync)
 register_handler(JobType.IMDB_REFRESH, run_imdb_refresh)
 register_handler(JobType.ANIBRIDGE_SYNC, run_anibridge_sync)
+register_handler(JobType.TMDB_REFRESH_LIBRARY, run_tmdb_refresh_library)
 register_handler(JobType.IMPORT_FILE, run_import_file_job)
 
 
+SCHEDULER_TIMEZONE = ZoneInfo("Europe/Zurich")
+
+SCHEDULED_JOBS_SPEC: dict[JobType, tuple[int, int]] = {
+    JobType.TMDB_REFRESH_LIBRARY: (4, 0),  # Daily 04:00 Europe/Zurich
+    JobType.ANILIST_INGEST: (4, 30),       # Daily 04:30 Europe/Zurich
+    JobType.ANIBRIDGE_SYNC: (4, 45),       # Daily 04:45 Europe/Zurich
+}
+
+
+def build_scheduled_triggers() -> dict[JobType, CronTrigger]:
+    """Build DST-aware Europe/Zurich CronTriggers for all scheduled daily jobs."""
+    return {
+        job_type: CronTrigger(hour=hour, minute=minute, timezone=SCHEDULER_TIMEZONE)
+        for job_type, (hour, minute) in SCHEDULED_JOBS_SPEC.items()
+    }
+
+
 # APScheduler instance configured for Swiss timezone (Europe/Zurich)
-scheduler = AsyncIOScheduler(timezone="Europe/Zurich")
+scheduler = AsyncIOScheduler(timezone=SCHEDULER_TIMEZONE)
 
 
-async def _enqueue_scheduled_job(
-    job_type: JobType,
+async def enqueue_scheduled_job(
     session_factory: SessionFactory | None = None,
-) -> None:
-    """Enqueue a recurring scheduled job into the jobs table (enqueue-only, AC-10)."""
+    job_type: JobType = JobType.TMDB_REFRESH_LIBRARY,
+    *,
+    now: datetime | None = None,
+    slot_dedupe_seconds: int = 1800,
+) -> Job | None:
+    """Enqueue a scheduled job at most once per scheduled window.
+
+    - Guards against duplicate execution if the worker restarts around 04:00 after a fast run
+      already finished (`status='done'`) within the same window.
+    - Uses `enqueue_job` (`INSERT ... ON CONFLICT DO NOTHING`) to atomically deduplicate
+      against any `queued` or `running` job.
+    """
     maker = session_factory or async_session_maker
+    current_time = now or datetime.now(UTC)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=UTC)
+    cutoff = current_time - timedelta(seconds=slot_dedupe_seconds)
+
     async with maker() as session:
-        try:
-            job = await enqueue_job(session, job_type)
-            await session.commit()
-            logger.info("Scheduler enqueued job %s (id=%s)", job_type.value, job.id)
-        except JobAlreadyActiveError as exc:
-            logger.info(
-                "Scheduler skipped %s: already active (id=%s, status=%s)",
-                job_type.value,
-                exc.active_job_id,
-                exc.status,
+        recent_done_stmt = (
+            select(Job.id)
+            .where(
+                Job.type == job_type.value,
+                Job.status == JobStatus.DONE.value,
+                Job.created_at >= cutoff,
             )
-        except Exception as exc:
-            logger.error("Scheduler failed to enqueue %s: %s", job_type.value, exc)
+            .limit(1)
+        )
+        if (await session.execute(recent_done_stmt)).scalar_one_or_none() is not None:
+            logger.info(
+                "Scheduled job %s already completed in current window; skipping.",
+                job_type.value,
+            )
+            return None
+
+        try:
+            job = await enqueue_job(session, job_type, run_after=current_time)
+            await session.commit()
+            logger.info("Scheduled job %s enqueued (id=%s).", job_type.value, job.id)
+            return job
+        except JobAlreadyActiveError:
+            await session.rollback()
+            logger.info("Scheduled job %s is already active; skipping.", job_type.value)
+            return None
 
 
 def setup_scheduler(
@@ -113,36 +162,22 @@ def setup_scheduler(
     Schedules:
     - tmdb_refresh_library: Daily 04:00 Europe/Zurich
     - anilist_ingest: Daily 04:30 Europe/Zurich
+    - anibridge_sync: Daily 04:45 Europe/Zurich
     """
     if scheduler.running:
         scheduler.remove_all_jobs()
 
-    scheduler.add_job(
-        _enqueue_scheduled_job,
-        trigger=CronTrigger(hour=4, minute=0, timezone="Europe/Zurich"),
-        args=[JobType.TMDB_REFRESH_LIBRARY, session_factory],
-        id="job_tmdb_refresh_library",
-        name="Nightly TMDB library refresh enqueue",
-        replace_existing=True,
-    )
+    triggers = build_scheduled_triggers()
 
-    scheduler.add_job(
-        _enqueue_scheduled_job,
-        trigger=CronTrigger(hour=4, minute=30, timezone="Europe/Zurich"),
-        args=[JobType.ANILIST_INGEST, session_factory],
-        id="job_anilist_ingest",
-        name="Daily AniList sync enqueue",
-        replace_existing=True,
-    )
-
-    scheduler.add_job(
-        _enqueue_scheduled_job,
-        trigger=CronTrigger(hour=4, minute=45, timezone="Europe/Zurich"),
-        args=[JobType.ANIBRIDGE_SYNC, session_factory],
-        id="job_anibridge_sync",
-        name="Daily AniBridge sync enqueue",
-        replace_existing=True,
-    )
+    for job_type, trigger in triggers.items():
+        scheduler.add_job(
+            enqueue_scheduled_job,
+            trigger=trigger,
+            args=[session_factory, job_type],
+            id=f"job_{job_type.value}",
+            name=f"Daily {job_type.value} enqueue",
+            replace_existing=True,
+        )
 
     return scheduler
 

@@ -184,7 +184,11 @@ async def update_user_settings(
         settings.show_adult = update_data.show_adult
         modified = True
     if update_data.preferences is not None:
-        settings.preferences = update_data.preferences.model_dump()
+        settings.preferences = (
+            update_data.preferences.model_dump()
+            if hasattr(update_data.preferences, "model_dump")
+            else dict(update_data.preferences)
+        )
         modified = True
 
     if modified:

@@ -54,7 +54,7 @@ class UserSettingsResponse(BaseModel):
     theme: str = "system"
     default_page: str = "/anime"
     show_adult: bool = False
-    preferences: UserPreferences = Field(default_factory=UserPreferences)
+    preferences: dict[str, Any] = Field(default_factory=dict)
 
 
 class UserSettingsUpdate(BaseModel):
@@ -66,7 +66,7 @@ class UserSettingsUpdate(BaseModel):
     theme: Literal["system", "dark", "light"] | None = None
     default_page: str | None = None
     show_adult: bool | None = None
-    preferences: UserPreferences | None = None
+    preferences: dict[str, Any] | None = None
 
 
 class UserResponse(BaseModel):

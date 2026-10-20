@@ -1237,26 +1237,6 @@ export interface components {
             start_date?: string | null;
         };
         /**
-         * AnimePreferences
-         * @description Preferences for anime catalog filtering and recommendations.
-         */
-        AnimePreferences: {
-            /** Excluded Formats */
-            excluded_formats?: string[];
-            /** Excluded Genres */
-            excluded_genres?: string[];
-            /** Excluded Tags */
-            excluded_tags?: string[];
-            /** Liked Genres */
-            liked_genres?: string[];
-            /** Min Score */
-            min_score?: number | null;
-            /** Year From */
-            year_from?: number | null;
-            /** Year To */
-            year_to?: number | null;
-        };
-        /**
          * AnimeTagItem
          * @description Tag entry attached to an anime detail response.
          */
@@ -2897,22 +2877,6 @@ export interface components {
             tmdb_vote_average?: number | null;
         };
         /**
-         * SectionPreferences
-         * @description Preferences for movies or TV shows (genres, score filters).
-         */
-        SectionPreferences: {
-            /** Excluded Genres */
-            excluded_genres?: string[];
-            /** Liked Genres */
-            liked_genres?: string[];
-            /** Min Score */
-            min_score?: number | null;
-            /** Year From */
-            year_from?: number | null;
-            /** Year To */
-            year_to?: number | null;
-        };
-        /**
          * ShowDetailResponse
          * @description Full TV Show detail response combining TMDB and IMDb ratings.
          */
@@ -3157,17 +3121,6 @@ export interface components {
             tmdb_url: string;
         };
         /**
-         * UserPreferences
-         * @description Structured preferences document stored in user_settings.preferences JSONB.
-         */
-        UserPreferences: {
-            anime?: components["schemas"]["AnimePreferences"];
-            movie?: components["schemas"]["SectionPreferences"];
-            tv?: components["schemas"]["SectionPreferences"];
-        } & {
-            [key: string]: unknown;
-        };
-        /**
          * UserResponse
          * @description Serialized representation of current authenticated user profile.
          */
@@ -3222,7 +3175,10 @@ export interface components {
              * @default /anime
              */
             default_page: string;
-            preferences?: components["schemas"]["UserPreferences"];
+            /** Preferences */
+            preferences?: {
+                [key: string]: unknown;
+            };
             /**
              * Show Adult
              * @default false
@@ -3246,7 +3202,10 @@ export interface components {
         UserSettingsUpdate: {
             /** Default Page */
             default_page?: string | null;
-            preferences?: components["schemas"]["UserPreferences"] | null;
+            /** Preferences */
+            preferences?: {
+                [key: string]: unknown;
+            } | null;
             /** Show Adult */
             show_adult?: boolean | null;
             /** Theme */

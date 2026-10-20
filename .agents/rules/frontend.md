@@ -28,7 +28,7 @@ description: Frontend conventions for the SvelteKit SPA
 - Settings: The 18+ toggle is described as affecting discovery only (tracked titles stay visible).
 - Imports: show the upload limits next to the file picker; show 413/rejection reasons clearly.
 - Import report: show the Trakt "anime skipped" warning prominently, and the ambiguous list.
-- Calendar anime items show an "estimated" badge.
+- Calendar supports Month, Week (list layout), and List (only days with releases, with posters) views.
 - Admin: jobs per lane with heartbeat age and lost-lease count; cache stats (entries, max
   size, hit rate); backup history from `backup_runs` (status, file, size, age) with a warning banner when the
   last success is older than 36 h or the last attempt failed.

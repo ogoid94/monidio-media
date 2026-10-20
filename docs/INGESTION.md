@@ -102,20 +102,11 @@ Adding an IMDb result to a library resolves the TMDB title via the same map / `/
 calls `screen.service.ensure_stored()`; if TMDB has no match of the right kind, or the match is
 anime (anime filter), the add is refused with a message.
 
-### Anime calendar estimate
-
-For followed entries with status `RELEASING` or `NOT_YET_RELEASED`:
-
-- All fields read directly from `anime_view` (populated by `anilist_ingest` daily sync).
-- Anchor = (`next_airing_episode`, `next_airing_at`) if not in the past, otherwise
-  (episode 1, `start_date`).
-- Episode *n* date = anchor + 7 × (n − anchor episode) days, up to `episodes`
-  (or 12 weeks ahead if unknown). Shown as "estimated", date only.
-
 ## 4. `anibridge_sync` (AniBridge Cross-Provider Episode Mappings)
 
 Module: `backend/app/ingestion/anibridge/`. Scheduled daily at 04:45 Europe/Zurich and triggerable from Admin.
 Downloads `mappings.json` from the AniBridge repository release. Parses and validates `$meta`, descriptors (`anilist:{id}`, `tmdb_show:{id}:s{n}`), ranges (`e1`, `1-12`, `13-`, `1-6,8-13|2`, `1-12|-2`), and ratios.
+`anibridge_mappings` also resolves TMDB episode air dates and titles for followed anime entries on the Calendar (PRD C-3, R62).
 Atomic replacement in a single database transaction:
 - Replaces all rows in `anibridge_mappings` and upserts `anibridge_dataset_meta`.
 - If download, JSON parsing, or validation fails, transaction rolls back and the last valid dataset remains completely intact.

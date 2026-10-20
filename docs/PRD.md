@@ -108,8 +108,8 @@ All data is written directly to Postgres (INGESTION.md).
 |---|---|
 | C-1 | Upcoming episodes/releases for **followed** titles only. |
 | C-2 | TV from TMDB, refreshed daily for followed/airing shows. Movies: release date. |
-| C-3 | Anime: **estimated** weekly schedule (INGESTION §4), anchored on AniList airing data refreshed daily for followed airing entries; labelled, date only. |
-| C-4 | Month and week views; user timezone (default Europe/Zurich). |
+| C-3 | Anime: episode air dates from TMDB via AniBridge mappings (`anibridge_mappings`). |
+| C-4 | Month, week, and list views; user timezone (default Europe/Zurich). |
 
 ## 9. Statistics
 

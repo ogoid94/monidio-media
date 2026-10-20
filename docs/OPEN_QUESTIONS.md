@@ -26,6 +26,7 @@ later decision refined one, the later decision stays. Only these changes were ma
 | R59 | AniBridge mappings | Daily bulk sync (04:45) of AniBridge mappings.json into anibridge_dataset_meta and anibridge_mappings; in-place season comparison navigation on anime detail; whole-show comparison scope; admin manual trigger |
 | R60 | Docker Compose Port Mapping | App service publishes port `8000:8000` on host to allow direct local access and testing. Amends NF-4 compose port restriction |
 | R61 | De-scope M6 Recommendations | Entire M6 recommendations feature (personal and starter recommendations, `for-you` endpoints, seed extraction, scoring algorithms, dismissals endpoints, and UI recommendations tabs and preference panels) de-scoped and removed per user decision. M6 marked as dropped/out of scope. |
+| R62 | Calendar views & TMDB anime dates | Calendar supports Month, Week (vertical list layout), and List (release-days only with posters) views without a timezone badge in the header. Anime calendar items use TMDB episode air dates via AniBridge mappings (`anibridge_mappings`) instead of AniList weekly estimates. Amends C-3, C-4 |
 
 ### 2026-10-12 — second review (real bugs)
 

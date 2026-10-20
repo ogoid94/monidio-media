@@ -78,6 +78,8 @@ def _parse_iso_date(raw: str | None) -> date | None:
 
 def _as_date(val: Any) -> date | None:
     """Coerce a value to a date object if possible."""
+    if isinstance(val, datetime):
+        return val.date()
     if isinstance(val, date):
         return val
     if isinstance(val, str):

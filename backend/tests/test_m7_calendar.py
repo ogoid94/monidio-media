@@ -16,6 +16,7 @@ from httpx import ASGITransport, AsyncClient
 from app.calendar import calendar_router
 from app.calendar.schemas import CalendarResponse
 from app.calendar.service import (
+    _as_date,
     compute_calendar_bounds,
     estimate_anime_episode_dates,
     get_user_calendar,
@@ -107,6 +108,26 @@ def test_anime_calendar_estimate_window_filtering() -> None:
         (3, date(2026, 10, 15)),
         (4, date(2026, 10, 22)),
     ]
+
+
+def test_as_date_coercion_handles_datetime_subclass() -> None:
+    """_as_date coerces datetime objects to date (avoiding datetime subclass trap)."""
+    dt = datetime(2026, 10, 20, 18, 45, 30, tzinfo=UTC)
+    res_dt = _as_date(dt)
+    assert res_dt == date(2026, 10, 20)
+    assert type(res_dt) is date
+
+    d = date(2026, 10, 20)
+    res_d = _as_date(d)
+    assert res_d == date(2026, 10, 20)
+    assert type(res_d) is date
+
+    res_str = _as_date("2026-10-20")
+    assert res_str == date(2026, 10, 20)
+    assert type(res_str) is date
+
+    assert _as_date(None) is None
+    assert _as_date("invalid") is None
 
 
 # ===========================================================================

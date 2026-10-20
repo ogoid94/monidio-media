@@ -24,6 +24,7 @@ from app.core.db import assert_db_at_head, check_db_revision, engine
 from app.discovery import discovery_router
 from app.imports.router import router as imports_router
 from app.screen.router import router as screen_router
+from app.stats import stats_router
 from app.tracking.router import router as tracking_router
 from app.users.router import router as users_router
 
@@ -120,6 +121,7 @@ app.include_router(screen_router, prefix="/api/v1")
 app.include_router(anime_router, prefix="/api/v1")
 app.include_router(discovery_router, prefix="/api/v1")
 app.include_router(calendar_router, prefix="/api/v1")
+app.include_router(stats_router, prefix="/api/v1")
 app.include_router(tracking_router, prefix="/api/v1")
 app.include_router(imports_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")

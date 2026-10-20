@@ -10,7 +10,7 @@
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
-  let view: 'month' | 'week' = 'month';
+  let view: 'month' | 'week' | 'list' = 'month';
   let anchorDate: string = '';
   let sectionFilter: 'all' | 'anime' | 'tv' | 'movie' = 'all';
 
@@ -77,7 +77,7 @@
     }
   }
 
-  function handleViewChange(nextView: 'month' | 'week') {
+  function handleViewChange(nextView: 'month' | 'week' | 'list') {
     if (view === nextView) return;
     view = nextView;
     syncUrl();
@@ -86,7 +86,7 @@
 
   function navigatePeriod(delta: number) {
     const base = anchorDate || calendarData?.reference_date || new Date().toISOString().slice(0, 10);
-    anchorDate = view === 'month' ? addMonths(base, delta) : addDays(base, delta * 7);
+    anchorDate = view === 'week' ? addDays(base, delta * 7) : addMonths(base, delta);
     syncUrl();
     loadCalendar();
   }
@@ -98,7 +98,11 @@
   }
 
   function hrefForItem(item: CalendarReleaseItem): string {
-    if (item.kind === 'anime' && item.anilist_id) return `/anime/${item.anilist_id}`;
+    if (item.kind === 'anime' && item.anilist_id) {
+      return item.season_number != null
+        ? `/anime/${item.anilist_id}/season/${item.season_number}`
+        : `/anime/${item.anilist_id}`;
+    }
     if (item.kind === 'tv' && item.tmdb_id) {
       return item.season_number != null
         ? `/tv/${item.tmdb_id}/season/${item.season_number}`
@@ -115,18 +119,31 @@
 
   function formatEpisodeBadge(item: CalendarReleaseItem): string {
     if (item.kind === 'movie') return 'Movie Release';
-    if (item.kind === 'tv') {
-      if (item.season_number != null && item.episode_number != null) {
-        return `S${item.season_number}E${item.episode_number}`;
-      }
-      return 'Next Airing';
+    if (item.season_number != null && item.episode_number != null) {
+      return `S${item.season_number}E${item.episode_number}`;
     }
-    return item.episode_number != null ? `Ep ${item.episode_number}` : 'Episode';
+    if (item.episode_number != null) {
+      return `Ep ${item.episode_number}`;
+    }
+    return 'Next Airing';
   }
 
-  function formatPeriodHeading(data: CalendarResponse | null): string {
+  function formatFullDayLabel(isoDate: string): string {
+    const d = new Date(isoDate + 'T12:00:00Z');
+    return d.toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC'
+    });
+  }
+
+  function formatPeriodHeading(
+    data: CalendarResponse | null,
+    activeView: 'month' | 'week' | 'list'
+  ): string {
     if (!data) return 'Release Calendar';
-    if (data.view === 'month') {
+    if (activeView === 'month' || activeView === 'list') {
       const d = new Date(data.reference_date + 'T12:00:00Z');
       return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     }
@@ -152,11 +169,13 @@
     items: filterItems(d.items ?? [], sectionFilter)
   }));
 
+  $: releaseOnlyDays = filteredDays.filter((d) => d.items.length > 0);
+
   $: totalVisibleReleases = filteredDays.reduce((acc, d) => acc + d.items.length, 0);
 
   onMount(() => {
     const urlView = $page.url.searchParams.get('view');
-    if (urlView === 'month' || urlView === 'week') {
+    if (urlView === 'month' || urlView === 'week' || urlView === 'list') {
       view = urlView;
     }
     const urlDate = $page.url.searchParams.get('date');
@@ -175,14 +194,7 @@
   <!-- Header & View Controls -->
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div>
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Release Calendar</h1>
-        {#if calendarData?.timezone}
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-neutral-900 border border-neutral-800 text-neutral-400">
-            {calendarData.timezone}
-          </span>
-        {/if}
-      </div>
+      <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Release Calendar</h1>
       <p class="text-sm text-neutral-400 mt-1">
         Upcoming episodes and movie releases for your followed titles.
       </p>
@@ -216,7 +228,7 @@
         </button>
       </div>
 
-      <!-- Month / Week View Switcher -->
+      <!-- Month / Week / List View Switcher -->
       <div class="inline-flex rounded-xl bg-neutral-900 p-1 border border-neutral-800">
         <button
           type="button"
@@ -236,6 +248,15 @@
         >
           Week
         </button>
+        <button
+          type="button"
+          on:click={() => handleViewChange('list')}
+          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {view === 'list'
+            ? 'bg-indigo-600 text-white shadow'
+            : 'text-neutral-400 hover:text-neutral-200'}"
+        >
+          List
+        </button>
       </div>
     </div>
   </div>
@@ -244,7 +265,7 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-neutral-900/90 border border-neutral-800">
     <div class="flex items-center gap-3">
       <h2 class="text-base sm:text-lg font-bold text-neutral-100">
-        {formatPeriodHeading(calendarData)}
+        {formatPeriodHeading(calendarData, view)}
       </h2>
       {#if !loading}
         <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
@@ -274,9 +295,9 @@
   </div>
 
   {#if loading}
-    <div class="grid grid-cols-1 md:grid-cols-7 gap-3 animate-pulse">
-      {#each Array(view === 'month' ? 14 : 7) as _}
-        <div class="h-36 rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+    <div class="space-y-3 animate-pulse">
+      {#each Array(6) as _}
+        <div class="h-28 rounded-2xl bg-neutral-900 border border-neutral-800"></div>
       {/each}
     </div>
   {:else if error}
@@ -342,14 +363,6 @@
                     >
                       {formatEpisodeBadge(item)}
                     </span>
-                    {#if item.is_estimated}
-                      <span
-                        class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[9px] font-semibold uppercase"
-                        title="Estimated weekly broadcast date"
-                      >
-                        Estimated
-                      </span>
-                    {/if}
                   </div>
                   <p class="font-semibold text-neutral-200 group-hover:text-indigo-300 truncate">
                     {item.title}
@@ -364,7 +377,7 @@
 
     <!-- Mobile Month Agenda View (< md) -->
     <div class="md:hidden space-y-3">
-      {#if totalVisibleReleases === 0}
+      {#if releaseOnlyDays.length === 0}
         <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center space-y-2">
           <p class="text-sm font-semibold text-neutral-200">No upcoming releases this month</p>
           <p class="text-xs text-neutral-400">
@@ -372,103 +385,40 @@
           </p>
         </div>
       {:else}
-        {#each filteredDays.filter((d) => d.items.length > 0 || d.is_today) as day (day.date)}
+        {#each releaseOnlyDays as day (day.date)}
           <div
             class="p-4 rounded-2xl border space-y-2.5 {day.is_today
               ? 'bg-indigo-950/20 border-indigo-500/50'
               : 'bg-neutral-900 border-neutral-800'}"
           >
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-200">{day.date}</span>
+              <span class="text-xs font-bold text-neutral-200">{formatFullDayLabel(day.date)}</span>
               {#if day.is_today}
                 <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
                   Today
                 </span>
               {/if}
             </div>
-            {#if day.items.length === 0}
-              <p class="text-xs text-neutral-500">No releases scheduled today.</p>
-            {:else}
-              <div class="space-y-2">
-                {#each day.items as item (item.id)}
-                  <a
-                    href={hrefForItem(item)}
-                    class="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800"
-                  >
-                    {#if formatPoster(item.poster_path)}
-                      <img
-                        src={formatPoster(item.poster_path)}
-                        alt={item.title}
-                        class="w-10 h-14 rounded-lg object-cover shrink-0"
-                        loading="lazy"
-                      />
-                    {/if}
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-[10px] font-mono font-bold text-indigo-400">
-                          {formatEpisodeBadge(item)}
-                        </span>
-                        {#if item.is_estimated}
-                          <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[9px] font-semibold uppercase">
-                            Estimated
-                          </span>
-                        {/if}
-                      </div>
-                      <p class="text-xs font-bold text-neutral-100 truncate mt-0.5">{item.title}</p>
-                    </div>
-                  </a>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {/each}
-      {/if}
-    </div>
-
-  {:else}
-    <!-- Week View (7-Day Detailed Columns / Cards) -->
-    <div class="grid grid-cols-1 md:grid-cols-7 gap-3">
-      {#each filteredDays as day, idx (day.date)}
-        <div
-          class="p-3.5 rounded-2xl border flex flex-col gap-3 {day.is_today
-            ? 'bg-indigo-950/25 border-indigo-500/60 ring-1 ring-indigo-500/30'
-            : 'bg-neutral-900 border-neutral-800'}"
-        >
-          <div class="flex items-center justify-between border-b border-neutral-800 pb-2">
-            <div>
-              <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block">
-                {WEEKDAYS[idx % 7]}
-              </span>
-              <span class="text-xs font-mono text-neutral-200">{day.date.slice(5)}</span>
-            </div>
-            {#if day.is_today}
-              <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
-                Today
-              </span>
-            {/if}
-          </div>
-
-          {#if day.items.length === 0}
-            <div class="py-6 text-center text-[11px] text-neutral-500">
-              No releases
-            </div>
-          {:else}
-            <div class="space-y-2.5">
+            <div class="space-y-2">
               {#each day.items as item (item.id)}
                 <a
                   href={hrefForItem(item)}
-                  class="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 transition-all flex gap-2.5 group"
+                  class="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 transition-colors"
                 >
                   {#if formatPoster(item.poster_path)}
                     <img
                       src={formatPoster(item.poster_path)}
                       alt={item.title}
-                      class="w-11 h-16 rounded-lg object-cover shrink-0 border border-neutral-800"
+                      class="w-10 h-14 rounded-lg object-cover shrink-0 border border-neutral-800"
                       loading="lazy"
                     />
+                  {:else}
+                    <div class="w-10 h-14 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[9px] text-neutral-600 shrink-0">
+                      No Pic
+                    </div>
                   {/if}
-                  <div class="min-w-0 flex-1 space-y-1">
-                    <div class="flex items-center gap-1 flex-wrap">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
                       <span
                         class="text-[10px] font-mono font-bold {item.kind === 'anime'
                           ? 'text-sky-400'
@@ -478,17 +428,91 @@
                       >
                         {formatEpisodeBadge(item)}
                       </span>
-                      {#if item.is_estimated}
-                        <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[9px] font-semibold uppercase">
-                          Estimated
-                        </span>
-                      {/if}
                     </div>
-                    <p class="text-xs font-bold text-neutral-100 group-hover:text-indigo-300 line-clamp-2">
+                    <p class="text-xs font-bold text-neutral-100 truncate mt-0.5">{item.title}</p>
+                    {#if item.episode_title}
+                      <p class="text-[10px] text-neutral-400 truncate">{item.episode_title}</p>
+                    {/if}
+                  </div>
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/each}
+      {/if}
+    </div>
+
+  {:else if view === 'week'}
+    <!-- Week View: Vertical List Layout Across All Screen Sizes -->
+    <div class="space-y-3">
+      {#each filteredDays as day (day.date)}
+        <div
+          class="p-4 rounded-2xl border space-y-3 {day.is_today
+            ? 'bg-indigo-950/25 border-indigo-500/60 ring-1 ring-indigo-500/30'
+            : 'bg-neutral-900 border-neutral-800'}"
+        >
+          <div class="flex items-center justify-between border-b border-neutral-800/80 pb-2.5">
+            <div class="flex items-center gap-2.5">
+              <span class="text-sm font-bold text-neutral-100">
+                {formatFullDayLabel(day.date)}
+              </span>
+              <span class="text-xs font-mono text-neutral-500">{day.date}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              {#if day.items.length > 0}
+                <span class="text-xs font-mono text-neutral-400">
+                  {day.items.length} {day.items.length === 1 ? 'release' : 'releases'}
+                </span>
+              {/if}
+              {#if day.is_today}
+                <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                  Today
+                </span>
+              {/if}
+            </div>
+          </div>
+
+          {#if day.items.length === 0}
+            <p class="text-xs text-neutral-500 py-1">No releases scheduled.</p>
+          {:else}
+            <div class="space-y-2">
+              {#each day.items as item (item.id)}
+                <a
+                  href={hrefForItem(item)}
+                  class="flex items-center gap-3.5 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 transition-all group"
+                >
+                  {#if formatPoster(item.poster_path)}
+                    <img
+                      src={formatPoster(item.poster_path)}
+                      alt={item.title}
+                      class="w-12 h-16 rounded-lg object-cover shrink-0 border border-neutral-800"
+                      loading="lazy"
+                    />
+                  {:else}
+                    <div class="w-12 h-16 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[9px] text-neutral-600 shrink-0">
+                      No Pic
+                    </div>
+                  {/if}
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        class="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-[10px] font-mono font-bold {item.kind === 'anime'
+                          ? 'text-sky-400'
+                          : item.kind === 'tv'
+                            ? 'text-indigo-400'
+                            : 'text-emerald-400'}"
+                      >
+                        {formatEpisodeBadge(item)}
+                      </span>
+                      <span class="text-[10px] uppercase font-bold text-neutral-500">
+                        {item.kind}
+                      </span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-neutral-100 group-hover:text-indigo-300 truncate">
                       {item.title}
                     </p>
-                    {#if item.episode_title && item.kind === 'tv'}
-                      <p class="text-[10px] text-neutral-400 truncate">{item.episode_title}</p>
+                    {#if item.episode_title}
+                      <p class="text-[11px] text-neutral-400 truncate">{item.episode_title}</p>
                     {/if}
                   </div>
                 </a>
@@ -498,5 +522,89 @@
         </div>
       {/each}
     </div>
+
+  {:else}
+    <!-- List View: Only Days With Releases + Posters -->
+    {#if releaseOnlyDays.length === 0}
+      <div class="p-10 rounded-2xl bg-neutral-900 border border-neutral-800 text-center space-y-2">
+        <p class="text-sm font-semibold text-neutral-200">No releases scheduled for this month</p>
+        <p class="text-xs text-neutral-400">
+          Follow airing TV shows, anime entries, or upcoming movies to see them here.
+        </p>
+      </div>
+    {:else}
+      <div class="space-y-4">
+        {#each releaseOnlyDays as day (day.date)}
+          <div
+            class="p-4 rounded-2xl border space-y-3 {day.is_today
+              ? 'bg-indigo-950/25 border-indigo-500/60 ring-1 ring-indigo-500/30'
+              : 'bg-neutral-900 border-neutral-800'}"
+          >
+            <div class="flex items-center justify-between border-b border-neutral-800/80 pb-2.5">
+              <div class="flex items-center gap-2.5">
+                <span class="text-sm font-bold text-neutral-100">
+                  {formatFullDayLabel(day.date)}
+                </span>
+                <span class="text-xs font-mono text-neutral-500">{day.date}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono text-neutral-400">
+                  {day.items.length} {day.items.length === 1 ? 'release' : 'releases'}
+                </span>
+                {#if day.is_today}
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                    Today
+                  </span>
+                {/if}
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              {#each day.items as item (item.id)}
+                <a
+                  href={hrefForItem(item)}
+                  class="flex items-center gap-3.5 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 transition-all group"
+                >
+                  {#if formatPoster(item.poster_path)}
+                    <img
+                      src={formatPoster(item.poster_path)}
+                      alt={item.title}
+                      class="w-12 h-16 rounded-lg object-cover shrink-0 border border-neutral-800 shadow-sm"
+                      loading="lazy"
+                    />
+                  {:else}
+                    <div class="w-12 h-16 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[9px] text-neutral-600 shrink-0">
+                      No Pic
+                    </div>
+                  {/if}
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        class="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-[10px] font-mono font-bold {item.kind === 'anime'
+                          ? 'text-sky-400'
+                          : item.kind === 'tv'
+                            ? 'text-indigo-400'
+                            : 'text-emerald-400'}"
+                      >
+                        {formatEpisodeBadge(item)}
+                      </span>
+                      <span class="text-[10px] uppercase font-bold text-neutral-500">
+                        {item.kind}
+                      </span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-neutral-100 group-hover:text-indigo-300 truncate">
+                      {item.title}
+                    </p>
+                    {#if item.episode_title}
+                      <p class="text-[11px] text-neutral-400 truncate">{item.episode_title}</p>
+                    {/if}
+                  </div>
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
   {/if}
 </section>

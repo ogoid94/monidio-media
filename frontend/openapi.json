@@ -1817,7 +1817,8 @@
           "view": {
             "enum": [
               "month",
-              "week"
+              "week",
+              "list"
             ],
             "title": "View",
             "type": "string"
@@ -7803,7 +7804,8 @@
               "default": "month",
               "enum": [
                 "month",
-                "week"
+                "week",
+                "list"
               ],
               "title": "View",
               "type": "string"

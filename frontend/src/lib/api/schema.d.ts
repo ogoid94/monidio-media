@@ -1480,7 +1480,7 @@ export interface components {
              * View
              * @enum {string}
              */
-            view: "month" | "week";
+            view: "month" | "week" | "list";
         };
         /**
          * CastMemberItem
@@ -3733,7 +3733,7 @@ export interface operations {
     get_calendar_api_v1_calendar_get: {
         parameters: {
             query?: {
-                view?: "month" | "week";
+                view?: "month" | "week" | "list";
                 /** @description Reference date (YYYY-MM-DD) in the user's timezone. */
                 date?: string | null;
                 start_date?: string | null;

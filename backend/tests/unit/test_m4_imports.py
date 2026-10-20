@@ -596,6 +596,14 @@ class InMemoryImportsSession:
                     (m for m in self.db.movies.values() if m.media_id == mid), None
                 )
                 return InMemoryResult([m_obj] if m_obj else [])
+            tmdb = next((v for k, v in p.items() if "tmdb_id" in k), None)
+            if tmdb:
+                m_obj = next(
+                    (m for m in self.db.movies.values() if m.tmdb_id == tmdb), None
+                )
+                if m_obj and "movies.media_id" in sql_str:
+                    return InMemoryResult([m_obj.media_id])
+                return InMemoryResult([m_obj] if m_obj else [])
             imdb = next((v for k, v in p.items() if "imdb_id" in k), None)
             if imdb:
                 m_obj = next(
@@ -615,6 +623,14 @@ class InMemoryImportsSession:
                 s_obj = next(
                     (s for s in self.db.shows.values() if s.media_id == mid), None
                 )
+                return InMemoryResult([s_obj] if s_obj else [])
+            tmdb = next((v for k, v in p.items() if "tmdb_id" in k), None)
+            if tmdb:
+                s_obj = next(
+                    (s for s in self.db.shows.values() if s.tmdb_id == tmdb), None
+                )
+                if s_obj and "shows.media_id" in sql_str:
+                    return InMemoryResult([s_obj.media_id])
                 return InMemoryResult([s_obj] if s_obj else [])
             imdb = next((v for k, v in p.items() if "imdb_id" in k), None)
             if imdb:

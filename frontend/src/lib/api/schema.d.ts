@@ -231,6 +231,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calendar
+         * @description Return upcoming episodes and releases for followed titles in the user's timezone.
+         */
+        get: operations["get_calendar_api_v1_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/favourites": {
         parameters: {
             query?: never;
@@ -1377,6 +1397,110 @@ export interface components {
             size: number;
             /** Ttl */
             ttl: number;
+        };
+        /**
+         * CalendarDayBucket
+         * @description Grouped calendar releases for a single calendar date in the user's timezone.
+         */
+        CalendarDayBucket: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Is Current Month
+             * @default true
+             */
+            is_current_month: boolean;
+            /**
+             * Is Today
+             * @default false
+             */
+            is_today: boolean;
+            /** Items */
+            items?: components["schemas"]["CalendarReleaseItem"][];
+        };
+        /**
+         * CalendarReleaseItem
+         * @description Single upcoming episode or movie release on the user's calendar.
+         */
+        CalendarReleaseItem: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /** Episode Number */
+            episode_number?: number | null;
+            /** Episode Title */
+            episode_title?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Estimated
+             * @default false
+             */
+            is_estimated: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /** Library Status */
+            library_status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Poster Path */
+            poster_path?: string | null;
+            /**
+             * Release Date
+             * Format: date
+             */
+            release_date: string;
+            /** Season Number */
+            season_number?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+        };
+        /**
+         * CalendarResponse
+         * @description Response payload for GET /api/v1/calendar.
+         */
+        CalendarResponse: {
+            /** Days */
+            days?: components["schemas"]["CalendarDayBucket"][];
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Items */
+            items?: components["schemas"]["CalendarReleaseItem"][];
+            /**
+             * Reference Date
+             * Format: date
+             */
+            reference_date: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * View
+             * @enum {string}
+             */
+            view: "month" | "week";
         };
         /**
          * CastMemberItem
@@ -3634,6 +3758,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnimeTmdbComparisonResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calendar_api_v1_calendar_get: {
+        parameters: {
+            query?: {
+                view?: "month" | "week";
+                /** @description Reference date (YYYY-MM-DD) in the user's timezone. */
+                date?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarResponse"];
                 };
             };
             /** @description Validation Error */

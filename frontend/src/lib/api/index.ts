@@ -61,5 +61,8 @@ export type {
   AnimeFranchisePartItem,
   AnimeFranchiseCollection,
   TmdbEpisodeComparisonItem,
-  MappedEpisodeRef
+  MappedEpisodeRef,
+  CalendarReleaseItem,
+  CalendarDayBucket,
+  CalendarResponse
 } from './client';

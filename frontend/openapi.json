@@ -1686,6 +1686,228 @@
         "title": "CacheMetrics",
         "type": "object"
       },
+      "CalendarDayBucket": {
+        "description": "Grouped calendar releases for a single calendar date in the user's timezone.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "is_current_month": {
+            "default": true,
+            "title": "Is Current Month",
+            "type": "boolean"
+          },
+          "is_today": {
+            "default": false,
+            "title": "Is Today",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarReleaseItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "title": "CalendarDayBucket",
+        "type": "object"
+      },
+      "CalendarReleaseItem": {
+        "description": "Single upcoming episode or movie release on the user's calendar.",
+        "properties": {
+          "anilist_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Id"
+          },
+          "episode_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Number"
+          },
+          "episode_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Title"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_estimated": {
+            "default": false,
+            "title": "Is Estimated",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "watching",
+                  "completed",
+                  "plan_to_watch",
+                  "dropped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_date": {
+            "format": "date",
+            "title": "Release Date",
+            "type": "string"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Id"
+          }
+        },
+        "required": [
+          "id",
+          "media_id",
+          "kind",
+          "title",
+          "release_date"
+        ],
+        "title": "CalendarReleaseItem",
+        "type": "object"
+      },
+      "CalendarResponse": {
+        "description": "Response payload for GET /api/v1/calendar.",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarDayBucket"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarReleaseItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "reference_date": {
+            "format": "date",
+            "title": "Reference Date",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "view": {
+            "enum": [
+              "month",
+              "week"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view",
+          "timezone",
+          "reference_date",
+          "today",
+          "start_date",
+          "end_date"
+        ],
+        "title": "CalendarResponse",
+        "type": "object"
+      },
       "CastMemberItem": {
         "description": "Cast member summary.",
         "properties": {
@@ -7712,6 +7934,107 @@
         "summary": "Get Anime Tmdb Comparison Endpoint",
         "tags": [
           "anime"
+        ]
+      }
+    },
+    "/api/v1/calendar": {
+      "get": {
+        "description": "Return upcoming episodes and releases for followed titles in the user's timezone.",
+        "operationId": "get_calendar_api_v1_calendar_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "enum": [
+                "month",
+                "week"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Reference date (YYYY-MM-DD) in the user's timezone.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Reference date (YYYY-MM-DD) in the user's timezone.",
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Calendar",
+        "tags": [
+          "calendar"
         ]
       }
     },

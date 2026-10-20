@@ -74,3 +74,6 @@ export type AnimeFranchisePartItem = components['schemas']['AnimeFranchisePartIt
 export type AnimeFranchiseCollection = components['schemas']['AnimeFranchiseCollection'];
 export type TmdbEpisodeComparisonItem = components['schemas']['TmdbEpisodeComparisonItem'];
 export type MappedEpisodeRef = components['schemas']['MappedEpisodeRef'];
+export type CalendarReleaseItem = components['schemas']['CalendarReleaseItem'];
+export type CalendarDayBucket = components['schemas']['CalendarDayBucket'];
+export type CalendarResponse = components['schemas']['CalendarResponse'];

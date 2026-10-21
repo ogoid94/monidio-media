@@ -22,6 +22,8 @@ export type {
   ScreenPageResponse,
   MovieDetailResponse,
   ShowDetailResponse,
+  ActorCreditItem,
+  PersonDetailResponse,
   SeasonSummaryItem,
   SeasonDetailResponse,
   EpisodeItem,

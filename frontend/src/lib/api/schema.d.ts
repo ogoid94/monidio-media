@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/actors/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Actor Entry
+         * @description Return actor/person biography, metadata, and starred movie/TV credits.
+         */
+        get: operations["get_actor_entry_api_v1_actors__person_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/backups": {
         parameters: {
             query?: never;
@@ -831,6 +851,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/watch-events/pass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Watch Event Pass
+         * @description Complete all unwatched aired episodes for a TV show or Anime, or log a full rewatch pass.
+         */
+        post: operations["post_watch_event_pass_api_v1_watch_events_pass_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/watch-events/unwatch": {
         parameters: {
             query?: never;
@@ -899,6 +939,57 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActorCreditItem
+         * @description Movie or TV credit for a person/actor.
+         */
+        ActorCreditItem: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Character */
+            character?: string | null;
+            /** Episode Count */
+            episode_count?: number | null;
+            /** Genres */
+            genres?: string[];
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv";
+            /** Library Status */
+            library_status?: string | null;
+            /**
+             * Popularity
+             * @default 0
+             */
+            popularity: number;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Date */
+            release_date?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+            /** Tmdb Vote Count */
+            tmdb_vote_count?: number | null;
+        };
         /**
          * AlignmentAnimeBlock
          * @description AniList block in a comparison alignment row.
@@ -1187,6 +1278,8 @@ export interface components {
             season?: string | null;
             /** Season Year */
             season_year?: number | null;
+            /** Similar */
+            similar?: components["schemas"]["AnimeCardItem"][];
             /** Source */
             source?: string | null;
             /** Start Date */
@@ -1235,6 +1328,11 @@ export interface components {
             display_title: string;
             /** Episodes */
             episodes?: number | null;
+            /**
+             * Episodes Watched
+             * @default 0
+             */
+            episodes_watched: number;
             /** Format */
             format?: string | null;
             /**
@@ -1242,6 +1340,8 @@ export interface components {
              * @default false
              */
             is_current: boolean;
+            /** Library Status */
+            library_status?: string | null;
             /** Mal Score */
             mal_score?: number | null;
             /** Media Id */
@@ -1612,6 +1712,11 @@ export interface components {
             episode_count: number;
             /** Episodes */
             episodes?: components["schemas"]["TmdbEpisodeComparisonItem"][];
+            /**
+             * Episodes Watched
+             * @default 0
+             */
+            episodes_watched: number;
             /** Imdb Score */
             imdb_score?: number | null;
             /**
@@ -1667,6 +1772,11 @@ export interface components {
              */
             episode_count: number;
             /**
+             * Episodes Watched
+             * @default 0
+             */
+            episodes_watched: number;
+            /**
              * Is Conflicting
              * @default false
              */
@@ -1676,6 +1786,8 @@ export interface components {
              * @default false
              */
             is_focal: boolean;
+            /** Library Status */
+            library_status?: string | null;
             /** Mal Score */
             mal_score?: number | null;
             /** Mal Url */
@@ -2620,6 +2732,8 @@ export interface components {
             revenue?: number | null;
             /** Runtime */
             runtime?: number | null;
+            /** Similar */
+            similar?: components["schemas"]["ScreenCardItem"][];
             /** Spoken Languages */
             spoken_languages?: string[];
             /** Status */
@@ -2727,6 +2841,38 @@ export interface components {
             directors?: components["schemas"]["PersonStatItem"][];
         };
         /**
+         * PersonDetailResponse
+         * @description Actor / person biography, metadata, and starred media credits.
+         */
+        PersonDetailResponse: {
+            /** Also Known As */
+            also_known_as?: string[];
+            /** Biography */
+            biography?: string | null;
+            /** Birthday */
+            birthday?: string | null;
+            /** Credits */
+            credits?: components["schemas"]["ActorCreditItem"][];
+            /** Deathday */
+            deathday?: string | null;
+            /** Id */
+            id: number;
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Imdb Url */
+            imdb_url?: string | null;
+            /** Known For Department */
+            known_for_department?: string | null;
+            /** Name */
+            name: string;
+            /** Place Of Birth */
+            place_of_birth?: string | null;
+            /** Profile Path */
+            profile_path?: string | null;
+            /** Tmdb Url */
+            tmdb_url: string;
+        };
+        /**
          * PersonStatItem
          * @description Most-watched actor or director from Movies and TV shows (PRD §9).
          */
@@ -2748,6 +2894,8 @@ export interface components {
             minutes: number;
             /** Name */
             name: string;
+            /** Person Id */
+            person_id?: number | null;
             /** Profile Path */
             profile_path?: string | null;
             /**
@@ -3249,6 +3397,8 @@ export interface components {
             release_year?: number | null;
             /** Seasons */
             seasons?: components["schemas"]["SeasonSummaryItem"][];
+            /** Similar */
+            similar?: components["schemas"]["ScreenCardItem"][];
             /** Spoken Languages */
             spoken_languages?: string[];
             /** Status */
@@ -3669,6 +3819,17 @@ export interface components {
             watched_at?: string | null;
         };
         /**
+         * WatchEventPassRequest
+         * @description Mark all released episodes as watched, or log a full rewatch pass if already completed.
+         */
+        WatchEventPassRequest: {
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+        };
+        /**
          * WatchEventResponse
          * @description Serialized watch history event.
          */
@@ -3886,6 +4047,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_actor_entry_api_v1_actors__person_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_backup_history_api_v1_admin_backups_get: {
         parameters: {
             query?: {
@@ -5352,6 +5544,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_watch_event_pass_api_v1_watch_events_pass_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchEventPassRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

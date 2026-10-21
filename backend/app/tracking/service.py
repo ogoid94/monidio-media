@@ -8,11 +8,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
 from app.catalog.service import Media, get_media_by_id, get_media_by_ids
+from app.screen.models import Episode, Movie, Show
 from app.screen.service import (
     ensure_stored,
     get_screen_summaries_by_media_ids,
@@ -42,6 +43,7 @@ from app.tracking.schemas import (
     RatingResponse,
     RatingUpsertRequest,
     WatchEventBulkCreateRequest,
+    WatchEventBulkEpisodeItem,
     WatchEventCreateRequest,
     WatchEventResponse,
     WatchEventsPageResponse,
@@ -137,6 +139,69 @@ def validate_position(
         return
 
     raise InvalidPositionError(f"Unsupported media kind: {kind!r}")
+
+
+# ---------------------------------------------------------------------------
+# Unreleased Media Check
+# ---------------------------------------------------------------------------
+async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
+    """Return True if the movie, TV show, or anime has not been released/aired yet."""
+    today = datetime.now(UTC).date()
+    today_iso = today.isoformat()
+
+    if media.kind == "movie":
+        rel_date = (
+            await session.execute(
+                select(Movie.release_date).where(Movie.media_id == media.id)
+            )
+        ).scalar_one_or_none()
+        if isinstance(rel_date, Movie):
+            rel_date = rel_date.release_date
+        return rel_date is None or rel_date > today
+
+    if media.kind == "tv":
+        first_air = (
+            await session.execute(
+                select(Show.first_air_date).where(Show.media_id == media.id)
+            )
+        ).scalar_one_or_none()
+        if isinstance(first_air, Show):
+            first_air = first_air.first_air_date
+        aired_ep_count = (
+            await session.execute(
+                select(func.count())
+                .select_from(Episode)
+                .where(
+                    Episode.show_media_id == media.id,
+                    Episode.season_number > 0,
+                    Episode.air_date.is_not(None),
+                    Episode.air_date <= today,
+                )
+            )
+        ).scalar_one()
+        if int(aired_ep_count or 0) > 0:
+            return False
+        return first_air is None or first_air > today
+
+    if media.kind == "anime":
+        row = (
+            await session.execute(
+                text(
+                    "SELECT status, start_date FROM anime_entries WHERE media_id = :mid"
+                ),
+                {"mid": media.id},
+            )
+        ).mappings().first()
+        if not row:
+            return False
+        if row["status"] == "NOT_YET_RELEASED":
+            return True
+        start_date = row["start_date"]
+        return bool(
+            start_date and len(str(start_date)) >= 10 and str(start_date)[:10] > today_iso
+        )
+
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -526,14 +591,40 @@ async def upsert_library_entry(
 
     marking_completed = req.status == "completed" and media.kind in ("tv", "anime")
 
+    unreleased = await is_media_unreleased(session, media)
+    if unreleased and req.status is not None and req.status != "plan_to_watch":
+        raise InvalidPositionError(
+            "Unreleased titles can only use the 'plan_to_watch' status."
+        )
+
+    # Movies do not expose a manual Follow button;
+    # follow automatically iff unreleased + plan_to_watch
+    if media.kind == "movie":
+        effective_status = req.status or (entry.status if entry else "plan_to_watch")
+        effective_follow = unreleased and effective_status == "plan_to_watch"
+    else:
+        if entry is None:
+            effective_status = req.status or "plan_to_watch"
+            effective_follow = (
+                req.is_followed
+                if req.is_followed is not None
+                else bool(marking_completed)
+            )
+        else:
+            effective_status = req.status or entry.status
+            if req.is_followed is not None:
+                effective_follow = req.is_followed
+            elif marking_completed:
+                effective_follow = True
+            else:
+                effective_follow = entry.is_followed
+
     if entry is None:
-        effective_status = req.status or "plan_to_watch"
-        default_follow = bool(marking_completed)
         entry = LibraryEntry(
             user_id=user_id,
             media_id=media.id,
             status=effective_status,
-            is_followed=bool(req.is_followed) if req.is_followed is not None else default_follow,
+            is_followed=effective_follow,
             notes=req.notes,
             status_updated_at=now,
             notes_updated_at=now if req.notes is not None else None,
@@ -546,10 +637,7 @@ async def upsert_library_entry(
         if req.status is not None and req.status != entry.status:
             entry.status = req.status
             entry.status_updated_at = now
-        if req.is_followed is not None:
-            entry.is_followed = req.is_followed
-        elif marking_completed:
-            entry.is_followed = True
+        entry.is_followed = effective_follow
         if "notes" in req.model_fields_set:
             entry.notes = req.notes
             entry.notes_updated_at = now
@@ -593,6 +681,7 @@ async def list_library_entries(
     cursor: str | None = None,
 ) -> LibraryPageResponse:
     """Keyset-paginated library entries ordered by (updated_at DESC, id DESC)."""
+    await reconcile_followed_completed_entries(session)
     stmt = (
         select(LibraryEntry)
         .join(Media, Media.id == LibraryEntry.media_id)
@@ -647,6 +736,8 @@ async def record_watch_event(
     """Record a watch event, auto-create library entry if missing, and bump data_version."""
     now = datetime.now(UTC)
     media = await _resolve_and_ensure_stored(session, req.media_id)
+    if await is_media_unreleased(session, media):
+        raise InvalidPositionError("Cannot log watch events for an unreleased title.")
 
     validate_position(
         media.kind,
@@ -740,6 +831,8 @@ async def bulk_record_watch_events(
     for idx, item in enumerate(req.items):
         if item.media_id not in touched_media:
             media = await _resolve_and_ensure_stored(session, item.media_id)
+            if await is_media_unreleased(session, media):
+                raise InvalidPositionError("Cannot log watch events for an unreleased title.")
             entry = await _ensure_auto_library_entry(session, user_id, media, now)
             touched_media[item.media_id] = (media, entry)
         else:
@@ -781,35 +874,259 @@ async def bulk_record_watch_events(
 async def unwatch_media_positions(
     session: AsyncSession,
     user_id: uuid.UUID,
-    req: WatchEventUnwatchRequest,
+    payload: WatchEventUnwatchRequest,
 ) -> int:
-    """Delete watch events for a specific episode or list of episodes in a season/part."""
-    media = await get_media_by_id(session, req.media_id)
+    """Remove watch events for an episode, list of episodes, season, or whole title."""
+    media = await session.get(Media, payload.media_id)
     if media is None:
-        raise TrackingNotFoundError(f"Media {req.media_id} not found.")
+        raise TrackingNotFoundError(f"Media {payload.media_id} not found.")
 
-    effective_season = None if media.kind == "anime" else req.season_number
-
-    stmt = delete(WatchEvent).where(
+    conditions = [
         WatchEvent.user_id == user_id,
-        WatchEvent.media_id == req.media_id,
-    )
-    if effective_season is not None:
-        stmt = stmt.where(WatchEvent.season_number == effective_season)
-    elif media.kind == "anime":
-        stmt = stmt.where(WatchEvent.season_number.is_(None))
+        WatchEvent.media_id == payload.media_id,
+    ]
 
-    if req.episode_number is not None:
-        stmt = stmt.where(WatchEvent.episode_number == req.episode_number)
-    elif req.episode_numbers:
-        stmt = stmt.where(WatchEvent.episode_number.in_(req.episode_numbers))
+    if payload.episode_numbers:
+        conditions.append(WatchEvent.season_number.is_not_distinct_from(payload.season_number))
+        conditions.append(WatchEvent.episode_number.in_(payload.episode_numbers))
+    elif payload.episode_number is not None:
+        conditions.append(WatchEvent.season_number.is_not_distinct_from(payload.season_number))
+        conditions.append(WatchEvent.episode_number == payload.episode_number)
+    elif payload.season_number is not None:
+        conditions.append(WatchEvent.season_number == payload.season_number)
+    # else: both season_number and episode_number are None -> delete all watch events for media_id
 
-    res = await session.execute(stmt)
-    deleted = int(getattr(res, "rowcount", 0) or 0)
-    if deleted > 0:
-        await _increment_user_data_version(session, user_id)
+    res = await session.execute(delete(WatchEvent).where(*conditions))
+    removed = int(getattr(res, "rowcount", 0) or 0)
+
+    if removed > 0:
+        remaining = int(
+            (
+                await session.execute(
+                    select(func.count(WatchEvent.id)).where(
+                        WatchEvent.user_id == user_id,
+                        WatchEvent.media_id == payload.media_id,
+                    )
+                )
+            ).scalar_one()
+            or 0
+        )
+        entry = (
+            await session.execute(
+                select(LibraryEntry).where(
+                    LibraryEntry.user_id == user_id,
+                    LibraryEntry.media_id == payload.media_id,
+                )
+            )
+        ).scalar_one_or_none()
+
+        if entry is not None:
+            if remaining == 0:
+                if not (entry.notes and entry.notes.strip()):
+                    await session.delete(entry)
+                else:
+                    entry.status = "plan_to_watch"
+                    entry.status_updated_at = datetime.now(UTC)
+            elif entry.status == "completed":
+                entry.status = "watching"
+                entry.status_updated_at = datetime.now(UTC)
+
+        await session.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(data_version=User.data_version + 1)
+        )
         await session.flush()
-    return deleted
+
+    return removed
+
+
+async def record_full_title_watch(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+) -> int:
+    """Complete all unwatched aired episodes for a TV show or Anime, or log a full rewatch pass."""
+    media = await session.get(Media, media_id)
+    if media is None:
+        raise TrackingNotFoundError(f"Media {media_id} not found.")
+    if await is_media_unreleased(session, media):
+        raise InvalidPositionError("Cannot log watch events for an unreleased title.")
+
+    today = datetime.now(UTC).date()
+    positions: list[tuple[int | None, int]] = []
+
+    if media.kind == "tv":
+        ep_rows = (
+            await session.execute(
+                select(Episode.season_number, Episode.episode_number)
+                .where(
+                    Episode.show_media_id == media_id,
+                    Episode.season_number > 0,
+                    Episode.air_date.is_not(None),
+                    Episode.air_date <= today,
+                )
+                .order_by(Episode.season_number.asc(), Episode.episode_number.asc())
+            )
+        ).all()
+        positions = [(int(s), int(e)) for s, e in ep_rows]
+    elif media.kind == "anime":
+        row = (
+            await session.execute(
+                text(
+                    """
+                    SELECT episodes, next_airing_episode, status
+                    FROM anime_entries
+                    WHERE media_id = :mid
+                    """
+                ),
+                {"mid": media_id},
+            )
+        ).mappings().first()
+        if row:
+            total_eps = int(row["episodes"]) if row["episodes"] else 0
+            if row["status"] == "RELEASING" and row["next_airing_episode"]:
+                aired_eps = max(0, int(row["next_airing_episode"]) - 1)
+            else:
+                aired_eps = total_eps
+            positions = [(None, ep_num) for ep_num in range(1, aired_eps + 1)]
+    else:
+        await record_watch_event(
+            session, user_id, WatchEventCreateRequest(media_id=media_id)
+        )
+        return 1
+
+    if not positions:
+        return 0
+
+    watched_rows = (
+        await session.execute(
+            select(WatchEvent.season_number, WatchEvent.episode_number).where(
+                WatchEvent.user_id == user_id,
+                WatchEvent.media_id == media_id,
+            )
+        )
+    ).all()
+    watched_set = {(s, e) for s, e in watched_rows if e is not None}
+
+    unwatched = [pos for pos in positions if pos not in watched_set]
+    target_positions = unwatched if unwatched else positions
+
+    bulk_items = [
+        WatchEventBulkEpisodeItem(
+            media_id=media_id,
+            season_number=s_num,
+            episode_number=e_num,
+        )
+        for s_num, e_num in target_positions
+    ]
+    created = 0
+    for i in range(0, len(bulk_items), 500):
+        chunk = bulk_items[i : i + 500]
+        created += await bulk_record_watch_events(
+            session, user_id, WatchEventBulkCreateRequest(items=chunk)
+        )
+
+    # Mark library entry completed when all aired episodes are watched
+    entry = (
+        await session.execute(
+            select(LibraryEntry).where(
+                LibraryEntry.user_id == user_id,
+                LibraryEntry.media_id == media_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if entry is not None and entry.status != "completed":
+        entry.status = "completed"
+        entry.status_updated_at = datetime.now(UTC)
+        await session.flush()
+
+    return created
+
+
+async def reconcile_followed_completed_entries(session: AsyncSession) -> int:
+    """Move followed 'completed' TV/Anime entries back to 'watching' if a new episode aired."""
+    today = datetime.now(UTC).date()
+    now = datetime.now(UTC)
+
+    # 1. TV Shows: followed + completed where an aired regular episode is not watched by the user
+    tv_stmt = text(
+        """
+        UPDATE library_entries le
+        SET status = 'watching',
+            status_updated_at = :now,
+            updated_at = :now
+        FROM media m
+        WHERE le.media_id = m.id
+          AND m.kind = 'tv'
+          AND le.is_followed = true
+          AND le.status = 'completed'
+          AND EXISTS (
+              SELECT 1
+              FROM episodes ep
+              WHERE ep.show_media_id = le.media_id
+                AND ep.season_number > 0
+                AND ep.air_date IS NOT NULL
+                AND ep.air_date <= :today
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM watch_events we
+                    WHERE we.user_id = le.user_id
+                      AND we.media_id = le.media_id
+                      AND we.season_number = ep.season_number
+                      AND we.episode_number = ep.episode_number
+                )
+          )
+        RETURNING le.user_id
+        """
+    )
+
+    # 2. Anime: followed + completed where aired episodes > watched distinct episodes
+    anime_stmt = text(
+        """
+        WITH anime_aired AS (
+            SELECT
+                ae.media_id,
+                CASE
+                    WHEN ae.status = 'RELEASING' AND ae.next_airing_episode IS NOT NULL
+                        THEN GREATEST(0, ae.next_airing_episode - 1)
+                    ELSE COALESCE(ae.episodes, 0)
+                END AS aired_count
+            FROM anime_entries ae
+            WHERE ae.status IN ('RELEASING', 'FINISHED')
+        )
+        UPDATE library_entries le
+        SET status = 'watching',
+            status_updated_at = :now,
+            updated_at = :now
+        FROM anime_aired aa
+        WHERE le.media_id = aa.media_id
+          AND le.is_followed = true
+          AND le.status = 'completed'
+          AND aa.aired_count > (
+              SELECT COUNT(DISTINCT we.episode_number)
+              FROM watch_events we
+              WHERE we.user_id = le.user_id
+                AND we.media_id = le.media_id
+                AND we.episode_number IS NOT NULL
+          )
+        RETURNING le.user_id
+        """
+    )
+
+    tv_users = (await session.execute(tv_stmt, {"now": now, "today": today})).scalars().all()
+    anime_users = (await session.execute(anime_stmt, {"now": now})).scalars().all()
+    affected_users = set(tv_users) | set(anime_users)
+
+    if affected_users:
+        await session.execute(
+            update(User)
+            .where(User.id.in_(affected_users))
+            .values(data_version=User.data_version + 1)
+        )
+        await session.flush()
+
+    return len(tv_users) + len(anime_users)
 
 
 async def update_watch_event_date(

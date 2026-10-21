@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql.dml import Insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.dml import Delete, Update
 
-from app.anime.models import AnimeEntry, AnimeTag, MalStat
+from app.anime.models import AnimeEntry, AnimeRecommendation, AnimeTag, MalStat
 from app.anime.service import decode_cursor, encode_cursor, get_anime_detail, list_anime
 from app.catalog.models import Media
 from app.ingestion.anilist.cleaner import (
@@ -381,6 +381,31 @@ class InMemoryAnimeSession:
                 if target_aid is None or t["anilist_id"] == target_aid
             ]
             return InMemoryResult(tags)
+
+        # Select AnimeRecommendation
+        if (
+            target_table_name == "anime_recommendations"
+            or target_entity is AnimeRecommendation
+            or (hasattr(target_entity, "class_") and target_entity.class_ is AnimeRecommendation)
+        ):
+            target_aid = None
+            if hasattr(stmt, "_where_criteria") and stmt._where_criteria:
+                for crit in stmt._where_criteria:
+                    right_val = getattr(crit.right, "value", None)
+                    if right_val is not None:
+                        target_aid = right_val
+                        break
+            recs = [
+                AnimeRecommendation(
+                    anilist_id=r["anilist_id"],
+                    rec_anilist_id=r["rec_anilist_id"],
+                    rating=int(r.get("rating") or 0),
+                )
+                for r in self.anime_recommendations.values()
+                if target_aid is None or r["anilist_id"] == target_aid
+            ]
+            recs.sort(key=lambda x: (-x.rating, x.rec_anilist_id))
+            return InMemoryResult(recs)
 
         # Select AnimeRelation
         if (

@@ -147,4 +147,5 @@ async def get_anime_tmdb_comparison_endpoint(
         session,
         focal_anilist_id=anilist_id,
         preferred_tmdb_id=tmdb_id,
+        user_id=current_user.id,
     )

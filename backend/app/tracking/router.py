@@ -31,6 +31,7 @@ from app.tracking.schemas import (
     RatingUpsertRequest,
     WatchEventBulkCreateRequest,
     WatchEventCreateRequest,
+    WatchEventPassRequest,
     WatchEventResponse,
     WatchEventsPageResponse,
     WatchEventUnwatchRequest,
@@ -50,6 +51,7 @@ from app.tracking.service import (
     list_library_entries,
     list_user_lists,
     list_watch_events,
+    record_full_title_watch,
     record_watch_event,
     remove_item_from_list,
     reorder_list_items,
@@ -221,6 +223,27 @@ async def post_unwatch_events(
         removed = await unwatch_media_positions(session, current_user.id, payload)
         await session.commit()
         return {"removed": removed}
+    except TrackingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.post("/watch-events/pass", status_code=status.HTTP_200_OK)
+async def post_watch_event_pass(
+    payload: WatchEventPassRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, int]:
+    """Complete all unwatched aired episodes for a TV show or Anime, or log a full rewatch pass."""
+    try:
+        created = await record_full_title_watch(session, current_user.id, payload.media_id)
+        await session.commit()
+        return {"created": created}
+    except InvalidPositionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)

@@ -105,6 +105,7 @@ class AnimeDetailResponse(AnimeCardItem):
     next_airing_at: datetime | None = None
     tags: list[AnimeTagItem] = Field(default_factory=list)
     relations: list[RelatedAnimeItem] = Field(default_factory=list)
+    similar: list[AnimeCardItem] = Field(default_factory=list)
     trailer_url: str | None = None
 
 
@@ -309,6 +310,8 @@ class ComparisonSeasonPartItem(BaseModel):
     tmdb_episode_spans: list[EpisodeRangeSpan] = Field(default_factory=list)
     anilist_episode_spans: list[EpisodeRangeSpan] = Field(default_factory=list)
     episode_count: int = 0
+    episodes_watched: int = 0
+    library_status: str | None = None
     mal_score: float | None = None
     anilist_score: int | None = None
     mal_url: str | None = None
@@ -326,6 +329,7 @@ class ComparisonMainSeasonItem(BaseModel):
     poster_path: str | None = None
     air_date: str | None = None
     episode_count: int = 0
+    episodes_watched: int = 0
     tmdb_score: float | None = None
     imdb_score: float | None = None
     mal_score: float | None = None
@@ -336,6 +340,9 @@ class ComparisonMainSeasonItem(BaseModel):
     unmapped_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
     parts: list[ComparisonSeasonPartItem] = Field(default_factory=list)
     episodes: list[TmdbEpisodeComparisonItem] = Field(default_factory=list)
+
+
+ComparisonSeasonItem = ComparisonMainSeasonItem
 
 
 class ComparisonSpecialsSeason(BaseModel):
@@ -380,11 +387,16 @@ class AnimeFranchisePartItem(BaseModel):
     season_year: int | None = None
     start_date: str | None = None
     episodes: int | None = None
+    episodes_watched: int = 0
+    library_status: str | None = None
     cover_image: str | None = None
     mal_score: float | None = None
     anilist_score: int | None = None
     relation_type: str = "RELATED"
     is_current: bool = False
+
+
+FranchisePartItem = AnimeFranchisePartItem
 
 
 class AnimeFranchiseCollection(BaseModel):

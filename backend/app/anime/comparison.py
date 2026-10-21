@@ -37,6 +37,7 @@ from app.anime.schemas import (
 )
 from app.catalog.service import get_or_create
 from app.screen.service import get_tmdb_show_seasons_for_comparison
+from app.tracking.models import LibraryEntry, WatchEvent
 
 __all__ = [
     "build_anime_tmdb_comparison",
@@ -552,6 +553,7 @@ async def build_anime_tmdb_comparison(
     focal_anilist_id: int,
     preferred_tmdb_id: int | None = None,
     tmdb_client: Any = None,
+    user_id: uuid.UUID | None = None,
 ) -> AnimeTmdbComparisonResponse:
     """Resolve AniBridge mappings, TMDB seasons, and related AniList entries for comparison."""
     dataset_status = await _get_dataset_status(session)
@@ -731,6 +733,50 @@ async def build_anime_tmdb_comparison(
                 resolved_media_ids[aid] = media_obj.id
             except Exception:
                 resolved_media_ids[aid] = None
+
+    watched_by_media: dict[uuid.UUID, set[int]] = defaultdict(set)
+    status_by_media: dict[uuid.UUID, str] = {}
+    all_media_ids = [mid for mid in resolved_media_ids.values() if mid is not None]
+
+    if user_id is not None and all_media_ids:
+        we_rows = (
+            await session.execute(
+                select(WatchEvent.media_id, WatchEvent.episode_number).where(
+                    WatchEvent.user_id == user_id,
+                    WatchEvent.media_id.in_(all_media_ids),
+                    WatchEvent.episode_number.is_not(None),
+                )
+            )
+        ).all()
+        for mid, ep_num in we_rows:
+            if ep_num is not None:
+                watched_by_media[mid].add(int(ep_num))
+
+        le_rows = (
+            await session.execute(
+                select(LibraryEntry.media_id, LibraryEntry.status).where(
+                    LibraryEntry.user_id == user_id,
+                    LibraryEntry.media_id.in_(all_media_ids),
+                )
+            )
+        ).all()
+        for mid, st in le_rows:
+            status_by_media[mid] = str(st)
+
+    def _calc_part_watched(
+        p_mid: uuid.UUID | None, spans: list[EpisodeRangeSpan]
+    ) -> int:
+        if p_mid is None or p_mid not in watched_by_media:
+            return 0
+        w_set = watched_by_media[p_mid]
+        if spans:
+            span_eps = {
+                ep
+                for s in spans
+                for ep in range(s.start, (s.end or s.start) + 1)
+            }
+            return len(w_set & span_eps)
+        return len(w_set)
 
     tmdb_bundles: dict[int, dict[str, Any]] = {}
     for tid in active_tmdb_ids:
@@ -1125,19 +1171,23 @@ async def build_anime_tmdb_comparison(
                             else f"AniList #{r.anilist_id}"
                         )
                         mapped_in_hierarchy_ids.add(r.anilist_id)
+                        s0_mid = resolved_media_ids.get(r.anilist_id)
+                        s0_al_spans = compress_episodes_to_spans(
+                            al_eps, open_ended=r.anilist_open_unbounded
+                        )
                         s0_parts.append(
                             ComparisonSeasonPartItem(
                                 anilist_id=r.anilist_id,
-                                media_id=resolved_media_ids.get(r.anilist_id),
+                                media_id=s0_mid,
                                 part_label=title,
                                 display_title=title,
                                 tmdb_episode_spans=compress_episodes_to_spans(
                                     tm_eps, open_ended=r.tmdb_open_unbounded
                                 ),
-                                anilist_episode_spans=compress_episodes_to_spans(
-                                    al_eps, open_ended=r.anilist_open_unbounded
-                                ),
+                                anilist_episode_spans=s0_al_spans,
                                 episode_count=len(tm_eps),
+                                episodes_watched=_calc_part_watched(s0_mid, s0_al_spans),
+                                library_status=status_by_media.get(s0_mid) if s0_mid else None,
                                 mal_score=a_entry.mal_score if a_entry else None,
                                 anilist_score=(
                                     a_entry.anilist_average_score if a_entry else None
@@ -1183,19 +1233,23 @@ async def build_anime_tmdb_comparison(
                     )
                     p_label = f"Part {idx}" if is_multi_part else s_item.name
                     mapped_in_hierarchy_ids.add(r.anilist_id)
+                    part_mid = resolved_media_ids.get(r.anilist_id)
+                    part_al_spans = compress_episodes_to_spans(
+                        al_eps, open_ended=r.anilist_open_unbounded
+                    )
                     season_parts.append(
                         ComparisonSeasonPartItem(
                             anilist_id=r.anilist_id,
-                            media_id=resolved_media_ids.get(r.anilist_id),
+                            media_id=part_mid,
                             part_label=p_label,
                             display_title=title,
                             tmdb_episode_spans=compress_episodes_to_spans(
                                 tm_eps, open_ended=r.tmdb_open_unbounded
                             ),
-                            anilist_episode_spans=compress_episodes_to_spans(
-                                al_eps, open_ended=r.anilist_open_unbounded
-                            ),
+                            anilist_episode_spans=part_al_spans,
                             episode_count=len(tm_eps),
+                            episodes_watched=_calc_part_watched(part_mid, part_al_spans),
+                            library_status=status_by_media.get(part_mid) if part_mid else None,
                             mal_score=a_entry.mal_score if a_entry else None,
                             anilist_score=(
                                 a_entry.anilist_average_score if a_entry else None
@@ -1232,6 +1286,17 @@ async def build_anime_tmdb_comparison(
                 elif not season_parts:
                     status_note = "Unmapped in AniBridge"
 
+                season_episodes_watched = sum(
+                    1
+                    for ep in s_item.episodes
+                    if ep.mapped_anilist_episodes
+                    and all(
+                        ref.episode_number in watched_by_media.get(ref.media_id, set())
+                        for ref in ep.mapped_anilist_episodes
+                        if ref.media_id and ref.episode_number is not None
+                    )
+                )
+
                 main_seasons.append(
                     ComparisonMainSeasonItem(
                         season_number=s_num,
@@ -1240,6 +1305,7 @@ async def build_anime_tmdb_comparison(
                         poster_path=s_item.poster_path,
                         air_date=s_item.air_date,
                         episode_count=s_item.episode_count,
+                        episodes_watched=season_episodes_watched,
                         tmdb_score=s_item.tmdb_score,
                         imdb_score=s_item.imdb_score,
                         mal_score=single_mal,
@@ -1321,10 +1387,11 @@ async def build_anime_tmdb_comparison(
                     aid, franchise_relations.get(aid, "RELATED")
                 )
             )
+            f_mid = resolved_media_ids.get(aid)
             franchise_parts.append(
                 AnimeFranchisePartItem(
                     anilist_id=aid,
-                    media_id=resolved_media_ids.get(aid),
+                    media_id=f_mid,
                     display_title=(
                         a_entry.display_title
                         if a_entry
@@ -1334,6 +1401,8 @@ async def build_anime_tmdb_comparison(
                     season_year=a_entry.season_year if a_entry else None,
                     start_date=raw_row.get("start_date"),
                     episodes=a_entry.episodes if a_entry else None,
+                    episodes_watched=len(watched_by_media.get(f_mid, set())) if f_mid else 0,
+                    library_status=status_by_media.get(f_mid) if f_mid else None,
                     cover_image=a_entry.cover_image if a_entry else None,
                     mal_score=a_entry.mal_score if a_entry else None,
                     anilist_score=(

@@ -267,10 +267,14 @@ class _MockComparisonSession:
         mappings: list[AniBridgeMapping],
         anime_rows: list[dict[str, Any]],
         relations: list[dict[str, Any]] | None = None,
+        watch_rows: list[tuple[uuid.UUID, int | None, int | None]] | None = None,
+        library_rows: list[tuple[uuid.UUID, str]] | None = None,
     ) -> None:
         self._mappings = mappings
         self._anime_rows = {r["anilist_id"]: r for r in anime_rows}
         self._relations = relations or []
+        self._watch_rows = watch_rows or []
+        self._library_rows = library_rows or []
 
     async def execute(self, stmt: Any, params: Any = None) -> _SyncResult:
         sql = str(stmt)
@@ -340,6 +344,14 @@ class _MockComparisonSession:
                 if not int_vals or aid in int_vals
             ]
             return _SyncResult(mappings_value=matched_rows)
+
+        # 6. Watch events query
+        if "FROM watch_events" in sql:
+            return _SyncResult(value=self._watch_rows)
+
+        # 7. Library entries query
+        if "FROM library_entries" in sql:
+            return _SyncResult(value=self._library_rows)
 
         return _SyncResult()
 
@@ -643,6 +655,91 @@ class TestSeasonFirstGrouping:
         rel_movie = comparison.other_related_entries[0]
         assert rel_movie.anilist_id == 999
         assert rel_movie.display_title == "Hero Anime The Movie"
+
+    @pytest.mark.asyncio
+    async def test_season_first_hierarchy_with_user_tracking(self) -> None:
+        edge_s1 = _make_edge(
+            source_provider="anilist",
+            source_id=101,
+            source_scope=None,
+            target_provider="tmdb_show",
+            target_id=500,
+            target_scope="s1",
+            source_range_raw="1-12",
+            target_range_raw="1-12",
+            source_start=1,
+            source_end=12,
+            target_segments=[{"start": 1, "end": 12}],
+        )
+        mid_101 = uuid.uuid4()
+        user_id = uuid.uuid4()
+        anime_rows = [
+            {
+                "media_id": mid_101,
+                "anilist_id": 101,
+                "mal_id": 201,
+                "display_title": "Hero Anime S1",
+                "episodes": 12,
+                "mal_score": 8.5,
+                "anilist_average_score": 85,
+            }
+        ]
+        watch_rows = [(mid_101, ep) for ep in range(1, 6)]  # 5 episodes watched (mid, ep_num)
+        library_rows = [(mid_101, "watching")]
+
+        mock_session = _MockComparisonSession(
+            [edge_s1],
+            anime_rows,
+            [],
+            watch_rows=watch_rows,
+            library_rows=library_rows,
+        )
+
+        fake_tmdb_bundle = {
+            "tmdb_id": 500,
+            "name": "Hero Anime TV",
+            "poster_path": "/tv_poster.jpg",
+            "backdrop_path": "/tv_backdrop.jpg",
+            "first_air_date": "2024-04-01",
+            "tmdb_url": "https://www.themoviedb.org/tv/500",
+            "tmdb_vote_average": 8.8,
+            "tmdb_vote_count": 1200,
+            "imdb_id": "tt9999999",
+            "imdb_rating": 8.9,
+            "imdb_votes": 35000,
+            "imdb_url": "https://www.imdb.com/title/tt9999999/",
+            "seasons": [
+                {
+                    "season_number": 1,
+                    "name": "Season 1",
+                    "episode_count": 12,
+                    "poster_path": "/s1.jpg",
+                    "tmdb_vote_average": 8.5,
+                    "imdb_rating": 8.7,
+                    "episodes": [
+                        {"episode_number": i, "name": f"Ep {i}"} for i in range(1, 13)
+                    ],
+                }
+            ],
+        }
+
+        with patch(
+            "app.anime.comparison.get_tmdb_show_seasons_for_comparison",
+            return_value=fake_tmdb_bundle,
+        ):
+            comparison = await build_anime_tmdb_comparison(
+                mock_session,  # type: ignore[arg-type]
+                focal_anilist_id=101,
+                user_id=user_id,
+            )
+
+        assert comparison is not None
+        assert len(comparison.main_seasons) == 1
+        s1 = comparison.main_seasons[0]
+        assert s1.episodes_watched == 5
+        assert len(s1.parts) == 1
+        assert s1.parts[0].episodes_watched == 5
+        assert s1.parts[0].library_status == "watching"
 
 
 @pytest.mark.asyncio

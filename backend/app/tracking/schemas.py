@@ -103,6 +103,14 @@ class WatchEventBulkCreateRequest(BaseModel):
     items: list[WatchEventBulkEpisodeItem] = Field(..., min_length=1, max_length=500)
 
 
+class WatchEventPassRequest(BaseModel):
+    """Mark all released episodes as watched, or log a full rewatch pass if already completed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    media_id: uuid.UUID
+
+
 class WatchEventUnwatchRequest(BaseModel):
     """Remove watch events for a single episode or list of episodes in a season."""
 

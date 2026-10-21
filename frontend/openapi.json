@@ -1,6 +1,183 @@
 {
   "components": {
     "schemas": {
+      "ActorCreditItem": {
+        "description": "Movie or TV credit for a person/actor.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "episode_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Count"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
+          },
+          "popularity": {
+            "default": 0.0,
+            "title": "Popularity",
+            "type": "number"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
+          "tmdb_vote_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Count"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdb_id",
+          "title"
+        ],
+        "title": "ActorCreditItem",
+        "type": "object"
+      },
       "AlignmentAnimeBlock": {
         "description": "AniList block in a comparison alignment row.",
         "properties": {
@@ -966,6 +1143,13 @@
             ],
             "title": "Season Year"
           },
+          "similar": {
+            "items": {
+              "$ref": "#/components/schemas/AnimeCardItem"
+            },
+            "title": "Similar",
+            "type": "array"
+          },
           "source": {
             "anyOf": [
               {
@@ -1150,6 +1334,11 @@
             ],
             "title": "Episodes"
           },
+          "episodes_watched": {
+            "default": 0,
+            "title": "Episodes Watched",
+            "type": "integer"
+          },
           "format": {
             "anyOf": [
               {
@@ -1165,6 +1354,17 @@
             "default": false,
             "title": "Is Current",
             "type": "boolean"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
           },
           "mal_score": {
             "anyOf": [
@@ -2112,6 +2312,11 @@
             "title": "Episodes",
             "type": "array"
           },
+          "episodes_watched": {
+            "default": 0,
+            "title": "Episodes Watched",
+            "type": "integer"
+          },
           "imdb_score": {
             "anyOf": [
               {
@@ -2258,6 +2463,11 @@
             "title": "Episode Count",
             "type": "integer"
           },
+          "episodes_watched": {
+            "default": 0,
+            "title": "Episodes Watched",
+            "type": "integer"
+          },
           "is_conflicting": {
             "default": false,
             "title": "Is Conflicting",
@@ -2267,6 +2477,17 @@
             "default": false,
             "title": "Is Focal",
             "type": "boolean"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
           },
           "mal_score": {
             "anyOf": [
@@ -4689,6 +4910,13 @@
             ],
             "title": "Runtime"
           },
+          "similar": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenCardItem"
+            },
+            "title": "Similar",
+            "type": "array"
+          },
           "spoken_languages": {
             "items": {
               "type": "string"
@@ -5001,6 +5229,132 @@
         "title": "PeopleStats",
         "type": "object"
       },
+      "PersonDetailResponse": {
+        "description": "Actor / person biography, metadata, and starred media credits.",
+        "properties": {
+          "also_known_as": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Known As",
+            "type": "array"
+          },
+          "biography": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biography"
+          },
+          "birthday": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birthday"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/ActorCreditItem"
+            },
+            "title": "Credits",
+            "type": "array"
+          },
+          "deathday": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deathday"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Url"
+          },
+          "known_for_department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known For Department"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place_of_birth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Of Birth"
+          },
+          "profile_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Path"
+          },
+          "tmdb_url": {
+            "title": "Tmdb Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tmdb_url"
+        ],
+        "title": "PersonDetailResponse",
+        "type": "object"
+      },
       "PersonStatItem": {
         "description": "Most-watched actor or director from Movies and TV shows (PRD \u00a79).",
         "properties": {
@@ -5022,6 +5376,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
           },
           "profile_path": {
             "anyOf": [
@@ -6321,6 +6686,13 @@
             "title": "Seasons",
             "type": "array"
           },
+          "similar": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenCardItem"
+            },
+            "title": "Similar",
+            "type": "array"
+          },
           "spoken_languages": {
             "items": {
               "type": "string"
@@ -7364,6 +7736,22 @@
         "title": "WatchEventCreateRequest",
         "type": "object"
       },
+      "WatchEventPassRequest": {
+        "additionalProperties": false,
+        "description": "Mark all released episodes as watched, or log a full rewatch pass if already completed.",
+        "properties": {
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "WatchEventPassRequest",
+        "type": "object"
+      },
       "WatchEventResponse": {
         "description": "Serialized watch history event.",
         "properties": {
@@ -7808,6 +8196,49 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/actors/{person_id}": {
+      "get": {
+        "description": "Return actor/person biography, metadata, and starred movie/TV credits.",
+        "operationId": "get_actor_entry_api_v1_actors__person_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "title": "Person Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Actor Entry",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
     "/api/v1/admin/backups": {
       "get": {
         "description": "Inspect backup execution history, summary statistics, and operational warnings.",
@@ -11028,6 +11459,52 @@
           }
         },
         "summary": "Post Watch Events Bulk",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/watch-events/pass": {
+      "post": {
+        "description": "Complete all unwatched aired episodes for a TV show or Anime, or log a full rewatch pass.",
+        "operationId": "post_watch_event_pass_api_v1_watch_events_pass_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchEventPassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Post Watch Event Pass Api V1 Watch Events Pass Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Watch Event Pass",
         "tags": [
           "tracking"
         ]

@@ -749,3 +749,30 @@ async def test_record_full_title_watch_unreleased_blocks() -> None:
     with pytest.raises(InvalidPositionError, match="unreleased"):
         await record_full_title_watch(session, user_id, mid)  # type: ignore[arg-type]
 
+
+@pytest.mark.asyncio
+async def test_put_library_entry_router_raises_422_on_unreleased_invalid_status() -> None:
+    from fastapi import HTTPException
+
+    from app.tracking.router import put_library_entry
+
+    session = MockTrackingSession()
+    user_id = uuid.uuid4()
+    user = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = user
+
+    today = datetime.now(UTC).date()
+    mid = uuid.uuid4()
+    media = Media(id=mid, kind="movie", tmdb_id=12345, title="Upcoming Movie")
+    session.media[mid] = media
+    session.movies[mid] = Movie(media_id=mid, release_date=today + timedelta(days=20))
+
+    with pytest.raises(HTTPException) as exc_info:
+        await put_library_entry(
+            LibraryEntryUpsertRequest(media_id=mid, status="watching"),
+            current_user=user,
+            session=session,  # type: ignore[arg-type]
+        )
+    assert exc_info.value.status_code == 422
+
+

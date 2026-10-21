@@ -107,7 +107,6 @@ name = "screen never imports anime"
 type = "forbidden"
 source_modules = ["app.screen"]
 forbidden_modules = ["app.anime"]
-allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "anime imports screen only via screen.service"

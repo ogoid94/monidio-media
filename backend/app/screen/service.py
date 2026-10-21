@@ -1388,17 +1388,6 @@ async def run_tmdb_refresh_library(
             logger.warning("Failed to refresh show tmdb_id=%s: %s", tmdb_id, exc)
             errors += 1
 
-    try:
-        async with maker() as session:
-            from app.tracking.service import reconcile_followed_completed_entries
-
-            await reconcile_followed_completed_entries(session)
-            await session.commit()
-    except Exception as exc:
-        logger.warning(
-            "Failed to reconcile followed completed entries after tmdb refresh: %s", exc
-        )
-
     return {
         "movies_refreshed": movies_refreshed,
         "shows_refreshed": shows_refreshed,

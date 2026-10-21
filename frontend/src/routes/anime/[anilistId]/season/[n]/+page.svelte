@@ -16,6 +16,7 @@
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   let anime: AnimeDetailResponse | null = null;
   let comparison: AnimeTmdbComparisonResponse | null = null;
@@ -209,6 +210,10 @@
         ...trackingByMediaId,
         [mediaId]: data
       };
+      syncMediaStatusInDiscoverState({
+        mediaId,
+        status: data.library_entry?.status ?? null
+      });
     }
   }
 

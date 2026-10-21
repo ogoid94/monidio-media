@@ -105,6 +105,10 @@ async def put_library_entry(
         res = await upsert_library_entry(session, current_user.id, payload)
         await session.commit()
         return res
+    except InvalidPositionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)

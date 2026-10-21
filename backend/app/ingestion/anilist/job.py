@@ -469,17 +469,6 @@ async def run_anilist_ingest(
             )
             await session.commit()
 
-        try:
-            async with maker() as session:
-                from app.tracking.service import reconcile_followed_completed_entries
-
-                await reconcile_followed_completed_entries(session)
-                await session.commit()
-        except Exception as exc:
-            logger.warning(
-                "Failed to reconcile followed completed entries after anilist sync: %s", exc
-            )
-
         return counts
 
     except Exception as exc:

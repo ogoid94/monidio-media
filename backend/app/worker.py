@@ -321,6 +321,23 @@ async def run_job_lifecycle(
             await session.commit()
             logger.info("Job %s completed successfully (status=done)", job_id)
 
+            if job_type in (
+                JobType.ANILIST_INGEST.value,
+                JobType.TMDB_REFRESH_LIBRARY.value,
+                JobType.ANIBRIDGE_SYNC.value,
+            ):
+                try:
+                    from app.tracking.service import reconcile_followed_completed_entries
+
+                    await reconcile_followed_completed_entries(session)
+                    await session.commit()
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to reconcile followed completed entries after %s: %s",
+                        job_type,
+                        exc,
+                    )
+
     except LeaseLostError:
         logger.warning(
             "Job %s attempted to finish with lost lease token %s (FT-2). Rolling back.",

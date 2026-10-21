@@ -10,6 +10,7 @@
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   let season: SeasonDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -97,6 +98,11 @@
     });
     if (data) {
       tracking = data;
+      syncMediaStatusInDiscoverState({
+        mediaId,
+        tmdbId,
+        status: data.library_entry?.status ?? null
+      });
     }
   }
 

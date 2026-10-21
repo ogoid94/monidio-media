@@ -11,6 +11,7 @@ from app.core.db import get_db_session
 from app.screen.client import TmdbNotFoundError
 from app.screen.schemas import (
     MovieDetailResponse,
+    PersonDetailResponse,
     ScreenPageResponse,
     SeasonDetailResponse,
     ShowDetailResponse,
@@ -18,6 +19,7 @@ from app.screen.schemas import (
 from app.screen.service import (
     assemble_live_page,
     get_movie_detail,
+    get_person_detail,
     get_season_detail,
     get_show_detail,
 )
@@ -78,7 +80,7 @@ async def get_movie_entry(
 ) -> MovieDetailResponse:
     """Return full Movie details with TMDB and IMDb ratings and attributions."""
     try:
-        movie = await get_movie_detail(session, tmdb_id)
+        movie = await get_movie_detail(session, tmdb_id, user_id=current_user.id)
     except TmdbNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -144,7 +146,7 @@ async def get_tv_show_entry(
 ) -> ShowDetailResponse:
     """Return full TV Show details with seasons and TMDB + IMDb ratings."""
     try:
-        show = await get_show_detail(session, tmdb_id)
+        show = await get_show_detail(session, tmdb_id, user_id=current_user.id)
     except TmdbNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -157,6 +159,29 @@ async def get_tv_show_entry(
             detail="TV show not found or excluded by anime segregation policy.",
         )
     return show
+
+
+@router.get("/actors/{person_id}", response_model=PersonDetailResponse)
+async def get_actor_entry(
+    person_id: int,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> PersonDetailResponse:
+    """Return actor/person biography, metadata, and starred movie/TV credits."""
+    try:
+        person = await get_person_detail(session, person_id, user_id=current_user.id)
+    except TmdbNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actor not found.",
+        ) from exc
+
+    if person is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actor not found.",
+        )
+    return person
 
 
 @router.get("/tv/{tmdb_id}/season/{season_number}", response_model=SeasonDetailResponse)

@@ -841,7 +841,11 @@
       {:else}
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {#each activePeople as person, idx (person.name)}
-            <div class="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center gap-3">
+            <svelte:element
+              this={person.person_id ? 'a' : 'div'}
+              href={person.person_id ? `/actors/${person.person_id}` : undefined}
+              class="group p-3 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-neutral-700 transition-colors flex items-center gap-3"
+            >
               {#if formatProfile(person.profile_path)}
                 <img
                   src={formatProfile(person.profile_path)}
@@ -855,7 +859,7 @@
                 </div>
               {/if}
               <div class="min-w-0 flex-1">
-                <p class="text-xs font-bold text-neutral-100 truncate">{person.name}</p>
+                <p class="text-xs font-bold text-neutral-100 group-hover:text-indigo-400 transition-colors truncate">{person.name}</p>
                 <p class="text-[11px] text-indigo-400 font-mono font-semibold mt-0.5">
                   {person.hours} h · {person.title_count} {person.title_count === 1 ? 'title' : 'titles'}
                 </p>
@@ -863,7 +867,7 @@
                   {person.event_count} {person.event_count === 1 ? 'play' : 'plays'}
                 </p>
               </div>
-            </div>
+            </svelte:element>
           {/each}
         </div>
       {/if}
@@ -1004,10 +1008,14 @@
           {:else}
             <div class="space-y-2">
               {#each [...(stats.recap.top_actors ?? []).slice(0, 3), ...(stats.recap.top_directors ?? []).slice(0, 3)] as p (p.name)}
-                <div class="flex items-center justify-between text-xs p-2 rounded-lg bg-neutral-950 border border-neutral-800">
-                  <span class="font-medium text-neutral-200 truncate">{p.name}</span>
+                <svelte:element
+                  this={p.person_id ? 'a' : 'div'}
+                  href={p.person_id ? `/actors/${p.person_id}` : undefined}
+                  class="flex items-center justify-between text-xs p-2 rounded-lg bg-neutral-950 border border-neutral-800 hover:border-neutral-700 transition-colors"
+                >
+                  <span class="font-medium text-neutral-200 hover:text-indigo-400 truncate">{p.name}</span>
                   <span class="font-mono text-emerald-300 shrink-0">{p.hours} h</span>
-                </div>
+                </svelte:element>
               {/each}
             </div>
           {/if}

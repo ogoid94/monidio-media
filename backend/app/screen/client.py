@@ -274,6 +274,28 @@ class TmdbApiClient:
             self._details_cache.set(cache_key, data)
         return data
 
+    async def fetch_person_details(
+        self,
+        person_id: int,
+        *,
+        append_to_response: str = "combined_credits,external_ids",
+        use_cache: bool = True,
+    ) -> dict[str, Any]:
+        """Fetch TMDB person details including biography and combined movie/TV credits."""
+        cache_key = f"person:{person_id}:{append_to_response}"
+        if use_cache:
+            cached = self._details_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+
+        data = await self._request(
+            f"/person/{person_id}",
+            params={"append_to_response": append_to_response},
+        )
+        if use_cache:
+            self._details_cache.set(cache_key, data)
+        return data
+
     async def find_by_external_id(
         self,
         external_id: str | int,

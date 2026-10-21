@@ -124,6 +124,7 @@ class MovieDetailResponse(BaseModel):
     trailer_url: str | None = None
     cast: list[CastMemberItem] = Field(default_factory=list)
     directors: list[CrewMemberItem] = Field(default_factory=list)
+    similar: list[ScreenCardItem] = Field(default_factory=list)
 
 
 class SeasonSummaryItem(BaseModel):
@@ -195,6 +196,48 @@ class ShowDetailResponse(BaseModel):
     seasons: list[SeasonSummaryItem] = Field(default_factory=list)
     cast: list[CastMemberItem] = Field(default_factory=list)
     creators: list[CrewMemberItem] = Field(default_factory=list)
+    similar: list[ScreenCardItem] = Field(default_factory=list)
+
+
+class ActorCreditItem(BaseModel):
+    """Movie or TV credit for a person/actor."""
+
+    kind: Literal["movie", "tv"]
+    tmdb_id: int
+    imdb_id: str | None = None
+    title: str
+    character: str | None = None
+    release_year: int | None = None
+    release_date: str | None = None
+    poster_path: str | None = None
+    backdrop_path: str | None = None
+    genres: list[str] = Field(default_factory=list)
+    episode_count: int | None = None
+    popularity: float = 0.0
+    tmdb_vote_average: float | None = None
+    tmdb_vote_count: int | None = None
+    imdb_rating: float | None = None
+    imdb_votes: int | None = None
+    in_library: bool = False
+    library_status: str | None = None
+
+
+class PersonDetailResponse(BaseModel):
+    """Actor / person biography, metadata, and starred media credits."""
+
+    id: int
+    name: str
+    biography: str | None = None
+    birthday: str | None = None
+    deathday: str | None = None
+    place_of_birth: str | None = None
+    known_for_department: str | None = None
+    profile_path: str | None = None
+    also_known_as: list[str] = Field(default_factory=list)
+    imdb_id: str | None = None
+    tmdb_url: str
+    imdb_url: str | None = None
+    credits: list[ActorCreditItem] = Field(default_factory=list)
 
 
 class SeasonDetailResponse(BaseModel):

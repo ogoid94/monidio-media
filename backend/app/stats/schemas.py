@@ -136,6 +136,7 @@ class StreakAndHeatmapStats(BaseModel):
 class PersonStatItem(BaseModel):
     """Most-watched actor or director from Movies and TV shows (PRD §9)."""
 
+    person_id: int | None = None
     name: str
     title_count: int = 0
     event_count: int = 0

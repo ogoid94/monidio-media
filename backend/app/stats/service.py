@@ -57,14 +57,17 @@ def _format_decade(year: int | None) -> str | None:
     return f"{decade_start}s"
 
 
-def _extract_credits_people(
+def _extract_credits_people_with_ids(
     credits: Any,
-) -> tuple[list[tuple[str, str | None]], list[tuple[str, str | None]]]:
-    """Extract (actors, directors) as [(name, profile_path)] from stored credits JSONB."""
+) -> tuple[
+    list[tuple[str, str | None, int | None]],
+    list[tuple[str, str | None, int | None]],
+]:
+    """Extract (actors, directors) as [(name, profile_path, person_id)] from stored credits."""
     if not isinstance(credits, dict):
         return [], []
 
-    actors: list[tuple[str, str | None]] = []
+    actors: list[tuple[str, str | None, int | None]] = []
     seen_actors: set[str] = set()
     raw_cast = credits.get("cast")
     if isinstance(raw_cast, list):
@@ -80,9 +83,10 @@ def _extract_credits_people(
                 if isinstance(member.get("profile_path"), str) and member.get("profile_path")
                 else None
             )
-            actors.append((name, profile))
+            pid = int(member["id"]) if isinstance(member.get("id"), int) else None
+            actors.append((name, profile, pid))
 
-    directors: list[tuple[str, str | None]] = []
+    directors: list[tuple[str, str | None, int | None]] = []
     seen_directors: set[str] = set()
 
     # Check explicit 'directors' list first, then fallback to 'crew' with job=='Director'
@@ -96,14 +100,16 @@ def _extract_credits_people(
                     if isinstance(d.get("profile_path"), str) and d.get("profile_path")
                     else None
                 )
+                pid = int(d["id"]) if isinstance(d.get("id"), int) else None
             elif isinstance(d, str):
                 name = d.strip()
                 profile = None
+                pid = None
             else:
                 continue
             if name and name not in seen_directors:
                 seen_directors.add(name)
-                directors.append((name, profile))
+                directors.append((name, profile, pid))
 
     raw_crew = credits.get("crew")
     if isinstance(raw_crew, list):
@@ -122,9 +128,21 @@ def _extract_credits_people(
                 if isinstance(member.get("profile_path"), str) and member.get("profile_path")
                 else None
             )
-            directors.append((name, profile))
+            pid = int(member["id"]) if isinstance(member.get("id"), int) else None
+            directors.append((name, profile, pid))
 
     return actors, directors
+
+
+def _extract_credits_people(
+    credits: Any,
+) -> tuple[list[tuple[str, str | None]], list[tuple[str, str | None]]]:
+    """Extract (actors, directors) as [(name, profile_path)] from stored credits JSONB."""
+    actors, directors = _extract_credits_people_with_ids(credits)
+    return (
+        [(n, p) for n, p, _ in actors],
+        [(n, p) for n, p, _ in directors],
+    )
 
 
 @dataclass(slots=True)
@@ -141,6 +159,7 @@ class _PersonAccumulator:
     event_count: int = 0
     minutes: int = 0
     profile_path: str | None = None
+    person_id: int | None = None
 
 
 def _finalize_breakdowns(
@@ -176,6 +195,7 @@ def _finalize_people(
 ) -> list[PersonStatItem]:
     items = [
         PersonStatItem(
+            person_id=acc.person_id,
             name=name,
             title_count=len(acc.titles),
             event_count=acc.event_count,
@@ -427,7 +447,11 @@ async def get_user_stats(
 
     # Cache parsed credits per media_id to avoid re-parsing for multi-episode shows
     parsed_credits_cache: dict[
-        str, tuple[list[tuple[str, str | None]], list[tuple[str, str | None]]]
+        str,
+        tuple[
+            list[tuple[str, str | None, int | None]],
+            list[tuple[str, str | None, int | None]],
+        ],
     ] = {}
 
     for row in watch_rows:
@@ -526,22 +550,26 @@ async def get_user_stats(
         # Actors & Directors (Movies / TV)
         if sec in ("movie", "tv") and row["credits"]:
             if mid_str not in parsed_credits_cache:
-                parsed_credits_cache[mid_str] = _extract_credits_people(row["credits"])
+                parsed_credits_cache[mid_str] = _extract_credits_people_with_ids(row["credits"])
             actors, directors = parsed_credits_cache[mid_str]
-            for actor_name, actor_profile in actors:
+            for actor_name, actor_profile, actor_pid in actors:
                 pa = actor_acc[actor_name]
                 pa.titles.add(mid_str)
                 pa.event_count += 1
                 pa.minutes += dur
                 if pa.profile_path is None and actor_profile is not None:
                     pa.profile_path = actor_profile
-            for dir_name, dir_profile in directors:
+                if pa.person_id is None and actor_pid is not None:
+                    pa.person_id = actor_pid
+            for dir_name, dir_profile, dir_pid in directors:
                 pd = director_acc[dir_name]
                 pd.titles.add(mid_str)
                 pd.event_count += 1
                 pd.minutes += dur
                 if pd.profile_path is None and dir_profile is not None:
                     pd.profile_path = dir_profile
+                if pd.person_id is None and dir_pid is not None:
+                    pd.person_id = dir_pid
 
     total_minutes = sum(section_minutes.values())
     total_events = sum(section_events.values())
@@ -933,20 +961,24 @@ async def get_user_stats(
 
         if sec_r in ("movie", "tv") and mid_str in parsed_credits_cache:
             actors, directors = parsed_credits_cache[mid_str]
-            for actor_name, actor_profile in actors:
+            for actor_name, actor_profile, actor_pid in actors:
                 pa = recap_actors[actor_name]
                 pa.titles.add(mid_str)
                 pa.event_count += 1
                 pa.minutes += dur
                 if pa.profile_path is None and actor_profile is not None:
                     pa.profile_path = actor_profile
-            for dir_name, dir_profile in directors:
+                if pa.person_id is None and actor_pid is not None:
+                    pa.person_id = actor_pid
+            for dir_name, dir_profile, dir_pid in directors:
                 pd = recap_directors[dir_name]
                 pd.titles.add(mid_str)
                 pd.event_count += 1
                 pd.minutes += dur
                 if pd.profile_path is None and dir_profile is not None:
                     pd.profile_path = dir_profile
+                if pd.person_id is None and dir_pid is not None:
+                    pd.person_id = dir_pid
 
     _, recap_longest_streak, _, _ = _compute_streaks(recap_active_dates, today_local)
     recap_total_mins = sum(recap_sec_mins.values())

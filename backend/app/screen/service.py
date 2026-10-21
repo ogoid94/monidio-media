@@ -29,6 +29,7 @@ from app.screen.client import (
     DURING_CREDITS_KEYWORD_ID,
     TMDB_MOVIE_GENRES,
     TMDB_TV_GENRES,
+    TmdbNotFoundError,
     get_tmdb_client,
 )
 from app.screen.client import (
@@ -45,12 +46,14 @@ from app.screen.models import (
     TmdbOverride,
 )
 from app.screen.schemas import (
+    ActorCreditItem,
     CastMemberItem,
     CollectionMovieItem,
     CrewMemberItem,
     EpisodeItem,
     MovieCollectionItem,
     MovieDetailResponse,
+    PersonDetailResponse,
     ProductionCompanyItem,
     ScreenCardItem,
     ScreenPageResponse,
@@ -1385,6 +1388,17 @@ async def run_tmdb_refresh_library(
             logger.warning("Failed to refresh show tmdb_id=%s: %s", tmdb_id, exc)
             errors += 1
 
+    try:
+        async with maker() as session:
+            from app.tracking.service import reconcile_followed_completed_entries
+
+            await reconcile_followed_completed_entries(session)
+            await session.commit()
+    except Exception as exc:
+        logger.warning(
+            "Failed to reconcile followed completed entries after tmdb refresh: %s", exc
+        )
+
     return {
         "movies_refreshed": movies_refreshed,
         "shows_refreshed": shows_refreshed,
@@ -1420,10 +1434,166 @@ def _extract_cast_and_directors(
     return cast_items, directors
 
 
+MAX_SIMILAR_ITEMS = 12
+
+
+async def _get_user_screen_library_status_map(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    tmdb_ids: Sequence[int],
+    user_id: uuid.UUID | None,
+) -> dict[int, str]:
+    """Return {tmdb_id: library_status} for tracked titles of the given kind."""
+    if not user_id or not tmdb_ids:
+        return {}
+    _media_t = sa.table(
+        "media",
+        sa.column("id", sa.UUID),
+        sa.column("kind", sa.String),
+        sa.column("tmdb_id", sa.Integer),
+    )
+    _lib_t = sa.table(
+        "library_entries",
+        sa.column("user_id", sa.UUID),
+        sa.column("media_id", sa.UUID),
+        sa.column("status", sa.String),
+    )
+    stmt = (
+        select(_media_t.c.tmdb_id, _lib_t.c.status)
+        .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
+        .where(
+            _lib_t.c.user_id == user_id,
+            _media_t.c.kind == kind,
+            _media_t.c.tmdb_id.in_(list(tmdb_ids)),
+        )
+    )
+    try:
+        res = await session.execute(stmt)
+        return {
+            int(row[0]): str(row[1])
+            for row in res.all()
+            if isinstance(row, (tuple, list)) and len(row) >= 2 and row[0] is not None
+        }
+    except Exception as exc:
+        logger.debug("Failed to query screen library status map: %s", exc)
+        return {}
+
+
+async def _extract_and_enrich_similar_items(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    focal_tmdb_id: int,
+    details: dict[str, Any],
+    *,
+    overrides: dict[int, str],
+    user_id: uuid.UUID | None = None,
+) -> list[ScreenCardItem]:
+    """Extract, deduplicate, filter non-anime, and enrich similar/recommended TMDB items."""
+    raw_candidates: list[dict[str, Any]] = []
+    for block_key in ("recommendations", "similar"):
+        block = details.get(block_key)
+        if isinstance(block, dict):
+            res_list = block.get("results")
+            if isinstance(res_list, list):
+                for item in res_list:
+                    if isinstance(item, dict):
+                        raw_candidates.append(item)
+
+    if not raw_candidates:
+        return []
+
+    seen_ids: set[int] = {focal_tmdb_id}
+    filtered_raw: list[dict[str, Any]] = []
+    for item in raw_candidates:
+        cid = item.get("id")
+        if not isinstance(cid, int) or cid <= 0 or cid in seen_ids:
+            continue
+        if bool(item.get("adult")):
+            continue
+        ov_action = overrides.get(cid)
+        if not filter_anime(item, override_action=ov_action, has_anime_keyword=False):
+            continue
+        if ov_action != "force_show" and is_an_seg_2_fallback_anime(item):
+            continue
+        if kind == "tv" and is_talk_show(item):
+            continue
+        seen_ids.add(cid)
+        filtered_raw.append(item)
+        if len(filtered_raw) >= MAX_SIMILAR_ITEMS * 2:
+            break
+
+    if not filtered_raw:
+        return []
+
+    candidate_ids = [int(it["id"]) for it in filtered_raw]
+    ext_map = await _get_cached_tmdb_externals_map(session, kind, candidate_ids)
+
+    kept_items: list[tuple[dict[str, Any], str | None]] = []
+    for item in filtered_raw:
+        cid = int(item["id"])
+        ov_action = overrides.get(cid)
+        imdb_id: str | None = None
+        if cid in ext_map:
+            cached_imdb, cached_anime_kw = ext_map[cid]
+            if cached_anime_kw and ov_action != "force_show":
+                continue
+            imdb_id = cached_imdb
+        kept_items.append((item, imdb_id))
+        if len(kept_items) >= MAX_SIMILAR_ITEMS:
+            break
+
+    imdb_ids = [iid for _, iid in kept_items if iid]
+    imdb_lookup = await get_imdb_ratings_by_tconsts(session, imdb_ids) if imdb_ids else {}
+    status_map = await _get_user_screen_library_status_map(
+        session,
+        kind,
+        [int(it["id"]) for it, _ in kept_items],
+        user_id,
+    )
+
+    cards: list[ScreenCardItem] = []
+    for item, imdb_id in kept_items:
+        cid = int(item["id"])
+        title = str(item.get("title") if kind == "movie" else item.get("name") or "Untitled")
+        date_str = item.get("release_date") if kind == "movie" else item.get("first_air_date")
+        genre_ids = [int(g) for g in (item.get("genre_ids") or []) if isinstance(g, int)]
+        imdb_info = imdb_lookup.get(imdb_id) if imdb_id else None
+        lib_status = status_map.get(cid)
+
+        cards.append(
+            ScreenCardItem(
+                kind=kind,
+                tmdb_id=cid,
+                imdb_id=imdb_id,
+                title=title,
+                release_year=_parse_year(date_str),
+                overview=item.get("overview"),
+                poster_path=item.get("poster_path"),
+                backdrop_path=item.get("backdrop_path"),
+                genres=_map_genre_names(kind, genre_ids),
+                tmdb_vote_average=(
+                    float(item["vote_average"])
+                    if item.get("vote_average") is not None
+                    else None
+                ),
+                tmdb_vote_count=(
+                    int(item["vote_count"]) if item.get("vote_count") is not None else None
+                ),
+                imdb_rating=imdb_info[0] if imdb_info else None,
+                imdb_votes=imdb_info[1] if imdb_info else None,
+                in_library=lib_status is not None,
+                library_status=lib_status,
+            )
+        )
+
+    return cards
+
+
 async def get_movie_detail(
     session: AsyncSession,
     tmdb_id: int,
     *,
+    user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
 ) -> MovieDetailResponse | None:
     """Return Movie detail (stored if tracked, otherwise live from TMDB) with IMDb ratings."""
@@ -1436,7 +1606,7 @@ async def get_movie_detail(
     details = await client.fetch_details(
         "movie",
         tmdb_id,
-        append_to_response="credits,keywords,external_ids,videos",
+        append_to_response="credits,keywords,external_ids,videos,recommendations,similar",
     )
 
     _, has_anime_kw = extract_keywords_from_details(details)
@@ -1550,6 +1720,15 @@ async def get_movie_detail(
     )
     await session.commit()
 
+    similar_cards = await _extract_and_enrich_similar_items(
+        session,
+        "movie",
+        tmdb_id,
+        details,
+        overrides=overrides,
+        user_id=user_id,
+    )
+
     return MovieDetailResponse(
         media_id=media_row.id,
         tmdb_id=tmdb_id,
@@ -1591,6 +1770,7 @@ async def get_movie_detail(
         trailer_url=extract_youtube_trailer_url(details),
         cast=cast_items,
         directors=directors,
+        similar=similar_cards,
     )
 
 
@@ -1598,6 +1778,7 @@ async def get_show_detail(
     session: AsyncSession,
     tmdb_id: int,
     *,
+    user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
 ) -> ShowDetailResponse | None:
     """Return TV Show detail with seasons list and IMDb rating/votes."""
@@ -1610,7 +1791,7 @@ async def get_show_detail(
     details = await client.fetch_details(
         "tv",
         tmdb_id,
-        append_to_response="credits,keywords,external_ids,videos",
+        append_to_response="credits,keywords,external_ids,videos,recommendations,similar",
     )
 
     _, has_anime_kw = extract_keywords_from_details(details)
@@ -1716,6 +1897,15 @@ async def get_show_detail(
     )
     await session.commit()
 
+    similar_cards = await _extract_and_enrich_similar_items(
+        session,
+        "tv",
+        tmdb_id,
+        details,
+        overrides=overrides,
+        user_id=user_id,
+    )
+
     return ShowDetailResponse(
         media_id=media_row.id,
         tmdb_id=tmdb_id,
@@ -1768,6 +1958,198 @@ async def get_show_detail(
         seasons=seasons,
         cast=cast_items,
         creators=creators,
+        similar=similar_cards,
+    )
+
+
+_SELF_ROLES = {"self", "himself", "herself", "themselves", "archive footage", "guest"}
+
+
+async def get_person_detail(
+    session: AsyncSession,
+    person_id: int,
+    *,
+    user_id: uuid.UUID | None = None,
+    tmdb_client: TmdbApiClient | None = None,
+) -> PersonDetailResponse | None:
+    """Return actor/person biography, info, and non-anime movie/TV credits."""
+    if person_id <= 0:
+        return None
+
+    client = tmdb_client or get_tmdb_client()
+    try:
+        details = await client.fetch_person_details(person_id)
+    except TmdbNotFoundError:
+        return None
+    if not isinstance(details, dict) or not details.get("name"):
+        return None
+
+    ext_ids = details.get("external_ids") or {}
+    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+
+    movie_overrides = await get_overrides_map(session, "movie")
+    tv_overrides = await get_overrides_map(session, "tv")
+
+    combined = details.get("combined_credits") or {}
+    raw_cast = combined.get("cast") if isinstance(combined, dict) else []
+    if not isinstance(raw_cast, list):
+        raw_cast = []
+
+    dedup_credits: dict[tuple[Literal["movie", "tv"], int], dict[str, Any]] = {}
+    for entry in raw_cast:
+        if not isinstance(entry, dict):
+            continue
+        if bool(entry.get("adult")):
+            continue
+        media_type = str(entry.get("media_type") or "").strip().lower()
+        if media_type not in ("movie", "tv"):
+            continue
+        kind = cast(Literal["movie", "tv"], media_type)
+        cid = entry.get("id")
+        if not isinstance(cid, int) or cid <= 0:
+            continue
+
+        ov_map = movie_overrides if kind == "movie" else tv_overrides
+        ov_action = ov_map.get(cid)
+        if not filter_anime(entry, override_action=ov_action, has_anime_keyword=False):
+            continue
+        if ov_action != "force_show" and is_an_seg_2_fallback_anime(entry):
+            continue
+
+        if kind == "tv" and is_talk_show(entry):
+            continue
+
+        raw_char = str(entry.get("character") or "").strip()
+        if kind == "tv" and raw_char.lower() in _SELF_ROLES:
+            genre_ids = entry.get("genre_ids") or []
+            if any(gid in (10763, 10764, 10767, 99) for gid in genre_ids if isinstance(gid, int)):
+                continue
+
+        key = (kind, cid)
+        if key not in dedup_credits:
+            dedup_credits[key] = {
+                "item": entry,
+                "characters": [raw_char] if raw_char else [],
+                "episode_count": (
+                    int(entry["episode_count"])
+                    if isinstance(entry.get("episode_count"), int) and entry["episode_count"] > 0
+                    else None
+                ),
+            }
+        else:
+            existing = dedup_credits[key]
+            if raw_char and raw_char not in existing["characters"]:
+                existing["characters"].append(raw_char)
+            ep_cnt = entry.get("episode_count")
+            if isinstance(ep_cnt, int) and ep_cnt > (existing["episode_count"] or 0):
+                existing["episode_count"] = ep_cnt
+
+    movie_ids = [cid for (k, cid) in dedup_credits if k == "movie"]
+    tv_ids = [cid for (k, cid) in dedup_credits if k == "tv"]
+
+    movie_ext_map = await _get_cached_tmdb_externals_map(session, "movie", movie_ids)
+    tv_ext_map = await _get_cached_tmdb_externals_map(session, "tv", tv_ids)
+
+    kept_entries: list[tuple[Literal["movie", "tv"], int, dict[str, Any], str | None]] = []
+    all_imdb_ids: list[str] = []
+
+    for (kind, cid), bundle in dedup_credits.items():
+        ov_map = movie_overrides if kind == "movie" else tv_overrides
+        ov_action = ov_map.get(cid)
+        ext_lookup = movie_ext_map if kind == "movie" else tv_ext_map
+        c_imdb_id: str | None = None
+        if cid in ext_lookup:
+            cached_imdb, cached_anime_kw = ext_lookup[cid]
+            if cached_anime_kw and ov_action != "force_show":
+                continue
+            c_imdb_id = cached_imdb
+            if c_imdb_id:
+                all_imdb_ids.append(c_imdb_id)
+        kept_entries.append((kind, cid, bundle, c_imdb_id))
+
+    imdb_ratings_map = (
+        await get_imdb_ratings_by_tconsts(session, all_imdb_ids) if all_imdb_ids else {}
+    )
+    movie_status_map = await _get_user_screen_library_status_map(
+        session, "movie", [cid for k, cid, _, _ in kept_entries if k == "movie"], user_id
+    )
+    tv_status_map = await _get_user_screen_library_status_map(
+        session, "tv", [cid for k, cid, _, _ in kept_entries if k == "tv"], user_id
+    )
+
+    credits_out: list[ActorCreditItem] = []
+    for kind, cid, bundle, c_imdb_id in kept_entries:
+        item = bundle["item"]
+        title = str(item.get("title") if kind == "movie" else item.get("name") or "Untitled")
+        date_str = item.get("release_date") if kind == "movie" else item.get("first_air_date")
+        genre_ids = [int(g) for g in (item.get("genre_ids") or []) if isinstance(g, int)]
+        imdb_info = imdb_ratings_map.get(c_imdb_id) if c_imdb_id else None
+        lib_status = (
+            movie_status_map.get(cid) if kind == "movie" else tv_status_map.get(cid)
+        )
+        chars = bundle["characters"]
+        char_str = " / ".join(chars[:2]) if chars else None
+
+        credits_out.append(
+            ActorCreditItem(
+                kind=kind,
+                tmdb_id=cid,
+                imdb_id=c_imdb_id,
+                title=title,
+                character=char_str,
+                release_year=_parse_year(date_str),
+                release_date=date_str or None,
+                poster_path=item.get("poster_path"),
+                backdrop_path=item.get("backdrop_path"),
+                genres=_map_genre_names(kind, genre_ids),
+                episode_count=bundle["episode_count"],
+                popularity=float(item.get("popularity") or 0.0),
+                tmdb_vote_average=(
+                    float(item["vote_average"])
+                    if item.get("vote_average") is not None
+                    else None
+                ),
+                tmdb_vote_count=(
+                    int(item["vote_count"]) if item.get("vote_count") is not None else None
+                ),
+                imdb_rating=imdb_info[0] if imdb_info else None,
+                imdb_votes=imdb_info[1] if imdb_info else None,
+                in_library=lib_status is not None,
+                library_status=lib_status,
+            )
+        )
+
+    credits_out.sort(
+        key=lambda x: (
+            1 if x.poster_path else 0,
+            x.tmdb_vote_count or 0,
+            x.popularity,
+            x.release_year or 0,
+        ),
+        reverse=True,
+    )
+
+    also_known = [
+        str(a).strip()
+        for a in (details.get("also_known_as") or [])
+        if isinstance(a, str) and a.strip()
+    ]
+    bio_raw = str(details.get("biography") or "").strip()
+
+    return PersonDetailResponse(
+        id=person_id,
+        name=str(details["name"]),
+        biography=bio_raw or None,
+        birthday=details.get("birthday") or None,
+        deathday=details.get("deathday") or None,
+        place_of_birth=details.get("place_of_birth") or None,
+        known_for_department=details.get("known_for_department") or None,
+        profile_path=details.get("profile_path") or None,
+        also_known_as=also_known,
+        imdb_id=imdb_id,
+        tmdb_url=f"https://www.themoviedb.org/person/{person_id}",
+        imdb_url=f"https://www.imdb.com/name/{imdb_id}/" if imdb_id else None,
+        credits=credits_out,
     )
 
 

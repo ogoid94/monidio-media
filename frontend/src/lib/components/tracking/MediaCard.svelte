@@ -180,13 +180,13 @@
         <div class="flex items-center gap-2 flex-wrap">
           {#if anilistScore != null}
             <span class="flex items-center gap-1.5 text-sky-400 font-semibold text-[11px]" title="AniList Score">
-              <Icon name="anilist" className="w-9 h-4 shrink-0" />
+              <Icon name="anilist" className="w-6 h-6 shrink-0" />
               <span>{anilistScore}%</span>
             </span>
           {/if}
           {#if malScore != null}
             <span class="flex items-center gap-1.5 text-neutral-200 font-semibold text-[11px]" title="MyAnimeList Score">
-              <Icon name="mal" className="w-9 h-4 shrink-0" />
+              <Icon name="mal" className="w-6 h-6 shrink-0" />
               <span>{malScore.toFixed(2)}</span>
             </span>
           {/if}
@@ -200,13 +200,13 @@
         <div class="flex items-center gap-2 flex-wrap">
           {#if tmdbRating != null}
             <span class="flex items-center gap-1.5 text-cyan-400 font-semibold text-[11px]" title="TMDB Rating">
-              <Icon name="tmdb" className="w-9 h-4 shrink-0" />
+              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
               <span>{tmdbRating.toFixed(1)}</span>
             </span>
           {/if}
           {#if imdbRating != null}
             <span class="flex items-center gap-1.5 text-amber-400 font-semibold text-[11px]" title="IMDb Rating">
-              <Icon name="imdb" className="w-9 h-4 shrink-0" />
+              <Icon name="imdb" className="w-11 h-5 shrink-0" />
               <span>{imdbRating.toFixed(1)}</span>
             </span>
           {/if}

@@ -4,6 +4,7 @@
     type AnimeTmdbComparisonResponse,
     type EpisodeRangeSpan
   } from '$lib/api';
+  import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let anilistId: number;
@@ -11,6 +12,8 @@
   export let focalFormat: string | null = null;
   export let focalCoverImage: string | null = null;
   export let focalEpisodes: number | null = null;
+  export let focalEpisodesWatched: number = 0;
+  export let focalLibraryStatus: string | null = null;
   export let focalMalScore: number | null = null;
   export let focalAnilistScore: number | null = null;
   export let showMetadata: AnimeTmdbComparisonResponse['show_metadata'] = null;
@@ -276,6 +279,17 @@
                         <span class="text-neutral-500">· {season.parts[0].display_title}</span>
                       {/if}
                     </p>
+                    {#if season.episode_count > 0 && (season.episodes_watched ?? 0) > 0}
+                      <div class="pt-1.5 w-48 sm:w-64">
+                        <ProgressBar
+                          current={season.episodes_watched ?? 0}
+                          total={season.episode_count}
+                          status={(season.episodes_watched ?? 0) >= season.episode_count ? 'completed' : 'watching'}
+                          showText={true}
+                          compact={true}
+                        />
+                      </div>
+                    {/if}
                     {#if season.status_note}
                       <p class="text-[11px] text-amber-400">{season.status_note}</p>
                     {/if}
@@ -286,25 +300,25 @@
                 <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                   {#if season.tmdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-cyan-950/60 border border-cyan-800/50 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-9 h-4 shrink-0" />
+                      <Icon name="tmdb" className="w-11 h-5 shrink-0" />
                       <span>★ {season.tmdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.imdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-9 h-4 shrink-0" />
+                      <Icon name="imdb" className="w-11 h-5 shrink-0" />
                       <span>★ {season.imdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.mal_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="mal" className="w-9 h-4 shrink-0" />
+                      <Icon name="mal" className="w-6 h-6 shrink-0" />
                       <span>★ {season.mal_score.toFixed(2)}</span>
                     </span>
                   {/if}
                   {#if season.anilist_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/50 text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="anilist" className="w-9 h-4 shrink-0" />
+                      <Icon name="anilist" className="w-6 h-6 shrink-0" />
                       <span>{season.anilist_score}%</span>
                     </span>
                   {/if}
@@ -352,6 +366,17 @@
                     <p class="text-xs text-neutral-400">
                       {season.episode_count} episodes • {(season.parts ?? []).length} anime parts
                     </p>
+                    {#if season.episode_count > 0 && (season.episodes_watched ?? 0) > 0}
+                      <div class="pt-1.5 w-48 sm:w-64">
+                        <ProgressBar
+                          current={season.episodes_watched ?? 0}
+                          total={season.episode_count}
+                          status={(season.episodes_watched ?? 0) >= season.episode_count ? 'completed' : 'watching'}
+                          showText={true}
+                          compact={true}
+                        />
+                      </div>
+                    {/if}
                     {#if season.status_note}
                       <p class="text-[11px] text-amber-400">{season.status_note}</p>
                     {/if}
@@ -362,13 +387,13 @@
                 <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                   {#if season.tmdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-cyan-950/60 border border-cyan-800/50 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-9 h-4 shrink-0" />
+                      <Icon name="tmdb" className="w-11 h-5 shrink-0" />
                       <span>★ {season.tmdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
                   {#if season.imdb_score != null}
                     <span class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-9 h-4 shrink-0" />
+                      <Icon name="imdb" className="w-11 h-5 shrink-0" />
                       <span>★ {season.imdb_score.toFixed(1)}</span>
                     </span>
                   {/if}
@@ -426,18 +451,29 @@
                           <p class="text-[11px] text-neutral-400 font-mono">
                             {formatEpisodeSpans(part.tmdb_episode_spans, 'Episodes')}
                           </p>
+                          {#if (part.episode_count ?? 0) > 0 && (part.episodes_watched ?? 0) > 0}
+                            <div class="pt-1 w-44 sm:w-56">
+                              <ProgressBar
+                                current={part.episodes_watched ?? 0}
+                                total={part.episode_count}
+                                status={part.library_status === 'completed' || (part.episodes_watched ?? 0) >= (part.episode_count ?? 0) ? 'completed' : 'watching'}
+                                showText={true}
+                                compact={true}
+                              />
+                            </div>
+                          {/if}
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                           {#if part.mal_score != null}
                             <span class="px-2 py-0.5 rounded-md bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1">
-                              <Icon name="mal" className="w-9 h-4 shrink-0" />
+                              <Icon name="mal" className="w-6 h-6 shrink-0" />
                               <span>★ {part.mal_score.toFixed(2)}</span>
                             </span>
                           {/if}
                           {#if part.anilist_score != null}
                             <span class="px-2 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/50 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1">
-                              <Icon name="anilist" className="w-9 h-4 shrink-0" />
+                              <Icon name="anilist" className="w-6 h-6 shrink-0" />
                               <span>{part.anilist_score}%</span>
                             </span>
                           {/if}
@@ -487,19 +523,30 @@
             <p class="text-xs text-neutral-400">
               {focalEpisodes ? `${focalEpisodes} episodes` : 'Episodes'} · Native AniList Tracking
             </p>
+            {#if focalEpisodes && focalEpisodes > 0 && focalEpisodesWatched > 0}
+              <div class="pt-1.5 w-48 sm:w-64">
+                <ProgressBar
+                  current={focalEpisodesWatched}
+                  total={focalEpisodes}
+                  status={focalLibraryStatus === 'completed' || focalEpisodesWatched >= focalEpisodes ? 'completed' : 'watching'}
+                  showText={true}
+                  compact={true}
+                />
+              </div>
+            {/if}
           </div>
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
           {#if focalMalScore != null}
             <span class="px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5">
-              <Icon name="mal" className="w-9 h-4 shrink-0" />
+              <Icon name="mal" className="w-6 h-6 shrink-0" />
               <span>★ {focalMalScore.toFixed(2)}</span>
             </span>
           {/if}
           {#if focalAnilistScore != null}
             <span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/50 text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5">
-              <Icon name="anilist" className="w-9 h-4 shrink-0" />
+              <Icon name="anilist" className="w-6 h-6 shrink-0" />
               <span>{focalAnilistScore}%</span>
             </span>
           {/if}
@@ -586,13 +633,13 @@
                 <div class="flex items-center gap-2 shrink-0">
                   {#if part.mal_score != null}
                     <span class="px-2 py-0.5 rounded-md bg-indigo-950/60 border border-indigo-800/50 text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1">
-                      <Icon name="mal" className="w-9 h-4 shrink-0" />
+                      <Icon name="mal" className="w-6 h-6 shrink-0" />
                       <span>★ {part.mal_score.toFixed(2)}</span>
                     </span>
                   {/if}
                   {#if part.anilist_score != null}
                     <span class="px-2 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/50 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1">
-                      <Icon name="anilist" className="w-9 h-4 shrink-0" />
+                      <Icon name="anilist" className="w-6 h-6 shrink-0" />
                       <span>{part.anilist_score}%</span>
                     </span>
                   {/if}
@@ -669,6 +716,17 @@
                 <p class="text-xs font-semibold text-neutral-200 line-clamp-2 group-hover:text-sky-300 transition-colors">
                   {part.display_title}
                 </p>
+                {#if (part.episodes ?? 0) > 0 && ((part.episodes_watched ?? 0) > 0 || part.library_status === 'completed')}
+                  <div class="pt-1">
+                    <ProgressBar
+                      current={part.library_status === 'completed' && !(part.episodes_watched) ? (part.episodes ?? 0) : (part.episodes_watched ?? 0)}
+                      total={part.episodes}
+                      status={part.library_status === 'completed' || (part.episodes_watched ?? 0) >= (part.episodes ?? 0) ? 'completed' : (part.library_status ?? 'watching')}
+                      showText={true}
+                      compact={true}
+                    />
+                  </div>
+                {/if}
                 <div class="flex items-center justify-between text-[10px] text-neutral-400 pt-1 border-t border-neutral-800/80">
                   <span>{part.episodes ? `${part.episodes} eps` : (part.start_date ? part.start_date.slice(0, 4) : part.relation_type)}</span>
                   {#if part.mal_score != null}

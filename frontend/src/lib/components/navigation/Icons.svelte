@@ -27,32 +27,33 @@
     <path d="M6 19h12" />
   </svg>
 {:else if name === 'tmdb'}
-  <!-- Official TMDB Badge -->
-  <svg class={className} viewBox="0 0 38 16" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="38" height="16" rx="3.5" fill="#0D253F" />
-    <rect x="0.6" y="0.6" width="36.8" height="14.8" rx="2.9" stroke="#01B4E4" stroke-opacity="0.8" stroke-width="1.2" />
-    <text x="19" y="11.5" text-anchor="middle" fill="#01B4E4" font-size="9.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">TMDB</text>
-  </svg>
+  <img
+    src="https://upload.wikimedia.org/wikipedia/commons/8/89/Tmdb.new.logo.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+    alt="TMDB"
+    class="object-contain select-none {className}"
+    loading="lazy"
+  />
 {:else if name === 'imdb'}
-  <!-- Official IMDb Yellow Badge -->
-  <svg class={className} viewBox="0 0 36 16" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="36" height="16" rx="3.5" fill="#F5C518" />
-    <text x="18" y="11.5" text-anchor="middle" fill="#000000" font-size="10.5" font-weight="900" font-family="Impact, Arial Black, sans-serif" letter-spacing="0.2">IMDb</text>
-  </svg>
+  <img
+    src="https://upload.wikimedia.org/wikipedia/commons/6/69/IMDB_Logo_2016.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+    alt="IMDb"
+    class="object-contain select-none {className}"
+    loading="lazy"
+  />
 {:else if name === 'anilist'}
-  <!-- Official AniList AL Badge -->
-  <svg class={className} viewBox="0 0 36 16" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="36" height="16" rx="3.5" fill="#151F2E" />
-    <rect x="0.6" y="0.6" width="34.8" height="14.8" rx="2.9" stroke="#02A9FF" stroke-opacity="0.7" stroke-width="1.2" />
-    <path d="M11.5 12.5L14.7 3.5H17.2L20.5 12.5H18.2L17.5 10.2H14.3L13.6 12.5H11.5ZM14.9 8.4H17L15.9 5.2L14.9 8.4Z" fill="#02A9FF" />
-    <path d="M21.5 3.5H23.8V10.5H27V12.5H21.5V3.5Z" fill="#FFFFFF" />
-  </svg>
+  <img
+    src="https://upload.wikimedia.org/wikipedia/commons/6/61/AniList_logo.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+    alt="AniList"
+    class="object-contain select-none {className}"
+    loading="lazy"
+  />
 {:else if name === 'mal'}
-  <!-- MyAnimeList Badge -->
-  <svg class={className} viewBox="0 0 36 16" fill="none" preserveAspectRatio="xMidYMid meet">
-    <rect width="36" height="16" rx="3.5" fill="#2E51A2" />
-    <text x="18" y="11.5" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="900" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.4">MAL</text>
-  </svg>
+  <img
+    src="https://upload.wikimedia.org/wikipedia/commons/9/9b/MyAnimeList_favicon.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+    alt="MyAnimeList"
+    class="object-contain select-none {className}"
+    loading="lazy"
+  />
 {:else if name === 'reddit'}
   <!-- Reddit Icon -->
   <svg class={className} viewBox="0 0 24 24" fill="currentColor">

@@ -7,11 +7,12 @@
     type MediaTrackingStateResponse
   } from '$lib/api';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
-  import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
+  import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   let movie: MovieDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -19,6 +20,10 @@
   let resolvingImdb = false;
   let error: string | null = null;
   let loggingWatch = false;
+  let unwatchingMovie = false;
+
+  $: todayStr = new Date().toISOString().slice(0, 10);
+  $: isUnreleased = !movie?.release_date || movie.release_date > todayStr;
 
   $: rawId = $page.params.id;
   $: if (rawId) {
@@ -95,7 +100,27 @@
       body: { media_id: movie.media_id }
     });
     await loadTracking(movie.media_id);
+    syncMediaStatusInDiscoverState({
+      mediaId: movie.media_id,
+      tmdbId: movie.tmdb_id,
+      status: tracking?.library_entry?.status ?? null
+    });
     loggingWatch = false;
+  }
+
+  async function unwatchMovie() {
+    if (!movie) return;
+    unwatchingMovie = true;
+    await api.POST('/api/v1/watch-events/unwatch', {
+      body: { media_id: movie.media_id }
+    });
+    await loadTracking(movie.media_id);
+    syncMediaStatusInDiscoverState({
+      mediaId: movie.media_id,
+      tmdbId: movie.tmdb_id,
+      status: tracking?.library_entry?.status ?? null
+    });
+    unwatchingMovie = false;
   }
 
   function formatCurrency(amount: number | null | undefined): string | null {
@@ -213,35 +238,46 @@
             <StatusPicker
               mediaId={movie.media_id}
               status={tracking?.library_entry?.status ?? null}
+              {isUnreleased}
               on:change={() => movie && loadTracking(movie.media_id)}
             />
-            <FollowToggle
-              mediaId={movie.media_id}
-              isFollowed={tracking?.library_entry?.is_followed ?? false}
-              on:change={() => movie && loadTracking(movie.media_id)}
-            />
-            <RatingInput
-              mediaId={movie.media_id}
-              rating={tracking?.title_rating ?? null}
-              label="Score"
-              on:change={() => movie && loadTracking(movie.media_id)}
-            />
+            {#if !isUnreleased}
+              <RatingInput
+                mediaId={movie.media_id}
+                rating={tracking?.title_rating ?? null}
+                label="Score"
+                on:change={() => movie && loadTracking(movie.media_id)}
+              />
+            {/if}
             <ListPicker
               mediaId={movie.media_id}
               listIds={tracking?.list_ids ?? []}
               isFavourite={tracking?.is_favourite ?? false}
               on:change={() => movie && loadTracking(movie.media_id)}
             />
-            <button
-              type="button"
-              disabled={loggingWatch}
-              on:click={logMovieWatch}
-              class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {watchCount > 0
-                ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
-                : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
-            >
-              {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
-            </button>
+            {#if !isUnreleased}
+              <button
+                type="button"
+                disabled={loggingWatch}
+                on:click={logMovieWatch}
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {watchCount > 0
+                  ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
+                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+              >
+                {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
+              </button>
+              {#if watchCount > 0}
+                <button
+                  type="button"
+                  disabled={unwatchingMovie}
+                  on:click={unwatchMovie}
+                  class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60"
+                  title="Remove all watches for this movie"
+                >
+                  {unwatchingMovie ? '...' : 'Unwatch'}
+                </button>
+              {/if}
+            {/if}
           </div>
 
           <!-- Official Community Ratings, Trailer & Reddit Links -->
@@ -252,7 +288,7 @@
               rel="noopener noreferrer"
               class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
+              <Icon name="tmdb" className="w-12 h-6 shrink-0" />
               <span class="font-bold text-neutral-100">
                 {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
@@ -268,7 +304,7 @@
                 rel="noopener noreferrer"
                 class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="imdb" className="w-11 h-5 shrink-0" />
+                <Icon name="imdb" className="w-12 h-6 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>
@@ -321,7 +357,15 @@
 
           {#if movie.directors && movie.directors.length > 0}
             <p class="text-xs text-neutral-400">
-              <span class="font-semibold text-neutral-300">Directed by:</span> {movie.directors.map(d => d.name).join(', ')}
+              <span class="font-semibold text-neutral-300">Directed by:</span>
+              {#each movie.directors as d, i}
+                {#if i > 0}, {/if}
+                {#if d.id}
+                  <a href="/actors/{d.id}" class="text-neutral-200 hover:text-indigo-400 underline decoration-neutral-700 hover:decoration-indigo-400 transition-colors">{d.name}</a>
+                {:else}
+                  <span>{d.name}</span>
+                {/if}
+              {/each}
             </p>
           {/if}
         </div>
@@ -475,7 +519,11 @@
         <h2 class="text-lg font-semibold text-neutral-100">Cast</h2>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {#each movie.cast as c}
-            <div class="group rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-700 hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col">
+            <svelte:element
+              this={c.id ? 'a' : 'div'}
+              href={c.id ? `/actors/${c.id}` : undefined}
+              class="group rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-700 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col"
+            >
               <div class="aspect-[3/4] bg-neutral-950 relative overflow-hidden">
                 {#if c.profile_path}
                   <img
@@ -492,12 +540,36 @@
                 <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-transparent pointer-events-none"></div>
               </div>
               <div class="p-3 flex-1 flex flex-col justify-between">
-                <p class="text-xs sm:text-sm font-bold text-neutral-100 line-clamp-1">{c.name}</p>
+                <p class="text-xs sm:text-sm font-bold text-neutral-100 group-hover:text-indigo-400 transition-colors line-clamp-1">{c.name}</p>
                 {#if c.character}
                   <p class="text-xs text-indigo-400/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
                 {/if}
               </div>
-            </div>
+            </svelte:element>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- More Like This Section -->
+    {#if movie.similar && movie.similar.length > 0}
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-semibold text-neutral-100">More Like This</h2>
+          <span class="text-xs text-neutral-400 font-mono">{movie.similar.length} movies</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {#each movie.similar as item (item.tmdb_id)}
+            <MediaCard
+              kind="movie"
+              tmdbId={item.tmdb_id}
+              title={item.title}
+              releaseYear={item.release_year ?? null}
+              posterPath={item.poster_path ?? null}
+              tmdbRating={item.tmdb_vote_average ?? null}
+              imdbRating={item.imdb_rating ?? null}
+              status={item.library_status ?? null}
+            />
           {/each}
         </div>
       </div>

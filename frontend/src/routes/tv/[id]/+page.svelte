@@ -12,13 +12,20 @@
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   let show: ShowDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
   let resolvingImdb = false;
   let error: string | null = null;
+  let markingShow = false;
+  let unwatchingShow = false;
+
+  $: todayStr = new Date().toISOString().slice(0, 10);
+  $: isUnreleased = (!show?.first_air_date || show.first_air_date > todayStr) && (totalEpisodes ?? 0) === 0;
 
   $: rawId = $page.params.id;
   $: if (rawId) {
@@ -91,6 +98,36 @@
     }
     return acc;
   }, {});
+
+  async function markWholeShowWatched() {
+    if (!show) return;
+    markingShow = true;
+    await api.POST('/api/v1/watch-events/pass', {
+      body: { media_id: show.media_id }
+    });
+    await loadTracking(show.media_id);
+    syncMediaStatusInDiscoverState({
+      mediaId: show.media_id,
+      tmdbId: show.tmdb_id,
+      status: tracking?.library_entry?.status ?? null
+    });
+    markingShow = false;
+  }
+
+  async function unwatchWholeShow() {
+    if (!show) return;
+    unwatchingShow = true;
+    await api.POST('/api/v1/watch-events/unwatch', {
+      body: { media_id: show.media_id }
+    });
+    await loadTracking(show.media_id);
+    syncMediaStatusInDiscoverState({
+      mediaId: show.media_id,
+      tmdbId: show.tmdb_id,
+      status: tracking?.library_entry?.status ?? null
+    });
+    unwatchingShow = false;
+  }
 </script>
 
 <svelte:head>
@@ -200,6 +237,7 @@
             <StatusPicker
               mediaId={show.media_id}
               status={tracking?.library_entry?.status ?? null}
+              {isUnreleased}
               on:change={() => show && loadTracking(show.media_id)}
             />
             <FollowToggle
@@ -207,18 +245,43 @@
               isFollowed={tracking?.library_entry?.is_followed ?? false}
               on:change={() => show && loadTracking(show.media_id)}
             />
-            <RatingInput
-              mediaId={show.media_id}
-              rating={tracking?.title_rating ?? null}
-              label="Series Rating"
-              on:change={() => show && loadTracking(show.media_id)}
-            />
+            {#if !isUnreleased}
+              <RatingInput
+                mediaId={show.media_id}
+                rating={tracking?.title_rating ?? null}
+                label="Series Rating"
+                on:change={() => show && loadTracking(show.media_id)}
+              />
+            {/if}
             <ListPicker
               mediaId={show.media_id}
               listIds={tracking?.list_ids ?? []}
               isFavourite={tracking?.is_favourite ?? false}
               on:change={() => show && loadTracking(show.media_id)}
             />
+            {#if !isUnreleased}
+              <button
+                type="button"
+                disabled={markingShow}
+                on:click={markWholeShowWatched}
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
+                  ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
+                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+              >
+                {markingShow ? '...' : (episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes) ? '+ Rewatch All' : 'Mark All Watched'}
+              </button>
+              {#if episodesWatched > 0}
+                <button
+                  type="button"
+                  disabled={unwatchingShow}
+                  on:click={unwatchWholeShow}
+                  class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60"
+                  title="Remove all watches for this series"
+                >
+                  {unwatchingShow ? '...' : 'Unwatch All'}
+                </button>
+              {/if}
+            {/if}
           </div>
 
           <!-- Up Next Episode Banner -->
@@ -246,6 +309,11 @@
                     }
                   });
                   await loadTracking(show.media_id);
+                  syncMediaStatusInDiscoverState({
+                    mediaId: show.media_id,
+                    tmdbId: show.tmdb_id,
+                    status: tracking?.library_entry?.status ?? null
+                  });
                 }}
                 class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors shadow-sm"
               >
@@ -262,7 +330,7 @@
               rel="noopener noreferrer"
               class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
+              <Icon name="tmdb" className="w-12 h-6 shrink-0" />
               <span class="font-bold text-neutral-100">
                 {show.tmdb_vote_average != null ? `${show.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
@@ -278,7 +346,7 @@
                 rel="noopener noreferrer"
                 class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="imdb" className="w-11 h-5 shrink-0" />
+                <Icon name="imdb" className="w-12 h-6 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {show.imdb_rating != null ? `${show.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>
@@ -331,7 +399,15 @@
 
           {#if show.creators && show.creators.length > 0}
             <p class="text-xs text-neutral-400">
-              <span class="font-semibold text-neutral-300">Created by:</span> {show.creators.map(c => c.name).join(', ')}
+              <span class="font-semibold text-neutral-300">Created by:</span>
+              {#each show.creators as c, i}
+                {#if i > 0}, {/if}
+                {#if c.id}
+                  <a href="/actors/{c.id}" class="text-neutral-200 hover:text-indigo-400 underline decoration-neutral-700 hover:decoration-indigo-400 transition-colors">{c.name}</a>
+                {:else}
+                  <span>{c.name}</span>
+                {/if}
+              {/each}
             </p>
           {/if}
         </div>
@@ -426,13 +502,13 @@
                   <div class="flex flex-wrap items-center gap-2 pt-1">
                     {#if s.tmdb_vote_average != null && s.tmdb_vote_average > 0}
                       <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="TMDB Season Score">
-                        <Icon name="tmdb" className="w-8 h-4 shrink-0" />
+                        <Icon name="tmdb" className="w-11 h-5 shrink-0" />
                         <span class="font-bold text-neutral-200">{s.tmdb_vote_average.toFixed(1)}</span>
                       </div>
                     {/if}
                     {#if s.imdb_rating != null && s.imdb_rating > 0}
                       <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="IMDb Average Episode Score">
-                        <Icon name="imdb" className="w-8 h-4 shrink-0" />
+                        <Icon name="imdb" className="w-11 h-5 shrink-0" />
                         <span class="font-bold text-neutral-200">{s.imdb_rating.toFixed(1)}</span>
                       </div>
                     {/if}
@@ -461,30 +537,59 @@
     {#if show.cast && show.cast.length > 0}
       <div class="space-y-4">
         <h2 class="text-lg font-semibold text-neutral-100">Cast</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {#each show.cast as c}
-            <div class="group rounded-2xl bg-neutral-900 border border-neutral-800 overflow-hidden shadow-sm flex flex-col hover:border-neutral-700 transition-colors">
+            <svelte:element
+              this={c.id ? 'a' : 'div'}
+              href={c.id ? `/actors/${c.id}` : undefined}
+              class="group rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-700 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col"
+            >
               <div class="relative aspect-[3/4] bg-neutral-950 overflow-hidden">
                 {#if c.profile_path}
                   <img
                     src="https://image.tmdb.org/t/p/w300{c.profile_path}"
                     alt={c.name}
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     loading="lazy"
                   />
                 {:else}
                   <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
-                    No Pic
+                    No Photo
                   </div>
                 {/if}
+                <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-transparent pointer-events-none"></div>
               </div>
-              <div class="p-3">
-                <p class="text-xs font-semibold text-neutral-200 line-clamp-1">{c.name}</p>
+              <div class="p-3 flex-1 flex flex-col justify-between">
+                <p class="text-xs sm:text-sm font-bold text-neutral-100 group-hover:text-indigo-400 transition-colors line-clamp-1">{c.name}</p>
                 {#if c.character}
-                  <p class="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">{c.character}</p>
+                  <p class="text-xs text-indigo-400/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
                 {/if}
               </div>
-            </div>
+            </svelte:element>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- More Like This Section -->
+    {#if show.similar && show.similar.length > 0}
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-semibold text-neutral-100">More Like This</h2>
+          <span class="text-xs text-neutral-400 font-mono">{show.similar.length} shows</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {#each show.similar as item (item.tmdb_id)}
+            <MediaCard
+              kind="tv"
+              tmdbId={item.tmdb_id}
+              title={item.title}
+              releaseYear={item.release_year ?? null}
+              posterPath={item.poster_path ?? null}
+              tmdbRating={item.tmdb_vote_average ?? null}
+              imdbRating={item.imdb_rating ?? null}
+              status={item.library_status ?? null}
+            />
           {/each}
         </div>
       </div>

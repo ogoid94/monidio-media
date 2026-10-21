@@ -2,9 +2,15 @@
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   export let mediaId: string;
   export let status: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | null = null;
+  export let isUnreleased = false;
+
+  $: allowedKeys = isUnreleased
+    ? (['plan_to_watch'] as const)
+    : (['watching', 'completed', 'plan_to_watch', 'dropped'] as const);
 
   const dispatch = createEventDispatcher<{
     change: { status: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | null };
@@ -45,6 +51,7 @@
         });
         if (response.ok) {
           status = null;
+          syncMediaStatusInDiscoverState({ mediaId, status: null });
           dispatch('change', { status: null });
         } else {
           errorMsg = `Failed to update status (${response.status}).`;
@@ -55,6 +62,7 @@
         });
         if (response.ok && data) {
           status = data.status;
+          syncMediaStatusInDiscoverState({ mediaId, status: data.status });
           dispatch('change', { status: data.status });
         } else {
           errorMsg = `Failed to update status (${response.status}).`;
@@ -100,7 +108,7 @@
         Library Status
       </div>
 
-      {#each (['watching', 'completed', 'plan_to_watch', 'dropped'] as const) as key}
+      {#each allowedKeys as key}
         {@const cfg = STATUS_CONFIG[key]}
         {@const isCurrent = status === key}
         <button

@@ -246,7 +246,9 @@
           mal_url: anime.mal_url ?? null,
           anilist_url: anime.anilist_url,
           is_focal: true,
-          is_conflicting: false
+          is_conflicting: false,
+          episodes_watched: 0,
+          library_status: null
         }
       ];
     }
@@ -648,25 +650,25 @@
           <div class="flex flex-wrap items-center gap-2.5">
             {#if mainSeason?.tmdb_score != null}
               <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="tmdb" className="w-10 h-5 shrink-0" />
+                <Icon name="tmdb" className="w-12 h-6 shrink-0" />
                 <span>★ {mainSeason.tmdb_score.toFixed(1)}</span>
               </span>
             {/if}
             {#if mainSeason?.imdb_score != null}
               <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="imdb" className="w-10 h-5 shrink-0" />
+                <Icon name="imdb" className="w-12 h-6 shrink-0" />
                 <span>★ {mainSeason.imdb_score.toFixed(1)}</span>
               </span>
             {/if}
             {#if activeEntryPart?.mal_score != null}
               <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="mal" className="w-10 h-5 shrink-0" />
+                <Icon name="mal" className="w-6 h-6 shrink-0" />
                 <span>★ {activeEntryPart.mal_score.toFixed(2)}</span>
               </span>
             {/if}
             {#if activeEntryPart?.anilist_score != null}
               <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="anilist" className="w-10 h-5 shrink-0" />
+                <Icon name="anilist" className="w-6 h-6 shrink-0" />
                 <span>{activeEntryPart.anilist_score}%</span>
               </span>
             {/if}
@@ -885,13 +887,13 @@
                       <div class="flex items-center gap-2">
                         {#if ep.tmdb_vote_average != null}
                           <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="TMDB Episode Score">
-                            <Icon name="tmdb" className="w-9 h-4 shrink-0" />
+                            <Icon name="tmdb" className="w-11 h-5 shrink-0" />
                             <span class="font-bold text-neutral-200">{ep.tmdb_vote_average.toFixed(1)}</span>
                           </div>
                         {/if}
                         {#if ep.imdb_rating != null}
                           <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="IMDb Episode Score">
-                            <Icon name="imdb" className="w-9 h-4 shrink-0" />
+                            <Icon name="imdb" className="w-11 h-5 shrink-0" />
                             <span class="font-bold text-neutral-200">{ep.imdb_rating.toFixed(1)}</span>
                             {#if ep.imdb_votes}
                               <span class="text-[10px] text-neutral-400">({ep.imdb_votes.toLocaleString()})</span>

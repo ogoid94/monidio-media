@@ -13,7 +13,9 @@
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import AnimeSeasonComparison from '$lib/components/tracking/AnimeSeasonComparison.svelte';
+  import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   let anime: AnimeDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -22,6 +24,13 @@
   let loading = true;
   let error: string | null = null;
   let loggingWatch = false;
+  let markingAnime = false;
+  let unwatchingAnime = false;
+
+  $: todayStr = new Date().toISOString().slice(0, 10);
+  $: isUnreleased =
+    anime?.status === 'NOT_YET_RELEASED' ||
+    Boolean(anime?.start_date && anime.start_date.slice(0, 10) > todayStr);
 
   $: anilistId = Number($page.params.anilistId);
   $: if (anilistId) {
@@ -89,9 +98,44 @@
         }
       });
       await loadTracking(anime.media_id);
+      syncMediaStatusInDiscoverState({
+        mediaId: anime.media_id,
+        anilistId: anime.anilist_id,
+        status: tracking?.library_entry?.status ?? null
+      });
     } finally {
       loggingWatch = false;
     }
+  }
+
+  async function markWholeAnimeWatched() {
+    if (!anime) return;
+    markingAnime = true;
+    await api.POST('/api/v1/watch-events/pass', {
+      body: { media_id: anime.media_id }
+    });
+    await loadTracking(anime.media_id);
+    syncMediaStatusInDiscoverState({
+      mediaId: anime.media_id,
+      anilistId: anime.anilist_id,
+      status: tracking?.library_entry?.status ?? null
+    });
+    markingAnime = false;
+  }
+
+  async function unwatchWholeAnime() {
+    if (!anime) return;
+    unwatchingAnime = true;
+    await api.POST('/api/v1/watch-events/unwatch', {
+      body: { media_id: anime.media_id }
+    });
+    await loadTracking(anime.media_id);
+    syncMediaStatusInDiscoverState({
+      mediaId: anime.media_id,
+      anilistId: anime.anilist_id,
+      status: tracking?.library_entry?.status ?? null
+    });
+    unwatchingAnime = false;
   }
 </script>
 
@@ -181,6 +225,7 @@
             <StatusPicker
               mediaId={anime.media_id}
               status={tracking?.library_entry?.status ?? null}
+              {isUnreleased}
               on:change={() => anime && loadTracking(anime.media_id)}
             />
             <FollowToggle
@@ -188,33 +233,70 @@
               isFollowed={tracking?.library_entry?.is_followed ?? false}
               on:change={() => anime && loadTracking(anime.media_id)}
             />
-            <RatingInput
-              mediaId={anime.media_id}
-              rating={tracking?.title_rating ?? null}
-              label="Score"
-              on:change={() => anime && loadTracking(anime.media_id)}
-            />
+            {#if !isUnreleased}
+              <RatingInput
+                mediaId={anime.media_id}
+                rating={tracking?.title_rating ?? null}
+                label="Score"
+                on:change={() => anime && loadTracking(anime.media_id)}
+              />
+            {/if}
             <ListPicker
               mediaId={anime.media_id}
               listIds={tracking?.list_ids ?? []}
               isFavourite={tracking?.is_favourite ?? false}
               on:change={() => anime && loadTracking(anime.media_id)}
             />
-            {#if isMovieOrSingleStandalone}
-              <button
-                type="button"
-                disabled={loggingWatch}
-                on:click={logStandaloneAnimeWatch}
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {movieWatchCount > 0
-                  ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
-              >
-                {loggingWatch
-                  ? '...'
-                  : movieWatchCount > 0
-                    ? `+ Rewatch (${movieWatchCount}×)`
-                    : 'Mark Watched'}
-              </button>
+            {#if !isUnreleased}
+              {#if isMovieOrSingleStandalone}
+                <button
+                  type="button"
+                  disabled={loggingWatch}
+                  on:click={logStandaloneAnimeWatch}
+                  class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {movieWatchCount > 0
+                    ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
+                    : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+                >
+                  {loggingWatch
+                    ? '...'
+                    : movieWatchCount > 0
+                      ? `+ Rewatch (${movieWatchCount}×)`
+                      : 'Mark Watched'}
+                </button>
+                {#if movieWatchCount > 0}
+                  <button
+                    type="button"
+                    disabled={unwatchingAnime}
+                    on:click={unwatchWholeAnime}
+                    class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60"
+                    title="Remove all watches for this movie"
+                  >
+                    {unwatchingAnime ? '...' : 'Unwatch'}
+                  </button>
+                {/if}
+              {:else}
+                <button
+                  type="button"
+                  disabled={markingAnime}
+                  on:click={markWholeAnimeWatched}
+                  class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes
+                    ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
+                    : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+                >
+                  {markingAnime ? '...' : (episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes) ? '+ Rewatch All' : 'Mark All Watched'}
+                </button>
+                {#if episodesWatched > 0}
+                  <button
+                    type="button"
+                    disabled={unwatchingAnime}
+                    on:click={unwatchWholeAnime}
+                    class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60"
+                    title="Remove all watches for this series"
+                  >
+                    {unwatchingAnime ? '...' : 'Unwatch All'}
+                  </button>
+                {/if}
+              {/if}
             {/if}
           </div>
 
@@ -226,7 +308,7 @@
               rel="noopener noreferrer"
               class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-sky-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
             >
-              <Icon name="anilist" className="w-10 h-4.5 shrink-0" />
+              <Icon name="anilist" className="w-6 h-6 shrink-0" />
               <span class="font-bold text-neutral-100">
                 {anime.anilist_average_score != null ? `${anime.anilist_average_score}%` : 'N/A'}
               </span>
@@ -242,7 +324,7 @@
                 rel="noopener noreferrer"
                 class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-blue-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="mal" className="w-10 h-4.5 shrink-0" />
+                <Icon name="mal" className="w-6 h-6 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {anime.mal_score != null ? `★ ${anime.mal_score.toFixed(2)}` : 'N/A'}
                 </span>
@@ -259,7 +341,7 @@
                 rel="noopener noreferrer"
                 class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="imdb" className="w-10 h-4.5 shrink-0" />
+                <Icon name="imdb" className="w-12 h-6 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {showMetadata?.imdb_rating != null ? `★ ${showMetadata.imdb_rating.toFixed(1)}` : 'N/A'}
                 </span>
@@ -276,7 +358,7 @@
                 rel="noopener noreferrer"
                 class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
               >
-                <Icon name="tmdb" className="w-10 h-4.5 shrink-0" />
+                <Icon name="tmdb" className="w-12 h-6 shrink-0" />
                 <span class="font-bold text-neutral-100">
                   {showMetadata?.tmdb_vote_average != null ? `★ ${showMetadata.tmdb_vote_average.toFixed(1)}` : 'N/A'}
                 </span>
@@ -366,6 +448,8 @@
       focalEpisodes={anime.episodes ?? null}
       focalMalScore={anime.mal_score ?? null}
       focalAnilistScore={anime.anilist_average_score ?? null}
+      focalEpisodesWatched={episodesWatched}
+      focalLibraryStatus={tracking?.library_entry?.status ?? null}
       bind:showMetadata
       bind:isStandaloneMovie
     />
@@ -391,6 +475,33 @@
                 <span class="text-indigo-400 text-[10px] ml-1">{tag.rank}%</span>
               {/if}
             </span>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- More Like This Section -->
+    {#if anime.similar && anime.similar.length > 0}
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-semibold text-neutral-100">More Like This</h2>
+          <span class="text-xs text-neutral-400 font-mono">{anime.similar.length} anime</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {#each anime.similar as item (item.anilist_id)}
+            <MediaCard
+              kind="anime"
+              mediaId={item.media_id}
+              anilistId={item.anilist_id}
+              title={item.display_title}
+              releaseYear={item.season_year ?? null}
+              posterPath={item.cover_image ?? null}
+              malScore={item.mal_score ?? null}
+              anilistScore={item.anilist_average_score ?? null}
+              status={item.library_status ?? null}
+              isAdult={item.is_adult ?? false}
+              airingStatus={item.status ?? null}
+            />
           {/each}
         </div>
       </div>

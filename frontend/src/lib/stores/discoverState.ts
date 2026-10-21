@@ -1,5 +1,19 @@
 import { browser } from '$app/environment';
 
+// Clear sessionStorage caches on hard browser refresh so F5 always fetches fresh data
+if (browser) {
+  try {
+    const navEntries = performance.getEntriesByType?.('navigation') as PerformanceNavigationTiming[] | undefined;
+    if (navEntries?.[0]?.type === 'reload') {
+      for (const s of ['movie', 'tv', 'anime']) {
+        sessionStorage.removeItem(`discover_state_${s}`);
+      }
+    }
+  } catch {
+    // Ignore navigation timing errors
+  }
+}
+
 export interface DiscoverState {
   mode: string;
   query: string;
@@ -25,8 +39,7 @@ export interface DiscoverState {
 
 const memoryStore: Record<string, DiscoverState> = {};
 
-export function getDiscoverState(sectionKey: string): DiscoverState | null {
-  clearOtherSections(sectionKey);
+export function getDiscoverStateWithoutClearing(sectionKey: string): DiscoverState | null {
   if (memoryStore[sectionKey]) {
     return memoryStore[sectionKey];
   }
@@ -43,6 +56,55 @@ export function getDiscoverState(sectionKey: string): DiscoverState | null {
     }
   }
   return null;
+}
+
+export function getDiscoverState(sectionKey: string): DiscoverState | null {
+  clearOtherSections(sectionKey);
+  return getDiscoverStateWithoutClearing(sectionKey);
+}
+
+export function syncMediaStatusInDiscoverState(opts: {
+  mediaId?: string | null;
+  tmdbId?: number | null;
+  anilistId?: number | null;
+  status: string | null;
+}): void {
+  const sections = ['movie', 'tv', 'anime'];
+  for (const sec of sections) {
+    const state = getDiscoverStateWithoutClearing(sec);
+    if (!state) continue;
+
+    const matchAndUpdate = (item: any) => {
+      if (!item) return item;
+      const matchesMedia = opts.mediaId && item.media_id === opts.mediaId;
+      const matchesTmdb = opts.tmdbId != null && item.tmdb_id === opts.tmdbId;
+      const matchesAnilist = opts.anilistId != null && item.anilist_id === opts.anilistId;
+      if (matchesMedia || matchesTmdb || matchesAnilist) {
+        return {
+          ...item,
+          library_status: opts.status,
+          status: item.media_id && 'status' in item && !('airingStatus' in item) ? opts.status : item.status,
+          in_library: opts.status !== null
+        };
+      }
+      return item;
+    };
+
+    const filterHidden = (list: any[]) =>
+      list
+        .map(matchAndUpdate)
+        .filter((it) => !(opts.status && state.hiddenStatuses?.includes(opts.status) && (
+          (opts.mediaId && it.media_id === opts.mediaId) ||
+          (opts.tmdbId != null && it.tmdb_id === opts.tmdbId) ||
+          (opts.anilistId != null && it.anilist_id === opts.anilistId)
+        )));
+
+    if (Array.isArray(state.items)) state.items = filterHidden(state.items);
+    if (Array.isArray(state.tmdbItems)) state.tmdbItems = filterHidden(state.tmdbItems);
+    if (Array.isArray(state.imdbItems)) state.imdbItems = filterHidden(state.imdbItems);
+
+    saveDiscoverState(sec, state);
+  }
 }
 
 export function saveDiscoverState(sectionKey: string, state: DiscoverState): void {

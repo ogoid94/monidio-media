@@ -14,7 +14,8 @@ and add/remove with a migration.
 users(id, email UNIQUE, cf_sub text NULL, display_name, is_disabled,
       data_version bigint not null default 1, created_at, last_seen_at)
 user_settings(user_id PK, show_adult bool default false, timezone default 'Europe/Zurich',
-              theme text default 'system', default_page text default '/anime',
+              theme text default 'system' -- unused since R64 (dark-only UI),
+              default_page text default '/anime',
               preferences jsonb not null default '{}')
 jobs(id, type, payload jsonb, status[queued|running|done|failed], attempts,
      run_after, started_at, heartbeat_at, lease_token uuid NULL, finished_at, error,

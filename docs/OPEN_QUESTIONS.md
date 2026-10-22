@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-10-22 — UI revamp
+
+| ID | Topic | Decision |
+|---|---|---|
+| R64 | Spatial glass UI revamp | Frontend restyled per `docs/UI_REVAMP_SPEC.md` (4 phases, frontend only, no API changes). App is **dark-only**: Settings theme picker removed and `user_settings.theme` no longer applied by the frontend (column kept, unused). **System fonts only** (no web-font downloads or bundled fonts). Tilt effect respects `prefers-reduced-motion`; rating popover is keyboard operable |
+
 ### 2026-10-12 — code-review decisions pass
 
 The 29 code-review decisions were checked against R1–R48. Items 1–29 match R1–R29; where a

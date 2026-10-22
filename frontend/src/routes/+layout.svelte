@@ -14,7 +14,11 @@
 
 <div class="relative min-h-screen text-[#f3f5f8] flex flex-col antialiased">
   <!-- Ambient light blooms (fixed, non-interactive) -->
-  <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+  <div
+    class="pointer-events-none fixed inset-0 z-0 overflow-hidden transform-gpu"
+    style="contain: strict; will-change: transform;"
+    aria-hidden="true"
+  >
     <div class="absolute -top-40 -left-32 w-[560px] h-[560px] rounded-full bg-indigo-500/[0.07] blur-[130px]"></div>
     <div class="absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-sky-500/[0.05] blur-[130px]"></div>
     <div class="absolute -bottom-48 left-1/3 w-[600px] h-[600px] rounded-full bg-purple-500/[0.05] blur-[130px]"></div>

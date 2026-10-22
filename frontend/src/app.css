@@ -21,16 +21,8 @@
     font-family: var(--font-sans);
   }
 
-  /* Subtle fractal noise over the whole canvas (non-interactive). */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    opacity: 0.025;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
+  /* The full-viewport fixed feTurbulence noise overlay was removed: it forced a
+     full-screen repaint/composite on every scroll frame. */
 
   code,
   kbd,
@@ -57,8 +49,17 @@
     transform: translateZ(0);
   }
 
+  /* Grid/poster cards: same look as .glass-card but WITHOUT backdrop-filter, which is
+     very expensive when repeated for every card in a scrolling grid. */
   .glass-card-interactive {
-    @apply glass-card transition-all duration-200;
+    @apply transition-all duration-200;
+    background: linear-gradient(145deg, rgba(20, 23, 35, 0.92) 0%, rgba(11, 13, 21, 0.96) 100%);
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 20px 45px -15px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.02);
   }
   .glass-card-interactive:hover {
     background: linear-gradient(145deg, rgba(34, 39, 58, 0.72) 0%, rgba(18, 22, 36, 0.84) 100%);

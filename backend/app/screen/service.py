@@ -980,6 +980,8 @@ async def assemble_live_page(
                 imdb_id=imdb_id,
                 title=title,
                 release_year=_parse_year(date_str),
+                release_date=date_str if isinstance(date_str, str) and date_str else None,
+                is_unreleased=is_raw_item_unreleased(kind, item, today_iso),
                 overview=item.get("overview"),
                 poster_path=item.get("poster_path"),
                 backdrop_path=item.get("backdrop_path"),
@@ -1742,6 +1744,7 @@ async def _extract_and_enrich_similar_items(
     )
 
     cards: list[ScreenCardItem] = []
+    today_iso = datetime.now(UTC).date().isoformat()
     for item, imdb_id in kept_items:
         cid = int(item["id"])
         title = str(item.get("title") if kind == "movie" else item.get("name") or "Untitled")
@@ -1757,6 +1760,8 @@ async def _extract_and_enrich_similar_items(
                 imdb_id=imdb_id,
                 title=title,
                 release_year=_parse_year(date_str),
+                release_date=date_str if isinstance(date_str, str) and date_str else None,
+                is_unreleased=is_raw_item_unreleased(kind, item, today_iso),
                 overview=item.get("overview"),
                 poster_path=item.get("poster_path"),
                 backdrop_path=item.get("backdrop_path"),

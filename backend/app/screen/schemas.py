@@ -17,6 +17,8 @@ class ScreenCardItem(BaseModel):
     imdb_id: str | None = None
     title: str
     release_year: int | None = None
+    release_date: str | None = None
+    is_unreleased: bool = False
     overview: str | None = None
     poster_path: str | None = None
     backdrop_path: str | None = None

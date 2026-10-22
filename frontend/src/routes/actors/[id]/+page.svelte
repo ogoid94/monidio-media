@@ -336,6 +336,7 @@
                 tmdbId={credit.tmdb_id}
                 title={credit.title}
                 releaseYear={credit.release_year ?? null}
+                releaseDate={credit.release_date ?? null}
                 posterPath={credit.poster_path ?? null}
                 tmdbRating={credit.tmdb_vote_average ?? null}
                 imdbRating={credit.imdb_rating ?? null}

@@ -27,13 +27,22 @@
   export let addingToLibrary = false;
 
   const dispatch = createEventDispatcher<{ add: void }>();
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  /** Optional full release date (YYYY-MM-DD) for precise same-year unreleased detection. */
+  export let releaseDate: string | null = null;
+  /** Explicit server-provided flag; when null the card derives it from the other props. */
+  export let isUnreleasedOverride: boolean | null = null;
   const currentYear = new Date().getFullYear();
 
   $: isUnreleased =
-    airingStatus === 'NOT_YET_RELEASED' ||
-    airingStatus === 'NOT_YET_AIRED' ||
-    airingStatus === 'not_yet_released' ||
-    (releaseYear != null && releaseYear > currentYear);
+    isUnreleasedOverride != null
+      ? isUnreleasedOverride
+      : airingStatus === 'NOT_YET_RELEASED' ||
+        airingStatus === 'NOT_YET_AIRED' ||
+        airingStatus === 'not_yet_released' ||
+        (releaseDate != null && releaseDate !== '' && releaseDate > todayIso) ||
+        (releaseDate == null && releaseYear != null && releaseYear > currentYear);
 
   function computeHref(
     k: 'movie' | 'tv' | 'anime',
@@ -172,7 +181,9 @@
     </div>
 
     <div class="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-white/[0.07]">
-      {#if rating != null}
+      {#if isUnreleased}
+        <span class="text-slate-500 text-[10px] font-medium">Unreleased</span>
+      {:else if rating != null}
         <span class="text-amber-400 font-mono font-semibold flex items-center gap-1">
           <span>★</span> {rating} <span class="text-[10px] text-slate-500">/ 10</span>
         </span>

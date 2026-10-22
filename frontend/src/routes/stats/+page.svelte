@@ -78,6 +78,9 @@
 
       stats = data;
       selectedRecapYear = data.recap?.year ?? null;
+      // Leave the skeleton state before awaiting tick() so the canvases exist in the DOM.
+      loading = false;
+      loadingRecap = false;
       await tick();
       renderActiveCharts();
     } catch {

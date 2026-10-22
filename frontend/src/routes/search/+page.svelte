@@ -220,6 +220,8 @@
                   kind="movie"
                   title={item.title}
                   releaseYear={item.release_year ?? null}
+                  releaseDate={item.release_date ?? null}
+                  isUnreleasedOverride={item.is_unreleased ?? null}
                   posterPath={item.poster_path ?? null}
                   tmdbId={item.tmdb_id}
                   tmdbRating={item.tmdb_vote_average ?? null}
@@ -244,6 +246,8 @@
                   kind="tv"
                   title={item.title}
                   releaseYear={item.release_year ?? null}
+                  releaseDate={item.release_date ?? null}
+                  isUnreleasedOverride={item.is_unreleased ?? null}
                   posterPath={item.poster_path ?? null}
                   tmdbId={item.tmdb_id}
                   tmdbRating={item.tmdb_vote_average ?? null}

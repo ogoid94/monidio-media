@@ -22,10 +22,22 @@
   let containerEl: HTMLElement;
 
   const STATUS_CONFIG = {
-    watching: { label: 'Watching', dot: 'bg-indigo-400', badge: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' },
-    completed: { label: 'Completed', dot: 'bg-emerald-400', badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
-    plan_to_watch: { label: 'Plan to Watch', dot: 'bg-amber-400', badge: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
-    dropped: { label: 'Dropped', dot: 'bg-rose-400', badge: 'bg-rose-500/10 text-rose-400 border-rose-500/30' }
+    plan_to_watch: {
+      label: 'Plan to Watch',
+      dot: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+    },
+    watching: {
+      label: 'Watching',
+      dot: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+    },
+    completed: {
+      label: 'Completed',
+      dot: 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+    },
+    dropped: {
+      label: 'Dropped',
+      dot: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
+    }
   } as const;
 
   function handleWindowClick(e: MouseEvent) {
@@ -84,55 +96,62 @@
     type="button"
     disabled={saving}
     on:click={() => (open = !open)}
-    class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all duration-200 shadow-sm
-      {status ? STATUS_CONFIG[status].badge : 'bg-neutral-900 border-neutral-700/80 text-neutral-300 hover:bg-neutral-800 hover:border-neutral-600'}
-      {saving ? 'opacity-50 cursor-wait' : 'cursor-pointer'}"
+    class="glass-control {saving ? 'cursor-wait' : 'cursor-pointer'}"
+    aria-haspopup="listbox"
     aria-expanded={open}
   >
     {#if status}
-      <span class="w-2 h-2 rounded-full {STATUS_CONFIG[status].dot}"></span>
+      <span class="w-2 h-2 rounded-full shrink-0 {STATUS_CONFIG[status].dot}"></span>
       <span>{STATUS_CONFIG[status].label}</span>
     {:else}
-      <span class="w-2 h-2 rounded-full bg-neutral-500"></span>
+      <span class="w-2 h-2 rounded-full shrink-0 bg-slate-500"></span>
       <span>Add to Library</span>
     {/if}
-    <Icon name="chevron-down" className="w-3.5 h-3.5 opacity-60 transition-transform duration-200 {open ? 'rotate-180' : ''}" />
+    <Icon
+      name="chevron-down"
+      className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open ? 'rotate-180' : ''}"
+    />
   </button>
 
   <!-- Dropdown Menu -->
   {#if open}
     <div
-      class="absolute left-0 mt-1.5 w-48 rounded-xl bg-neutral-900/95 backdrop-blur-md border border-neutral-700 p-1.5 shadow-2xl z-50 space-y-1 animate-in fade-in zoom-in-95 duration-100"
+      class="glass-popover absolute left-0 mt-2 w-52 p-1.5 z-50 space-y-1"
+      role="listbox"
+      aria-label="Library status"
     >
-      <div class="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
+      <div class="px-2.5 py-1 bento-label !text-[10px]">
         Library Status
       </div>
 
-      {#each allowedKeys as key}
+      {#each allowedKeys as key (key)}
         {@const cfg = STATUS_CONFIG[key]}
         {@const isCurrent = status === key}
         <button
           type="button"
+          role="option"
+          aria-selected={isCurrent}
           on:click={() => updateStatus(key)}
-          class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors
-            {isCurrent ? 'bg-neutral-800 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800/60'}"
+          class="w-full text-left px-2.5 py-2 rounded-[9px] text-xs flex items-center justify-between border transition-colors {isCurrent
+            ? 'bg-indigo-500/20 border-indigo-400/30 text-white font-semibold'
+            : 'border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'}"
         >
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full {cfg.dot}"></span>
+          <span class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full shrink-0 {cfg.dot}"></span>
             <span>{cfg.label}</span>
-          </div>
+          </span>
           {#if isCurrent}
-            <Icon name="check" className="w-3.5 h-3.5 text-indigo-400" />
+            <Icon name="check" className="w-3.5 h-3.5 text-indigo-300" />
           {/if}
         </button>
       {/each}
 
       {#if status}
-        <div class="pt-1 mt-1 border-t border-neutral-800">
+        <div class="pt-1 mt-1 border-t border-white/[0.08]">
           <button
             type="button"
             on:click={() => updateStatus(null)}
-            class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10 transition-colors"
+            class="w-full text-left px-2.5 py-2 rounded-[9px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           >
             Remove from Library
           </button>

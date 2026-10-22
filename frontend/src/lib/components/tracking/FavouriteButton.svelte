@@ -48,11 +48,12 @@
     disabled={saving}
     on:click={toggleFavourite}
     aria-pressed={isFavourite}
-    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 {isFavourite
-      ? 'bg-rose-600/20 border-rose-500/50 text-rose-300'
-      : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-neutral-200'}"
+    class="glass-control {isFavourite ? 'glass-control-active' : ''}"
   >
-    <span>{isFavourite ? '♥ Favourited' : '♡ Favourite'}</span>
+    <span class={isFavourite ? 'text-rose-400' : 'text-slate-400'} aria-hidden="true">
+      {isFavourite ? '♥' : '♡'}
+    </span>
+    <span>{isFavourite ? 'Favourited' : 'Favourite'}</span>
   </button>
   {#if errorMsg}
     <p class="text-xs text-rose-400">{errorMsg}</p>

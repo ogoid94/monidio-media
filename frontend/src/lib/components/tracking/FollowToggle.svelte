@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
+  import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let mediaId: string;
   export let isFollowed = false;
@@ -37,10 +38,11 @@
     disabled={saving}
     on:click={toggleFollow}
     aria-pressed={isFollowed}
-    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 {isFollowed
-      ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300'
-      : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-neutral-200'}"
+    class="glass-control {isFollowed ? 'glass-control-active' : ''}"
   >
+    {#if isFollowed}
+      <Icon name="check" className="w-3.5 h-3.5 text-indigo-300" />
+    {/if}
     <span>{isFollowed ? 'Following' : 'Follow'}</span>
   </button>
   {#if errorMsg}

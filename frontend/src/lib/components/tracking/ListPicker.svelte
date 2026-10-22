@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from 'svelte';
   import { api, type ListSummaryResponse } from '$lib/api';
+  import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let mediaId: string;
   export let listIds: string[] = [];
@@ -82,6 +83,8 @@
   }
 
   onMount(loadLists);
+
+  $: hasSavedLists = isFavourite || listIds.length > 0;
 </script>
 
 <svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
@@ -90,27 +93,33 @@
   <button
     type="button"
     on:click={() => (open = !open)}
-    class="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1.5 {isFavourite || listIds.length > 0
-      ? 'border-indigo-500/50 bg-indigo-950/40 text-indigo-200 hover:bg-indigo-950/60'
-      : 'border-neutral-800 bg-neutral-950 hover:bg-neutral-900 text-neutral-300'}"
+    class="glass-control {hasSavedLists ? 'glass-control-active' : ''}"
+    aria-haspopup="menu"
     aria-expanded={open}
   >
     {#if isFavourite}
-      <span class="text-rose-400">♥</span>
+      <span class="text-rose-400 leading-none" aria-hidden="true">♥</span>
+    {:else}
+      <Icon name="lists" className="w-3.5 h-3.5 text-slate-400" />
     {/if}
     <span>Add to List</span>
-    <span class="text-[10px]">▾</span>
+    <Icon
+      name="chevron-down"
+      className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open ? 'rotate-180' : ''}"
+    />
   </button>
 
   {#if open}
     <div
-      class="absolute left-0 sm:right-0 sm:left-auto mt-1.5 w-56 rounded-xl bg-neutral-900 border border-neutral-700 p-2 shadow-2xl z-50 space-y-1"
+      class="glass-popover absolute left-0 sm:right-0 sm:left-auto mt-2 w-60 p-2 z-50 space-y-1"
+      role="menu"
+      aria-label="Save to lists"
     >
-      <div class="px-2 py-1 text-[11px] font-semibold text-neutral-400 border-b border-neutral-800">
+      <div class="px-2.5 py-1.5 bento-label !text-[10px] border-b border-white/[0.08]">
         Save to Lists
       </div>
       {#if errorMsg}
-        <div class="p-1 text-xs text-rose-400">{errorMsg}</div>
+        <div class="px-2 py-1 text-xs text-rose-400">{errorMsg}</div>
       {/if}
       {#if lists.length > 0}
         {#each lists as lst (lst.id)}
@@ -118,25 +127,31 @@
           {@const isFav = lst.kind === 'favourites'}
           <button
             type="button"
+            role="menuitemcheckbox"
+            aria-checked={inList}
             disabled={busyListId === lst.id}
             on:click={() => toggleList(lst)}
-            class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors {inList
+            class="w-full text-left px-2.5 py-2 rounded-[9px] text-xs flex items-center justify-between border transition-colors {inList
               ? isFav
-                ? 'bg-rose-600/20 text-rose-300 font-semibold'
-                : 'bg-indigo-600/20 text-indigo-300 font-semibold'
-              : 'text-neutral-300 hover:bg-neutral-800'}"
+                ? 'bg-rose-500/20 border-rose-400/35 text-rose-200 font-semibold'
+                : 'bg-indigo-500/20 border-indigo-400/35 text-white font-semibold'
+              : 'border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'}"
           >
-            <span class="truncate flex items-center gap-1.5">
+            <span class="truncate flex items-center gap-2">
               {#if isFav}
-                <span class={inList ? 'text-rose-400' : 'text-neutral-500'}>♥</span>
+                <span class={inList ? 'text-rose-400' : 'text-slate-500'} aria-hidden="true">♥</span>
               {/if}
-              {lst.name}
+              <span class="truncate">{lst.name}</span>
             </span>
-            <span>{inList ? '✓' : '+'}</span>
+            {#if inList}
+              <Icon name="check" className="w-3.5 h-3.5 shrink-0 {isFav ? 'text-rose-300' : 'text-indigo-300'}" />
+            {:else}
+              <span class="text-slate-500 font-mono text-xs">+</span>
+            {/if}
           </button>
         {/each}
       {:else}
-        <div class="p-2 text-xs text-neutral-500 text-center">No lists available</div>
+        <div class="p-2.5 text-xs text-slate-400 text-center">No lists available</div>
       {/if}
     </div>
   {/if}

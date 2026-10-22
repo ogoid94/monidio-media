@@ -13,6 +13,7 @@ pgdata/
 *.csv
 *.tsv
 *.gz
+*.zip
 
 # --- Python ---
 __pycache__/

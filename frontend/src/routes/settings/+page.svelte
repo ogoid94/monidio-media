@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api, type ImportRunResponse } from '$lib/api';
   import { authStore, currentUser } from '$lib/stores/auth';
+  import { clearDiscoverState } from '$lib/stores/discoverState';
 
   let timezone = 'Europe/Zurich';
   let defaultPage = '/anime';
@@ -24,9 +25,10 @@
     timezone = $currentUser.settings.timezone ?? 'Europe/Zurich';
     defaultPage = $currentUser.settings.default_page ?? '/anime';
     showAdult = Boolean($currentUser.settings.show_adult);
+    const prefs = $currentUser.settings.preferences as Record<string, unknown> | undefined;
+    const animePrefs = (prefs?.anime as Record<string, unknown> | undefined) ?? undefined;
     hideUnmappedAnime = Boolean(
-      ($currentUser.settings.preferences as Record<string, unknown> | undefined)
-        ?.hide_unmapped_anime
+      prefs?.hide_unmapped_anime ?? animePrefs?.hide_unmapped_anime
     );
   }
 
@@ -37,6 +39,8 @@
 
     const existingPrefs =
       ($currentUser?.settings?.preferences as Record<string, unknown> | undefined) ?? {};
+    const existingAnimePrefs =
+      (existingPrefs.anime as Record<string, unknown> | undefined) ?? {};
 
     const { error } = await api.PATCH('/api/v1/me/settings', {
       body: {
@@ -45,7 +49,11 @@
         show_adult: showAdult,
         preferences: {
           ...existingPrefs,
-          hide_unmapped_anime: hideUnmappedAnime
+          hide_unmapped_anime: hideUnmappedAnime,
+          anime: {
+            ...existingAnimePrefs,
+            hide_unmapped_anime: hideUnmappedAnime
+          }
         }
       }
     });
@@ -53,6 +61,7 @@
     if (error) {
       errorMessage = 'Failed to save settings.';
     } else {
+      clearDiscoverState('anime');
       await authStore.fetchMe();
       statusMessage = 'Settings saved.';
     }

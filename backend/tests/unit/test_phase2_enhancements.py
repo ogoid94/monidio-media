@@ -22,6 +22,7 @@ from app.screen.service import (
     assemble_live_page,
     is_raw_item_unreleased,
 )
+from app.tracking.service import list_library_entries
 from app.users.schemas import AnimePreferences, UserPreferences
 from tests.unit.test_anibridge_comparison import _make_edge, _MockComparisonSession
 
@@ -323,3 +324,32 @@ async def test_assemble_live_page_dual_scores_and_unreleased() -> None:
         assert page.items[0].title == "Top Movie"
         assert page.items[0].imdb_rating == 8.5
         assert page.items[0].imdb_votes == 12000
+        assert page.items[0].release_date == past_iso
+        assert page.items[0].is_unreleased is False
+
+
+@pytest.mark.asyncio
+async def test_list_library_entries_search_and_followed_filter() -> None:
+    """Verify list_library_entries applies q and is_followed filters at the SQL level."""
+    executed_statements: list[str] = []
+    mock_session = AsyncMock(spec=AsyncSession)
+
+    async def mock_execute(statement: Any, *args: Any, **kwargs: Any) -> Any:
+        executed_statements.append(str(statement))
+        res = MagicMock()
+        res.scalars.return_value.all.return_value = []
+        return res
+
+    mock_session.execute = mock_execute
+
+    with patch("app.tracking.service.reconcile_followed_completed_entries", new_callable=AsyncMock):
+        page = await list_library_entries(
+            mock_session,
+            uuid.uuid4(),
+            is_followed=True,
+            q="Frieren",
+        )
+
+    assert page.items == []
+    assert any("is_followed" in s and "anime_entries" in s for s in executed_statements)
+

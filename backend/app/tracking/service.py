@@ -677,6 +677,7 @@ async def list_library_entries(
     kind: Literal["movie", "tv", "anime"] | None = None,
     status: str | None = None,
     is_followed: bool | None = None,
+    q: str | None = None,
     limit: int = 24,
     cursor: str | None = None,
 ) -> LibraryPageResponse:
@@ -693,6 +694,23 @@ async def list_library_entries(
         stmt = stmt.where(LibraryEntry.status == status)
     if is_followed is not None:
         stmt = stmt.where(LibraryEntry.is_followed.is_(is_followed))
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        stmt = (
+            stmt.outerjoin(Movie, Movie.media_id == Media.id)
+            .outerjoin(Show, Show.media_id == Media.id)
+            .where(
+                or_(
+                    Media.title.ilike(pattern),
+                    Movie.title.ilike(pattern),
+                    Show.name.ilike(pattern),
+                    text(
+                        "EXISTS (SELECT 1 FROM anime_entries ae WHERE ae.media_id = media.id "
+                        "AND (ae.title_english ILIKE :q_pat OR ae.title_romaji ILIKE :q_pat))"
+                    ).bindparams(q_pat=pattern),
+                )
+            )
+        )
 
     if cursor:
         raw_ts, raw_id = decode_tracking_cursor(cursor)

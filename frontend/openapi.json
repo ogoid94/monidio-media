@@ -6051,6 +6051,11 @@
             "title": "In Library",
             "type": "boolean"
           },
+          "is_unreleased": {
+            "default": false,
+            "title": "Is Unreleased",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "movie",
@@ -6091,6 +6096,17 @@
               }
             ],
             "title": "Poster Path"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
           },
           "release_year": {
             "anyOf": [
@@ -9910,6 +9926,22 @@
                 }
               ],
               "title": "Is Followed"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           },
           {

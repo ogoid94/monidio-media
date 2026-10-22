@@ -3167,6 +3167,11 @@ export interface components {
              */
             in_library: boolean;
             /**
+             * Is Unreleased
+             * @default false
+             */
+            is_unreleased: boolean;
+            /**
              * Kind
              * @enum {string}
              */
@@ -3177,6 +3182,8 @@ export interface components {
             overview?: string | null;
             /** Poster Path */
             poster_path?: string | null;
+            /** Release Date */
+            release_date?: string | null;
             /** Release Year */
             release_year?: number | null;
             /** Title */
@@ -4760,6 +4767,7 @@ export interface operations {
                 kind?: ("movie" | "tv" | "anime") | null;
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
+                q?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };

@@ -72,6 +72,7 @@ async def get_library(
     kind: Literal["movie", "tv", "anime"] | None = Query(default=None),
     status_filter: LibraryStatus | None = Query(default=None, alias="status"),
     is_followed: bool | None = Query(default=None),
+    q: str | None = Query(default=None),
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
@@ -85,6 +86,7 @@ async def get_library(
             kind=kind,
             status=status_filter,
             is_followed=is_followed,
+            q=q,
             limit=limit,
             cursor=cursor,
         )

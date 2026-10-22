@@ -17,6 +17,7 @@
   let loadingMore = false;
   let error: string | null = null;
   let activeRequestId = 0;
+  let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   function syncUrl() {
     const params = new URLSearchParams();
@@ -24,6 +25,13 @@
     if (statusFilter) params.set('status', statusFilter);
     const qs = params.toString();
     goto(qs ? `?${qs}` : '/library', { replaceState: true, noScroll: true, keepFocus: true });
+  }
+
+  function handleSearchInput() {
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      fetchLibrary(true);
+    }, 250);
   }
 
   async function fetchLibrary(reset = false) {
@@ -41,6 +49,8 @@
         query: {
           kind: kindFilter || undefined,
           status: statusFilter || undefined,
+          is_followed: followedOnly ? true : undefined,
+          q: searchQuery.trim() || undefined,
           limit: 40,
           cursor: reset ? undefined : (nextCursor ?? undefined)
         }
@@ -155,6 +165,7 @@
         <input
           type="checkbox"
           bind:checked={followedOnly}
+          on:change={() => fetchLibrary(true)}
           class="rounded bg-[#080a12] border-white/15 text-indigo-500 focus:ring-0"
         />
         <span>Following only</span>
@@ -164,6 +175,7 @@
         <input
           type="text"
           bind:value={searchQuery}
+          on:input={handleSearchInput}
           placeholder="Filter library titles..."
           aria-label="Filter library titles"
           class="glass-input w-full pl-8"

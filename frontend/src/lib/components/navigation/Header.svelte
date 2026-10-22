@@ -18,6 +18,7 @@
     { prefix: '/actors', label: 'Actors', href: null },
     { prefix: '/search', label: 'Search', href: '/search' },
     { prefix: '/lists', label: 'Lists', href: '/lists' },
+    { prefix: '/library', label: 'Library', href: '/library' },
     { prefix: '/history', label: 'History', href: '/history' },
     { prefix: '/calendar', label: 'Calendar', href: '/calendar' },
     { prefix: '/stats', label: 'Stats', href: '/stats' },

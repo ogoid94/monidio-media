@@ -1,7 +1,19 @@
 export interface NavItem {
   path: string;
   label: string;
-  icon: 'home' | 'movies' | 'tv' | 'anime' | 'lists' | 'history' | 'calendar' | 'stats' | 'admin' | 'settings' | 'about';
+  icon:
+    | 'home'
+    | 'movies'
+    | 'tv'
+    | 'anime'
+    | 'lists'
+    | 'library'
+    | 'history'
+    | 'calendar'
+    | 'stats'
+    | 'admin'
+    | 'settings'
+    | 'about';
   adminOnly?: boolean;
   mobilePrimary?: boolean;
   /** Desktop dock grouping (docs/UI_REVAMP_SPEC.md section 4.2). */
@@ -14,6 +26,7 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
   { path: '/movies', label: 'Movies', icon: 'movies', mobilePrimary: true, group: 'catalog' },
   { path: '/tv', label: 'TV Shows', icon: 'tv', mobilePrimary: true, group: 'catalog' },
   { path: '/lists', label: 'Lists', icon: 'lists', group: 'tracking' },
+  { path: '/library', label: 'Library', icon: 'library', group: 'tracking' },
   { path: '/history', label: 'History', icon: 'history', group: 'tracking' },
   { path: '/calendar', label: 'Calendar', icon: 'calendar', group: 'tracking' },
   { path: '/stats', label: 'Stats', icon: 'stats', group: 'tracking' }

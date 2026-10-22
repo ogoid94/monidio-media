@@ -543,36 +543,36 @@
   <!-- Header & Mode Switcher -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-neutral-100">{sectionTitle}</h1>
-      <p class="text-sm text-neutral-400 mt-1">{sectionDesc}</p>
+      <h1 class="text-2xl font-bold tracking-tight text-white">{sectionTitle}</h1>
+      <p class="text-sm text-slate-400 mt-1">{sectionDesc}</p>
     </div>
 
     <!-- Mode Selector Tabs -->
-    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-900 border border-neutral-800 self-start sm:self-auto">
+    <div class="glass-inset p-1 flex items-center gap-1 self-start sm:self-auto">
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'library'
-          ? 'bg-indigo-600 text-white shadow'
-          : 'text-neutral-400 hover:text-neutral-200'}"
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
       >
         Library
       </button>
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'trending'
-          ? 'bg-indigo-600 text-white shadow'
-          : 'text-neutral-400 hover:text-neutral-200'}"
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
       >
         Weekly Trending
       </button>
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'discover'
-          ? 'bg-indigo-600 text-white shadow'
-          : 'text-neutral-400 hover:text-neutral-200'}"
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
       >
         Discover
       </button>
@@ -582,15 +582,15 @@
   <!-- Notification Banner -->
   {#if actionMessage}
     <div
-      class="p-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-between {actionMessage.type === 'success'
-        ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-800'
-        : 'bg-rose-950/80 text-rose-200 border border-rose-800'}"
+      class="glass-card p-3.5 text-xs sm:text-sm font-medium flex items-center justify-between {actionMessage.type === 'success'
+        ? 'border-emerald-400/40 text-emerald-200'
+        : 'border-rose-400/40 text-rose-200'}"
     >
       <span>{actionMessage.text}</span>
       <button
         type="button"
         on:click={() => (actionMessage = null)}
-        class="text-neutral-400 hover:text-white ml-2 text-base leading-none"
+        class="text-slate-400 hover:text-white ml-2 text-base leading-none"
       >
         &times;
       </button>
@@ -600,15 +600,15 @@
   <!-- Hide Statuses Filter (for Trending & Discover) -->
   {#if mode === 'trending' || mode === 'discover'}
     <div class="flex items-center gap-2 flex-wrap text-xs pt-1">
-      <span class="text-neutral-400 font-medium">Hide from list:</span>
+      <span class="text-slate-400 font-medium">Hide from list:</span>
       {#each STATUS_PILLS as st}
         {@const isHidden = hiddenStatuses.includes(st.id)}
         <button
           type="button"
           on:click={() => toggleHideStatus(st.id)}
-          class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isHidden
-            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-sm'
-            : 'bg-neutral-900/80 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800'}"
+          class="{isHidden
+            ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40 shadow-sm'
+            : 'meta-chip'}"
         >
           {isHidden ? `✕ ${st.label}` : st.label}
         </button>
@@ -618,7 +618,7 @@
 
   {#if mode === 'library'}
     <!-- Library Status Tabs -->
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
       {#each [
         { label: 'All', value: '' },
         { label: 'Watching', value: 'watching' },
@@ -634,40 +634,40 @@
             persistCurrentState();
             fetchLibrary(true);
           }}
-          class="px-3 py-1 rounded-lg text-xs font-medium transition-colors {libraryStatus === opt.value
-            ? 'bg-neutral-800 text-white border border-neutral-700'
-            : 'text-neutral-400 hover:text-neutral-200 bg-neutral-950 border border-neutral-900'}"
+          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {libraryStatus === opt.value
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
         >
           {opt.label}
         </button>
       {/each}
     </div>
 
-    <!-- Library Grid (Larger cards, fewer in a row) -->
+    <!-- Library Grid -->
     {#if loading && libraryItems.length === 0}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
         {#each Array(10) as _}
-          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+          <div class="aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else if error}
-      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+      <div class="glass-card p-6 text-center">
         <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
           on:click={() => fetchLibrary(true)}
-          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+          class="mt-3 glass-control"
         >
           Try Again
         </button>
       </div>
     {:else if libraryItems.length === 0}
-      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+      <div class="glass-card p-12 text-center text-slate-400">
         <p class="text-sm font-medium">No {sectionTitle.toLowerCase()} found in library.</p>
         <button
           type="button"
           on:click={() => handleModeChange('discover')}
-          class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 shadow"
+          class="mt-4 btn-primary-action"
         >
           Explore Discover
         </button>
@@ -699,7 +699,7 @@
             type="button"
             on:click={() => fetchLibrary(false)}
             disabled={loadingMore}
-            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+            class="glass-control px-5 disabled:opacity-50"
           >
             {loadingMore ? 'Loading...' : 'Load More'}
           </button>
@@ -709,31 +709,31 @@
 
   {:else if mode === 'trending'}
     <!-- Trending Subtitle -->
-    <div class="flex items-center justify-between text-xs text-neutral-400 border-b border-neutral-800/80 pb-2">
-      <h2 class="text-sm font-semibold text-neutral-300">TMDB Weekly Trending</h2>
+    <div class="flex items-center justify-between text-xs text-slate-400 border-b border-white/[0.08] pb-2">
+      <h2 class="text-sm font-semibold text-slate-200">TMDB Weekly Trending</h2>
       <span>Updated weekly</span>
     </div>
 
-    <!-- TMDB Trending Items Grid (Larger cards, fewer in a row) -->
+    <!-- TMDB Trending Items Grid -->
     {#if loading && tmdbItems.length === 0}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
         {#each Array(10) as _}
-          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+          <div class="aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else if error}
-      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+      <div class="glass-card p-6 text-center">
         <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
           on:click={() => fetchTmdb(true)}
-          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+          class="mt-3 glass-control"
         >
           Try Again
         </button>
       </div>
     {:else if tmdbItems.length === 0}
-      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+      <div class="glass-card p-12 text-center text-slate-400">
         <p class="text-sm">No trending items available.</p>
       </div>
     {:else}
@@ -758,7 +758,7 @@
             type="button"
             on:click={() => fetchTmdb(false)}
             disabled={loadingMore}
-            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+            class="glass-control px-5 disabled:opacity-50"
           >
             {loadingMore ? 'Loading...' : 'Load More'}
           </button>
@@ -768,25 +768,25 @@
 
   {:else if mode === 'discover'}
     <!-- Source Switcher (TMDB vs IMDb) -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-3 rounded-2xl bg-neutral-950 border border-neutral-800/80">
-      <div class="flex items-center gap-2">
-        <span class="text-xs font-medium text-neutral-400">Catalog Source:</span>
-        <div class="inline-flex rounded-xl bg-neutral-900 p-1 border border-neutral-800">
+    <div class="glass-card p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="bento-label pl-1">Catalog Source</span>
+        <div class="glass-inset p-1 inline-flex items-center gap-1">
           <button
             type="button"
             on:click={() => handleSourceChange('tmdb')}
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {discoverSource === 'tmdb'
-              ? 'bg-indigo-600 text-white shadow'
-              : 'text-neutral-400 hover:text-neutral-200'}"
+            class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {discoverSource === 'tmdb'
+              ? 'glass-control-active'
+              : 'text-slate-400 hover:text-white'}"
           >
             TMDB (Live Discover)
           </button>
           <button
             type="button"
             on:click={() => handleSourceChange('imdb')}
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {discoverSource === 'imdb'
-              ? 'bg-amber-600 text-white shadow'
-              : 'text-neutral-400 hover:text-neutral-200'}"
+            class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {discoverSource === 'imdb'
+              ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 shadow-[0_0_16px_rgba(245,158,11,0.2)]'
+              : 'text-slate-400 hover:text-white'}"
           >
             IMDb (Local Catalog)
           </button>
@@ -797,7 +797,6 @@
     {#if discoverSource === 'tmdb'}
       <!-- TMDB Filters -->
       <div class="space-y-4">
-        <!-- TMDB Filter Panel with Multi-Genre Pills & Range Sliders -->
         <FilterPanel
           activeCount={tmdbActiveFiltersCount}
           on:apply={() => fetchTmdb(true)}
@@ -806,16 +805,16 @@
           <div class="space-y-4">
             <!-- Multi-Genre Pills -->
             <div>
-              <span class="block text-[11px] font-medium text-neutral-400 mb-1.5">Genres (Multi-Select)</span>
+              <span class="bento-label block mb-2">Genres (Multi-Select)</span>
               <div class="flex flex-wrap gap-1.5">
                 {#each availableGenres as g}
                   {@const isSelected = tmdbSelectedGenres.includes(g)}
                   <button
                     type="button"
                     on:click={() => toggleTmdbGenre(g)}
-                    class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isSelected
-                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
-                      : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800/80'}"
+                    class="{isSelected
+                      ? 'meta-chip glass-control-active'
+                      : 'meta-chip'}"
                   >
                     {g}
                   </button>
@@ -846,7 +845,7 @@
             <!-- Additional Controls Grid -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
               <div>
-                <label for="tmdb-min-rating" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Rating (0-10)</label>
+                <label for="tmdb-min-rating" class="block text-[11px] font-medium text-slate-400 mb-1">Min Rating (0-10)</label>
                 <input
                   id="tmdb-min-rating"
                   type="number"
@@ -855,28 +854,28 @@
                   max="10"
                   bind:value={tmdbMinRating}
                   placeholder="e.g. 7.0"
-                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  class="glass-input w-full"
                 />
               </div>
 
               <div>
-                <label for="tmdb-min-votes" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Vote Count</label>
+                <label for="tmdb-min-votes" class="block text-[11px] font-medium text-slate-400 mb-1">Min Vote Count</label>
                 <input
                   id="tmdb-min-votes"
                   type="number"
                   min="0"
                   bind:value={tmdbMinVotes}
                   placeholder="e.g. 100"
-                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  class="glass-input w-full"
                 />
               </div>
 
               <div>
-                <label for="tmdb-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort By</label>
+                <label for="tmdb-sort" class="block text-[11px] font-medium text-slate-400 mb-1">Sort By</label>
                 <select
                   id="tmdb-sort"
                   bind:value={tmdbSortBy}
-                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  class="glass-input w-full"
                 >
                   <option value="popularity.desc">Popularity</option>
                   <option value="vote_average.desc">Rating</option>
@@ -890,26 +889,26 @@
         </FilterPanel>
       </div>
 
-      <!-- TMDB Results Grid (Larger cards, fewer in a row) -->
+      <!-- TMDB Results Grid -->
       {#if loading && tmdbItems.length === 0}
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
           {#each Array(10) as _}
-            <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+            <div class="aspect-[2/3] glass-card"></div>
           {/each}
         </div>
       {:else if error}
-        <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+        <div class="glass-card p-6 text-center">
           <p class="text-sm text-rose-400">{error}</p>
           <button
             type="button"
             on:click={() => fetchTmdb(true)}
-            class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+            class="mt-3 glass-control"
           >
             Try Again
           </button>
         </div>
       {:else if tmdbItems.length === 0}
-        <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+        <div class="glass-card p-12 text-center text-slate-400">
           <p class="text-sm font-medium">No items match your query or filters.</p>
         </div>
       {:else}
@@ -934,7 +933,7 @@
               type="button"
               on:click={() => fetchTmdb(false)}
               disabled={loadingMore}
-              class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+              class="glass-control px-5 disabled:opacity-50"
             >
               {loadingMore ? 'Loading...' : 'Load More'}
             </button>
@@ -945,7 +944,6 @@
     {:else}
       <!-- IMDb Local Discover Filters -->
       <div class="space-y-4">
-        <!-- IMDb Filter Panel with Multi-Genre Pills & Range Sliders -->
         <FilterPanel
           activeCount={imdbActiveFiltersCount}
           on:apply={() => fetchImdb(true)}
@@ -954,16 +952,16 @@
           <div class="space-y-4">
             <!-- Multi-Genre Pills for IMDb -->
             <div>
-              <span class="block text-[11px] font-medium text-neutral-400 mb-1.5">Genres (Multi-Select)</span>
+              <span class="bento-label block mb-2">Genres (Multi-Select)</span>
               <div class="flex flex-wrap gap-1.5">
                 {#each availableGenres as g}
                   {@const isSelected = imdbSelectedGenres.includes(g)}
                   <button
                     type="button"
                     on:click={() => toggleImdbGenre(g)}
-                    class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isSelected
-                      ? 'bg-amber-600 text-white border-amber-500 shadow-sm'
-                      : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800/80'}"
+                    class="{isSelected
+                      ? 'meta-chip glass-control-active'
+                      : 'meta-chip'}"
                   >
                     {g}
                   </button>
@@ -994,11 +992,11 @@
             <!-- Dropdowns & Secondary Fields Grid -->
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
               <div>
-                <label for="imdb-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Field</label>
+                <label for="imdb-sort" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Field</label>
                 <select
                   id="imdb-sort"
                   bind:value={imdbSort}
-                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  class="glass-input w-full"
                 >
                   <option value="wr">Weighted Rating (WR)</option>
                   <option value="votes">Votes Count</option>
@@ -1010,11 +1008,11 @@
               </div>
 
               <div>
-                <label for="imdb-sort-dir" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Direction</label>
+                <label for="imdb-sort-dir" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Direction</label>
                 <select
                   id="imdb-sort-dir"
                   bind:value={imdbSortDir}
-                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  class="glass-input w-full"
                 >
                   <option value="desc">Descending</option>
                   <option value="asc">Ascending</option>
@@ -1022,11 +1020,11 @@
               </div>
 
               <div>
-                <label for="imdb-title-type" class="block text-[11px] font-medium text-neutral-400 mb-1">Title Type</label>
+                <label for="imdb-title-type" class="block text-[11px] font-medium text-slate-400 mb-1">Title Type</label>
                 <select
                   id="imdb-title-type"
                   bind:value={imdbTitleType}
-                  class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  class="glass-input w-full"
                 >
                   <option value="">All Types</option>
                   {#if section === 'movie'}
@@ -1042,7 +1040,7 @@
               </div>
 
               <div>
-                <label for="imdb-min-rating" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Rating / Votes</label>
+                <label for="imdb-min-rating" class="block text-[11px] font-medium text-slate-400 mb-1">Min Rating / Votes</label>
                 <div class="flex items-center gap-1.5">
                   <input
                     id="imdb-min-rating"
@@ -1052,25 +1050,26 @@
                     max="10"
                     bind:value={imdbMinRating}
                     placeholder="★ 7.0"
-                    class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                    class="glass-input w-1/2"
                   />
                   <input
                     id="imdb-min-votes"
                     type="number"
                     bind:value={imdbMinVotes}
                     placeholder="Votes"
-                    class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                    aria-label="Minimum votes"
+                    class="glass-input w-1/2"
                   />
                 </div>
               </div>
             </div>
 
             <div class="pt-1">
-              <label class="flex items-center gap-2 cursor-pointer text-xs text-neutral-300">
+              <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
                 <input
                   type="checkbox"
                   bind:checked={imdbHideTracked}
-                  class="rounded bg-neutral-950 border-neutral-800 text-amber-600 focus:ring-0"
+                  class="rounded bg-[#080a12] border-white/15 text-indigo-500 focus:ring-0"
                 />
                 <span>Hide All Tracked Titles (regardless of status)</span>
               </label>
@@ -1079,26 +1078,26 @@
         </FilterPanel>
       </div>
 
-      <!-- IMDb Results Grid (Larger cards, fewer in a row) -->
+      <!-- IMDb Results Grid -->
       {#if loading && imdbItems.length === 0}
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
           {#each Array(10) as _}
-            <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+            <div class="aspect-[2/3] glass-card"></div>
           {/each}
         </div>
       {:else if error}
-        <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+        <div class="glass-card p-6 text-center">
           <p class="text-sm text-rose-400">{error}</p>
           <button
             type="button"
             on:click={() => fetchImdb(true)}
-            class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+            class="mt-3 glass-control"
           >
             Try Again
           </button>
         </div>
       {:else if imdbItems.length === 0}
-        <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+        <div class="glass-card p-12 text-center text-slate-400">
           <p class="text-sm font-medium">No items match your IMDb search criteria or filters.</p>
         </div>
       {:else}
@@ -1126,7 +1125,7 @@
               type="button"
               on:click={() => fetchImdb(false)}
               disabled={loadingMore}
-              class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+              class="glass-control px-5 disabled:opacity-50"
             >
               {loadingMore ? 'Loading...' : 'Load More IMDb Catalog'}
             </button>

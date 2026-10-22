@@ -360,38 +360,38 @@
   <!-- Header & Mode Switcher -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Anime</h1>
-      <p class="text-sm text-neutral-400 mt-1">
+      <h1 class="text-2xl font-bold tracking-tight text-white">Anime</h1>
+      <p class="text-sm text-slate-400 mt-1">
         Local AniList & MyAnimeList catalog with dual-score tracking and seasonal trending.
       </p>
     </div>
 
     <!-- Mode Selector Tabs -->
-    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-900 border border-neutral-800 self-start sm:self-auto">
+    <div class="glass-inset p-1 flex items-center gap-1 self-start sm:self-auto">
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'library'
-          ? 'bg-indigo-600 text-white shadow'
-          : 'text-neutral-400 hover:text-neutral-200'}"
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
       >
         Library
       </button>
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'trending'
-          ? 'bg-indigo-600 text-white shadow'
-          : 'text-neutral-400 hover:text-neutral-200'}"
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
       >
         Seasonal Trending
       </button>
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {mode === 'discover'
-          ? 'bg-indigo-600 text-white shadow'
-          : 'text-neutral-400 hover:text-neutral-200'}"
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
       >
         Discover
       </button>
@@ -401,15 +401,15 @@
   <!-- Hide Statuses Bar for Trending & Discover -->
   {#if mode === 'trending' || mode === 'discover'}
     <div class="flex items-center gap-2 flex-wrap text-xs pt-1">
-      <span class="text-neutral-400 font-medium">Hide from list:</span>
+      <span class="text-slate-400 font-medium">Hide from list:</span>
       {#each STATUS_PILLS as st}
         {@const isHidden = hiddenStatuses.includes(st.id)}
         <button
           type="button"
           on:click={() => toggleHideStatus(st.id)}
-          class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isHidden
-            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-sm'
-            : 'bg-neutral-900/80 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800'}"
+          class="{isHidden
+            ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40 shadow-sm'
+            : 'meta-chip'}"
         >
           {isHidden ? `✕ ${st.label}` : st.label}
         </button>
@@ -419,7 +419,7 @@
 
   {#if mode === 'library'}
     <!-- Library Status Tabs -->
-    <div class="flex items-center gap-2 border-b border-neutral-800 pb-3 overflow-x-auto">
+    <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
       {#each [
         { id: '', label: 'All' },
         { id: 'watching', label: 'Watching' },
@@ -430,9 +430,9 @@
         <button
           type="button"
           on:click={() => handleLibraryStatusChange(tab.id as any)}
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap {libraryStatus === tab.id
-            ? 'bg-neutral-800 text-white shadow-sm'
-            : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/40'}"
+          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {libraryStatus === tab.id
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
         >
           {tab.label}
         </button>
@@ -443,27 +443,27 @@
     {#if loading && libraryItems.length === 0}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
         {#each Array(10) as _}
-          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+          <div class="aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else if error}
-      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+      <div class="glass-card p-6 text-center">
         <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
           on:click={() => fetchLibrary(true)}
-          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+          class="mt-3 glass-control"
         >
           Try Again
         </button>
       </div>
     {:else if libraryItems.length === 0}
-      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+      <div class="glass-card p-12 text-center text-slate-400">
         <p class="text-sm font-medium">No anime found in this library category.</p>
         <button
           type="button"
           on:click={() => handleModeChange('trending')}
-          class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 shadow"
+          class="mt-4 btn-primary-action"
         >
           Browse Seasonal Trending
         </button>
@@ -493,7 +493,7 @@
             type="button"
             on:click={() => fetchLibrary(false)}
             disabled={loadingMore}
-            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+            class="glass-control px-5 disabled:opacity-50"
           >
             {loadingMore ? 'Loading...' : 'Load More'}
           </button>
@@ -504,33 +504,33 @@
   {:else if mode === 'trending'}
     <!-- Trending Season Subheading -->
     {#if trendingSeason && trendingYear}
-      <div class="flex items-center justify-between text-xs text-neutral-400 border-b border-neutral-800/80 pb-2">
-        <span class="font-semibold text-neutral-200">
+      <div class="flex items-center justify-between text-xs text-slate-400 border-b border-white/[0.08] pb-2">
+        <span class="font-semibold text-slate-200">
           Ranked by MAL Members & AniList Popularity — {trendingSeason} {trendingYear}
         </span>
       </div>
     {/if}
 
-    <!-- Trending Items Grid (Larger cards, fewer in a row, rank on top-right) -->
+    <!-- Trending Items Grid -->
     {#if loading && trendingItems.length === 0}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
         {#each Array(10) as _}
-          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+          <div class="aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else if error}
-      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+      <div class="glass-card p-6 text-center">
         <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
           on:click={() => fetchTrending(true)}
-          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+          class="mt-3 glass-control"
         >
           Try Again
         </button>
       </div>
     {:else if trendingItems.length === 0}
-      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+      <div class="glass-card p-12 text-center text-slate-400">
         <p class="text-sm font-medium">No trending anime found for this season.</p>
       </div>
     {:else}
@@ -559,7 +559,7 @@
             type="button"
             on:click={() => fetchTrending(false)}
             disabled={loadingMore}
-            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+            class="glass-control px-5 disabled:opacity-50"
           >
             {loadingMore ? 'Loading...' : 'Load More Season Anime'}
           </button>
@@ -571,12 +571,12 @@
     <!-- Discover Filters -->
     <div class="space-y-4">
       <div class="flex items-center justify-between">
-        <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-neutral-300">
+        <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-300">
           <input
             type="checkbox"
             bind:checked={hideUnreleased}
             on:change={() => fetchDiscover(true)}
-            class="rounded border-neutral-700 bg-neutral-900 text-indigo-600 focus:ring-0 w-3.5 h-3.5"
+            class="rounded border-white/15 bg-[#080a12] text-indigo-500 focus:ring-0 w-3.5 h-3.5"
           />
           <span>Hide Unreleased</span>
         </label>
@@ -591,16 +591,16 @@
         <div class="space-y-4">
           <!-- Multi-Genre Pills -->
           <div>
-            <span class="block text-[11px] font-medium text-neutral-400 mb-1.5">Genres (Multi-Select)</span>
+            <span class="bento-label block mb-2">Genres (Multi-Select)</span>
             <div class="flex flex-wrap gap-1.5">
               {#each ANIME_GENRES as g}
                 {@const isSelected = selectedGenres.includes(g)}
                 <button
                   type="button"
                   on:click={() => toggleGenre(g)}
-                  class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all {isSelected
-                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
-                    : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:bg-neutral-800/80'}"
+                  class="{isSelected
+                    ? 'meta-chip glass-control-active'
+                    : 'meta-chip'}"
                 >
                   {g}
                 </button>
@@ -631,11 +631,11 @@
           <!-- Dropdowns & Secondary Fields Grid -->
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
             <div>
-              <label for="anime-sort" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Field</label>
+              <label for="anime-sort" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Field</label>
               <select
                 id="anime-sort"
                 bind:value={sort}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                class="glass-input w-full"
               >
                 <option value="popularity">Popularity (AniList)</option>
                 <option value="mal_members">MAL Members</option>
@@ -647,11 +647,11 @@
             </div>
 
             <div>
-              <label for="anime-sort-dir" class="block text-[11px] font-medium text-neutral-400 mb-1">Sort Order</label>
+              <label for="anime-sort-dir" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Order</label>
               <select
                 id="anime-sort-dir"
                 bind:value={sortDir}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                class="glass-input w-full"
               >
                 <option value="desc">Descending</option>
                 <option value="asc">Ascending</option>
@@ -659,11 +659,11 @@
             </div>
 
             <div>
-              <label for="anime-format" class="block text-[11px] font-medium text-neutral-400 mb-1">Format</label>
+              <label for="anime-format" class="block text-[11px] font-medium text-slate-400 mb-1">Format</label>
               <select
                 id="anime-format"
                 bind:value={format}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                class="glass-input w-full"
               >
                 <option value="">All Formats</option>
                 <option value="TV">TV Series</option>
@@ -676,11 +676,11 @@
             </div>
 
             <div>
-              <label for="anime-status" class="block text-[11px] font-medium text-neutral-400 mb-1">Status</label>
+              <label for="anime-status" class="block text-[11px] font-medium text-slate-400 mb-1">Status</label>
               <select
                 id="anime-status"
                 bind:value={status}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                class="glass-input w-full"
               >
                 <option value="">All Statuses</option>
                 <option value="FINISHED">Finished</option>
@@ -691,12 +691,12 @@
             </div>
 
             <div>
-              <label for="anime-season" class="block text-[11px] font-medium text-neutral-400 mb-1">Season</label>
+              <label for="anime-season" class="block text-[11px] font-medium text-slate-400 mb-1">Season</label>
               <div class="flex items-center gap-1.5">
                 <select
                   id="anime-season"
                   bind:value={season}
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  class="glass-input w-1/2"
                 >
                   <option value="">All</option>
                   <option value="WINTER">Winter</option>
@@ -708,24 +708,25 @@
                   type="number"
                   bind:value={seasonYear}
                   placeholder="Year"
-                  class="w-1/2 px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                  aria-label="Season year"
+                  class="glass-input w-1/2"
                 />
               </div>
             </div>
 
             <div>
-              <label for="anime-studio" class="block text-[11px] font-medium text-neutral-400 mb-1">Studio</label>
+              <label for="anime-studio" class="block text-[11px] font-medium text-slate-400 mb-1">Studio</label>
               <input
                 id="anime-studio"
                 type="text"
                 bind:value={studio}
                 placeholder="e.g. Bones, Mappa"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                class="glass-input w-full"
               />
             </div>
 
             <div>
-              <label for="anime-min-score" class="block text-[11px] font-medium text-neutral-400 mb-1">Min Score (0-10)</label>
+              <label for="anime-min-score" class="block text-[11px] font-medium text-slate-400 mb-1">Min Score (0-10)</label>
               <input
                 id="anime-min-score"
                 type="number"
@@ -734,7 +735,7 @@
                 max="10"
                 bind:value={minScore}
                 placeholder="e.g. 7.5"
-                class="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-200"
+                class="glass-input w-full"
               />
             </div>
           </div>
@@ -742,26 +743,26 @@
       </FilterPanel>
     </div>
 
-    <!-- Discover Items Grid (Larger cards, fewer in a row) -->
+    <!-- Discover Items Grid -->
     {#if loading && discoverItems.length === 0}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
         {#each Array(10) as _}
-          <div class="aspect-[2/3] rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+          <div class="aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else if error}
-      <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
+      <div class="glass-card p-6 text-center">
         <p class="text-sm text-rose-400">{error}</p>
         <button
           type="button"
           on:click={() => fetchDiscover(true)}
-          class="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+          class="mt-3 glass-control"
         >
           Try Again
         </button>
       </div>
     {:else if discoverItems.length === 0}
-      <div class="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-neutral-400">
+      <div class="glass-card p-12 text-center text-slate-400">
         <p class="text-sm font-medium">No anime match your search criteria or filters.</p>
       </div>
     {:else}
@@ -789,7 +790,7 @@
             type="button"
             on:click={() => fetchDiscover(false)}
             disabled={loadingMore}
-            class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-200 disabled:opacity-50"
+            class="glass-control px-5 disabled:opacity-50"
           >
             {loadingMore ? 'Loading...' : 'Load More'}
           </button>

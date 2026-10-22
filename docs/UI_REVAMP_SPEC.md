@@ -104,7 +104,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   with width `w-[64px]` (collapsed) / `w-56` (expanded).
 - Groups (separated by `h-px bg-white/[0.08] my-1.5 mx-2` dividers, no section text headers):
   1. **Catalog** — `/`, `/anime`, `/movies`, `/tv`.
-  2. **Tracking** — `/lists`, `/history`, `/calendar`, `/stats`.
+  2. **Tracking** — `/lists`, `/library`, `/history`, `/calendar`, `/stats`.
   3. **System** — Admin (`$isAdmin`, amber highlight), `/settings`, `/about`, and the
      expand/collapse toggle row at the bottom.
 - Active item: glowing left pill (`w-1 h-5 rounded-r bg-indigo-400 shadow-[0_0_8px_#818cf8]`),
@@ -226,8 +226,9 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    Watching `.glass-card-interactive p-4` with `.btn-primary-action` quick mark; Recent
    Activity and quick-nav cards `.glass-card`.
 2. **Section views** (`ScreenSectionView.svelte`, `routes/anime/+page.svelte`): mode
-   switcher `.glass-inset p-1` with `.glass-control-active` active tab; TMDB/IMDb source
-   switch `.glass-card p-3`.
+   switcher `.glass-inset p-1` with `.glass-control-active` active tab; unified filter panel
+   (`.glass-card`) with dual rating/vote thresholds (TMDB + IMDb for Movies/TV, AniList + MAL
+   for Anime) and `Hide unreleased` checkbox.
 3. **Calendar**: period nav and view switcher `.glass-inset p-1`; month cells `.glass-card
    p-2.5 rounded-[16px]` (today `border-indigo-400/50 bg-indigo-500/10`); week/list day
    containers `.glass-card p-4`.

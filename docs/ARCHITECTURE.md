@@ -259,7 +259,7 @@ One policy for all sources:
 ```
 /anime /movies /tv   -> tabs: Library | Trending | Discover
 /movies/[id]  /tv/[id]  /tv/[id]/season/[n]  /anime/[anilistId]  /actors/[id]
-/calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
+/library  /calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
 ```
 
 Mobile-first; bottom nav on mobile, side nav on desktop.

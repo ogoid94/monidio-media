@@ -22,9 +22,9 @@ description: Frontend conventions for the SvelteKit SPA
   removed, IMDb ratings attached). Show skeleton cards while loading; never remove a rendered
   card. Load more with `next_cursor`; stop when it is `null`. A page may have fewer than 20
   items while the cursor is not null — keep "Load more" visible.
-- Discover (Movies/TV): TMDB / IMDb source switch; each source has its own FilterPanel
-  config. IMDb results render immediately as text, posters load afterwards (placeholder).
-  Use the cursor from the API; never page by offset.
+- Discover (Movies/TV): unified Discover view with dual rating and vote filters (TMDB + IMDb),
+  unified sorting (TMDB + IMDb metrics), and a `Hide unreleased` toggle. Use the cursor from the
+  API; never page by offset.
 - Settings: The 18+ toggle is described as affecting discovery only (tracked titles stay visible).
 - Imports: show the upload limits next to the file picker; show 413/rejection reasons clearly.
 - Import report: show the Trakt "anime skipped" warning prominently, and the ambiguous list.

@@ -24,7 +24,7 @@ filtering. Personal project, runs on a home mini PC.
 ## 3. Structure
 
 Three sections: **Anime**, **Movies**, **TV**. Each has Library, Trending,
-Discover. Global pages: Calendar, Stats, Lists, Settings, Admin, About.
+Discover. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, Admin, About.
 
 ## 4. Data sources
 
@@ -97,8 +97,8 @@ All data is written directly to Postgres (INGESTION.md).
 | ID | Requirement |
 |---|---|
 | D-5 | **Trending** — Anime: current season ranked by MAL members (fallback AniList popularity). Movies/TV: TMDB weekly trending, anime excluded. |
-| D-6 | **Discover** — Movies/TV: **source switch TMDB / IMDb** (default TMDB). TMDB = live TMDB discover. Anime: local catalog, full filter/sort. |
-| D-8 | **IMDb Discover** (local imdb_titles): Movies = movie, tvMovie, short, tvSpecial; TV = tvSeries, tvMiniSeries. Filters: year range, genres (IMDb genre list), min rating, min votes, title type, runtime range, title text. Sorts: votes, rating, **weighted rating**, year, title, runtime (asc/desc). Year only — no full release date. 18+ per §4.2. Library titles marked or hidden (toggle). |
+| D-6 | **Discover** — Movies/TV: unified Discover backed by TMDB discover + IMDb enrichment (`imdb_titles`), supporting dual rating/vote thresholds (TMDB + IMDb), unified sorting (including IMDb rating, votes, and weighted rating), and a `Hide unreleased` filter. Anime: local catalog with prominent season/year filtering, hide unreleased toggle, and optional user setting to hide AniList entries without a TMDB AniBridge mapping (`hide_unmapped_anime`). |
+| D-8 | **IMDb Discover & Enrichment** (local `imdb_titles`): Movies = movie, tvMovie, short, tvSpecial; TV = tvSeries, tvMiniSeries. Filters: year range, genres, min TMDB/IMDb rating, min TMDB/IMDb votes, title type, runtime range, title text, hide unreleased, and hidden library statuses. Sorts: popularity, release date, TMDB rating/votes, IMDb rating/votes, and **IMDb weighted rating** (asc/desc). 18+ per §4.2. |
 | D-9 | Weighted rating: WR = (v/(v+m))·R + (m/(v+m))·C, with v = votes, R = rating, m = 1 000 (config), C = mean rating of the section. Precomputed at each IMDb refresh. |
 | D-10 | IMDb results show posters fetched from TMDB for the visible page only (loaded after the list). Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind (movie/TV) counts. Titles without such a match, or detected as anime, can't be added (clear message). "No match" is re-checked after 30 days. Some anime may appear in IMDb results (accepted). |
 

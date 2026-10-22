@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { api, type PersonDetailResponse, type ActorCreditItem } from '$lib/api';
+  import { tilt } from '$lib/actions/tilt';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
@@ -100,7 +101,7 @@
         const scoreB = b.imdb_rating ?? b.tmdb_vote_average ?? 0;
         return scoreB - scoreA;
       }
-      return 0; // default backend order (vote_count + popularity)
+      return 0;
     });
 
   $: visibleCredits = filteredCredits.slice(0, visibleCount);
@@ -117,7 +118,7 @@
   <button
     type="button"
     on:click={() => history.back()}
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors"
+    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
   >
     <Icon name="chevron-left" className="w-4 h-4" />
     Back
@@ -125,89 +126,100 @@
 </div>
 
 {#if loading}
-  <div class="p-8 rounded-2xl bg-neutral-900/90 border border-neutral-800 text-center text-sm text-neutral-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
+    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
     <span>Loading actor profile...</span>
   </div>
 {:else if error || !person}
-  <div class="p-8 rounded-xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">
+  <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Actor not found.'}
   </div>
 {:else}
-  <article class="space-y-8">
+  <article class="space-y-7">
     <!-- Hero Profile Card -->
-    <div class="relative rounded-3xl border border-neutral-800/80 bg-neutral-900 shadow-2xl overflow-hidden">
-      <div class="absolute inset-0 bg-gradient-to-br from-indigo-950/25 via-neutral-900 to-neutral-950 pointer-events-none"></div>
+    <div class="glass-card relative overflow-visible p-6 md:p-7">
+      <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
+        <div
+          class="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-indigo-500/15 blur-[90px]"
+          aria-hidden="true"
+        ></div>
+      </div>
 
-      <div class="relative z-10 p-6 md:p-8 flex flex-col md:flex-row gap-8">
-        {#if person.profile_path}
-          <img
-            src="https://image.tmdb.org/t/p/w500{person.profile_path}"
-            alt={person.name}
-            class="w-48 md:w-64 aspect-[2/3] rounded-2xl object-cover self-center md:self-start border border-neutral-700/60 shadow-2xl flex-shrink-0"
-          />
-        {:else}
-          <div class="w-48 md:w-64 aspect-[2/3] rounded-2xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 self-center md:self-start flex-shrink-0">
-            No Photo
-          </div>
-        {/if}
+      <div class="relative z-10 flex flex-col md:flex-row gap-7">
+        <!-- Interactive 3D Tilt Portrait (2:3, no overlay buttons) -->
+        <div
+          use:tilt
+          class="w-48 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+        >
+          {#if person.profile_path}
+            <img
+              src="https://image.tmdb.org/t/p/w500{person.profile_path}"
+              alt={person.name}
+              class="w-full h-full object-cover select-none"
+            />
+          {:else}
+            <div class="w-full h-full flex items-center justify-center text-xs text-slate-500">
+              No Photo
+            </div>
+          {/if}
+        </div>
 
         <div class="flex-1 space-y-5 min-w-0">
           <div>
             <div class="flex items-center gap-2.5 flex-wrap">
-              <h1 class="text-3xl md:text-4xl font-extrabold text-neutral-100 tracking-tight">
+              <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
                 {person.name}
               </h1>
               {#if person.known_for_department}
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-950/60 border border-indigo-800/60 text-indigo-300">
+                <span class="meta-chip !border-indigo-400/35 !bg-indigo-500/15 !text-indigo-200">
                   {person.known_for_department}
                 </span>
               {/if}
             </div>
 
             <!-- Personal Info Pills -->
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-neutral-400 mt-3 font-medium">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300 mt-3">
               {#if person.birthday}
-                <div>
-                  <span class="text-neutral-500">Born:</span>
-                  <span class="text-neutral-200 ml-1">{formatDate(person.birthday)}</span>
+                <span class="meta-chip">
+                  <span class="text-slate-400">Born:</span>
+                  <span>{formatDate(person.birthday)}</span>
                   {#if age != null && !person.deathday}
-                    <span class="text-neutral-400 ml-1">({age} years old)</span>
+                    <span class="font-mono text-slate-400">({age}y)</span>
                   {/if}
-                </div>
+                </span>
               {/if}
               {#if person.deathday}
-                <div>
-                  <span class="text-neutral-500">Died:</span>
-                  <span class="text-neutral-200 ml-1">{formatDate(person.deathday)}</span>
+                <span class="meta-chip">
+                  <span class="text-slate-400">Died:</span>
+                  <span>{formatDate(person.deathday)}</span>
                   {#if age != null}
-                    <span class="text-neutral-400 ml-1">(aged {age})</span>
+                    <span class="font-mono text-slate-400">(aged {age})</span>
                   {/if}
-                </div>
+                </span>
               {/if}
               {#if person.place_of_birth}
-                <div>
-                  <span class="text-neutral-500">Birthplace:</span>
-                  <span class="text-neutral-200 ml-1">{person.place_of_birth}</span>
-                </div>
+                <span class="meta-chip">
+                  <span class="text-slate-400">Birthplace:</span>
+                  <span>{person.place_of_birth}</span>
+                </span>
               {/if}
-              <div>
-                <span class="text-neutral-500">Credits:</span>
-                <span class="text-neutral-200 font-mono ml-1">{allCredits.length}</span>
-              </div>
+              <span class="meta-chip">
+                <span class="text-slate-400">Credits:</span>
+                <span class="font-mono font-semibold text-white">{allCredits.length}</span>
+              </span>
             </div>
           </div>
 
           <!-- External Links -->
-          <div class="flex flex-wrap gap-3 items-center">
+          <div class="flex flex-wrap gap-2.5 items-center">
             <a
               href={person.tmdb_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              class="glass-control hover:!border-cyan-400/50"
             >
               <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span class="font-semibold text-neutral-200">TMDB Profile</span>
+              <span>TMDB Profile</span>
             </a>
 
             {#if person.imdb_url}
@@ -215,19 +227,19 @@
                 href={person.imdb_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="glass-control hover:!border-amber-400/50"
               >
                 <Icon name="imdb" className="w-11 h-5 shrink-0" />
-                <span class="font-semibold text-neutral-200">IMDb Profile</span>
+                <span>IMDb Profile</span>
               </a>
             {/if}
           </div>
 
           <!-- Biography -->
           <div class="space-y-2 pt-1">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Biography</h2>
+            <h2 class="bento-label">Biography</h2>
             {#if person.biography}
-              <div class="text-sm text-neutral-300 leading-relaxed max-w-4xl whitespace-pre-line">
+              <div class="text-sm text-slate-300 leading-relaxed max-w-4xl whitespace-pre-line">
                 {#if isLongBio && !bioExpanded}
                   {person.biography.slice(0, 550).trimEnd()}…
                 {:else}
@@ -238,13 +250,13 @@
                 <button
                   type="button"
                   on:click={() => (bioExpanded = !bioExpanded)}
-                  class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors"
+                  class="text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
                 >
                   {bioExpanded ? 'Show less' : 'Read full biography'}
                 </button>
               {/if}
             {:else}
-              <p class="text-sm text-neutral-500 italic">
+              <p class="text-sm text-slate-500 italic">
                 No biography available for {person.name}.
               </p>
             {/if}
@@ -257,50 +269,52 @@
     <div class="space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 class="text-lg font-semibold text-neutral-100">Starring In</h2>
-          <p class="text-xs text-neutral-400">
+          <h2 class="text-lg font-semibold text-white">Starring In</h2>
+          <p class="text-xs text-slate-400 font-mono">
             Showing {visibleCredits.length} of {filteredCredits.length} titles
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
           <!-- Kind Filter Pills -->
-          <div class="inline-flex rounded-xl bg-neutral-900 p-1 border border-neutral-800">
+          <div class="glass-inset p-1 inline-flex items-center gap-1">
             <button
               type="button"
               on:click={() => handleFilterChange('all')}
-              class="px-3 py-1 rounded-lg text-xs font-semibold transition-colors {kindFilter === 'all'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-neutral-400 hover:text-neutral-200'}"
+              class="h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'all'
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-slate-200'}"
             >
-              All ({allCredits.length})
+              All <span class="font-mono">({allCredits.length})</span>
             </button>
             <button
               type="button"
               on:click={() => handleFilterChange('movie')}
-              class="px-3 py-1 rounded-lg text-xs font-semibold transition-colors {kindFilter === 'movie'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-neutral-400 hover:text-neutral-200'}"
+              class="h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'movie'
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-slate-200'}"
             >
-              Movies ({movieCount})
+              Movies <span class="font-mono">({movieCount})</span>
             </button>
             <button
               type="button"
               on:click={() => handleFilterChange('tv')}
-              class="px-3 py-1 rounded-lg text-xs font-semibold transition-colors {kindFilter === 'tv'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-neutral-400 hover:text-neutral-200'}"
+              class="h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'tv'
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-slate-200'}"
             >
-              TV Shows ({tvCount})
+              TV Shows <span class="font-mono">({tvCount})</span>
             </button>
           </div>
 
           <!-- Sort Selector -->
+          <label for="actor-credits-sort" class="sr-only">Sort credits</label>
           <select
+            id="actor-credits-sort"
             bind:value={sortBy}
             on:change={handleSortChange}
             aria-label="Sort credits"
-            class="rounded-xl bg-neutral-900 border border-neutral-800 px-3 py-1.5 text-xs font-semibold text-neutral-200 focus:border-indigo-500 focus:outline-none"
+            class="glass-input h-9 px-3 text-xs font-semibold"
           >
             <option value="popularity">Most Popular</option>
             <option value="newest">Newest First</option>
@@ -310,7 +324,7 @@
       </div>
 
       {#if visibleCredits.length === 0}
-        <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-xs text-neutral-500">
+        <div class="glass-card p-8 text-center text-xs text-slate-500">
           No credits found for this filter.
         </div>
       {:else}
@@ -329,7 +343,7 @@
               />
               {#if credit.character}
                 <p
-                  class="px-1 text-[11px] text-indigo-400/90 font-medium line-clamp-1"
+                  class="px-1 text-[11px] text-indigo-300/90 font-medium line-clamp-1"
                   title={`as ${credit.character}`}
                 >
                   as {credit.character}
@@ -344,9 +358,9 @@
             <button
               type="button"
               on:click={loadMore}
-              class="px-6 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 hover:border-indigo-500/50 text-xs font-semibold text-neutral-100 transition-all shadow-sm"
+              class="glass-control !px-6"
             >
-              Load More ({remainingCount} remaining)
+              Load More <span class="font-mono text-slate-400">({remainingCount} remaining)</span>
             </button>
           </div>
         {/if}

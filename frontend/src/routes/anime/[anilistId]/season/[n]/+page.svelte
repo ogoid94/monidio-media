@@ -12,6 +12,7 @@
     type MediaTrackingStateResponse,
     type TmdbEpisodeComparisonItem
   } from '$lib/api';
+  import { tilt } from '$lib/actions/tilt';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
@@ -217,7 +218,6 @@
     }
   }
 
-  // Resolve current season model from main_seasons, specials_season, or unmapped fallback
   $: mainSeason =
     seasonNumber > 0
       ? (comparison?.main_seasons ?? []).find((s) => s.season_number === seasonNumber) ?? null
@@ -339,7 +339,6 @@
     comparison?.show_metadata?.backdrop_path ?? anime?.banner_image
   );
 
-  // Focal canonical anime media_id for entry-level or season-level rating
   $: activeEntryPart = activePart ?? (seasonParts.length === 1 ? seasonParts[0] : null);
   $: activeEntryMediaId = activeEntryPart
     ? resolveMediaIdForAnilist(activeEntryPart.anilist_id, activeEntryPart.media_id)
@@ -349,7 +348,6 @@
     ? (trackingByMediaId[activeEntryMediaId]?.title_rating ?? null)
     : null;
 
-  // Concise, non-repetitive labels for rating & mark-watched controls
   $: ratingLabel = activePart
     ? 'Part Rating'
     : activeEntryPart
@@ -392,7 +390,6 @@
     }
     if (refs.length > 0) return refs;
 
-    // Universal fallback for unmapped TMDB episodes (e.g. Season 0 specials)
     if (anime) {
       return [
         {
@@ -563,8 +560,8 @@
     const el = document.getElementById(`episode-${epNum}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('ring-2', 'ring-sky-500');
-      setTimeout(() => el.classList.remove('ring-2', 'ring-sky-500'), 2000);
+      el.classList.add('ring-2', 'ring-indigo-500');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-indigo-500'), 2000);
     }
   }
 </script>
@@ -580,7 +577,7 @@
 <div class="mb-4">
   <a
     href="/anime/{anilistId}"
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors"
+    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
   >
     <Icon name="chevron-left" className="w-4 h-4" />
     Back to {anime ? anime.display_title : 'Anime'}
@@ -588,61 +585,72 @@
 </div>
 
 {#if loading}
-  <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-sm text-neutral-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
+  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
+    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
     <span>Loading anime season episodes...</span>
   </div>
 {:else if error || (!mainSeason && !specialsSeason && !isUnmappedFallback)}
-  <div class="p-8 rounded-2xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">
+  <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Season not found for this anime entry.'}
   </div>
 {:else}
-  <article class="space-y-8">
-    <!-- Season Hero Card (with Wide Epic Landscape Backdrop & Bottom Blur) -->
-    <div class="relative -mx-4 md:-mx-4 rounded-none sm:rounded-3xl border-y sm:border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+  <article class="space-y-7">
+    <!-- Season Hero Card -->
+    <div class="glass-card relative overflow-visible p-6 md:p-7">
       {#if seasonBackdropUrl}
-        <div class="absolute inset-0 z-0 overflow-hidden sm:rounded-3xl pointer-events-none">
+        <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
           <img
             src={seasonBackdropUrl}
             alt=""
-            class="w-full h-full object-cover object-center opacity-45 scale-105"
+            class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-45"
           />
-          <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-900/65 to-neutral-900/40"></div>
-          <div class="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-neutral-900 via-neutral-900/90 to-transparent backdrop-blur-md"></div>
+          <div
+            class="absolute inset-0"
+            style="background: linear-gradient(90deg, #0b0e18 0%, #0b0e18 26%, rgba(11, 14, 24, 0.72) 58%, rgba(11, 14, 24, 0.25) 100%);"
+          ></div>
+          <div
+            class="absolute inset-0"
+            style="background: linear-gradient(0deg, #0b0e18 0%, rgba(11, 14, 24, 0.45) 40%, transparent 100%);"
+          ></div>
         </div>
       {/if}
 
-      <div class="relative z-10 p-6 md:p-8 flex flex-col md:flex-row gap-6">
-        {#if seasonPosterUrl}
-          <img
-            src={seasonPosterUrl}
-            alt={seasonName}
-            class="w-36 md:w-44 rounded-2xl object-cover self-center md:self-start border border-neutral-700/60 shadow-2xl shrink-0"
-          />
-        {:else}
-          <div class="w-36 md:w-44 aspect-[2/3] rounded-2xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 self-center md:self-start shrink-0">
-            S{seasonNumber}
-          </div>
-        {/if}
+      <div class="relative z-10 flex flex-col md:flex-row gap-6">
+        <!-- Interactive 3D Tilt Poster -->
+        <div
+          use:tilt
+          class="w-36 md:w-44 aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+        >
+          {#if seasonPosterUrl}
+            <img
+              src={seasonPosterUrl}
+              alt={seasonName}
+              class="w-full h-full object-cover select-none"
+            />
+          {:else}
+            <div class="w-full h-full flex items-center justify-center text-xs font-mono text-slate-500">
+              S{seasonNumber}
+            </div>
+          {/if}
+        </div>
 
-        <div class="flex-1 space-y-4">
+        <div class="flex-1 min-w-0 space-y-4">
           <div>
             <a
               href="/anime/{anilistId}"
-              class="text-xs font-semibold uppercase tracking-wider text-sky-400 hover:text-sky-300 transition-colors"
+              class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
             >
               ← {comparison?.show_metadata?.name ?? anime?.display_title}
             </a>
-            <!-- Full Part / Special Title Appears Once Here -->
-            <h1 class="text-2xl md:text-3xl font-bold text-neutral-100 mt-1">
+            <h1 class="text-2xl md:text-3xl font-extrabold text-white mt-1 tracking-tight">
               {seasonName}
               {#if activePart}
-                <span class="text-sky-400 font-semibold">
+                <span class="text-indigo-300 font-semibold">
                   · {activePart.display_title || activePart.part_label}
                 </span>
               {/if}
             </h1>
-            <p class="text-xs text-neutral-400 mt-1">
+            <p class="text-xs font-mono text-slate-400 mt-1">
               {#if mainSeason?.air_date}Premiered {mainSeason.air_date} · {/if}
               {displayedEpisodes.length} {displayedEpisodes.length === 1 ? 'Episode' : 'Episodes'}
               {#if seasonParts.length > 1 && !activePart}
@@ -654,26 +662,26 @@
           <!-- Community Rating Badges -->
           <div class="flex flex-wrap items-center gap-2.5">
             {#if mainSeason?.tmdb_score != null}
-              <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="tmdb" className="w-12 h-6 shrink-0" />
+              <span class="glass-control !font-mono !text-cyan-300">
+                <Icon name="tmdb" className="w-11 h-5 shrink-0" />
                 <span>★ {mainSeason.tmdb_score.toFixed(1)}</span>
               </span>
             {/if}
             {#if mainSeason?.imdb_score != null}
-              <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="imdb" className="w-12 h-6 shrink-0" />
+              <span class="glass-control !font-mono !text-amber-300">
+                <Icon name="imdb" className="w-11 h-5 shrink-0" />
                 <span>★ {mainSeason.imdb_score.toFixed(1)}</span>
               </span>
             {/if}
             {#if activeEntryPart?.mal_score != null}
-              <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="mal" className="w-6 h-6 shrink-0" />
+              <span class="glass-control !font-mono !text-indigo-200">
+                <Icon name="mal" className="w-5 h-5 shrink-0" />
                 <span>★ {activeEntryPart.mal_score.toFixed(2)}</span>
               </span>
             {/if}
             {#if activeEntryPart?.anilist_score != null}
-              <span class="px-2.5 py-1 rounded-lg bg-neutral-950/80 border border-neutral-800 text-neutral-100 text-xs font-semibold inline-flex items-center gap-2">
-                <Icon name="anilist" className="w-6 h-6 shrink-0" />
+              <span class="glass-control !font-mono !text-sky-300">
+                <Icon name="anilist" className="w-5 h-5 shrink-0" />
                 <span>{activeEntryPart.anilist_score}%</span>
               </span>
             {/if}
@@ -681,7 +689,7 @@
 
           <!-- Season / Part Progress Bar -->
           {#if trackableEpisodes.length > 0}
-            <div class="max-w-md pt-1">
+            <div class="max-w-md glass-inset p-3">
               <ProgressBar
                 current={watchedEpisodeCount}
                 total={trackableEpisodes.length}
@@ -691,16 +699,14 @@
             </div>
           {/if}
 
-          <!-- Controls: Concise Context-Aware Button + Concise Rating Label + Reddit Season Link -->
-          <div class="p-4 rounded-xl bg-neutral-950/80 backdrop-blur-md border border-neutral-800 flex flex-wrap items-center gap-4">
+          <!-- Inset Tracker Control Bar -->
+          <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
             {#if trackableEpisodes.length > 0}
               <button
                 type="button"
                 disabled={markingSeason}
                 on:click={markDisplayedEpisodesWatched}
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 {isAllWatched
-                  ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+                class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
               >
                 {#if markingSeason}
                   <span class="animate-spin text-xs">⟳</span>
@@ -722,7 +728,7 @@
                 type="button"
                 disabled={unwatchingSeason}
                 on:click={unwatchDisplayedEpisodes}
-                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors disabled:opacity-50"
+                class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
               >
                 {unwatchingSeason ? 'Unwatching...' : `Unwatch ${markWatchedNoun}`}
               </button>
@@ -744,7 +750,7 @@
               target="_blank"
               rel="noopener noreferrer"
               title="Search Reddit discussions on Google"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-neutral-300 hover:text-orange-400 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm ml-auto"
+              class="glass-control hover:!border-orange-400/50 sm:ml-auto"
             >
               <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
               <span>Reddit Season</span>
@@ -756,46 +762,46 @@
 
     <!-- Part Filter Banner (?part={partAnilistId}) & Multi-Part Switcher -->
     {#if activePart}
-      <div class="p-4 rounded-2xl bg-sky-950/30 border border-sky-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 text-xs text-sky-200">
-          <span class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold uppercase text-[10px]">
+      <div class="glass-inset p-4 !border-indigo-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs text-slate-200">
+          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 font-bold uppercase text-[10px]">
             Filtered View
           </span>
           <span class="font-semibold">
-            Filtered to {formatEpisodeSpans(activePart.tmdb_episode_spans, 'Ep')} ({getShortPartTitle(activePart)})
+            Filtered to <span class="font-mono">{formatEpisodeSpans(activePart.tmdb_episode_spans, 'Ep')}</span> ({getShortPartTitle(activePart)})
           </span>
         </div>
         <button
           type="button"
           on:click={clearPartFilter}
-          class="px-3.5 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-sky-500/40 text-xs font-semibold text-sky-300 transition-colors self-start sm:self-auto"
+          class="glass-control self-start sm:self-auto"
         >
           Show all {allSeasonEpisodes.length} episodes
         </button>
       </div>
     {:else if seasonParts.length > 1}
-      <div class="flex items-center gap-2 flex-wrap text-xs bg-neutral-900 p-3 rounded-2xl border border-neutral-800">
-        <span class="text-neutral-400 font-semibold mr-1">Filter by Part:</span>
+      <div class="glass-inset p-2.5 flex items-center gap-2 flex-wrap text-xs">
+        <span class="bento-label px-2">Filter by Part:</span>
         <button
           type="button"
           on:click={clearPartFilter}
-          class="px-3 py-1 rounded-lg bg-sky-600 text-white font-semibold"
+          class="glass-control glass-control-active !h-8"
         >
-          All ({allSeasonEpisodes.length} episodes)
+          All <span class="font-mono">({allSeasonEpisodes.length})</span>
         </button>
         {#each seasonParts as p (p.anilist_id)}
           <button
             type="button"
             on:click={() => selectPartFilter(p.anilist_id)}
-            class="px-3 py-1 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-neutral-300 border border-neutral-800 font-medium transition-colors"
+            class="glass-control !h-8"
           >
-            {seasonNumber === 0 ? getShortPartTitle(p) : p.part_label} ({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})
+            {seasonNumber === 0 ? getShortPartTitle(p) : p.part_label} <span class="font-mono text-slate-400">({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})</span>
           </button>
         {/each}
       </div>
     {/if}
 
-    <!-- Episode Score Heatmap (hidden when fewer than 2 episodes are displayed) -->
+    <!-- Episode Score Heatmap -->
     {#if heatmapEpisodes.length >= 2 && !isUnmappedFallback}
       <EpisodeScoreHeatmap
         episodes={heatmapEpisodes}
@@ -803,12 +809,12 @@
       />
     {/if}
 
-    <!-- Episodes Detailed List with Canonical & Universal Anime Tracking -->
+    <!-- Episodes Detailed List -->
     <div class="space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-semibold text-neutral-100">Episode Details</h2>
-          <p class="text-xs text-neutral-400">
+          <h2 class="text-lg font-semibold text-white">Episode Details</h2>
+          <p class="text-xs text-slate-400">
             Ratings, overview, countdowns, and progress tracking per episode
           </p>
         </div>
@@ -825,30 +831,29 @@
 
             <div
               id={`episode-${ep.episode_number}`}
-              class="p-4 rounded-2xl border transition-all duration-200 flex flex-col md:flex-row gap-5
-                {released
-                  ? isWatched
-                    ? 'border-neutral-800 bg-neutral-900/95'
-                    : 'border-neutral-800/80 bg-neutral-900'
-                  : 'border-dashed border-neutral-800 bg-neutral-950/60 opacity-80'}"
+              class="glass-card p-4 transition-all duration-200 flex flex-col md:flex-row gap-5 {released
+                ? isWatched
+                  ? '!border-emerald-400/25'
+                  : ''
+                : '!border-dashed opacity-75'}"
             >
               {#if ep.still_path}
-                <div class="relative w-full md:w-52 aspect-video rounded-xl overflow-hidden border border-neutral-800 flex-shrink-0">
+                <div class="relative w-full md:w-52 aspect-video rounded-[12px] overflow-hidden border border-white/10 shrink-0 bg-[#080a12]">
                   <img
                     src="https://image.tmdb.org/t/p/w300{ep.still_path}"
                     alt={ep.name}
                     class="w-full h-full object-cover {released ? '' : 'filter grayscale opacity-60'}"
                   />
                   {#if !released}
-                    <div class="absolute inset-0 bg-black/40 flex items-center justify-center">
-                      <span class="text-[10px] font-semibold text-neutral-300 uppercase tracking-wider bg-black/60 px-2 py-1 rounded">
+                    <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <span class="text-[10px] font-semibold text-slate-200 uppercase tracking-wider bg-black/70 px-2 py-1 rounded-[6px] border border-white/15">
                         Unreleased
                       </span>
                     </div>
                   {/if}
                 </div>
               {:else}
-                <div class="w-full md:w-52 aspect-video rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 flex-shrink-0 font-mono">
+                <div class="w-full md:w-52 aspect-video rounded-[12px] bg-[#080a12] border border-white/10 flex items-center justify-center text-xs font-mono text-slate-500 shrink-0">
                   Ep {ep.episode_number}
                 </div>
               {/if}
@@ -857,21 +862,20 @@
                 <div class="space-y-1.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <h3 class="text-sm font-semibold {released ? 'text-neutral-100' : 'text-neutral-400'}">
-                        <span class="text-sky-400 font-mono">E{ep.episode_number}</span> · {ep.name}
+                      <h3 class="text-sm font-semibold {released ? 'text-white' : 'text-slate-400'}">
+                        <span class="text-indigo-300 font-mono">E{ep.episode_number}</span> · {ep.name}
                       </h3>
 
-                      <!-- Concise AL Ep X Badge (never repeats the full anime title) -->
                       {#if ep.is_mapped && refs.length > 0}
                         {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
-                          <span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-mono font-semibold">
+                          <span class="px-2 py-0.5 rounded-[6px] bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-mono font-semibold">
                             AL Ep {ref.episode_number}
                           </span>
                         {/each}
                       {/if}
 
                       {#if isFirstUnreleased && daysLeft !== null}
-                        <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold animate-pulse">
+                        <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-xs font-semibold animate-pulse">
                           {#if daysLeft === 0}
                             Releases today
                           {:else if daysLeft === 1}
@@ -881,7 +885,7 @@
                           {/if}
                         </span>
                       {:else if !released}
-                        <span class="px-2.5 py-0.5 rounded-full bg-neutral-800 border border-neutral-700 text-neutral-400 text-[10px] font-medium">
+                        <span class="meta-chip !text-[10px] !text-slate-400">
                           Unreleased
                         </span>
                       {/if}
@@ -891,17 +895,17 @@
                     {#if released}
                       <div class="flex items-center gap-2">
                         {#if ep.tmdb_vote_average != null}
-                          <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="TMDB Episode Score">
-                            <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-                            <span class="font-bold text-neutral-200">{ep.tmdb_vote_average.toFixed(1)}</span>
+                          <div class="meta-chip !font-mono" title="TMDB Episode Score">
+                            <Icon name="tmdb" className="w-10 h-4 shrink-0" />
+                            <span class="font-bold text-slate-100">{ep.tmdb_vote_average.toFixed(1)}</span>
                           </div>
                         {/if}
                         {#if ep.imdb_rating != null}
-                          <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950/80 border border-neutral-800 text-[11px]" title="IMDb Episode Score">
-                            <Icon name="imdb" className="w-11 h-5 shrink-0" />
-                            <span class="font-bold text-neutral-200">{ep.imdb_rating.toFixed(1)}</span>
+                          <div class="meta-chip !font-mono" title="IMDb Episode Score">
+                            <Icon name="imdb" className="w-10 h-4 shrink-0" />
+                            <span class="font-bold text-slate-100">{ep.imdb_rating.toFixed(1)}</span>
                             {#if ep.imdb_votes}
-                              <span class="text-[10px] text-neutral-400">({ep.imdb_votes.toLocaleString()})</span>
+                              <span class="text-[10px] text-slate-400">({ep.imdb_votes.toLocaleString()})</span>
                             {/if}
                           </div>
                         {/if}
@@ -909,13 +913,13 @@
                     {/if}
                   </div>
 
-                  <p class="text-[11px] text-neutral-400">
+                  <p class="text-[11px] font-mono text-slate-400">
                     {#if ep.air_date}{ep.air_date}{/if}
                     {#if ep.runtime} · {ep.runtime} min{/if}
                   </p>
 
                   {#if ep.overview}
-                    <p class="text-xs text-neutral-300 leading-relaxed line-clamp-3 md:line-clamp-none">
+                    <p class="text-xs text-slate-300 leading-relaxed line-clamp-3 md:line-clamp-none">
                       {ep.overview}
                     </p>
                   {/if}
@@ -923,11 +927,11 @@
 
                 <!-- Canonical / Universal Anime Episode Tracking & Rating Row -->
                 {#if !released}
-                  <div class="pt-2 border-t border-neutral-800/50 text-[11px] text-neutral-500 italic">
+                  <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-500 italic">
                     Airs on {ep.air_date ?? 'a future date'} — tracking available upon release
                   </div>
                 {:else if refs.length > 0}
-                  <div class="pt-2 border-t border-neutral-800/70 space-y-2">
+                  <div class="pt-2.5 border-t border-white/[0.08] space-y-2">
                     {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
                       {@const targetMediaId = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id)}
                       {@const count = getWatchCount(ref)}
@@ -936,14 +940,12 @@
 
                       {#if targetMediaId}
                         <div class="flex flex-wrap items-center justify-between gap-3">
-                          <div class="flex items-center gap-2.5">
+                          <div class="flex items-center gap-2">
                             <button
                               type="button"
                               disabled={busyKeys[key]}
                               on:click={() => logMappedEpisodeWatch(ref)}
-                              class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {count > 0
-                                ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
-                                : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+                              class={count > 0 ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
                             >
                               {#if busyKeys[key]}
                                 ...
@@ -955,14 +957,14 @@
                             </button>
 
                             {#if count > 0}
-                              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-950/60 border border-emerald-800/50 text-emerald-400">
+                              <span class="px-2 py-0.5 rounded-[6px] text-[11px] font-mono font-semibold bg-emerald-500/20 border border-emerald-400/35 text-emerald-300">
                                 Watched
                               </span>
                               <button
                                 type="button"
                                 disabled={busyKeys[key]}
                                 on:click={() => unwatchMappedEpisode(ref)}
-                                class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors disabled:opacity-50"
+                                class="glass-control !h-8 !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
                               >
                                 Unwatch
                               </button>
@@ -973,7 +975,7 @@
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Search Reddit episode discussion on Google"
-                              class="p-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-neutral-400 hover:text-orange-400 transition-colors shadow-sm"
+                              class="glass-control !h-8 !w-8 !px-0 hover:!border-orange-400/50"
                             >
                               <Icon name="reddit" className="w-3.5 h-3.5 text-[#FF4500]" />
                             </a>
@@ -997,7 +999,7 @@
           {/each}
         </div>
       {:else}
-        <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-xs text-neutral-500">
+        <div class="glass-card p-8 text-center text-xs text-slate-500">
           No episode details available for this season.
         </div>
       {/if}

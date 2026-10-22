@@ -51,15 +51,6 @@ function createAuthStore() {
           error: null
         }));
 
-        if (typeof document !== 'undefined' && data.settings?.theme) {
-          const theme = data.settings.theme;
-          if (theme === 'dark') {
-            document.documentElement.classList.add('dark');
-          } else if (theme === 'light') {
-            document.documentElement.classList.remove('dark');
-          }
-        }
-
         return data;
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to fetch user profile';

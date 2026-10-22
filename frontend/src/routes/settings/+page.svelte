@@ -4,7 +4,6 @@
   import { authStore, currentUser } from '$lib/stores/auth';
 
   let timezone = 'Europe/Zurich';
-  let theme: 'system' | 'dark' | 'light' = 'system';
   let defaultPage = '/anime';
   let showAdult = false;
   let saving = false;
@@ -22,7 +21,6 @@
 
   $: if ($currentUser?.settings && !saving) {
     timezone = $currentUser.settings.timezone ?? 'Europe/Zurich';
-    theme = ($currentUser.settings.theme as 'system' | 'dark' | 'light') ?? 'system';
     defaultPage = $currentUser.settings.default_page ?? '/anime';
     showAdult = Boolean($currentUser.settings.show_adult);
   }
@@ -35,7 +33,6 @@
     const { error } = await api.PATCH('/api/v1/me/settings', {
       body: {
         timezone,
-        theme,
         default_page: defaultPage,
         show_adult: showAdult
       }
@@ -147,19 +144,6 @@
         bind:value={timezone}
         class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-sm text-neutral-100"
       />
-    </div>
-
-    <div>
-      <label for="theme" class="block text-xs font-medium text-neutral-300 mb-1">Theme</label>
-      <select
-        id="theme"
-        bind:value={theme}
-        class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-sm text-neutral-100"
-      >
-        <option value="system">System</option>
-        <option value="dark">Dark</option>
-        <option value="light">Light</option>
-      </select>
     </div>
 
     <div>

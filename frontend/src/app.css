@@ -2,13 +2,177 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Spatial glass design system — see docs/UI_REVAMP_SPEC.md §2 (R64: dark-only, system fonts). */
+
 @layer base {
   :root {
     color-scheme: dark;
+    --ambient-primary: rgba(79, 70, 229, 0.14);
+    --ambient-secondary: rgba(56, 189, 248, 0.1);
+    --ambient-tertiary: rgba(139, 92, 246, 0.08);
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto,
+      'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+      'Liberation Mono', monospace;
   }
 
   body {
-    @apply bg-neutral-950 text-neutral-100 min-h-screen antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    @apply bg-[#05060b] text-[#f3f5f8] min-h-screen antialiased overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200;
+    font-family: var(--font-sans);
+  }
+
+  /* Subtle fractal noise over the whole canvas (non-interactive). */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  code,
+  kbd,
+  samp,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+@layer components {
+  /* 1. Outer glass cards (20px radius, 1px specular border) */
+  .glass-card {
+    background: linear-gradient(145deg, rgba(26, 30, 46, 0.62) 0%, rgba(14, 17, 28, 0.76) 100%);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 20px 45px -15px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+  }
+
+  .glass-card-interactive {
+    @apply glass-card transition-all duration-200;
+  }
+  .glass-card-interactive:hover {
+    background: linear-gradient(145deg, rgba(34, 39, 58, 0.72) 0%, rgba(18, 22, 36, 0.84) 100%);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 24px 48px -12px rgba(0, 0, 0, 0.8),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  }
+
+  /* 2. Floating navigation dock */
+  .glass-dock {
+    background: linear-gradient(180deg, rgba(24, 28, 44, 0.72) 0%, rgba(12, 15, 25, 0.84) 100%);
+    backdrop-filter: blur(44px) saturate(190%);
+    -webkit-backdrop-filter: blur(44px) saturate(190%);
+    border-radius: 26px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.8),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
+  }
+
+  /* 3. High-visibility frosted popovers & dropdowns (prevents background text bleed) */
+  .glass-popover {
+    background: linear-gradient(165deg, rgba(22, 26, 42, 0.94) 0%, rgba(11, 14, 24, 0.97) 100%);
+    backdrop-filter: blur(36px) saturate(200%);
+    -webkit-backdrop-filter: blur(36px) saturate(200%);
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 28px 65px -10px rgba(0, 0, 0, 0.92),
+      0 0 0 1px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
+  }
+
+  /* 4. Inset container wells (tracker bar, segmented switchers, form wells) */
+  .glass-inset {
+    background: rgba(6, 8, 15, 0.52);
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  }
+
+  /* 5. Interactive controls (36px height, 10px radius) */
+  .glass-control {
+    @apply h-9 px-3.5 rounded-[10px] text-xs font-semibold inline-flex items-center justify-center gap-2 select-none transition-all duration-150;
+    background: rgba(20, 24, 38, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+      0 2px 6px rgba(0, 0, 0, 0.25);
+  }
+  .glass-control:hover:not(:disabled) {
+    background: rgba(30, 36, 56, 0.9);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+  }
+  .glass-control:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+  .glass-control-active,
+  .glass-control.glass-control-active,
+  .glass-control.glass-control-active:hover:not(:disabled) {
+    background: rgba(99, 102, 241, 0.18);
+    border-color: rgba(129, 140, 248, 0.45);
+    color: #e0e7ff;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+      0 0 16px rgba(99, 102, 241, 0.2);
+  }
+
+  /* 6. Primary call-to-action button */
+  .btn-primary-action {
+    @apply h-9 px-4 rounded-[10px] text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none transition-all duration-150;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+      0 4px 18px rgba(99, 102, 241, 0.42),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.35);
+  }
+  .btn-primary-action:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow:
+      0 6px 22px rgba(99, 102, 241, 0.58),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
+  }
+  .btn-primary-action:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+
+  /* 7. Metadata chips (genres, studios, companies, languages) */
+  .meta-chip {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium text-slate-200/90 transition-colors;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  }
+  .meta-chip:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  /* 8. Bento card section heading */
+  .bento-label {
+    @apply text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400/90;
+  }
+
+  /* 9. Form inputs & selects */
+  .glass-input {
+    @apply rounded-[10px] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 transition-all focus:outline-none;
+    background: rgba(8, 10, 18, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .glass-input:focus {
+    border-color: rgba(129, 140, 248, 0.6);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
   }
 }

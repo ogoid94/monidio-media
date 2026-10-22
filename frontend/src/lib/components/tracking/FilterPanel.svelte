@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let activeCount = 0;
   export let isOpen = false;
@@ -10,26 +11,23 @@
   }>();
 </script>
 
-<div class="rounded-2xl bg-neutral-900/80 backdrop-blur-md border border-neutral-800 shadow-lg overflow-hidden transition-all duration-200">
-  <div class="flex items-center justify-between p-3 sm:p-4 bg-gradient-to-r from-neutral-900/90 to-neutral-900/60">
+<div class="glass-card overflow-hidden transition-all duration-200">
+  <div class="flex items-center justify-between p-3.5 sm:p-4">
     <button
       type="button"
       on:click={() => (isOpen = !isOpen)}
-      class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-neutral-200 hover:text-white transition-colors group"
+      aria-expanded={isOpen}
+      class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white transition-colors group"
     >
-      <div class="w-6 h-6 rounded-lg bg-neutral-800 flex items-center justify-center group-hover:bg-neutral-700 transition-colors">
-        <svg
-          class="w-3.5 h-3.5 text-neutral-400 group-hover:text-neutral-200 transition-transform duration-200 {isOpen ? 'rotate-90' : ''}"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
-        </svg>
-      </div>
+      <span class="w-7 h-7 rounded-[9px] bg-white/[0.06] border border-white/10 flex items-center justify-center group-hover:bg-white/10 transition-colors">
+        <Icon
+          name="chevron-right"
+          className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-transform duration-200 {isOpen ? 'rotate-90' : ''}"
+        />
+      </span>
       <span>Filters & Sorting</span>
       {#if activeCount > 0}
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500 text-white shadow-sm shadow-indigo-950">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/25 border border-indigo-400/40 text-indigo-200">
           {activeCount} active
         </span>
       {/if}
@@ -40,7 +38,7 @@
         <button
           type="button"
           on:click={() => dispatch('reset')}
-          class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-400 hover:text-rose-300 hover:bg-rose-950/30 transition-colors"
+          class="glass-control hover:!text-rose-300 hover:!border-rose-400/35"
         >
           Reset All
         </button>
@@ -48,7 +46,7 @@
       <button
         type="button"
         on:click={() => dispatch('apply')}
-        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-all shadow-md shadow-indigo-950/40 hover:scale-[1.02] active:scale-[0.98]"
+        class="btn-primary-action"
       >
         Apply Filters
       </button>
@@ -56,7 +54,7 @@
   </div>
 
   {#if isOpen}
-    <div class="p-4 sm:p-5 pt-3 border-t border-neutral-800/70 space-y-4 bg-neutral-950/40">
+    <div class="p-4 sm:p-5 pt-4 border-t border-white/[0.08] space-y-4 bg-black/20">
       <slot />
     </div>
   {/if}

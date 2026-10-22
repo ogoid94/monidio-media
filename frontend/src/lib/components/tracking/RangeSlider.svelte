@@ -53,22 +53,22 @@
 </script>
 
 <div class="flex flex-col gap-1.5 w-full select-none text-xs">
-  <div class="flex items-center justify-between text-neutral-400">
+  <div class="flex items-center justify-between text-slate-400">
     {#if label}
-      <span class="font-medium text-neutral-300">{label}</span>
+      <span class="font-medium text-slate-300">{label}</span>
     {/if}
-    <span class="font-mono text-indigo-400 font-medium">
+    <span class="font-mono text-indigo-300 font-semibold">
       {formatDisplay(valueMin)} – {formatDisplay(valueMax)}
     </span>
   </div>
 
   <div class="relative w-full h-6 flex items-center">
     <!-- Inactive background track -->
-    <div class="absolute w-full h-1.5 rounded-full bg-neutral-800 pointer-events-none"></div>
+    <div class="absolute w-full h-1.5 rounded-full bg-white/[0.08] border border-white/[0.05] pointer-events-none"></div>
 
     <!-- Active highlighted track between thumbs -->
     <div
-      class="absolute h-1.5 bg-indigo-500 rounded-full pointer-events-none"
+      class="absolute h-1.5 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full pointer-events-none shadow-[0_0_10px_rgba(99,102,241,0.35)]"
       style="left: {leftPercent}%; right: {rightPercent}%;"
     ></div>
 
@@ -79,6 +79,7 @@
       {max}
       {step}
       bind:value={valueMin}
+      aria-label="{label || 'Range'} minimum"
       on:pointerdown={() => (activeThumb = 'min')}
       on:input={handleMinInput}
       class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {minThumbZ}
@@ -89,7 +90,7 @@
         [&::-webkit-slider-thumb]:rounded-full
         [&::-webkit-slider-thumb]:bg-white
         [&::-webkit-slider-thumb]:border-2
-        [&::-webkit-slider-thumb]:border-indigo-600
+        [&::-webkit-slider-thumb]:border-indigo-500
         [&::-webkit-slider-thumb]:shadow-md
         [&::-webkit-slider-thumb]:transition-transform
         [&::-webkit-slider-thumb]:hover:scale-110
@@ -99,7 +100,7 @@
         [&::-moz-range-thumb]:rounded-full
         [&::-moz-range-thumb]:bg-white
         [&::-moz-range-thumb]:border-2
-        [&::-moz-range-thumb]:border-indigo-600
+        [&::-moz-range-thumb]:border-indigo-500
         [&::-moz-range-thumb]:shadow-md"
     />
 
@@ -110,6 +111,7 @@
       {max}
       {step}
       bind:value={valueMax}
+      aria-label="{label || 'Range'} maximum"
       on:pointerdown={() => (activeThumb = 'max')}
       on:input={handleMaxInput}
       class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {maxThumbZ}
@@ -120,7 +122,7 @@
         [&::-webkit-slider-thumb]:rounded-full
         [&::-webkit-slider-thumb]:bg-white
         [&::-webkit-slider-thumb]:border-2
-        [&::-webkit-slider-thumb]:border-indigo-600
+        [&::-webkit-slider-thumb]:border-indigo-500
         [&::-webkit-slider-thumb]:shadow-md
         [&::-webkit-slider-thumb]:transition-transform
         [&::-webkit-slider-thumb]:hover:scale-110
@@ -130,7 +132,7 @@
         [&::-moz-range-thumb]:rounded-full
         [&::-moz-range-thumb]:bg-white
         [&::-moz-range-thumb]:border-2
-        [&::-moz-range-thumb]:border-indigo-600
+        [&::-moz-range-thumb]:border-indigo-500
         [&::-moz-range-thumb]:shadow-md"
     />
   </div>

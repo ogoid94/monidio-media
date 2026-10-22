@@ -40,13 +40,15 @@
   }
 </script>
 
-<div class="space-y-2">
+<div class="space-y-2.5">
   <div class="flex items-center justify-between">
-    <label for="notes-{mediaId}" class="text-xs font-semibold text-neutral-300">
+    <label for="notes-{mediaId}" class="bento-label">
       Personal Notes
     </label>
     {#if statusMsg}
-      <span class="text-[11px] {statusMsg === 'Saved' ? 'text-emerald-400' : 'text-rose-400'}">{statusMsg}</span>
+      <span class="text-[11px] font-medium {statusMsg === 'Saved' ? 'text-emerald-400' : 'text-rose-400'}">
+        {statusMsg}
+      </span>
     {/if}
   </div>
   <textarea
@@ -54,14 +56,14 @@
     rows="3"
     bind:value={draft}
     placeholder="Add personal notes for this title..."
-    class="w-full rounded-xl bg-neutral-950 border border-neutral-800 p-3 text-xs text-neutral-200 placeholder:text-neutral-500 focus:border-indigo-500 focus:outline-none"
+    class="glass-input w-full p-3"
   ></textarea>
   <div class="flex justify-end">
     <button
       type="button"
       disabled={saving}
       on:click={saveNotes}
-      class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-xs font-medium text-neutral-200"
+      class="glass-control"
     >
       {saving ? 'Saving...' : 'Save Notes'}
     </button>

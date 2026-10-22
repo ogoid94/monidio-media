@@ -66,6 +66,13 @@
         : `https://image.tmdb.org/t/p/w500${posterPath}`
       : null;
 
+  const STATUS_DOT: Record<string, string> = {
+    plan_to_watch: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]',
+    watching: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
+    completed: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
+    dropped: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
+  };
+
   function formatStatus(s: string): string {
     switch (s) {
       case 'watching':
@@ -86,68 +93,61 @@
   {href}
   target={href.startsWith('http') ? '_blank' : undefined}
   rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-  class="group relative rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-700 hover:shadow-2xl hover:shadow-black/50 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col overflow-hidden"
+  class="glass-card-interactive overflow-hidden !rounded-[16px] flex flex-col group hover:-translate-y-1"
   data-media-id={mediaId ?? undefined}
 >
-  <div class="aspect-[2/3] bg-neutral-950 relative overflow-hidden">
+  <div class="aspect-[2/3] relative overflow-hidden bg-[#080a12]">
     {#if posterUrl}
       <img
         src={posterUrl}
         alt={title}
         loading="lazy"
-        class="w-full h-full object-cover group-hover:scale-[1.025] transition-transform duration-500 ease-out"
+        class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
       />
     {:else}
-      <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center text-neutral-600 bg-gradient-to-b from-neutral-900 to-neutral-950">
-        <span class="text-xs font-semibold text-neutral-500">{tconst || 'No Poster'}</span>
-        <span class="text-[10px] text-neutral-600 mt-1">Image not available</span>
+      <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-gradient-to-b from-[#0e1220] to-[#080a12]">
+        <span class="text-xs font-mono font-semibold text-slate-400">{tconst || 'No Poster'}</span>
+        <span class="text-[10px] text-slate-500 mt-1">Image not available</span>
       </div>
     {/if}
 
     <!-- Gradient Vignette -->
-    <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-black/20 pointer-events-none"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
 
     <!-- Status Badge or In-Card Add to Library Button (Top Left) -->
     {#if status}
       <span
-        class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-semibold shadow-lg backdrop-blur-md border {status === 'completed'
-          ? 'bg-emerald-500/90 border-emerald-400/40 text-white'
-          : status === 'watching'
-            ? 'bg-indigo-600/90 border-indigo-400/40 text-white'
-            : status === 'plan_to_watch'
-              ? 'bg-sky-600/90 border-sky-400/40 text-white'
-              : status === 'dropped'
-                ? 'bg-rose-800/90 border-rose-500/40 text-rose-100'
-                : 'bg-neutral-800/90 border-neutral-700/40 text-neutral-200'}"
+        class="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-100 bg-black/65 backdrop-blur-md border border-white/15 shadow-lg"
       >
-        {formatStatus(status)}
+        <span class="w-1.5 h-1.5 rounded-full {STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
+        <span>{formatStatus(status)}</span>
       </span>
     {:else if showAddButton}
       <button
         type="button"
         disabled={addingToLibrary}
         on:click|preventDefault|stopPropagation={() => dispatch('add')}
-        class="absolute top-2 left-2 z-20 px-2.5 py-1 rounded-full text-[10px] font-semibold shadow-lg backdrop-blur-md bg-neutral-950/85 hover:bg-amber-600 text-neutral-100 hover:text-white border border-neutral-700/80 hover:border-amber-400 transition-all flex items-center gap-1 disabled:opacity-50"
+        class="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-black/65 hover:bg-indigo-600/90 text-slate-100 hover:text-white backdrop-blur-md border border-white/15 hover:border-indigo-400/50 shadow-lg transition-all disabled:opacity-50"
         title="Add to Library (Plan to Watch)"
       >
         {#if addingToLibrary}
           <span>Adding...</span>
         {:else}
-          <span class="text-amber-400 group-hover:text-white font-bold leading-none">+</span>
+          <span class="text-indigo-300 group-hover:text-white font-bold leading-none">+</span>
           <span>Library</span>
         {/if}
       </button>
     {/if}
 
     <!-- Rank or Adult Badge (Top Right) -->
-    <div class="absolute top-2 right-2 flex items-center gap-1.5">
+    <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
       {#if rank != null}
-        <span class="px-2 py-0.5 rounded-md bg-neutral-900/90 border border-neutral-700/70 backdrop-blur-md text-[11px] font-mono font-bold text-neutral-100 shadow-md">
+        <span class="px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono font-bold text-slate-100 shadow-md">
           #{rank}
         </span>
       {/if}
       {#if isAdult}
-        <span class="px-1.5 py-0.5 rounded-md bg-rose-600/90 backdrop-blur-md text-[10px] font-bold text-white shadow-md">
+        <span class="px-2 py-0.5 rounded-full bg-rose-600/80 backdrop-blur-md border border-white/20 text-[10px] font-bold text-white shadow-md">
           18+
         </span>
       {/if}
@@ -155,7 +155,7 @@
 
     <!-- In-card Progress Bar (Bottom of poster image) -->
     {#if (kind === 'tv' || kind === 'anime') && totalEpisodes && episodesWatched > 0}
-      <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-neutral-950/60 backdrop-blur-sm">
+      <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-black/65 backdrop-blur-md border-t border-white/10">
         <ProgressBar current={episodesWatched} total={totalEpisodes} status={status ?? 'watching'} showText={false} heightClass="h-1" />
       </div>
     {/if}
@@ -163,35 +163,35 @@
 
   <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2">
     <div>
-      <h3 class="text-xs font-semibold text-neutral-100 line-clamp-2 group-hover:text-indigo-400 transition-colors leading-snug">
+      <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 group-hover:text-indigo-300 transition-colors leading-snug">
         {title}
       </h3>
-      <p class="text-[11px] text-neutral-400 mt-0.5 font-medium">
+      <p class="text-[11px] font-mono text-slate-400 mt-0.5">
         {releaseYear ?? 'TBA'}
       </p>
     </div>
 
-    <div class="flex items-center justify-between text-[11px] text-neutral-300 pt-2 border-t border-neutral-800/60">
+    <div class="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-white/[0.07]">
       {#if rating != null}
-        <span class="text-amber-400 font-semibold flex items-center gap-1">
-          <span>★</span> {rating} <span class="text-[10px] text-neutral-500">/ 10</span>
+        <span class="text-amber-400 font-mono font-semibold flex items-center gap-1">
+          <span>★</span> {rating} <span class="text-[10px] text-slate-500">/ 10</span>
         </span>
       {:else if kind === 'anime'}
         <div class="flex items-center gap-2 flex-wrap">
           {#if anilistScore != null}
-            <span class="flex items-center gap-1.5 text-sky-400 font-semibold text-[11px]" title="AniList Score">
-              <Icon name="anilist" className="w-6 h-6 shrink-0" />
+            <span class="flex items-center gap-1.5 text-sky-300 font-mono font-semibold text-[11px]" title="AniList Score">
+              <Icon name="anilist" className="w-5 h-5 shrink-0" />
               <span>{anilistScore}%</span>
             </span>
           {/if}
           {#if malScore != null}
-            <span class="flex items-center gap-1.5 text-neutral-200 font-semibold text-[11px]" title="MyAnimeList Score">
-              <Icon name="mal" className="w-6 h-6 shrink-0" />
+            <span class="flex items-center gap-1.5 text-slate-200 font-mono font-semibold text-[11px]" title="MyAnimeList Score">
+              <Icon name="mal" className="w-5 h-5 shrink-0" />
               <span>{malScore.toFixed(2)}</span>
             </span>
           {/if}
           {#if anilistScore == null && malScore == null}
-            <span class="text-neutral-500 text-[10px] font-medium">
+            <span class="text-slate-500 text-[10px] font-medium">
               {isUnreleased ? 'Unreleased' : 'Unrated'}
             </span>
           {/if}
@@ -199,30 +199,30 @@
       {:else if tmdbRating != null || imdbRating != null}
         <div class="flex items-center gap-2 flex-wrap">
           {#if tmdbRating != null}
-            <span class="flex items-center gap-1.5 text-cyan-400 font-semibold text-[11px]" title="TMDB Rating">
-              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
+            <span class="flex items-center gap-1.5 text-cyan-300 font-mono font-semibold text-[11px]" title="TMDB Rating">
+              <Icon name="tmdb" className="w-10 h-4 shrink-0" />
               <span>{tmdbRating.toFixed(1)}</span>
             </span>
           {/if}
           {#if imdbRating != null}
-            <span class="flex items-center gap-1.5 text-amber-400 font-semibold text-[11px]" title="IMDb Rating">
-              <Icon name="imdb" className="w-11 h-5 shrink-0" />
+            <span class="flex items-center gap-1.5 text-amber-400 font-mono font-semibold text-[11px]" title="IMDb Rating">
+              <Icon name="imdb" className="w-10 h-4 shrink-0" />
               <span>{imdbRating.toFixed(1)}</span>
             </span>
           {/if}
         </div>
       {:else}
-        <span class="text-neutral-500 text-[10px] font-medium">
+        <span class="text-slate-500 text-[10px] font-medium">
           {isUnreleased ? 'Unreleased' : 'Unrated'}
         </span>
       {/if}
 
       {#if nextEpisode}
-        <span class="text-indigo-400 font-mono text-[10px] font-semibold">
+        <span class="text-indigo-300 font-mono text-[10px] font-semibold">
           Next: {nextEpisode.season_number != null ? `S${nextEpisode.season_number}E${nextEpisode.episode_number}` : `Ep ${nextEpisode.episode_number}`}
         </span>
       {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
-        <span class="text-neutral-400 font-mono text-[10px]">
+        <span class="text-slate-400 font-mono text-[10px]">
           {episodesWatched} / {totalEpisodes ?? '—'} eps
         </span>
       {/if}

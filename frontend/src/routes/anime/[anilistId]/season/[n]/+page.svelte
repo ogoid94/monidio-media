@@ -749,11 +749,11 @@
               href={`https://www.google.com/search?q=${encodeURIComponent(`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} reddit`)}`}
               target="_blank"
               rel="noopener noreferrer"
-              title="Search Reddit discussions on Google"
-              class="glass-control hover:!border-orange-400/50 sm:ml-auto"
+              title="Search Reddit discussions"
+              aria-label="Search Reddit discussions"
+              class="glass-control !w-9 !px-0 hover:!border-orange-400/50 sm:ml-auto"
             >
               <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
-              <span>Reddit Season</span>
             </a>
           </div>
         </div>
@@ -874,6 +874,12 @@
                         {/each}
                       {/if}
 
+                      {#if isWatched}
+                        <span class="px-2 py-0.5 rounded-[6px] bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono font-semibold">
+                          ✓ Watched
+                        </span>
+                      {/if}
+
                       {#if isFirstUnreleased && daysLeft !== null}
                         <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-xs font-semibold animate-pulse">
                           {#if daysLeft === 0}
@@ -957,9 +963,6 @@
                             </button>
 
                             {#if count > 0}
-                              <span class="px-2 py-0.5 rounded-[6px] text-[11px] font-mono font-semibold bg-emerald-500/20 border border-emerald-400/35 text-emerald-300">
-                                Watched
-                              </span>
                               <button
                                 type="button"
                                 disabled={busyKeys[key]}

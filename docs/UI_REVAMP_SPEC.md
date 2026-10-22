@@ -17,7 +17,7 @@ Decisions taken when adopting this spec (R64):
   `JetBrains Mono` names stay first in the font stacks so a locally installed copy is used.
 - **Accessibility.** The tilt action is disabled under `prefers-reduced-motion: reduce`; the
   10-star rating popover is keyboard operable and labelled (frontend rules: labels on inputs).
-- Tailwind 3 has no `pl-68`; use `md:pl-[272px]`.
+- Tailwind 3 has no `pl-64` / `pl-68`; use `md:pl-24` (collapsed) and `md:pl-[256px]` (expanded).
 - `CommunityRatings` (listed in `.agents/rules/frontend.md`) follows the same glass styling.
 
 ## 1. Architectural Guardrails & Non-Negotiables
@@ -46,7 +46,7 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 ### 2.1 Aesthetic Direction
 
 - **Theme**: VisionOS / macOS Sonoma spatial glassmorphism, dark only.
-- **Canvas Base**: Deep obsidian `#05060b` with fixed, non-interactive ambient radial light
+- **Canvas Base**: Deep obsidian `#06070b` with fixed, non-interactive ambient radial light
   blooms behind the app shell and a subtle SVG fractal noise overlay (`opacity: 0.025`).
 - **Typography**: System sans stack (`Inter`, `-apple-system`, `BlinkMacSystemFont`, …) for UI
   and a monospace stack (`JetBrains Mono`, `ui-monospace`, …) for numeric metrics,
@@ -58,17 +58,17 @@ Every card, control, popover and chip across all routes uses these tokens:
 
 | Class | Use |
 |---|---|
-| `.glass-card` | Outer cards — 20px radius, specular 1px border, 36px blur |
+| `.glass-card` | Outer cards — 20px radius, specular 1px border, 36px blur, `isolation: isolate; transform: translateZ(0)` |
 | `.glass-card-interactive` | Hoverable cards (media cards, continue-watching) |
-| `.glass-dock` | Floating navigation dock / mobile bar — 26px radius |
+| `.glass-dock` | Floating navigation dock / mobile bar — 22px radius |
 | `.glass-popover` | Dropdowns, popovers, tooltips — near-opaque to stop text bleed, 14px radius |
 | `.glass-inset` | Inset wells (tracker bar, segmented switchers) — 14px radius |
 | `.glass-control` | Buttons / triggers — 36px tall, 10px radius |
-| `.glass-control-active` | Active / selected state of a control |
+| `.glass-control-active` | Active / selected state of a control or `.meta-chip` |
 | `.btn-primary-action` | Primary CTA — indigo→violet gradient |
 | `.meta-chip` | Genres, studios, companies, languages — 8px radius |
 | `.bento-label` | Bento card section heading (11px uppercase, tracked) |
-| `.glass-input` | Form inputs, selects, textareas |
+| `.glass-input` | Form inputs, selects, textareas (`#080a12` dark fill, `color-scheme: dark`, border/shadow-only transition to prevent backdrop-filter focus flash) |
 
 The exact values live in `frontend/src/app.css` (source of truth once implemented).
 
@@ -90,24 +90,23 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 ### 4.1 `frontend/src/routes/+layout.svelte`
 
 - Fixed ambient background (`pointer-events-none fixed inset-0 z-0 overflow-hidden`) with
-  three blurred radial orbs (`indigo-600/15`, `sky-500/10`, `purple-600/10`, `blur-[110px]`).
-- Desktop left padding clears the floating dock: collapsed `md:pl-24`, expanded
-  `md:pl-[272px]`.
-- `<Header />` and `<main>` wrapped in `relative z-10`.
+  three subtle blurred radial orbs (`indigo-500/[0.07]`, `sky-500/[0.05]`, `purple-500/[0.05]`,
+  `blur-[130px]`).
+- `<Header />` sits outside the padded wrapper so the top header bar spans 100% of the viewport
+  width (`w-full sticky top-0 z-40`).
+- Main content wrapper below `<Header />` uses desktop left padding to clear the floating dock:
+  collapsed `md:pl-24`, expanded `md:pl-[256px]`.
 
 ### 4.2 Spatial Left Navigation Dock (`DesktopNav.svelte`)
 
-- Floating dock: `hidden md:flex flex-col fixed left-3.5 top-3.5 bottom-3.5 z-40 glass-dock`
-  with width `w-[68px]` (collapsed) / `w-60` (expanded).
-- Groups:
-  1. **Brand mark** — gradient squircle (`w-10 h-10 rounded-[14px] from-indigo-500
-     to-purple-600`, glow, `border-white/25`) + "Monidio" when expanded.
-  2. **Discovery & Catalog** — `/`, `/anime`, `/movies`, `/tv`.
-  3. Divider `h-px bg-white/[0.08] my-1.5 mx-2`.
-  4. **Tracking & Insights** — `/lists`, `/history`, `/calendar`, `/stats`.
-  5. **System & Footer** (bottom) — Admin (`$isAdmin`, amber highlight), `FOOTER_NAV_ITEMS`,
-     user identity + logout (`$currentUser?.logout_url ?? '/cdn-cgi/access/logout'`), and the
-     expand/collapse button at the very bottom (no overhanging button).
+- Compact floating dock below the top bar, sized to its content (`h-fit`):
+  `hidden md:flex flex-col fixed left-4 top-[80px] z-30 h-fit max-h-[calc(100vh-96px)] glass-dock p-2`
+  with width `w-[64px]` (collapsed) / `w-56` (expanded).
+- Groups (separated by `h-px bg-white/[0.08] my-1.5 mx-2` dividers, no section text headers):
+  1. **Catalog** — `/`, `/anime`, `/movies`, `/tv`.
+  2. **Tracking** — `/lists`, `/history`, `/calendar`, `/stats`.
+  3. **System** — Admin (`$isAdmin`, amber highlight), `/settings`, `/about`, and the
+     expand/collapse toggle row at the bottom.
 - Active item: glowing left pill (`w-1 h-5 rounded-r bg-indigo-400 shadow-[0_0_8px_#818cf8]`),
   `bg-gradient-to-br from-indigo-500/25 to-purple-500/15`, `border-indigo-400/35`, white text.
 - Collapsed: hover/focus shows a `.glass-popover` tooltip at `left-[calc(100%+12px)]`.
@@ -120,17 +119,22 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.4 Header & Spotlight Search (`Header.svelte`)
 
-- Sticky bar: `sticky top-0 z-30 h-16 px-4 md:px-8 bg-[#05060b]/70 backdrop-blur-xl
-  border-b border-white/[0.06]`.
-- Left breadcrumb: section title; on sub-routes (e.g. `/movies/123`, `/tv/1/season/2`) a
-  clickable parent link plus the sub-page label (`Movies / Details`, `TV Shows / Season`).
-- Centre search shell: `h-10 max-w-xl rounded-[12px] bg-[#0c0f1a]/90 border-white/12`,
-  indigo search icon, placeholder "Search movies, TV shows, anime...", keycap
-  `<kbd>` showing `ESC` when focused and `⌘K` / `Ctrl K` otherwise. `⌘K` / `Ctrl+K` focuses the
-  input (window keydown handler).
+- Full-width sticky bar: `w-full sticky top-0 z-40 h-16 px-4 md:px-6 bg-[#06070b]/80
+  backdrop-blur-xl border-b border-white/[0.06]`.
+- Left cluster: Monidio brand icon (`w-9 h-9 rounded-[11px] bg-gradient-to-br from-indigo-500
+  to-purple-600`) followed by the contextual breadcrumb (`Movies`, `Movies / Details`,
+  `TV Shows / Details / Season 1`, etc.).
+- Centre search shell (`bind:this={searchContainerEl}`): `h-10 max-w-xl rounded-[12px]
+  bg-[#0c0f1a]/90 border-white/12`, indigo search icon, placeholder
+  "Search movies, TV shows, anime...", keycap `<kbd>` showing `ESC` when focused and `⌘K` /
+  `Ctrl K` otherwise. `⌘K` / `Ctrl+K` focuses the input; a window `pointerdown` listener closes
+  and blurs the search input whenever clicking outside `searchContainerEl`.
 - Live dropdown (`.glass-popover mt-2 rounded-[14px]`): poster thumb (`w-8 h-11
   rounded-[6px]`), title, `★ score`, glowing library status dot if tracked, right-aligned
   monospace `{year ?? 'TBA'} · {KIND}`.
+- Right cluster: mobile search shortcut (`sm:hidden`), Admin badge (if `$isAdmin`), user
+  profile/settings pill (`href="/settings"`), and Cloudflare Access Sign Out icon button
+  (`$currentUser?.logout_url ?? '/cdn-cgi/access/logout'`).
 
 ## 5. Shared Tracking Components (`frontend/src/lib/components/tracking/`)
 
@@ -142,7 +146,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   rose-400, each with a matching `shadow-[0_0_8px_…]` glow.
 - Menu `.glass-popover w-52 p-1.5 mt-2 z-50`: allowed statuses with dot, label, check on the
   active one (`bg-indigo-500/20 border-indigo-400/30`); `Remove from Library` at the bottom
-  when tracked.
+  when tracked (calls `POST /api/v1/watch-events/unwatch` with `{ media_id }` before
+  `DELETE /api/v1/library/{media_id}` so all watched episodes/plays are cleared).
 
 ### 5.2 `RatingInput.svelte` (10-star popover, no word labels)
 
@@ -175,13 +180,16 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - ProgressBar track `bg-white/[0.08] border-white/[0.05] rounded-full`; fill indigo→purple
   gradient (watching) or emerald-400 (completed).
 - NotesEditor textarea `.glass-input`, Save `.glass-control`.
+- EpisodeScoreHeatmap tiles use dark translucent glass tints (`bg-emerald-500/20`,
+  `bg-emerald-500/14`, `bg-teal-500/14`, `bg-sky-500/14`, `bg-amber-500/14`,
+  `bg-orange-500/14`, `bg-rose-500/15`) with glowing borders and light text.
 
 ## 6. Detail Pages — Hero & Bento Grid
 
 Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
 `tv/[id]/season/[n]`, `anime/[anilistId]/season/[n]`.
 
-### 6.1 Hero Card (`glass-card relative overflow-visible p-6 md:p-7`)
+### 6.1 Hero Card (`glass-card relative z-20 overflow-visible p-6 md:p-7`)
 
 1. **Backdrop** (`backdrop_path` / `banner_image`) inside the card (`absolute inset-0
    rounded-[20px] overflow-hidden pointer-events-none z-0`), right-aligned image
@@ -190,7 +198,11 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    shadow-2xl relative` with `use:tilt`. No overlay buttons on the poster.
 3. **Tracker bar** `.glass-inset p-2.5 relative z-30 flex flex-wrap gap-2.5`: StatusPicker,
    FollowToggle, RatingInput, ListPicker, and the primary `Mark Watched` / `+ Rewatch`
-   (`.btn-primary-action`, `sm:ml-auto`).
+   (`.btn-primary-action`, `sm:ml-auto`). On season detail pages (`tv/[id]/season/[n]` and
+   `anime/[anilistId]/season/[n]`), the Reddit season discussion link is a compact icon-only
+   `.glass-control !w-9 !px-0` button (`sm:ml-auto`), and watched episode badges (`✓ Watched` /
+   `✓ {count}×`) sit in the episode's top header row next to the title rather than between the
+   action buttons.
 4. **Community ratings row**: only rating badges (TMDB + IMDb for Movies/TV, MAL + AniList
    for Anime) as `.glass-control` links. Trailer and Reddit move to §6.2 card 3.
 5. **Genres** as `.meta-chip`; synopsis below.

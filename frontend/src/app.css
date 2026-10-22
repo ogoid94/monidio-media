@@ -17,7 +17,7 @@
   }
 
   body {
-    @apply bg-[#05060b] text-[#f3f5f8] min-h-screen antialiased overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200;
+    @apply bg-[#06070b] text-[#f3f5f8] min-h-screen antialiased overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200;
     font-family: var(--font-sans);
   }
 
@@ -44,7 +44,7 @@
 @layer components {
   /* 1. Outer glass cards (20px radius, 1px specular border) */
   .glass-card {
-    background: linear-gradient(145deg, rgba(26, 30, 46, 0.62) 0%, rgba(14, 17, 28, 0.76) 100%);
+    background: linear-gradient(145deg, rgba(20, 23, 35, 0.78) 0%, rgba(11, 13, 21, 0.88) 100%);
     backdrop-filter: blur(36px) saturate(180%);
     -webkit-backdrop-filter: blur(36px) saturate(180%);
     border-radius: 20px;
@@ -53,6 +53,8 @@
       0 20px 45px -15px rgba(0, 0, 0, 0.7),
       inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
       inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+    isolation: isolate;
+    transform: translateZ(0);
   }
 
   .glass-card-interactive {
@@ -68,10 +70,10 @@
 
   /* 2. Floating navigation dock */
   .glass-dock {
-    background: linear-gradient(180deg, rgba(24, 28, 44, 0.72) 0%, rgba(12, 15, 25, 0.84) 100%);
+    background: linear-gradient(180deg, rgba(20, 23, 35, 0.82) 0%, rgba(11, 13, 21, 0.92) 100%);
     backdrop-filter: blur(44px) saturate(190%);
     -webkit-backdrop-filter: blur(44px) saturate(190%);
-    border-radius: 26px;
+    border-radius: 22px;
     border: 1px solid rgba(255, 255, 255, 0.11);
     box-shadow:
       0 24px 60px rgba(0, 0, 0, 0.8),
@@ -169,12 +171,19 @@
 
   /* 9. Form inputs & selects */
   .glass-input {
-    @apply rounded-[10px] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 transition-all focus:outline-none;
-    background: rgba(8, 10, 18, 0.65);
+    @apply rounded-[10px] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
+    background-color: #080a12;
+    color-scheme: dark;
     border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .glass-input:focus {
+    background-color: #0a0d18;
     border-color: rgba(129, 140, 248, 0.6);
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+  }
+  select.glass-input option {
+    background-color: #0b0e18;
+    color: #f3f5f8;
   }
 }

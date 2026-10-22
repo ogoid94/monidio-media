@@ -30,13 +30,13 @@
       return 'bg-black/30 text-slate-600 border-dashed border-white/10 opacity-60';
     }
     if (score == null) return 'bg-white/[0.04] text-slate-500 border-white/10';
-    if (score >= 9.0) return 'bg-emerald-500/85 text-white border-emerald-300/60 shadow-[0_0_12px_rgba(16,185,129,0.25)]';
-    if (score >= 8.3) return 'bg-emerald-600/80 text-white border-emerald-400/50';
-    if (score >= 7.8) return 'bg-teal-600/80 text-white border-teal-400/50';
-    if (score >= 7.2) return 'bg-sky-600/80 text-white border-sky-400/50';
-    if (score >= 6.5) return 'bg-amber-600/80 text-white border-amber-400/50';
-    if (score >= 5.5) return 'bg-orange-600/80 text-white border-orange-400/50';
-    return 'bg-rose-700/80 text-white border-rose-400/50';
+    if (score >= 9.0) return 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45 shadow-[0_0_12px_rgba(16,185,129,0.2)]';
+    if (score >= 8.3) return 'bg-emerald-500/14 text-emerald-300 border-emerald-400/30';
+    if (score >= 7.8) return 'bg-teal-500/14 text-teal-200 border-teal-400/30';
+    if (score >= 7.2) return 'bg-sky-500/14 text-sky-200 border-sky-400/30';
+    if (score >= 6.5) return 'bg-amber-500/14 text-amber-200 border-amber-400/30';
+    if (score >= 5.5) return 'bg-orange-500/14 text-orange-200 border-orange-400/30';
+    return 'bg-rose-500/15 text-rose-200 border-rose-400/35';
   }
 
   $: validScores = episodes

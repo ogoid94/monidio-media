@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { currentUser, isAdmin } from '$lib/stores/auth';
+  import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { api } from '$lib/api';
   import Icon from './Icons.svelte';
 
@@ -61,6 +61,7 @@
   }
 
   // Global search state
+  let searchContainerEl: HTMLElement | null = null;
   let searchInput: HTMLInputElement | null = null;
   let searchQuery = '';
   let isSearchFocused = false;
@@ -172,6 +173,16 @@
     searchInput?.blur();
   }
 
+  function handleWindowPointerDown(e: PointerEvent) {
+    if (isSearchFocused && searchContainerEl && !searchContainerEl.contains(e.target as Node)) {
+      closeSearch();
+    }
+  }
+
+  function handleLogout() {
+    authStore.logoutLocal();
+  }
+
   /** ⌘K / Ctrl+K focuses the spotlight search from anywhere. */
   function handleGlobalKeydown(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -183,37 +194,48 @@
   }
 </script>
 
-<svelte:window on:keydown={handleGlobalKeydown} />
+<svelte:window on:keydown={handleGlobalKeydown} on:pointerdown={handleWindowPointerDown} />
 
 <header
-  class="sticky top-0 z-30 h-16 px-4 md:px-8 flex items-center justify-between gap-4 bg-[#05060b]/70 backdrop-blur-xl border-b border-white/[0.06] select-none"
+  class="w-full sticky top-0 z-40 h-16 px-4 md:px-6 flex items-center justify-between gap-4 bg-[#06070b]/80 backdrop-blur-xl border-b border-white/[0.06] select-none"
 >
-  <!-- Contextual breadcrumb -->
-  <nav class="flex items-center gap-1.5 min-w-0 shrink sm:flex-1" aria-label="Breadcrumb">
-    {#each crumbs as crumb, i (i)}
-      {#if i > 0}
-        <span class="text-slate-600 text-sm" aria-hidden="true">/</span>
-      {/if}
-      {#if crumb.href}
-        <a
-          href={crumb.href}
-          class="text-sm font-medium text-slate-400 hover:text-indigo-300 transition-colors truncate"
-        >
-          {crumb.label}
-        </a>
-      {:else}
-        <h2
-          class="truncate tracking-tight {i === 0 ? 'text-lg font-semibold text-white' : 'text-sm font-semibold text-slate-100'}"
-          aria-current="page"
-        >
-          {crumb.label}
-        </h2>
-      {/if}
-    {/each}
-  </nav>
+  <!-- Brand + Contextual breadcrumb -->
+  <div class="flex items-center gap-3 min-w-0 shrink sm:flex-1">
+    <a
+      href="/"
+      class="w-9 h-9 shrink-0 rounded-[11px] bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/25 border border-white/25 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50"
+      aria-label="Monidio home"
+      title="Monidio home"
+    >
+      <Icon name="anime" className="w-5 h-5 text-white" />
+    </a>
+
+    <nav class="flex items-center gap-1.5 min-w-0" aria-label="Breadcrumb">
+      {#each crumbs as crumb, i (i)}
+        {#if i > 0}
+          <span class="text-slate-600 text-sm" aria-hidden="true">/</span>
+        {/if}
+        {#if crumb.href}
+          <a
+            href={crumb.href}
+            class="text-sm font-medium text-slate-400 hover:text-indigo-300 transition-colors truncate"
+          >
+            {crumb.label}
+          </a>
+        {:else}
+          <h2
+            class="truncate tracking-tight {i === 0 ? 'text-lg font-semibold text-white' : 'text-sm font-semibold text-slate-100'}"
+            aria-current="page"
+          >
+            {crumb.label}
+          </h2>
+        {/if}
+      {/each}
+    </nav>
+  </div>
 
   <!-- Spotlight search -->
-  <div class="relative flex-1 max-w-xl hidden sm:block">
+  <div bind:this={searchContainerEl} class="relative flex-1 max-w-xl hidden sm:block">
     <div
       class="relative z-50 flex items-center w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
     >
@@ -243,16 +265,6 @@
 
     <!-- Live search dropdown -->
     {#if isSearchFocused && searchQuery.trim().length >= 2}
-      <!-- Backdrop click catcher -->
-      <div
-        class="fixed inset-0 z-40"
-        on:click={() => (isSearchFocused = false)}
-        on:keydown={(e) => e.key === 'Escape' && (isSearchFocused = false)}
-        role="button"
-        tabindex="-1"
-        aria-label="Close search results"
-      ></div>
-
       <div class="glass-popover absolute left-0 right-0 top-full mt-2 !rounded-[14px] overflow-hidden z-50">
         <div class="px-3.5 py-2 border-b border-white/[0.07] flex items-center justify-between">
           <span class="bento-label !text-[10px]">Results</span>
@@ -345,6 +357,17 @@
     >
       <Icon name="user" className="w-3.5 h-3.5 text-slate-400" />
       <span class="truncate">{$currentUser?.display_name || $currentUser?.email || 'Authenticated'}</span>
+    </a>
+
+    <a
+      href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
+      rel="external"
+      on:click={handleLogout}
+      class="hidden md:inline-flex glass-control !w-9 !px-0 hover:!text-rose-300 hover:!border-rose-400/35"
+      title="Sign out of Cloudflare Access"
+      aria-label="Sign out"
+    >
+      <Icon name="logout" className="w-4 h-4" />
     </a>
   </div>
 </header>

@@ -58,6 +58,9 @@
     open = false;
     try {
       if (!nextStatus) {
+        await api.POST('/api/v1/watch-events/unwatch', {
+          body: { media_id: mediaId }
+        });
         const { response } = await api.DELETE('/api/v1/library/{media_id}', {
           params: { path: { media_id: mediaId } }
         });

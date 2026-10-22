@@ -27,42 +27,52 @@
   }
 </script>
 
-<!-- Mobile Bottom Navigation Bar (Visible only on < md) -->
-<nav class="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-neutral-900 border-t border-neutral-800 z-40 flex items-center justify-around px-2 select-none">
-  {#each mobileTabs as item}
+<svelte:window on:keydown={(e) => isDrawerOpen && e.key === 'Escape' && closeDrawer()} />
+
+<!-- Floating mobile navigation bar (visible only on < md) -->
+<nav
+  class="md:hidden fixed bottom-3 left-3 right-3 h-16 glass-dock !rounded-[22px] z-40 flex items-center justify-around px-2 select-none"
+  aria-label="Primary navigation"
+>
+  {#each mobileTabs as item (item.path)}
     {@const active = isPathActive(item.path, $page.url.pathname)}
     <a
       href={item.path}
       on:click={closeDrawer}
-      class="flex flex-col items-center justify-center flex-1 h-full py-1 text-xs transition-colors {active
-        ? 'text-indigo-400 font-semibold'
-        : 'text-neutral-400 hover:text-neutral-200'}"
+      aria-current={active ? 'page' : undefined}
+      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[14px] transition-colors {active
+        ? 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 text-white'
+        : 'text-slate-400 hover:text-slate-200'}"
     >
-      <Icon name={item.icon} className="w-5 h-5 mb-0.5 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
-      <span class="text-[10px] leading-tight">{item.label}</span>
+      <Icon name={item.icon} className="w-5 h-5 mb-0.5 {active ? 'text-indigo-300' : 'text-slate-400'}" />
+      <span class="text-[10px] font-medium leading-tight">{item.label}</span>
+      {#if active}
+        <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400 shadow-[0_0_8px_#818cf8]" aria-hidden="true"></span>
+      {/if}
     </a>
   {/each}
 
-  <!-- "More" Menu Toggle -->
+  <!-- "More" menu toggle -->
   <button
     type="button"
     on:click={toggleDrawer}
-    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-xs transition-colors {isDrawerOpen
-      ? 'text-indigo-400 font-semibold'
-      : 'text-neutral-400 hover:text-neutral-200'}"
+    class="flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[14px] transition-colors {isDrawerOpen
+      ? 'bg-white/[0.08] text-white'
+      : 'text-slate-400 hover:text-slate-200'}"
     aria-label="Toggle navigation drawer"
+    aria-expanded={isDrawerOpen}
   >
     <Icon name={isDrawerOpen ? 'x' : 'menu'} className="w-5 h-5 mb-0.5" />
-    <span class="text-[10px] leading-tight">More</span>
+    <span class="text-[10px] font-medium leading-tight">More</span>
   </button>
 </nav>
 
-<!-- Mobile "More" Drawer Slide-Over Modal -->
+<!-- Mobile "More" drawer -->
 {#if isDrawerOpen}
   <div class="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
     <!-- Backdrop -->
     <div
-      class="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+      class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
       on:click={closeDrawer}
       on:keydown={(e) => e.key === 'Escape' && closeDrawer()}
       role="button"
@@ -70,82 +80,88 @@
       aria-label="Close drawer backdrop"
     ></div>
 
-    <!-- Drawer Sheet -->
-    <div class="relative bg-neutral-900 border-t border-neutral-800 rounded-t-2xl max-h-[80vh] overflow-y-auto p-4 space-y-4 shadow-2xl z-10 pb-20">
+    <!-- Drawer sheet -->
+    <div
+      class="relative glass-popover !rounded-t-[24px] !rounded-b-none max-h-[80vh] overflow-y-auto p-4 space-y-4 z-10 pb-24"
+      role="dialog"
+      aria-modal="true"
+      aria-label="All sections"
+    >
+      <div class="mx-auto w-10 h-1 rounded-full bg-white/20" aria-hidden="true"></div>
+
       <!-- Header -->
-      <div class="flex items-center justify-between border-b border-neutral-800 pb-3">
-        <div class="flex items-center gap-2">
-          <div class="w-6 h-6 rounded bg-indigo-600 flex items-center justify-center text-white">
-            <Icon name="anime" className="w-4 h-4" />
-          </div>
-          <span class="font-bold text-sm text-neutral-100">All Sections</span>
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="w-8 h-8 rounded-[11px] bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/30 border border-white/25 flex items-center justify-center"
+          >
+            <Icon name="anime" className="w-4 h-4 text-white" />
+          </span>
+          <span class="font-bold text-sm text-slate-100">All Sections</span>
         </div>
         <button
           type="button"
           on:click={closeDrawer}
-          class="p-1 rounded-md text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800"
+          class="glass-control !h-8 !w-8 !px-0"
           aria-label="Close drawer"
         >
-          <Icon name="x" className="w-5 h-5" />
+          <Icon name="x" className="w-4 h-4" />
         </button>
       </div>
 
-      <!-- Secondary Navigation Grid -->
+      <!-- Secondary navigation grid -->
       <div class="grid grid-cols-2 gap-2">
-        {#each secondaryTabs as item}
+        {#each secondaryTabs as item (item.path)}
           {@const active = isPathActive(item.path, $page.url.pathname)}
           <a
             href={item.path}
             on:click={closeDrawer}
-            class="flex items-center gap-2.5 p-2.5 rounded-lg text-xs {active
-              ? 'bg-neutral-800 text-white font-medium border border-indigo-500/30'
-              : 'bg-neutral-950/60 text-neutral-300 hover:bg-neutral-800'}"
+            aria-current={active ? 'page' : undefined}
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[12px] text-xs font-medium border transition-colors {active
+              ? 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 border-indigo-400/35 text-white'
+              : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.07]'}"
           >
-            <Icon name={item.icon} className="w-4 h-4 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
+            <Icon name={item.icon} className="w-4 h-4 {active ? 'text-indigo-300' : 'text-slate-400'}" />
             <span>{item.label}</span>
           </a>
         {/each}
 
-        <!-- Admin Tab (if admin) -->
         {#if $isAdmin}
           {@const active = isPathActive(ADMIN_NAV_ITEM.path, $page.url.pathname)}
           <a
             href={ADMIN_NAV_ITEM.path}
             on:click={closeDrawer}
-            class="flex items-center gap-2.5 p-2.5 rounded-lg text-xs {active
-              ? 'bg-neutral-800 text-amber-300 font-medium border border-amber-500/40'
-              : 'bg-neutral-950/60 text-neutral-300 hover:bg-neutral-800'}"
+            aria-current={active ? 'page' : undefined}
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[12px] text-xs font-medium border transition-colors {active
+              ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
+              : 'bg-amber-500/[0.05] border-amber-400/15 text-amber-200/90 hover:bg-amber-500/10'}"
           >
             <Icon name={ADMIN_NAV_ITEM.icon} className="w-4 h-4 text-amber-400" />
             <span>Admin</span>
-            <span class="ml-auto text-[9px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-400">Admin</span>
           </a>
         {/if}
       </div>
 
-      <!-- Footer Links -->
-      <div class="border-t border-neutral-800 pt-3 flex gap-2">
-        {#each FOOTER_NAV_ITEMS as item}
-          <a
-            href={item.path}
-            on:click={closeDrawer}
-            class="flex-1 text-center py-2 text-xs rounded-lg bg-neutral-950/50 text-neutral-400 hover:text-neutral-200"
-          >
+      <!-- Footer links -->
+      <div class="pt-3 flex gap-2 border-t border-white/[0.08]">
+        {#each FOOTER_NAV_ITEMS as item (item.path)}
+          <a href={item.path} on:click={closeDrawer} class="glass-control flex-1">
+            <Icon name={item.icon} className="w-4 h-4 text-slate-400" />
             {item.label}
           </a>
         {/each}
       </div>
 
-      <!-- Cloudflare Logout in Drawer -->
-      <div class="border-t border-neutral-800 pt-3">
+      <!-- Cloudflare Access logout -->
+      <div class="pt-3 border-t border-white/[0.08]">
         <a
           href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
           rel="external"
           on:click={handleLogout}
-          class="w-full flex items-center justify-center gap-2 py-2 text-xs font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-lg transition-colors"
+          class="w-full h-10 flex items-center justify-center gap-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 rounded-[10px] transition-colors"
         >
           <Icon name="logout" className="w-4 h-4" />
-          <span>Sign out ({$currentUser?.email ?? 'Cloudflare Access'})</span>
+          <span class="truncate">Sign out ({$currentUser?.email ?? 'Cloudflare Access'})</span>
         </a>
       </div>
     </div>

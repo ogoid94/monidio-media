@@ -1,36 +1,71 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
+  import { currentUser, isAdmin } from '$lib/stores/auth';
   import { api } from '$lib/api';
   import Icon from './Icons.svelte';
 
-  $: sectionTitle = getSectionTitle($page.url.pathname);
-
-  function getSectionTitle(path: string): string {
-    if (path === '/') return 'Discover';
-    if (path.startsWith('/anime')) return 'Anime';
-    if (path.startsWith('/movies')) return 'Movies';
-    if (path.startsWith('/tv')) return 'TV Shows';
-    if (path.startsWith('/search')) return 'Search';
-    if (path.startsWith('/lists')) return 'Lists';
-    if (path.startsWith('/history')) return 'History';
-    if (path.startsWith('/calendar')) return 'Calendar';
-    if (path.startsWith('/stats')) return 'Stats';
-    if (path.startsWith('/settings')) return 'Settings';
-    if (path.startsWith('/admin')) return 'Administration';
-    if (path.startsWith('/about')) return 'About & Attributions';
-    return 'Media Tracker';
+  interface Crumb {
+    label: string;
+    href: string | null;
   }
 
-  function handleLogout() {
-    authStore.logoutLocal();
+  const SECTIONS: Array<{ prefix: string; label: string; href: string | null }> = [
+    { prefix: '/anime', label: 'Anime', href: '/anime' },
+    { prefix: '/movies', label: 'Movies', href: '/movies' },
+    { prefix: '/tv', label: 'TV Shows', href: '/tv' },
+    { prefix: '/actors', label: 'Actors', href: null },
+    { prefix: '/search', label: 'Search', href: '/search' },
+    { prefix: '/lists', label: 'Lists', href: '/lists' },
+    { prefix: '/history', label: 'History', href: '/history' },
+    { prefix: '/calendar', label: 'Calendar', href: '/calendar' },
+    { prefix: '/stats', label: 'Stats', href: '/stats' },
+    { prefix: '/settings', label: 'Settings', href: '/settings' },
+    { prefix: '/admin', label: 'Administration', href: '/admin' },
+    { prefix: '/about', label: 'About & Attributions', href: '/about' }
+  ];
+
+  /** Section title plus parent links on sub-routes, e.g. "Movies / Details". */
+  function getCrumbs(path: string): Crumb[] {
+    if (path === '/') return [{ label: 'Discover', href: null }];
+    const section = SECTIONS.find((s) => path === s.prefix || path.startsWith(s.prefix + '/'));
+    if (!section) return [{ label: 'Media Tracker', href: null }];
+
+    const rest = path.slice(section.prefix.length).split('/').filter(Boolean);
+    if (rest.length === 0) return [{ label: section.label, href: null }];
+
+    const crumbs: Crumb[] = [{ label: section.label, href: section.href }];
+    const seasonIdx = rest.indexOf('season');
+    if (seasonIdx > 0) {
+      crumbs.push({ label: 'Details', href: `${section.prefix}/${rest.slice(0, seasonIdx).join('/')}` });
+      const n = rest[seasonIdx + 1];
+      crumbs.push({ label: n ? `Season ${n}` : 'Season', href: null });
+    } else {
+      crumbs.push({ label: 'Details', href: null });
+    }
+    return crumbs;
   }
 
-  // Global Search State
+  $: crumbs = getCrumbs($page.url.pathname);
+
+  const STATUS_DOT: Record<string, string> = {
+    plan_to_watch: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]',
+    watching: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
+    completed: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
+    dropped: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
+  };
+
+  function statusLabel(status: string): string {
+    return status.replace(/_/g, ' ');
+  }
+
+  // Global search state
+  let searchInput: HTMLInputElement | null = null;
   let searchQuery = '';
   let isSearchFocused = false;
   let isSearching = false;
+  let shortcutLabel = '⌘K';
   let searchResults: Array<{
     id: string | number;
     kind: 'movie' | 'tv' | 'anime';
@@ -43,6 +78,11 @@
   }> = [];
 
   let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  onMount(() => {
+    const platform = navigator.platform || navigator.userAgent;
+    if (!/Mac|iPhone|iPad|iPod/i.test(platform)) shortcutLabel = 'Ctrl K';
+  });
 
   let lastPathname = $page.url.pathname;
   $: if ($page.url.pathname !== lastPathname) {
@@ -123,39 +163,85 @@
     const q = searchQuery.trim();
     if (!q) return;
     isSearchFocused = false;
+    searchInput?.blur();
     goto(`/search?q=${encodeURIComponent(q)}`);
+  }
+
+  function closeSearch() {
+    isSearchFocused = false;
+    searchInput?.blur();
+  }
+
+  /** ⌘K / Ctrl+K focuses the spotlight search from anywhere. */
+  function handleGlobalKeydown(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (!searchInput || searchInput.offsetParent === null) return;
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    }
   }
 </script>
 
-<header class="h-16 bg-neutral-900/80 backdrop-blur-md border-b border-neutral-800 sticky top-0 z-30 flex items-center justify-between px-4 md:px-8 select-none gap-4">
-  <!-- Section Title -->
-  <div class="flex items-center gap-3 shrink-0">
-    <h2 class="text-lg font-semibold text-neutral-100 tracking-tight">
-      {sectionTitle}
-    </h2>
-  </div>
+<svelte:window on:keydown={handleGlobalKeydown} />
 
-  <!-- Global Search Bar -->
-  <div class="relative flex-1 max-w-lg hidden sm:block">
+<header
+  class="sticky top-0 z-30 h-16 px-4 md:px-8 flex items-center justify-between gap-4 bg-[#05060b]/70 backdrop-blur-xl border-b border-white/[0.06] select-none"
+>
+  <!-- Contextual breadcrumb -->
+  <nav class="flex items-center gap-1.5 min-w-0 shrink sm:flex-1" aria-label="Breadcrumb">
+    {#each crumbs as crumb, i (i)}
+      {#if i > 0}
+        <span class="text-slate-600 text-sm" aria-hidden="true">/</span>
+      {/if}
+      {#if crumb.href}
+        <a
+          href={crumb.href}
+          class="text-sm font-medium text-slate-400 hover:text-indigo-300 transition-colors truncate"
+        >
+          {crumb.label}
+        </a>
+      {:else}
+        <h2
+          class="truncate tracking-tight {i === 0 ? 'text-lg font-semibold text-white' : 'text-sm font-semibold text-slate-100'}"
+          aria-current="page"
+        >
+          {crumb.label}
+        </h2>
+      {/if}
+    {/each}
+  </nav>
+
+  <!-- Spotlight search -->
+  <div class="relative flex-1 max-w-xl hidden sm:block">
     <div
-      class="flex items-center bg-neutral-950/80 border border-neutral-800 rounded-full px-3 py-1.5 transition-all duration-200 focus-within:border-indigo-500/80 focus-within:ring-2 focus-within:ring-indigo-500/20 shadow-inner"
+      class="relative flex items-center w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
     >
-      <Icon name="search" className="w-4 h-4 text-neutral-400 shrink-0 ml-1" />
+      <Icon name="search" className="w-4 h-4 text-indigo-400 shrink-0" />
+      <label for="global-search" class="sr-only">Search movies, TV shows, anime</label>
       <input
+        id="global-search"
         type="text"
+        autocomplete="off"
+        bind:this={searchInput}
         bind:value={searchQuery}
         on:input={handleSearchInput}
         on:focus={() => (isSearchFocused = true)}
         on:keydown={(e) => {
           if (e.key === 'Enter') submitSearch();
-          if (e.key === 'Escape') isSearchFocused = false;
+          if (e.key === 'Escape') closeSearch();
         }}
         placeholder="Search movies, TV shows, anime..."
-        class="bg-transparent border-none text-xs text-neutral-100 placeholder-neutral-500 px-3 w-full focus:outline-none"
+        class="flex-1 min-w-0 bg-transparent border-none text-xs text-slate-100 placeholder-slate-500 px-3 focus:outline-none"
       />
+      <kbd
+        class="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 bg-white/[0.06] border border-white/10 rounded-[5px] shrink-0"
+      >
+        {isSearchFocused ? 'ESC' : shortcutLabel}
+      </kbd>
     </div>
 
-    <!-- Live Search Dropdown -->
+    <!-- Live search dropdown -->
     {#if isSearchFocused && searchQuery.trim().length >= 2}
       <!-- Backdrop click catcher -->
       <div
@@ -164,25 +250,24 @@
         on:keydown={(e) => e.key === 'Escape' && (isSearchFocused = false)}
         role="button"
         tabindex="-1"
+        aria-label="Close search results"
       ></div>
 
-      <div
-        class="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-neutral-900/95 backdrop-blur-xl border border-neutral-800 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-      >
-        <div class="p-2 border-b border-neutral-800/60 flex items-center justify-between text-[11px] text-neutral-400 px-3">
-          <span>Results</span>
+      <div class="glass-popover absolute left-0 right-0 top-full mt-2 !rounded-[14px] overflow-hidden z-50">
+        <div class="px-3.5 py-2 border-b border-white/[0.07] flex items-center justify-between">
+          <span class="bento-label !text-[10px]">Results</span>
           {#if isSearching}
-            <span class="text-indigo-400 animate-pulse text-[10px]">Searching...</span>
+            <span class="text-[10px] font-mono text-indigo-300 animate-pulse">Searching…</span>
           {/if}
         </div>
 
-        <div class="max-h-80 overflow-y-auto divide-y divide-neutral-800/40">
+        <div class="max-h-80 overflow-y-auto p-1.5">
           {#if searchResults.length === 0 && !isSearching}
-            <div class="p-4 text-center text-xs text-neutral-400">
+            <div class="p-4 text-center text-xs text-slate-400">
               No results found for "{searchQuery}".
             </div>
           {:else}
-            {#each searchResults as item}
+            {#each searchResults as item (item.kind + ':' + item.id)}
               <a
                 href={item.url}
                 on:click={() => {
@@ -190,89 +275,76 @@
                   searchQuery = '';
                   searchResults = [];
                 }}
-                class="flex items-center gap-3 p-2.5 hover:bg-neutral-800/70 transition-colors group"
+                class="group flex items-center gap-3 p-2 rounded-[10px] hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none transition-colors"
               >
-                <div class="w-9 h-12 rounded bg-neutral-950 overflow-hidden shrink-0">
+                <div class="w-8 h-11 rounded-[6px] overflow-hidden shrink-0 bg-[#080a12] border border-white/10">
                   {#if item.poster}
-                    <img src={item.poster} alt={item.title} class="w-full h-full object-cover" />
+                    <img src={item.poster} alt="" class="w-full h-full object-cover" loading="lazy" />
                   {:else}
-                    <div class="w-full h-full flex items-center justify-center text-[9px] text-neutral-600">No img</div>
+                    <div class="w-full h-full flex items-center justify-center">
+                      <Icon name={item.kind === 'movie' ? 'movies' : item.kind} className="w-3.5 h-3.5 text-slate-600" />
+                    </div>
                   {/if}
                 </div>
                 <div class="flex-1 min-w-0">
-                  <div class="flex items-center gap-2">
-                    <h4 class="text-xs font-semibold text-neutral-200 group-hover:text-indigo-400 truncate">
-                      {item.title}
-                    </h4>
-                    <span class="text-[10px] px-1.5 py-0.2 rounded bg-neutral-800 text-neutral-400 uppercase font-bold shrink-0">
-                      {item.kind}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-2 text-[11px] text-neutral-400 mt-0.5">
-                    <span>{item.year ?? 'TBA'}</span>
+                  <h4 class="text-xs font-semibold text-slate-100 group-hover:text-indigo-300 truncate">
+                    {item.title}
+                  </h4>
+                  <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
                     {#if item.score != null}
-                      <span class="text-amber-400 font-medium">★ {item.score.toFixed(1)}</span>
+                      <span class="font-mono font-semibold text-amber-400">★ {item.score.toFixed(1)}</span>
                     {/if}
                     {#if item.status}
-                      <span class="text-emerald-400 text-[10px] font-medium capitalize">
-                        • {item.status.replace(/_/g, ' ')}
+                      <span class="inline-flex items-center gap-1.5 capitalize text-slate-300">
+                        <span class="w-1.5 h-1.5 rounded-full {STATUS_DOT[item.status] ?? 'bg-slate-400'}"></span>
+                        {statusLabel(item.status)}
                       </span>
                     {/if}
                   </div>
                 </div>
+                <span class="text-[11px] font-mono text-slate-400 shrink-0">
+                  {item.year ?? 'TBA'} · {item.kind.toUpperCase()}
+                </span>
               </a>
             {/each}
           {/if}
         </div>
 
-        <!-- View All Link -->
+        <!-- View all link -->
         <button
           type="button"
           on:mousedown|preventDefault={submitSearch}
-          class="w-full p-2.5 bg-neutral-950/80 hover:bg-neutral-800/80 text-center text-xs font-semibold text-indigo-400 hover:text-indigo-300 border-t border-neutral-800/60 transition-colors flex items-center justify-center gap-1.5"
+          class="w-full h-10 bg-black/20 hover:bg-white/[0.05] text-xs font-semibold text-indigo-300 hover:text-indigo-200 border-t border-white/[0.07] transition-colors flex items-center justify-center gap-1.5"
         >
           <span>View all results for "{searchQuery}"</span>
-          <span>&rarr;</span>
+          <span aria-hidden="true">&rarr;</span>
         </button>
       </div>
     {/if}
   </div>
 
-  <!-- User Status & Actions -->
-  <div class="flex items-center gap-3 shrink-0">
+  <!-- Right cluster -->
+  <div class="flex items-center justify-end gap-2.5 shrink-0 sm:flex-1">
+    <!-- Mobile: search shortcut -->
+    <a href="/search" class="sm:hidden glass-control !w-9 !px-0" aria-label="Search">
+      <Icon name="search" className="w-4 h-4 text-indigo-400" />
+    </a>
+
     {#if $isAdmin}
-      <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+      <span
+        class="hidden lg:inline-flex items-center px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-[6px] bg-amber-500/15 text-amber-300 border border-amber-400/30"
+      >
         Admin
       </span>
     {/if}
 
-    <!-- User Email Badge -->
-    <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-800/60 border border-neutral-700/50 text-xs text-neutral-300">
-      <Icon name="user" className="w-3.5 h-3.5 text-neutral-400" />
-      <span class="truncate max-w-[180px]">
-        {$currentUser?.display_name || $currentUser?.email || 'Authenticated'}
-      </span>
-    </div>
-
-    <!-- Settings Shortcut -->
     <a
       href="/settings"
-      class="p-2 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 rounded-lg transition-colors"
-      title="User Settings"
+      class="hidden lg:inline-flex glass-control max-w-[220px]"
+      title="User settings"
     >
-      <Icon name="settings" className="w-4 h-4" />
-    </a>
-
-    <!-- Cloudflare Access Logout -->
-    <a
-      href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
-      rel="external"
-      on:click={handleLogout}
-      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-rose-400 bg-neutral-800 hover:bg-neutral-800/80 border border-neutral-700/60 rounded-lg transition-colors"
-      title="Sign out of Cloudflare Access"
-    >
-      <Icon name="logout" className="w-3.5 h-3.5" />
-      <span class="hidden md:inline">Sign out</span>
+      <Icon name="user" className="w-3.5 h-3.5 text-slate-400" />
+      <span class="truncate">{$currentUser?.display_name || $currentUser?.email || 'Authenticated'}</span>
     </a>
   </div>
 </header>

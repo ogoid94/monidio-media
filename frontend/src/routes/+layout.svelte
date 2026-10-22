@@ -12,25 +12,31 @@
   });
 </script>
 
-<div class="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col antialiased">
-  <!-- Desktop Left Vertical Sidebar (Hidden on mobile) -->
+<div class="relative min-h-screen text-[#f3f5f8] flex flex-col antialiased">
+  <!-- Ambient light blooms (fixed, non-interactive) -->
+  <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+    <div class="absolute -top-40 -left-32 w-[560px] h-[560px] rounded-full bg-indigo-600/15 blur-[110px]"></div>
+    <div class="absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-sky-500/10 blur-[110px]"></div>
+    <div class="absolute -bottom-48 left-1/3 w-[600px] h-[600px] rounded-full bg-purple-600/10 blur-[110px]"></div>
+  </div>
+
+  <!-- Floating spatial navigation dock (desktop) -->
   <DesktopNav />
 
-  <!-- Main Content Layout (Padded left on desktop to clear sidebar) -->
+  <!-- Main content (padded left on desktop to clear the floating dock) -->
   <div
-    class="flex flex-col flex-1 min-h-screen transition-all duration-300 ease-in-out {$sidebarCollapsed
-      ? 'md:pl-20'
-      : 'md:pl-64'}"
+    class="relative z-10 flex flex-col flex-1 min-h-screen transition-[padding] duration-300 ease-out {$sidebarCollapsed
+      ? 'md:pl-24'
+      : 'md:pl-[272px]'}"
   >
-    <!-- Top Header -->
     <Header />
 
-    <!-- Routed Page Content Slot -->
-    <main class="flex-1 p-4 md:p-8 pb-24 md:pb-8 max-w-[1536px] w-full mx-auto">
+    <!-- Routed page content (bottom padding clears the floating mobile bar) -->
+    <main class="flex-1 p-4 md:p-8 pb-28 md:pb-8 max-w-[1536px] w-full mx-auto">
       <slot />
     </main>
   </div>
 
-  <!-- Mobile Bottom Navigation Bar (Hidden on desktop) -->
+  <!-- Floating mobile navigation bar -->
   <MobileNav />
 </div>

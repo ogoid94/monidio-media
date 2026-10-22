@@ -4,17 +4,19 @@ export interface NavItem {
   icon: 'home' | 'movies' | 'tv' | 'anime' | 'lists' | 'history' | 'calendar' | 'stats' | 'admin' | 'settings' | 'about';
   adminOnly?: boolean;
   mobilePrimary?: boolean;
+  /** Desktop dock grouping (docs/UI_REVAMP_SPEC.md section 4.2). */
+  group?: 'catalog' | 'tracking';
 }
 
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
-  { path: '/', label: 'Discover', icon: 'home', mobilePrimary: true },
-  { path: '/anime', label: 'Anime', icon: 'anime', mobilePrimary: true },
-  { path: '/movies', label: 'Movies', icon: 'movies', mobilePrimary: true },
-  { path: '/tv', label: 'TV Shows', icon: 'tv', mobilePrimary: true },
-  { path: '/lists', label: 'Lists', icon: 'lists' },
-  { path: '/history', label: 'History', icon: 'history' },
-  { path: '/calendar', label: 'Calendar', icon: 'calendar' },
-  { path: '/stats', label: 'Stats', icon: 'stats' }
+  { path: '/', label: 'Discover', icon: 'home', mobilePrimary: true, group: 'catalog' },
+  { path: '/anime', label: 'Anime', icon: 'anime', mobilePrimary: true, group: 'catalog' },
+  { path: '/movies', label: 'Movies', icon: 'movies', mobilePrimary: true, group: 'catalog' },
+  { path: '/tv', label: 'TV Shows', icon: 'tv', mobilePrimary: true, group: 'catalog' },
+  { path: '/lists', label: 'Lists', icon: 'lists', group: 'tracking' },
+  { path: '/history', label: 'History', icon: 'history', group: 'tracking' },
+  { path: '/calendar', label: 'Calendar', icon: 'calendar', group: 'tracking' },
+  { path: '/stats', label: 'Stats', icon: 'stats', group: 'tracking' }
 ];
 
 export const ADMIN_NAV_ITEM: NavItem = {

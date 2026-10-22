@@ -3,7 +3,11 @@
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { sidebarCollapsed, toggleSidebar } from '$lib/stores/ui';
   import { PRIMARY_NAV_ITEMS, ADMIN_NAV_ITEM, FOOTER_NAV_ITEMS } from './NavLinks';
+  import DockLink from './DockLink.svelte';
   import Icon from './Icons.svelte';
+
+  const catalogItems = PRIMARY_NAV_ITEMS.filter((i) => i.group === 'catalog');
+  const trackingItems = PRIMARY_NAV_ITEMS.filter((i) => i.group !== 'catalog');
 
   function isPathActive(path: string, currentPath: string): boolean {
     if (path === '/') return currentPath === '/';
@@ -13,140 +17,132 @@
   function handleLogout() {
     authStore.logoutLocal();
   }
+
+  $: collapsed = $sidebarCollapsed;
+  $: pathname = $page.url.pathname;
+  $: userLabel = $currentUser?.display_name || $currentUser?.email || 'Guest';
+  $: userInitial = userLabel.trim().charAt(0).toUpperCase() || '?';
 </script>
 
 <aside
-  class="hidden md:flex flex-col h-screen fixed left-0 top-0 bg-neutral-900 border-r border-neutral-800 select-none z-30 transition-all duration-300 ease-in-out {$sidebarCollapsed
-    ? 'w-20'
-    : 'w-64'}"
+  class="hidden md:flex flex-col fixed left-3.5 top-3.5 bottom-3.5 z-40 glass-dock select-none transition-[width] duration-300 ease-out {collapsed
+    ? 'w-[68px]'
+    : 'w-60'}"
+  aria-label="Primary navigation"
 >
-  <!-- Brand Header -->
-  <div
-    class="relative flex items-center h-16 border-b border-neutral-800 {$sidebarCollapsed
-      ? 'justify-center px-2'
-      : 'justify-between px-4'}"
+  <!-- Brand mark -->
+  <a
+    href="/"
+    class="flex items-center gap-3 h-[72px] shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded-t-[26px] {collapsed
+      ? 'justify-center px-0'
+      : 'px-4'}"
+    aria-label="Monidio home"
   >
-    <a href="/" class="flex items-center gap-3 min-w-0">
-      <div class="w-9 h-9 shrink-0 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
-        <Icon name="anime" className="w-5 h-5 text-white" />
-      </div>
-      {#if !$sidebarCollapsed}
-        <div class="truncate">
-          <h1 class="text-base font-bold text-neutral-100 tracking-tight truncate">Monidio Media</h1>
-          <p class="text-xs text-neutral-400 truncate">Tracker & Discovery</p>
-        </div>
-      {/if}
-    </a>
-
-    <!-- Collapse Toggle Button -->
-    <button
-      type="button"
-      on:click={toggleSidebar}
-      class="p-1.5 rounded-lg text-neutral-400 hover:text-white transition-colors {$sidebarCollapsed
-        ? 'absolute -right-3 top-5 z-40 bg-neutral-900 border border-neutral-700 shadow-lg hover:bg-neutral-800'
-        : 'hover:bg-neutral-800 ml-auto'}"
-      title={$sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+    <span
+      class="w-10 h-10 shrink-0 rounded-[14px] bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/30 border border-white/25 flex items-center justify-center"
     >
-      <Icon name={$sidebarCollapsed ? 'chevron-right' : 'chevron-left'} className="w-4 h-4" />
-    </button>
-  </div>
+      <Icon name="anime" className="w-5 h-5 text-white" />
+    </span>
+    {#if !collapsed}
+      <span class="min-w-0">
+        <span class="block text-[15px] font-bold tracking-tight text-white truncate">Monidio</span>
+        <span class="block text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400 truncate">Media Tracker</span>
+      </span>
+    {/if}
+  </a>
 
-  <!-- Primary Navigation Links -->
-  <div class="flex-1 overflow-y-auto px-3 py-4 space-y-1 overflow-x-hidden">
-    {#each PRIMARY_NAV_ITEMS as item}
-      {@const active = isPathActive(item.path, $page.url.pathname)}
-      <a
-        href={item.path}
-        title={$sidebarCollapsed ? item.label : undefined}
-        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {$sidebarCollapsed ? 'justify-center' : ''} {active
-          ? 'bg-neutral-800 text-white font-semibold shadow-sm'
-          : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60'}"
-      >
-        <Icon name={item.icon} className="w-5 h-5 min-w-5 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
-        {#if !$sidebarCollapsed}
-          <span class="truncate">{item.label}</span>
-        {/if}
-      </a>
+  <div class="h-px bg-white/[0.08] mx-3 shrink-0" aria-hidden="true"></div>
+
+  <!-- Groups 1 & 2. Collapsed dock stays overflow-visible so tooltips are not clipped. -->
+  <nav
+    class="flex-1 min-h-0 px-2.5 py-3 flex flex-col gap-1 {collapsed ? 'overflow-visible' : 'overflow-y-auto overflow-x-hidden'}"
+  >
+    {#if !collapsed}
+      <span class="bento-label px-3 pt-1 pb-1.5 !text-[10px]">Discover</span>
+    {/if}
+    {#each catalogItems as item (item.path)}
+      <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
     {/each}
 
-    <!-- Admin Section -->
+    <div class="h-px bg-white/[0.08] my-1.5 mx-2" aria-hidden="true"></div>
+
+    {#if !collapsed}
+      <span class="bento-label px-3 pt-1 pb-1.5 !text-[10px]">Tracking</span>
+    {/if}
+    {#each trackingItems as item (item.path)}
+      <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
+    {/each}
+  </nav>
+
+  <!-- Group 3: system & footer -->
+  <div class="shrink-0 px-2.5 pb-2.5 pt-2 flex flex-col gap-1 border-t border-white/[0.07]">
     {#if $isAdmin}
-      {@const active = isPathActive(ADMIN_NAV_ITEM.path, $page.url.pathname)}
-      <div class="pt-4 mt-4 border-t border-neutral-800/80">
-        {#if !$sidebarCollapsed}
-          <div class="px-3 pb-2 text-[11px] font-semibold tracking-wider text-neutral-400 uppercase truncate">
-            Administration
-          </div>
-        {/if}
-        <a
-          href={ADMIN_NAV_ITEM.path}
-          title={$sidebarCollapsed ? ADMIN_NAV_ITEM.label : undefined}
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {$sidebarCollapsed ? 'justify-center' : ''} {active
-            ? 'bg-neutral-800 text-amber-300 font-semibold shadow-sm'
-            : 'text-neutral-400 hover:text-amber-300 hover:bg-neutral-800/60'}"
+      <DockLink
+        item={ADMIN_NAV_ITEM}
+        {collapsed}
+        tone="admin"
+        active={isPathActive(ADMIN_NAV_ITEM.path, pathname)}
+      >
+        <span
+          slot="trailing"
+          class="ml-auto text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px] bg-amber-500/15 text-amber-300 border border-amber-400/30"
         >
-          <Icon name={ADMIN_NAV_ITEM.icon} className="w-5 h-5 min-w-5 {active ? 'text-amber-400' : 'text-neutral-400'}" />
-          {#if !$sidebarCollapsed}
-            <span class="truncate">{ADMIN_NAV_ITEM.label}</span>
-            <span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              Admin
-            </span>
-          {/if}
-        </a>
-      </div>
+          Admin
+        </span>
+      </DockLink>
     {/if}
 
-    <!-- Secondary Links -->
-    <div class="pt-4 mt-4 border-t border-neutral-800/80">
-      {#each FOOTER_NAV_ITEMS as item}
-        {@const active = isPathActive(item.path, $page.url.pathname)}
-        <a
-          href={item.path}
-          title={$sidebarCollapsed ? item.label : undefined}
-          class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors {$sidebarCollapsed ? 'justify-center' : ''} {active
-            ? 'bg-neutral-800 text-white font-semibold'
-            : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60'}"
-        >
-          <Icon name={item.icon} className="w-4 h-4 min-w-4 {active ? 'text-indigo-400' : 'text-neutral-400'}" />
-          {#if !$sidebarCollapsed}
-            <span class="truncate">{item.label}</span>
-          {/if}
-        </a>
-      {/each}
-    </div>
-  </div>
+    {#each FOOTER_NAV_ITEMS as item (item.path)}
+      <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
+    {/each}
 
-  <!-- User Profile & Cloudflare Logout Card -->
-  <div class="p-3 border-t border-neutral-800 bg-neutral-900/80">
-    <div class="flex items-center justify-between gap-2 px-2 py-2 rounded-lg bg-neutral-950/60 border border-neutral-800 {$sidebarCollapsed ? 'justify-center' : ''}">
-      {#if !$sidebarCollapsed}
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <p class="text-xs font-medium text-neutral-200 truncate" title={$currentUser?.email ?? 'Connecting...'}>
-              {$currentUser?.display_name || $currentUser?.email || 'Guest'}
-            </p>
-            {#if $isAdmin}
-              <span class="px-1.5 py-0.2 text-[9px] font-bold rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                Admin
-              </span>
-            {/if}
-          </div>
-          <p class="text-[10px] text-neutral-400 truncate">
+    <!-- User identity & Cloudflare Access logout -->
+    <div
+      class="mt-1 flex items-center gap-2 glass-inset !rounded-[12px] {collapsed ? 'flex-col p-1.5' : 'p-2'}"
+    >
+      <span
+        class="w-8 h-8 shrink-0 rounded-[10px] bg-gradient-to-br from-slate-600/60 to-slate-800/60 border border-white/10 flex items-center justify-center text-xs font-bold text-slate-100"
+        title={$currentUser?.email ?? 'Cloudflare Access'}
+      >
+        {userInitial}
+      </span>
+      {#if !collapsed}
+        <span class="min-w-0 flex-1">
+          <span class="block text-xs font-semibold text-slate-100 truncate" title={$currentUser?.email ?? 'Connecting...'}>
+            {userLabel}
+          </span>
+          <span class="block text-[10px] text-slate-400 truncate">
             {$currentUser?.email ?? 'Cloudflare Access'}
-          </p>
-        </div>
+          </span>
+        </span>
       {/if}
-
-      <!-- Cloudflare Access Logout Link -->
       <a
         href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
         rel="external"
         on:click={handleLogout}
-        class="p-1.5 text-neutral-400 hover:text-rose-400 hover:bg-neutral-800 rounded transition-colors"
+        class="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-[10px] text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
         title="Sign out of Cloudflare Access"
+        aria-label="Sign out"
       >
         <Icon name="logout" className="w-4 h-4" />
       </a>
     </div>
+
+    <!-- Expand / collapse -->
+    <button
+      type="button"
+      on:click={toggleSidebar}
+      class="mt-1 h-8 w-full inline-flex items-center gap-2 rounded-[10px] text-[11px] font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] transition-colors {collapsed
+        ? 'justify-center'
+        : 'px-3'}"
+      aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      aria-expanded={!collapsed}
+      title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+    >
+      <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} className="w-4 h-4" />
+      {#if !collapsed}
+        <span>Collapse</span>
+      {/if}
+    </button>
   </div>
 </aside>

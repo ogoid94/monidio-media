@@ -124,34 +124,34 @@
 
 <section class="space-y-8 max-w-4xl">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Settings</h1>
-    <p class="text-sm text-neutral-400 mt-1">
+    <h1 class="text-2xl font-bold tracking-tight text-white">Settings</h1>
+    <p class="text-sm text-slate-400 mt-1">
       Account configuration, timezone preferences, discovery filters, and data imports.
     </p>
   </div>
 
-  <form on:submit|preventDefault={saveSettings} class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 space-y-5">
-    <h2 class="text-base font-semibold text-neutral-100">Preferences</h2>
-    <div class="space-y-1 text-sm text-neutral-400">
-      <p><span class="text-neutral-300 font-medium">Email:</span> {$currentUser?.email ?? 'Loading...'}</p>
+  <form on:submit|preventDefault={saveSettings} class="glass-card p-6 space-y-5">
+    <h2 class="text-base font-bold text-white">Preferences</h2>
+    <div class="space-y-1 text-sm text-slate-400">
+      <p><span class="text-slate-200 font-semibold">Email:</span> {$currentUser?.email ?? 'Loading...'}</p>
     </div>
 
     <div>
-      <label for="timezone" class="block text-xs font-medium text-neutral-300 mb-1">Timezone</label>
+      <label for="timezone" class="block text-xs font-medium text-slate-300 mb-1.5">Timezone</label>
       <input
         id="timezone"
         type="text"
         bind:value={timezone}
-        class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-sm text-neutral-100"
+        class="glass-input w-full"
       />
     </div>
 
     <div>
-      <label for="default-page" class="block text-xs font-medium text-neutral-300 mb-1">Default Page</label>
+      <label for="default-page" class="block text-xs font-medium text-slate-300 mb-1.5">Default Page</label>
       <select
         id="default-page"
         bind:value={defaultPage}
-        class="w-full rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 text-sm text-neutral-100"
+        class="glass-input w-full"
       >
         <option value="/anime">Anime</option>
         <option value="/movies">Movies</option>
@@ -164,58 +164,58 @@
         id="show-adult"
         type="checkbox"
         bind:checked={showAdult}
-        class="mt-1 rounded border-neutral-700 bg-neutral-950 text-indigo-600"
+        class="mt-1 rounded border-white/15 bg-[#080a12] text-indigo-500 focus:ring-0"
       />
       <div>
-        <label for="show-adult" class="text-sm font-medium text-neutral-200">Show 18+ adult content</label>
-        <p class="text-xs text-neutral-400">
+        <label for="show-adult" class="text-sm font-medium text-white cursor-pointer">Show 18+ adult content</label>
+        <p class="text-xs text-slate-400 mt-0.5">
           Affects discovery surfaces only (IMDb Discover and Anime Discover/Trending). Titles you already track remain visible.
         </p>
       </div>
     </div>
 
     {#if statusMessage}
-      <p class="text-xs text-emerald-400">{statusMessage}</p>
+      <p class="text-xs text-emerald-400 font-medium">{statusMessage}</p>
     {/if}
     {#if errorMessage}
-      <p class="text-xs text-rose-400">{errorMessage}</p>
+      <p class="text-xs text-rose-400 font-medium">{errorMessage}</p>
     {/if}
 
     <button
       type="submit"
       disabled={saving}
-      class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
+      class="btn-primary-action disabled:opacity-50"
     >
       {saving ? 'Saving...' : 'Save Settings'}
     </button>
   </form>
 
   <!-- Data Imports Section (M4) -->
-  <div class="p-6 rounded-xl bg-neutral-900 border border-neutral-800 space-y-5">
+  <div class="glass-card p-6 space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div>
-        <h2 class="text-base font-semibold text-neutral-100">Import Watch History & Lists</h2>
-        <p class="text-xs text-neutral-400 mt-0.5">
+        <h2 class="text-base font-bold text-white">Import Watch History & Lists</h2>
+        <p class="text-xs text-slate-400 mt-0.5">
           Re-uploading is idempotent. Most recent change wins; watch events within ±1h are deduplicated.
         </p>
       </div>
       <button
         type="button"
         on:click={loadImports}
-        class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs font-medium text-neutral-200 self-start sm:self-auto"
+        class="glass-control self-start sm:self-auto"
       >
         Refresh Status
       </button>
     </div>
 
-    <form on:submit|preventDefault={submitImport} class="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-4">
+    <form on:submit|preventDefault={submitImport} class="glass-inset p-4 space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label for="import-source" class="block text-xs font-medium text-neutral-300 mb-1">Source</label>
+          <label for="import-source" class="block text-xs font-medium text-slate-300 mb-1.5">Source</label>
           <select
             id="import-source"
             bind:value={importSource}
-            class="w-full rounded-lg bg-neutral-900 border border-neutral-800 px-3 py-2 text-xs text-neutral-100"
+            class="glass-input w-full"
           >
             <option value="trakt">Trakt (.zip, .json)</option>
             <option value="mal">MyAnimeList (.xml, .xml.gz)</option>
@@ -223,9 +223,9 @@
         </div>
 
         <div class="sm:col-span-2">
-          <label for="import-file" class="block text-xs font-medium text-neutral-300 mb-1">
+          <label for="import-file" class="block text-xs font-medium text-slate-300 mb-1.5">
             Export File
-            <span class="text-neutral-400 font-normal">
+            <span class="text-slate-400 font-normal">
               (Max 50 MB upload · Max 500 MB / 1,000 files decompressed)
             </span>
           </label>
@@ -234,18 +234,18 @@
             type="file"
             accept={importSource === 'trakt' ? '.zip,.json' : '.xml,.gz'}
             on:change={handleFileChange}
-            class="w-full rounded-lg bg-neutral-900 border border-neutral-800 px-3 py-1.5 text-xs text-neutral-200 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-indigo-600/20 file:text-indigo-300"
+            class="glass-input w-full !py-1.5 file:mr-3 file:py-1 file:px-2.5 file:rounded-[8px] file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/20 file:text-indigo-300"
           />
         </div>
       </div>
 
       {#if uploadError}
-        <div class="p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-xs text-rose-300">
+        <div class="p-3 rounded-[12px] bg-rose-500/15 border border-rose-400/35 text-xs text-rose-300">
           {uploadError}
         </div>
       {/if}
       {#if uploadSuccess}
-        <div class="p-3 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-xs text-emerald-300">
+        <div class="p-3 rounded-[12px] bg-emerald-500/15 border border-emerald-400/35 text-xs text-emerald-300">
           {uploadSuccess}
         </div>
       {/if}
@@ -253,7 +253,7 @@
       <button
         type="submit"
         disabled={uploading}
-        class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
+        class="btn-primary-action disabled:opacity-50"
       >
         {uploading ? 'Uploading...' : `Upload ${importSource.toUpperCase()} Export`}
       </button>
@@ -262,17 +262,17 @@
     {#if importRuns.length > 0}
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
         <div class="space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Recent Runs</h3>
+          <h3 class="bento-label">Recent Runs</h3>
           {#each importRuns as run (run.id)}
             <button
               type="button"
               on:click={() => (selectedRun = run)}
-              class="w-full text-left p-3 rounded-lg border text-xs transition-colors {selectedRun?.id === run.id
-                ? 'bg-neutral-800 border-indigo-500/50 text-white'
-                : 'bg-neutral-950 border-neutral-800 text-neutral-300 hover:bg-neutral-800/50'}"
+              class="w-full text-left p-3 rounded-[12px] border text-xs transition-all {selectedRun?.id === run.id
+                ? 'glass-control-active'
+                : 'glass-inset hover:border-white/15 text-slate-300'}"
             >
               <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold uppercase text-[10px] px-1.5 py-0.5 rounded bg-neutral-900 text-indigo-300">
+                <span class="font-semibold uppercase text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-indigo-300">
                   {run.source}
                 </span>
                 <span class="text-[10px] font-bold uppercase {run.status === 'done'
@@ -284,7 +284,7 @@
                 </span>
               </div>
               <p class="mt-1.5 font-medium truncate">{run.file_name}</p>
-              <p class="text-[10px] text-neutral-400 mt-0.5">
+              <p class="text-[10px] text-slate-400 font-mono mt-0.5">
                 {new Date(run.started_at).toLocaleString()}
               </p>
             </button>
@@ -293,30 +293,30 @@
 
         <div class="md:col-span-2 space-y-4">
           {#if selectedRun}
-            <div class="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3">
+            <div class="glass-inset p-4 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
                 <div>
-                  <h3 class="text-sm font-semibold text-neutral-100">
+                  <h3 class="text-sm font-semibold text-white">
                     {selectedRun.file_name} ({selectedRun.source.toUpperCase()})
                   </h3>
-                  <p class="text-[11px] text-neutral-400">
+                  <p class="text-[11px] text-slate-400">
                     Status: <span class="uppercase font-semibold">{selectedRun.status}</span>
                   </p>
                 </div>
-                <div class="flex flex-wrap gap-2 text-xs">
-                  <span class="px-2 py-1 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/40">
+                <div class="flex flex-wrap gap-2 text-xs font-mono">
+                  <span class="px-2 py-1 rounded-[8px] bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
                     Imported: {selectedRun.counts?.imported ?? 0}
                   </span>
-                  <span class="px-2 py-1 rounded bg-indigo-950/60 text-indigo-300 border border-indigo-800/40">
+                  <span class="px-2 py-1 rounded-[8px] bg-indigo-500/15 text-indigo-300 border border-indigo-400/30">
                     Updated: {selectedRun.counts?.updated ?? 0}
                   </span>
-                  <span class="px-2 py-1 rounded bg-neutral-900 text-neutral-300 border border-neutral-800">
+                  <span class="px-2 py-1 rounded-[8px] bg-white/[0.05] text-slate-300 border border-white/10">
                     Skipped: {selectedRun.counts?.skipped ?? 0}
                   </span>
-                  <span class="px-2 py-1 rounded bg-amber-950/60 text-amber-300 border border-amber-800/40">
+                  <span class="px-2 py-1 rounded-[8px] bg-amber-500/15 text-amber-300 border border-amber-400/30">
                     Ambiguous: {selectedRun.counts?.ambiguous ?? 0}
                   </span>
-                  <span class="px-2 py-1 rounded bg-rose-950/60 text-rose-300 border border-rose-800/40">
+                  <span class="px-2 py-1 rounded-[8px] bg-rose-500/15 text-rose-300 border border-rose-400/30">
                     Unmatched: {selectedRun.counts?.unmatched ?? 0}
                   </span>
                 </div>
@@ -324,7 +324,7 @@
 
               <!-- Prominent Trakt Anime Skipped Warning (AN-SEG-4 / R29) -->
               {#if (selectedRun.report?.anime_skipped_count ?? 0) > 0 || (selectedRun.report?.warnings?.length ?? 0) > 0}
-                <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-600/60 space-y-2">
+                <div class="p-4 rounded-[14px] bg-amber-500/10 border border-amber-400/40 space-y-2">
                   <div class="flex items-center gap-2 text-amber-300 font-semibold text-xs">
                     <span>Anime Skipped ({selectedRun.report?.anime_skipped_count ?? 0})</span>
                   </div>
@@ -340,7 +340,7 @@
               {/if}
 
               {#if selectedRun.report?.error}
-                <div class="p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-xs text-rose-300">
+                <div class="p-3 rounded-[10px] bg-rose-500/15 border border-rose-400/35 text-xs text-rose-300">
                   {selectedRun.report.error}
                 </div>
               {/if}
@@ -353,9 +353,9 @@
                   </h4>
                   <div class="max-h-40 overflow-y-auto space-y-1">
                     {#each selectedRun.report.ambiguous as item}
-                      <div class="p-2 rounded bg-neutral-900 border border-amber-900/40 text-xs flex justify-between gap-2">
-                        <span class="font-medium text-neutral-200">{item.title} (MAL #{item.external_id})</span>
-                        <span class="text-neutral-400 text-[11px]">{item.reason}</span>
+                      <div class="p-2 rounded-[8px] bg-white/[0.03] border border-amber-500/25 text-xs flex justify-between gap-2">
+                        <span class="font-medium text-slate-200">{item.title} (MAL #{item.external_id})</span>
+                        <span class="text-slate-400 text-[11px]">{item.reason}</span>
                       </div>
                     {/each}
                   </div>
@@ -370,9 +370,9 @@
                   </h4>
                   <div class="max-h-40 overflow-y-auto space-y-1">
                     {#each selectedRun.report.unmatched as item}
-                      <div class="p-2 rounded bg-neutral-900 border border-rose-900/40 text-xs flex justify-between gap-2">
-                        <span class="font-medium text-neutral-200">{item.title}</span>
-                        <span class="text-neutral-400 text-[11px]">{item.reason}</span>
+                      <div class="p-2 rounded-[8px] bg-white/[0.03] border border-rose-500/25 text-xs flex justify-between gap-2">
+                        <span class="font-medium text-slate-200">{item.title}</span>
+                        <span class="text-slate-400 text-[11px]">{item.reason}</span>
                       </div>
                     {/each}
                   </div>
@@ -384,5 +384,4 @@
       </div>
     {/if}
   </div>
-
 </section>

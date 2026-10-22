@@ -247,6 +247,22 @@ def filter_anime(
     return override_action != "force_hide"
 
 
+def is_anime_title(
+    item: Mapping[str, Any],
+    *,
+    override_action: str | None = None,
+    has_anime_keyword: bool = False,
+) -> bool:
+    """Return True if a TMDB item is anime under AN-SEG-1, AN-SEG-2, or AN-SEG-4."""
+    if override_action == "force_show":
+        return False
+    if override_action == "force_hide":
+        return True
+    if has_anime_keyword:
+        return True
+    return is_an_seg_2_fallback_anime(dict(item))
+
+
 # ===========================================================================
 # 3. Overrides & tmdb_external Resolution
 # ===========================================================================
@@ -977,6 +993,7 @@ async def ensure_stored(
     *,
     tmdb_client: TmdbApiClient | None = None,
     force_refresh: bool = False,
+    reject_anime: bool = False,
     now: datetime | None = None,
 ) -> uuid.UUID:
     """Fetch full TMDB details and store/update Movie or Show (+ Seasons/Episodes) in Postgres."""
@@ -988,7 +1005,35 @@ async def ensure_stored(
                 )
             ).scalar_one_or_none()
             if existing_movie_id is not None:
-                return getattr(existing_movie_id, "media_id", existing_movie_id)
+                mid = getattr(existing_movie_id, "media_id", existing_movie_id)
+                if reject_anime:
+                    existing_movie_row = (
+                        await session.execute(
+                            select(Movie).where(Movie.media_id == mid)
+                        )
+                    ).scalar_one_or_none()
+                    if isinstance(existing_movie_row, Movie):
+                        overrides = await get_overrides_map(session, kind)
+                        ov_action = overrides.get(tmdb_id)
+                        has_anime_kw = any(
+                            str(k).strip().lower() == "anime"
+                            for k in (existing_movie_row.keywords or [])
+                        )
+                        stored_dict: dict[str, Any] = {
+                            "genres": existing_movie_row.genres or [],
+                            "original_language": existing_movie_row.original_language,
+                            "origin_country": existing_movie_row.countries or [],
+                        }
+                        if is_anime_title(
+                            stored_dict,
+                            override_action=ov_action,
+                            has_anime_keyword=has_anime_kw,
+                        ):
+                            raise AnimeSegregationError(
+                                f"Cannot store {kind} #{tmdb_id}: item is identified as anime and "
+                                "belongs in the Anime catalog."
+                            )
+                return mid
         else:
             existing_show_id = (
                 await session.execute(
@@ -996,14 +1041,42 @@ async def ensure_stored(
                 )
             ).scalar_one_or_none()
             if existing_show_id is not None:
-                return getattr(existing_show_id, "media_id", existing_show_id)
+                mid = getattr(existing_show_id, "media_id", existing_show_id)
+                if reject_anime:
+                    existing_show_row = (
+                        await session.execute(
+                            select(Show).where(Show.media_id == mid)
+                        )
+                    ).scalar_one_or_none()
+                    if isinstance(existing_show_row, Show):
+                        overrides = await get_overrides_map(session, kind)
+                        ov_action = overrides.get(tmdb_id)
+                        has_anime_kw = any(
+                            str(k).strip().lower() == "anime"
+                            for k in (existing_show_row.keywords or [])
+                        )
+                        stored_dict = {
+                            "genres": existing_show_row.genres or [],
+                            "original_language": existing_show_row.original_language,
+                            "origin_country": existing_show_row.origin_country or [],
+                        }
+                        if is_anime_title(
+                            stored_dict,
+                            override_action=ov_action,
+                            has_anime_keyword=has_anime_kw,
+                        ):
+                            raise AnimeSegregationError(
+                                f"Cannot store {kind} #{tmdb_id}: item is identified as anime and "
+                                "belongs in the Anime catalog."
+                            )
+                return mid
 
     client = tmdb_client or get_tmdb_client()
     details = await client.fetch_details(
         kind,
         tmdb_id,
         append_to_response="credits,keywords,external_ids",
-        use_cache=False,
+        use_cache=not force_refresh,
     )
 
     ext_ids = details.get("external_ids") or {}
@@ -1014,7 +1087,14 @@ async def ensure_stored(
     overrides = await get_overrides_map(session, kind)
     ov_action = overrides.get(tmdb_id)
 
-    if not filter_anime(details, override_action=ov_action, has_anime_keyword=has_anime_kw):
+    if not filter_anime(
+        details, override_action=ov_action, has_anime_keyword=has_anime_kw
+    ) or (
+        reject_anime
+        and is_anime_title(
+            details, override_action=ov_action, has_anime_keyword=has_anime_kw
+        )
+    ):
         await _upsert_tmdb_external(
             session,
             kind=kind,
@@ -1211,6 +1291,7 @@ async def ensure_stored(
         for s in (details.get("seasons") or [])
         if isinstance(s, dict) and s.get("season_number") is not None
     ]
+    positive_season_nums: list[int] = []
     for s_data in seasons_raw:
         s_num = int(s_data["season_number"])
         season_obj = Season(
@@ -1222,31 +1303,50 @@ async def ensure_stored(
             poster_path=s_data.get("poster_path"),
         )
         session.add(season_obj)
-
         if s_num > 0:
-            try:
-                s_detail = await client.fetch_season_details(tmdb_id, s_num, use_cache=False)
-                for ep_data in s_detail.get("episodes") or []:
-                    if not isinstance(ep_data, dict) or ep_data.get("episode_number") is None:
-                        continue
-                    ep_obj = Episode(
-                        show_media_id=media_id,
-                        season_number=s_num,
-                        episode_number=int(ep_data["episode_number"]),
-                        name=ep_data.get("name"),
-                        air_date=_parse_iso_date(ep_data.get("air_date")),
-                        runtime=ep_data.get("runtime"),
-                        vote_average=(
-                            Decimal(str(ep_data["vote_average"]))
-                            if ep_data.get("vote_average") is not None
-                            else None
-                        ),
+            positive_season_nums.append(s_num)
+
+    if positive_season_nums:
+        season_sem = asyncio.Semaphore(8)
+
+        async def _fetch_season(s_num: int) -> tuple[int, dict[str, Any] | None]:
+            async with season_sem:
+                try:
+                    return s_num, await client.fetch_season_details(
+                        tmdb_id, s_num, use_cache=not force_refresh
                     )
-                    session.add(ep_obj)
-            except Exception as exc:
-                logger.warning(
-                    "Could not fetch season %s for show tmdb_id=%s: %s", s_num, tmdb_id, exc
+                except Exception as exc:
+                    logger.warning(
+                        "Could not fetch season %s for show tmdb_id=%s: %s",
+                        s_num,
+                        tmdb_id,
+                        exc,
+                    )
+                    return s_num, None
+
+        season_details = await asyncio.gather(
+            *(_fetch_season(s_num) for s_num in positive_season_nums)
+        )
+        for s_num, s_detail in season_details:
+            if not s_detail:
+                continue
+            for ep_data in s_detail.get("episodes") or []:
+                if not isinstance(ep_data, dict) or ep_data.get("episode_number") is None:
+                    continue
+                ep_obj = Episode(
+                    show_media_id=media_id,
+                    season_number=s_num,
+                    episode_number=int(ep_data["episode_number"]),
+                    name=ep_data.get("name"),
+                    air_date=_parse_iso_date(ep_data.get("air_date")),
+                    runtime=ep_data.get("runtime"),
+                    vote_average=(
+                        Decimal(str(ep_data["vote_average"]))
+                        if ep_data.get("vote_average") is not None
+                        else None
+                    ),
                 )
+                session.add(ep_obj)
 
     await _upsert_tmdb_external(
         session,

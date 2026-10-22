@@ -343,11 +343,24 @@ def _ingest_json_document(filename: str, data: Any, out: ParsedTraktExport) -> N
     if not isinstance(data, list):
         return
 
-    if base.startswith("history"):
+    if base.startswith("history") or base.startswith("watched-history"):
         _ingest_history_list(data, out)
+    elif base.startswith(
+        (
+            "watched-playback",
+            "user-",
+            "hidden-",
+            "network-",
+            "likes-",
+            "comments-",
+            "notes-",
+            "collection-",
+        )
+    ):
+        return
     elif base.startswith("ratings"):
         _ingest_ratings_list(data, out)
-    elif base.startswith("watchlist"):
+    elif base.startswith("watchlist") or base.startswith("lists-watchlist"):
         _ingest_watchlist_list(data, out)
     elif base.startswith("watched"):
         _ingest_watched_list(data, out)

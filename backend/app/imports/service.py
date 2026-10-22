@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -36,6 +37,7 @@ from app.screen.service import (
     TmdbApiClient,
     ensure_stored,
     find_tmdb_by_external_id,
+    get_overrides_map,
     get_stored_aired_episode_positions,
 )
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
@@ -118,19 +120,25 @@ async def _reconcile_watch_event(
     counts: ImportCounts,
     report: ImportReport,
     now: datetime,
+    events_cache: dict[tuple[uuid.UUID, int | None, int | None], list[WatchEvent]]
+    | None = None,
 ) -> bool:
     """Reconcile a single imported watch event according to DATA_MODEL §8.
 
     Returns True if user data was inserted or updated (so caller bumps data_version).
     """
     imp_dt = _ensure_utc(watched_at)
-    stmt = select(WatchEvent).where(
-        WatchEvent.user_id == user_id,
-        WatchEvent.media_id == media_id,
-        WatchEvent.season_number.is_not_distinct_from(season_number),
-        WatchEvent.episode_number.is_not_distinct_from(episode_number),
-    )
-    existing_events = list((await session.execute(stmt)).scalars().all())
+    cache_key = (media_id, season_number, episode_number)
+    if events_cache is not None:
+        existing_events = events_cache.setdefault(cache_key, [])
+    else:
+        stmt = select(WatchEvent).where(
+            WatchEvent.user_id == user_id,
+            WatchEvent.media_id == media_id,
+            WatchEvent.season_number.is_not_distinct_from(season_number),
+            WatchEvent.episode_number.is_not_distinct_from(episode_number),
+        )
+        existing_events = list((await session.execute(stmt)).scalars().all())
 
     pos_label = (
         f"S{season_number}E{episode_number}"
@@ -164,7 +172,8 @@ async def _reconcile_watch_event(
                 and ev.play_index == play_index
             ):
                 ev.watched_at = imp_dt
-                await session.flush()
+                if events_cache is None:
+                    await session.flush()
                 counts.updated += 1
                 report.updated.append(
                     ImportDecisionEntry(
@@ -187,7 +196,10 @@ async def _reconcile_watch_event(
             created_at=now,
         )
         session.add(new_ev)
-        await session.flush()
+        if events_cache is not None:
+            existing_events.append(new_ev)
+        else:
+            await session.flush()
         counts.imported += 1
         report.imported.append(
             ImportDecisionEntry(
@@ -222,7 +234,10 @@ async def _reconcile_watch_event(
         created_at=now,
     )
     session.add(new_undated)
-    await session.flush()
+    if events_cache is not None:
+        existing_events.append(new_undated)
+    else:
+        await session.flush()
     counts.imported += 1
     report.imported.append(
         ImportDecisionEntry(
@@ -650,6 +665,17 @@ async def reconcile_trakt_export(
     resolved_cache: dict[tuple[str, int | None, str | None, int | None], uuid.UUID | str] = {}
     anime_titles_seen: set[str] = set()
 
+    shared_http: httpx.AsyncClient | None = None
+    if tmdb_client is not None:
+        effective_client = tmdb_client
+    else:
+        shared_http = httpx.AsyncClient(
+            base_url="https://api.themoviedb.org/3",
+            timeout=httpx.Timeout(10.0, connect=5.0),
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=20),
+        )
+        effective_client = TmdbApiClient(http_client=shared_http)
+
     async def _resolve_trakt_media(ref: TraktMediaRef) -> uuid.UUID | None:
         key = (ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id)
         if key in resolved_cache:
@@ -669,7 +695,7 @@ async def reconcile_trakt_export(
                 ref.kind,
                 imdb_id=ref.imdb_id,
                 tvdb_id=ref.tvdb_id,
-                tmdb_client=tmdb_client,
+                tmdb_client=effective_client,
             )
 
         if tmdb_id is None:
@@ -689,7 +715,8 @@ async def reconcile_trakt_export(
                 session,
                 ref.kind,
                 tmdb_id,
-                tmdb_client=tmdb_client,
+                tmdb_client=effective_client,
+                reject_anime=True,
             )
             resolved_cache[key] = media_id
             return media_id
@@ -708,6 +735,7 @@ async def reconcile_trakt_export(
             )
             return None
         except Exception as exc:
+            await session.rollback()
             resolved_cache[key] = "unmatched"
             counts.unmatched += 1
             report.unmatched.append(
@@ -732,8 +760,104 @@ async def reconcile_trakt_export(
     unique_refs: dict[tuple[str, int | None, str | None, int | None], TraktMediaRef] = {}
     for ref in all_refs:
         unique_refs.setdefault((ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id), ref)
-    for ref in unique_refs.values():
-        await _resolve_trakt_media(ref)
+
+    try:
+        stored_movie_tids: set[int] = set()
+        stored_show_tids: set[int] = set()
+        if session.get_bind().dialect.name == "postgresql":
+            tv_tids = [
+                r.tmdb_id
+                for r in unique_refs.values()
+                if r.kind == "tv" and r.tmdb_id is not None
+            ]
+            movie_tids = [
+                r.tmdb_id
+                for r in unique_refs.values()
+                if r.kind == "movie" and r.tmdb_id is not None
+            ]
+            if tv_tids:
+                tv_overrides = await get_overrides_map(session, "tv")
+                try:
+                    async with session.begin_nested():
+                        ab_rows = (
+                            await session.execute(
+                                text(
+                                    "SELECT DISTINCT target_id FROM anibridge_mappings "
+                                    "WHERE target_provider = 'tmdb_show' AND target_id = ANY(:tids)"
+                                ),
+                                {"tids": tv_tids},
+                            )
+                        ).scalars().all()
+                    ab_anime_tids = {
+                        int(tid)
+                        for tid in ab_rows
+                        if tv_overrides.get(int(tid)) != "force_show"
+                    }
+                    for key, ref in unique_refs.items():
+                        if ref.kind == "tv" and ref.tmdb_id in ab_anime_tids:
+                            resolved_cache[key] = "anime"
+                            if ref.title not in anime_titles_seen:
+                                anime_titles_seen.add(ref.title)
+                                report.anime_skipped_titles.append(ref.title)
+                except Exception as exc:
+                    logger.debug("Skipping anibridge_mappings precheck: %s", exc)
+
+                existing_shows = (
+                    await session.execute(
+                        text("SELECT tmdb_id FROM shows WHERE tmdb_id = ANY(:tids)"),
+                        {"tids": tv_tids},
+                    )
+                ).scalars().all()
+                stored_show_tids = {int(tid) for tid in existing_shows}
+
+            if movie_tids:
+                existing_movies = (
+                    await session.execute(
+                        text("SELECT tmdb_id FROM movies WHERE tmdb_id = ANY(:tids)"),
+                        {"tids": movie_tids},
+                    )
+                ).scalars().all()
+                stored_movie_tids = {int(tid) for tid in existing_movies}
+
+        ref_list = list(unique_refs.values())
+        prewarm_sem = asyncio.Semaphore(10)
+
+        async def _prewarm_details(ref: TraktMediaRef) -> None:
+            if ref.tmdb_id is None:
+                return
+            key = (ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id)
+            if key in resolved_cache:
+                return
+            if ref.kind == "movie" and ref.tmdb_id in stored_movie_tids:
+                return
+            if ref.kind == "tv" and ref.tmdb_id in stored_show_tids:
+                return
+            async with prewarm_sem:
+                try:
+                    await effective_client.fetch_details(
+                        ref.kind,
+                        ref.tmdb_id,
+                        append_to_response="credits,keywords,external_ids",
+                        use_cache=True,
+                    )
+                except Exception as exc:
+                    logger.debug(
+                        "Prewarm fetch_details failed for %s %s: %s",
+                        ref.kind,
+                        ref.tmdb_id,
+                        exc,
+                    )
+
+        batch_size = 25
+        for idx in range(0, len(ref_list), batch_size):
+            batch = ref_list[idx : idx + batch_size]
+            if shared_http is not None:
+                await asyncio.gather(*(_prewarm_details(r) for r in batch))
+            for ref in batch:
+                await _resolve_trakt_media(ref)
+    finally:
+        if shared_http is not None:
+            await shared_http.aclose()
 
     # Reset per-occurrence counters so the reconciliation pass counts accurately
     counts.anime_skipped = 0
@@ -790,6 +914,15 @@ async def reconcile_trakt_export(
             if ts_utc is not None and (prev_ts is None or ts_utc > prev_ts):
                 target[mid] = (prev_title, ts_utc)
 
+    events_cache: dict[tuple[uuid.UUID, int | None, int | None], list[WatchEvent]] = {}
+    existing_user_events = (
+        await session.execute(select(WatchEvent).where(WatchEvent.user_id == user_id))
+    ).scalars().all()
+    for ev_row in existing_user_events:
+        events_cache.setdefault(
+            (ev_row.media_id, ev_row.season_number, ev_row.episode_number), []
+        ).append(ev_row)
+
     # 1. Reconcile history watch events
     for w in parsed.watches:
         media_id = await _lookup_resolved_media(w.media)
@@ -808,12 +941,14 @@ async def reconcile_trakt_export(
             counts=counts,
             report=report,
             now=now,
+            events_cache=events_cache,
         )
         user_data_changed = user_data_changed or ev_changed
         if w.media.kind == "movie":
             _record_touch(touched_movies, media_id, w.media.title, w.watched_at)
         else:
             _record_touch(touched_shows, media_id, w.media.title, w.watched_at)
+    await session.flush()
 
     # 2. Reconcile watched-* summaries (fallback when history is incomplete)
     for ws in parsed.watched_summaries:
@@ -821,17 +956,8 @@ async def reconcile_trakt_export(
         if media_id is None:
             continue
         if ws.media.kind == "movie":
-            has_any = (
-                await session.execute(
-                    select(WatchEvent.id)
-                    .where(
-                        WatchEvent.user_id == user_id,
-                        WatchEvent.media_id == media_id,
-                    )
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if has_any is None:
+            has_any = bool(events_cache.get((media_id, None, None)))
+            if not has_any:
                 ev_changed = await _reconcile_watch_event(
                     session,
                     user_id=user_id,
@@ -845,24 +971,14 @@ async def reconcile_trakt_export(
                     counts=counts,
                     report=report,
                     now=now,
+                    events_cache=events_cache,
                 )
                 user_data_changed = user_data_changed or ev_changed
             _record_touch(touched_movies, media_id, ws.media.title, ws.last_watched_at)
         else:
             for s_num, e_num, ep_dt in ws.episodes:
-                has_ep = (
-                    await session.execute(
-                        select(WatchEvent.id)
-                        .where(
-                            WatchEvent.user_id == user_id,
-                            WatchEvent.media_id == media_id,
-                            WatchEvent.season_number == s_num,
-                            WatchEvent.episode_number == e_num,
-                        )
-                        .limit(1)
-                    )
-                ).scalar_one_or_none()
-                if has_ep is None:
+                has_ep = bool(events_cache.get((media_id, s_num, e_num)))
+                if not has_ep:
                     ev_changed = await _reconcile_watch_event(
                         session,
                         user_id=user_id,
@@ -876,9 +992,11 @@ async def reconcile_trakt_export(
                         counts=counts,
                         report=report,
                         now=now,
+                        events_cache=events_cache,
                     )
                     user_data_changed = user_data_changed or ev_changed
             _record_touch(touched_shows, media_id, ws.media.title, ws.last_watched_at)
+    await session.flush()
 
     # 3. Derive status for watched Movies (Completed) and TV shows
     for mid, (m_title, latest_ts) in touched_movies.items():

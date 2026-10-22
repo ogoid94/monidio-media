@@ -130,11 +130,11 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 
 | File(s) | Mapped to |
 |---|---|
-| `history-*.json` | `watch_events` (one per play, with `watched_at`) |
+| `history-*.json` / `watched-history-*.json` | `watch_events` (one per play, with `watched_at`) |
 | `ratings-movies/shows/seasons/episodes-*.json` | `ratings` at the matching position |
-| `watchlist-*.json` | status *Plan to watch* |
+| `watchlist-*.json` / `lists-watchlist-*.json` | status *Plan to watch* |
 | `lists-*.json` | custom `lists` / `list_items` |
-| `watched-*` | only to derive status when history is incomplete |
+| `watched-movies*` / `watched-shows*` | only to derive status when history is incomplete (`watched-playback.json` ignored) |
 
 - Matching by TMDB ID (fallback IMDb/TVDB via TMDB `find`).
 - **Anime items are skipped.** The report shows a prominent warning with the count and the

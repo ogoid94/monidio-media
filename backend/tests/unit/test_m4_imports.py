@@ -1228,13 +1228,6 @@ async def test_trakt_import_dedupe_1h_anime_warning_and_concurrent_imports(
                 source="app",
             )
         )
-        session.add(
-            TmdbOverride(
-                kind="movie",
-                tmdb_id=9999,
-                action="force_hide",
-            )
-        )
         await session.commit()
 
     trakt_zip = tmp_path / "trakt_export.zip"
@@ -1582,3 +1575,119 @@ async def test_mal_excessive_counters_rejected_safely(
     )
     assert counts["imported"] == 0
     assert counts["skipped"] == 1
+
+
+@pytest.mark.asyncio
+async def test_trakt_official_export_filenames_and_prestored_anime_skip(
+    db_session_maker: Any,
+    tmp_path: Path,
+) -> None:
+    """Official Trakt export filenames (watched-history-*.json, lists-watchlist-*.json,
+    watched-playback.json) are routed properly, and pre-stored anime is still skipped.
+    """
+    fake_tmdb = FakeTmdbClient()
+
+    async with db_session_maker() as session:
+        user = await get_or_create_user(session, email="trakt_official@example.com")
+        user_id = user.id
+        from app.screen.service import ensure_stored
+
+        # Pre-store anime movie #9999 via direct view/add (reject_anime=False default)
+        await ensure_stored(session, "movie", 9999, tmdb_client=fake_tmdb)
+        await session.commit()
+
+    official_zip = tmp_path / "trakt-export-user.zip"
+    with zipfile.ZipFile(official_zip, "w") as zf:
+        zf.writestr(
+            "user/watched-history-1.json",
+            json.dumps(
+                [
+                    {
+                        "id": 1001,
+                        "watched_at": "2026-06-01T20:00:00.000Z",
+                        "action": "watch",
+                        "type": "movie",
+                        "movie": {"title": "Movie #550", "year": 2020, "ids": {"tmdb": 550}},
+                    },
+                    {
+                        "id": 1002,
+                        "watched_at": "2026-06-02T20:00:00.000Z",
+                        "action": "watch",
+                        "type": "movie",
+                        "movie": {"title": "Spirited Away", "year": 2001, "ids": {"tmdb": 9999}},
+                    },
+                ]
+            ),
+        )
+        zf.writestr(
+            "user/lists-watchlist-1.json",
+            json.dumps(
+                [
+                    {
+                        "rank": 1,
+                        "id": 2001,
+                        "listed_at": "2026-06-03T10:00:00.000Z",
+                        "type": "movie",
+                        "movie": {"title": "Movie #600", "year": 2020, "ids": {"tmdb": 600}},
+                    }
+                ]
+            ),
+        )
+        zf.writestr(
+            "user/watched-playback.json",
+            json.dumps(
+                [
+                    {
+                        "progress": 42.5,
+                        "paused_at": "2026-06-04T10:00:00.000Z",
+                        "type": "movie",
+                        "movie": {"title": "Movie #601", "year": 2020, "ids": {"tmdb": 601}},
+                    }
+                ]
+            ),
+        )
+        zf.writestr(
+            "user/hidden-calendar.json",
+            json.dumps(
+                [
+                    {
+                        "hidden_at": "2026-06-04T10:00:00.000Z",
+                        "type": "show",
+                        "show": {"title": "Show #700", "year": 2022, "ids": {"tmdb": 700}},
+                    }
+                ]
+            ),
+        )
+
+    async with db_session_maker() as session:
+        run_row = ImportRun(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            source="trakt",
+            file_name="trakt-export-user.zip",
+            status="queued",
+        )
+        session.add(run_row)
+        await session.commit()
+        run_id = run_row.id
+
+    counts = await run_import_file_job(
+        uuid.uuid4(),
+        {
+            "import_run_id": str(run_id),
+            "user_id": str(user_id),
+            "source": "trakt",
+            "stored_path": str(official_zip),
+            "file_name": "trakt-export-user.zip",
+        },
+        session_factory=db_session_maker,
+        tmdb_client=fake_tmdb,
+    )
+
+    # 1 watch_event for Movie #550 + 1 library_entry (completed) for Movie #550
+    # + 1 library_entry (plan_to_watch) for Movie #600 = 3 imported
+    assert counts["imported"] == 3
+    # Pre-stored anime movie #9999 must still be skipped in Trakt import
+    assert counts["anime_skipped"] == 1
+    assert counts["unmatched"] == 0
+

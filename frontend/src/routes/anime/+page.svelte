@@ -31,8 +31,6 @@
   let seasonYear = '';
   let yearFrom: number = 1960;
   let yearTo: number = 2027;
-  let runtimeMin: number = 0;
-  let runtimeMax: number = 180;
   let format = '';
   let status = '';
   let selectedGenres: string[] = [];
@@ -105,8 +103,8 @@
       selectedGenres,
       yearFrom,
       yearTo,
-      runtimeMin,
-      runtimeMax,
+      runtimeMin: null,
+      runtimeMax: null,
       minRating: minScore ? Number(minScore) : null,
       minVotes: null,
       hiddenStatuses,
@@ -122,7 +120,6 @@
     (season ? 1 : 0) +
     (seasonYear ? 1 : 0) +
     (yearFrom !== 1960 || yearTo !== 2027 ? 1 : 0) +
-    (runtimeMin !== 0 || runtimeMax !== 180 ? 1 : 0) +
     (format ? 1 : 0) +
     (status ? 1 : 0) +
     selectedGenres.length +
@@ -232,8 +229,6 @@
           season_year: seasonYear ? Number(seasonYear) : undefined,
           year_from: yearFrom !== 1960 ? yearFrom : undefined,
           year_to: yearTo !== 2027 ? yearTo : undefined,
-          runtime_min: runtimeMin !== 0 ? runtimeMin : undefined,
-          runtime_max: runtimeMax !== 180 ? runtimeMax : undefined,
           format: format || undefined,
           status: status || undefined,
           genre: selectedGenres.length > 0 ? selectedGenres : undefined,
@@ -290,8 +285,6 @@
     seasonYear = '';
     yearFrom = 1960;
     yearTo = 2027;
-    runtimeMin = 0;
-    runtimeMax = 180;
     format = '';
     status = '';
     selectedGenres = [];
@@ -318,8 +311,6 @@
       selectedGenres = saved.selectedGenres || [];
       if (saved.yearFrom != null) yearFrom = saved.yearFrom;
       if (saved.yearTo != null) yearTo = saved.yearTo;
-      if (saved.runtimeMin != null) runtimeMin = saved.runtimeMin;
-      if (saved.runtimeMax != null) runtimeMax = saved.runtimeMax;
       hiddenStatuses = saved.hiddenStatuses || [];
       if (saved.minRating != null) minScore = String(saved.minRating);
       if (saved.sortBy) sort = saved.sortBy as any;
@@ -589,6 +580,84 @@
         on:reset={resetDiscoverFilters}
       >
         <div class="space-y-4">
+          <!-- Prominent Season & Year Focus Row -->
+          <div class="glass-inset p-4 space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              <!-- Season Selector Pills -->
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="bento-label text-sky-400">Broadcast Season</span>
+                  {#if season}
+                    <button
+                      type="button"
+                      on:click={() => (season = '')}
+                      class="text-[11px] text-slate-400 hover:text-white transition-colors"
+                    >
+                      Clear season
+                    </button>
+                  {/if}
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                  {#each [
+                    { id: 'WINTER', label: 'Winter', sub: 'Jan–Mar' },
+                    { id: 'SPRING', label: 'Spring', sub: 'Apr–Jun' },
+                    { id: 'SUMMER', label: 'Summer', sub: 'Jul–Sep' },
+                    { id: 'FALL', label: 'Fall', sub: 'Oct–Dec' }
+                  ] as s (s.id)}
+                    {@const active = season === s.id}
+                    <button
+                      type="button"
+                      on:click={() => (season = active ? '' : s.id)}
+                      class="p-2.5 rounded-[12px] border text-center transition-all flex flex-col items-center gap-0.5 {active
+                        ? 'glass-control-active'
+                        : 'bg-white/[0.03] border-white/[0.08] text-slate-300 hover:bg-white/[0.07]'}"
+                    >
+                      <span class="text-xs font-bold">{s.label}</span>
+                      <span class="text-[10px] text-slate-400 font-mono">{s.sub}</span>
+                    </button>
+                  {/each}
+                </div>
+              </div>
+
+              <!-- Year Quick-Select & Range -->
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="bento-label text-indigo-400">Season Year</span>
+                  <div class="flex items-center gap-1 flex-wrap">
+                    {#each [2027, 2026, 2025, 2024, 2023] as yr (yr)}
+                      {@const isExactYear = yearFrom === yr && yearTo === yr}
+                      <button
+                        type="button"
+                        on:click={() => {
+                          if (isExactYear) {
+                            yearFrom = 1960;
+                            yearTo = 2027;
+                          } else {
+                            yearFrom = yr;
+                            yearTo = yr;
+                          }
+                        }}
+                        class="px-2 py-0.5 rounded-[7px] text-[11px] font-mono font-semibold border transition-colors {isExactYear
+                          ? 'glass-control-active'
+                          : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'}"
+                      >
+                        {yr}
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+
+                <RangeSlider
+                  label="Year Span"
+                  min={1960}
+                  max={2027}
+                  bind:valueMin={yearFrom}
+                  bind:valueMax={yearTo}
+                />
+              </div>
+            </div>
+          </div>
+
           <!-- Multi-Genre Pills -->
           <div>
             <span class="bento-label block mb-2">Genres (Multi-Select)</span>
@@ -608,28 +677,8 @@
             </div>
           </div>
 
-          <!-- Dual Sliders: Year Span & Runtime -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 pb-2">
-            <RangeSlider
-              label="Release Year"
-              min={1960}
-              max={2027}
-              bind:valueMin={yearFrom}
-              bind:valueMax={yearTo}
-            />
-            <RangeSlider
-              label="Runtime (Minutes)"
-              min={0}
-              max={180}
-              step={5}
-              unit="min"
-              bind:valueMin={runtimeMin}
-              bind:valueMax={runtimeMax}
-            />
-          </div>
-
           <!-- Dropdowns & Secondary Fields Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
             <div>
               <label for="anime-sort" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Field</label>
               <select
@@ -688,30 +737,6 @@
                 <option value="NOT_YET_RELEASED">Not Yet Released</option>
                 <option value="CANCELLED">Cancelled</option>
               </select>
-            </div>
-
-            <div>
-              <label for="anime-season" class="block text-[11px] font-medium text-slate-400 mb-1">Season</label>
-              <div class="flex items-center gap-1.5">
-                <select
-                  id="anime-season"
-                  bind:value={season}
-                  class="glass-input w-1/2"
-                >
-                  <option value="">All</option>
-                  <option value="WINTER">Winter</option>
-                  <option value="SPRING">Spring</option>
-                  <option value="SUMMER">Summer</option>
-                  <option value="FALL">Fall</option>
-                </select>
-                <input
-                  type="number"
-                  bind:value={seasonYear}
-                  placeholder="Year"
-                  aria-label="Season year"
-                  class="glass-input w-1/2"
-                />
-              </div>
             </div>
 
             <div>

@@ -8821,6 +8821,22 @@
               ],
               "title": "Cursor"
             }
+          },
+          {
+            "in": "query",
+            "name": "hide_unmapped",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hide Unmapped"
+            }
           }
         ],
         "responses": {
@@ -8935,6 +8951,22 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hide_unmapped",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hide Unmapped"
             }
           }
         ],
@@ -10593,6 +10625,57 @@
             }
           },
           {
+            "description": "Min IMDb rating",
+            "in": "query",
+            "name": "min_imdb_rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Min IMDb rating",
+              "title": "Min Imdb Rating"
+            }
+          },
+          {
+            "description": "Min IMDb vote count",
+            "in": "query",
+            "name": "min_imdb_votes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Min IMDb vote count",
+              "title": "Min Imdb Votes"
+            }
+          },
+          {
+            "description": "Hide unreleased titles",
+            "in": "query",
+            "name": "hide_unreleased",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide unreleased titles",
+              "title": "Hide Unreleased",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "runtime_min",
             "required": false,
@@ -11088,6 +11171,57 @@
                 }
               ],
               "title": "Min Votes"
+            }
+          },
+          {
+            "description": "Min IMDb rating",
+            "in": "query",
+            "name": "min_imdb_rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Min IMDb rating",
+              "title": "Min Imdb Rating"
+            }
+          },
+          {
+            "description": "Min IMDb vote count",
+            "in": "query",
+            "name": "min_imdb_votes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Min IMDb vote count",
+              "title": "Min Imdb Votes"
+            }
+          },
+          {
+            "description": "Hide unreleased titles",
+            "in": "query",
+            "name": "hide_unreleased",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide unreleased titles",
+              "title": "Hide Unreleased",
+              "type": "boolean"
             }
           },
           {

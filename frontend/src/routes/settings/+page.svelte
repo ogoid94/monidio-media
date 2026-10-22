@@ -6,6 +6,7 @@
   let timezone = 'Europe/Zurich';
   let defaultPage = '/anime';
   let showAdult = false;
+  let hideUnmappedAnime = false;
   let saving = false;
   let statusMessage: string | null = null;
   let errorMessage: string | null = null;
@@ -23,6 +24,10 @@
     timezone = $currentUser.settings.timezone ?? 'Europe/Zurich';
     defaultPage = $currentUser.settings.default_page ?? '/anime';
     showAdult = Boolean($currentUser.settings.show_adult);
+    hideUnmappedAnime = Boolean(
+      ($currentUser.settings.preferences as Record<string, unknown> | undefined)
+        ?.hide_unmapped_anime
+    );
   }
 
   async function saveSettings() {
@@ -30,11 +35,18 @@
     statusMessage = null;
     errorMessage = null;
 
+    const existingPrefs =
+      ($currentUser?.settings?.preferences as Record<string, unknown> | undefined) ?? {};
+
     const { error } = await api.PATCH('/api/v1/me/settings', {
       body: {
         timezone,
         default_page: defaultPage,
-        show_adult: showAdult
+        show_adult: showAdult,
+        preferences: {
+          ...existingPrefs,
+          hide_unmapped_anime: hideUnmappedAnime
+        }
       }
     });
 
@@ -170,6 +182,23 @@
         <label for="show-adult" class="text-sm font-medium text-white cursor-pointer">Show 18+ adult content</label>
         <p class="text-xs text-slate-400 mt-0.5">
           Affects discovery surfaces only (IMDb Discover and Anime Discover/Trending). Titles you already track remain visible.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-start gap-3 pt-2">
+      <input
+        id="hide-unmapped-anime"
+        type="checkbox"
+        bind:checked={hideUnmappedAnime}
+        class="mt-1 rounded border-white/15 bg-[#080a12] text-indigo-500 focus:ring-0"
+      />
+      <div>
+        <label for="hide-unmapped-anime" class="text-sm font-medium text-white cursor-pointer">
+          Hide unmapped AniList anime entries
+        </label>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Hides anime entries in discovery and trending that do not have a TMDB mapping in AniBridge.
         </p>
       </div>
     </div>

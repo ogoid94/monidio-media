@@ -852,6 +852,7 @@ async def build_anime_tmdb_comparison(
                                 ),
                             )
                             for aid, aep in tmdb_ep_to_al[(tid, s_num, ep_n)]
+                            if aid in anime_rows_by_id or aid == focal_anilist_id
                         ],
                     )
                     for ep_n in mapped_tm_eps
@@ -939,6 +940,7 @@ async def build_anime_tmdb_comparison(
                                 ),
                             )
                             for aid, aep in al_targets
+                            if aid in anime_rows_by_id or aid == focal_anilist_id
                         ],
                     )
                 )
@@ -984,6 +986,8 @@ async def build_anime_tmdb_comparison(
     # Build AnimeComparisonEntryItem list
     anime_entries_out: list[AnimeComparisonEntryItem] = []
     for aid in all_anilist_ids:
+        if aid != focal_anilist_id and aid not in anime_rows_by_id:
+            continue
         anime_row = anime_rows_by_id.get(aid)
         entry_rules = [r for r in resolved_rules if r.anilist_id == aid]
         norm_rules: list[NormalizedMappingRule] = []
@@ -1158,10 +1162,15 @@ async def build_anime_tmdb_comparison(
                 )
 
                 if s_num == 0:
-                    if s_item.episode_count == 0 and not s_rules:
+                    valid_s0_rules = [
+                        r
+                        for r in s_rules
+                        if r.anilist_id in anime_rows_by_id or r.anilist_id == focal_anilist_id
+                    ]
+                    if s_item.episode_count == 0 and not valid_s0_rules:
                         continue
                     s0_parts: list[ComparisonSeasonPartItem] = []
-                    for r in s_rules:
+                    for r in valid_s0_rules:
                         a_entry = anime_by_id.get(r.anilist_id)
                         al_eps = sorted({a for a, _ in r.pairs})
                         tm_eps = sorted({t for _, t in r.pairs})
@@ -1220,9 +1229,14 @@ async def build_anime_tmdb_comparison(
                     continue
 
                 # Main Season (S1..Sn)
-                is_multi_part = len(s_rules) > 1
+                valid_s_rules = [
+                    r
+                    for r in s_rules
+                    if r.anilist_id in anime_rows_by_id or r.anilist_id == focal_anilist_id
+                ]
+                is_multi_part = len(valid_s_rules) > 1
                 season_parts: list[ComparisonSeasonPartItem] = []
-                for idx, r in enumerate(s_rules, start=1):
+                for idx, r in enumerate(valid_s_rules, start=1):
                     a_entry = anime_by_id.get(r.anilist_id)
                     al_eps = sorted({a for a, _ in r.pairs})
                     tm_eps = sorted({t for _, t in r.pairs})
@@ -1328,6 +1342,8 @@ async def build_anime_tmdb_comparison(
     for rel_aid, rel_type in sorted(combined_related_types.items()):
         if rel_aid == focal_anilist_id or rel_aid in mapped_in_hierarchy_ids:
             continue
+        if rel_aid not in anime_rows_by_id:
+            continue
         a_entry = anime_by_id.get(rel_aid)
         raw_row = anime_rows_by_id.get(rel_aid) or {}
         other_related_entries.append(
@@ -1378,6 +1394,8 @@ async def build_anime_tmdb_comparison(
     if len(franchise_node_ids) > 1:
         franchise_parts: list[AnimeFranchisePartItem] = []
         for aid in franchise_node_ids:
+            if aid != focal_anilist_id and aid not in anime_rows_by_id:
+                continue
             a_entry = anime_by_id.get(aid)
             raw_row = anime_rows_by_id.get(aid) or {}
             rel_label = (

@@ -253,9 +253,31 @@ async def list_anime(
     limit: int = 24,
     cursor: str | None = None,
     user_id: uuid.UUID | None = None,
+    hide_unmapped: bool | None = None,
+    user_preferences: dict[str, Any] | None = None,
 ) -> AnimeCatalogResponse:
     """Query local anime_view with filters and keyset pagination."""
     stmt = select(anime_view)
+
+    eff_hide_unmapped = hide_unmapped
+    if eff_hide_unmapped is None:
+        eff_hide_unmapped = bool(
+            (user_preferences or {}).get("hide_unmapped_anime")
+            or ((user_preferences or {}).get("anime") or {}).get("hide_unmapped_anime")
+        )
+
+    if eff_hide_unmapped:
+        stmt = stmt.where(
+            sa.text(
+                """
+                EXISTS (
+                    SELECT 1 FROM anibridge_mappings ab
+                    WHERE (ab.source_provider = 'anilist' AND ab.source_id = anime_view.anilist_id)
+                       OR (ab.target_provider = 'anilist' AND ab.target_id = anime_view.anilist_id)
+                )
+                """
+            )
+        )
 
     if not show_adult:
         stmt = stmt.where(anime_view.c.is_adult.is_(False))
@@ -403,6 +425,8 @@ async def list_trending_anime(
     cursor: str | None = None,
     user_id: uuid.UUID | None = None,
     now: datetime | None = None,
+    hide_unmapped: bool | None = None,
+    user_preferences: dict[str, Any] | None = None,
 ) -> AnimeCatalogResponse:
     """Return current season anime ranked by MAL members with AniList popularity fallback (D-5)."""
     cur_season, cur_year = get_current_anime_season(now)
@@ -422,6 +446,27 @@ async def list_trending_anime(
             anime_view.c.start_date <= today_iso,
         ),
     )
+
+    eff_hide_unmapped = hide_unmapped
+    if eff_hide_unmapped is None:
+        eff_hide_unmapped = bool(
+            (user_preferences or {}).get("hide_unmapped_anime")
+            or ((user_preferences or {}).get("anime") or {}).get("hide_unmapped_anime")
+        )
+
+    if eff_hide_unmapped:
+        stmt = stmt.where(
+            sa.text(
+                """
+                EXISTS (
+                    SELECT 1 FROM anibridge_mappings ab
+                    WHERE (ab.source_provider = 'anilist' AND ab.source_id = anime_view.anilist_id)
+                       OR (ab.target_provider = 'anilist' AND ab.target_id = anime_view.anilist_id)
+                )
+                """
+            )
+        )
+
     if not show_adult:
         stmt = stmt.where(anime_view.c.is_adult.is_(False))
 

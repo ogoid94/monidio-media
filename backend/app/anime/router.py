@@ -28,11 +28,13 @@ async def get_anime_trending(
     exclude_status: list[str] | None = Query(default=None),
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
+    hide_unmapped: bool | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> AnimeCatalogResponse:
     """Return current season anime ranked by MAL members (fallback AniList popularity) (D-5)."""
     show_adult = bool(current_user.settings and current_user.settings.show_adult)
+    user_prefs = (current_user.settings.preferences or {}) if current_user.settings else None
     try:
         return await list_trending_anime(
             session,
@@ -43,6 +45,8 @@ async def get_anime_trending(
             limit=limit,
             cursor=cursor,
             user_id=current_user.id,
+            hide_unmapped=hide_unmapped,
+            user_preferences=user_prefs,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -70,11 +74,13 @@ async def get_anime_catalog(
     sort_dir: SortDirection = Query(default="desc"),
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
+    hide_unmapped: bool | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> AnimeCatalogResponse:
     """Browse and search the local AniList + MAL anime catalog."""
     show_adult = bool(current_user.settings and current_user.settings.show_adult)
+    user_prefs = (current_user.settings.preferences or {}) if current_user.settings else None
     try:
         return await list_anime(
             session,
@@ -97,6 +103,8 @@ async def get_anime_catalog(
             limit=limit,
             cursor=cursor,
             user_id=current_user.id,
+            hide_unmapped=hide_unmapped,
+            user_preferences=user_prefs,
         )
     except ValueError as exc:
         raise HTTPException(

@@ -4318,6 +4318,7 @@ export interface operations {
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 cursor?: string | null;
+                hide_unmapped?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -4353,6 +4354,7 @@ export interface operations {
                 exclude_status?: string[] | null;
                 limit?: number;
                 cursor?: string | null;
+                hide_unmapped?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -5165,6 +5167,12 @@ export interface operations {
                 year_to?: number | null;
                 min_rating?: number | null;
                 min_votes?: number | null;
+                /** @description Min IMDb rating */
+                min_imdb_rating?: number | null;
+                /** @description Min IMDb vote count */
+                min_imdb_votes?: number | null;
+                /** @description Hide unreleased titles */
+                hide_unreleased?: boolean;
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 exclude_status?: string[] | null;
@@ -5368,6 +5376,12 @@ export interface operations {
                 year_to?: number | null;
                 min_rating?: number | null;
                 min_votes?: number | null;
+                /** @description Min IMDb rating */
+                min_imdb_rating?: number | null;
+                /** @description Min IMDb vote count */
+                min_imdb_votes?: number | null;
+                /** @description Hide unreleased titles */
+                hide_unreleased?: boolean;
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 exclude_status?: string[] | null;

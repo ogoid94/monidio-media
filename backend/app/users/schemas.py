@@ -33,6 +33,7 @@ class AnimePreferences(BaseModel):
     min_score: float | None = Field(default=None, ge=0.0, le=10.0)
     year_from: int | None = Field(default=None, ge=1900, le=2100)
     year_to: int | None = Field(default=None, ge=1900, le=2100)
+    hide_unmapped_anime: bool = False
 
 
 class UserPreferences(BaseModel):
@@ -40,6 +41,7 @@ class UserPreferences(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
+    hide_unmapped_anime: bool = False
     anime: AnimePreferences = Field(default_factory=AnimePreferences)
     movie: SectionPreferences = Field(default_factory=SectionPreferences)
     tv: SectionPreferences = Field(default_factory=SectionPreferences)

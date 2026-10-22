@@ -6,6 +6,7 @@
     type MovieDetailResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
+  import { tilt } from '$lib/actions/tilt';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
@@ -137,6 +138,12 @@
       return d;
     }
   }
+
+  $: roiRatio =
+    movie?.budget && movie.budget > 0 && movie?.revenue && movie.revenue > 0
+      ? movie.revenue / movie.budget
+      : null;
+  $: roiBarPercent = roiRatio != null ? Math.min(100, Math.round((roiRatio / 4) * 100)) : 0;
 </script>
 
 <svelte:head>
@@ -146,7 +153,7 @@
 <div class="mb-4">
   <a
     href="/movies"
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors"
+    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
   >
     <Icon name="chevron-left" className="w-4 h-4" />
     Back to Movies
@@ -154,59 +161,73 @@
 </div>
 
 {#if loading}
-  <div class="p-8 rounded-2xl bg-neutral-900/90 border border-neutral-800 text-center text-sm text-neutral-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
+    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
     <span>{resolvingImdb ? 'Resolving title from IMDb catalog...' : 'Loading movie details...'}</span>
   </div>
 {:else if error || !movie}
-  <div class="p-8 rounded-xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">
+  <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Movie not found.'}
   </div>
 {:else}
-  <article class="space-y-8">
-    <!-- Hero Header with Wide Epic Landscape Backdrop & Bottom Blur -->
-    <div class="relative -mx-4 md:-mx-4 rounded-none sm:rounded-3xl border-y sm:border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+  <article class="space-y-7">
+    <!-- Hero Card -->
+    <div class="glass-card relative overflow-visible p-6 md:p-7">
       {#if movie.backdrop_path}
-        <div class="absolute inset-0 z-0 overflow-hidden sm:rounded-3xl pointer-events-none">
+        <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
           <img
             src="https://image.tmdb.org/t/p/original{movie.backdrop_path}"
             alt=""
-            class="w-full h-full object-cover object-center opacity-45 scale-105"
+            class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-45"
           />
-          <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-900/65 to-neutral-900/40"></div>
-          <div class="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-neutral-900 via-neutral-900/90 to-transparent backdrop-blur-md"></div>
+          <div
+            class="absolute inset-0"
+            style="background: linear-gradient(90deg, #0b0e18 0%, #0b0e18 26%, rgba(11, 14, 24, 0.72) 58%, rgba(11, 14, 24, 0.25) 100%);"
+          ></div>
+          <div
+            class="absolute inset-0"
+            style="background: linear-gradient(0deg, #0b0e18 0%, rgba(11, 14, 24, 0.45) 40%, transparent 100%);"
+          ></div>
         </div>
       {/if}
 
-      <div class="relative z-10 p-6 md:p-8 flex flex-col md:flex-row gap-8">
-        {#if movie.poster_path}
-          <img
-            src="https://image.tmdb.org/t/p/w500{movie.poster_path}"
-            alt={movie.title}
-            class="w-48 md:w-64 rounded-2xl object-cover self-center md:self-start border border-neutral-700/60 shadow-2xl flex-shrink-0"
-          />
-        {:else}
-          <div class="w-48 md:w-64 aspect-[2/3] rounded-2xl bg-neutral-950 border border-neutral-800 flex items-center justify-center text-xs text-neutral-600 self-center md:self-start flex-shrink-0">
-            No Poster
-          </div>
-        {/if}
+      <div class="relative z-10 flex flex-col md:flex-row gap-7">
+        <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
+        <div
+          use:tilt
+          class="w-48 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+        >
+          {#if movie.poster_path}
+            <img
+              src="https://image.tmdb.org/t/p/w500{movie.poster_path}"
+              alt={movie.title}
+              class="w-full h-full object-cover select-none"
+            />
+          {:else}
+            <div class="w-full h-full flex items-center justify-center text-xs text-slate-500">
+              No Poster
+            </div>
+          {/if}
+        </div>
 
-        <div class="flex-1 space-y-5">
+        <div class="flex-1 min-w-0 space-y-5">
           <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-3xl md:text-4xl font-extrabold text-neutral-100 tracking-tight">{movie.title}</h1>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+                {movie.title}
+              </h1>
               {#if movie.status}
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800/80 border border-neutral-700 text-neutral-300">
+                <span class="meta-chip">
                   {movie.status}
                 </span>
               {/if}
             </div>
 
             {#if movie.tagline}
-              <p class="text-sm italic text-indigo-300/80 mt-1 font-medium">"{movie.tagline}"</p>
+              <p class="text-sm italic text-indigo-300/85 mt-1 font-medium">"{movie.tagline}"</p>
             {/if}
 
-            <p class="text-xs text-neutral-400 mt-2 font-medium flex items-center gap-2 flex-wrap">
+            <p class="text-xs text-slate-400 mt-2 font-mono flex items-center gap-2 flex-wrap">
               {#if movie.release_date}
                 <span>Released: {formatDate(movie.release_date)}</span>
               {:else if movie.release_year}
@@ -221,20 +242,20 @@
           {#if movie.has_during_credits || movie.has_after_credits}
             <div class="flex items-center gap-2 flex-wrap">
               {#if movie.has_during_credits}
-                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <span class="meta-chip !border-amber-400/35 !bg-amber-500/15 !text-amber-200">
                   <span>🎬</span> Mid-Credits Scene
                 </span>
               {/if}
               {#if movie.has_after_credits}
-                <span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <span class="meta-chip !border-indigo-400/35 !bg-indigo-500/15 !text-indigo-200">
                   <span>✨</span> Post-Credits Scene
                 </span>
               {/if}
             </div>
           {/if}
 
-          <!-- Tracking Controls Row -->
-          <div class="relative z-30 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 flex flex-wrap items-center gap-4">
+          <!-- Inset Tracker Control Bar -->
+          <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
             <StatusPicker
               mediaId={movie.media_id}
               status={tracking?.library_entry?.status ?? null}
@@ -256,44 +277,44 @@
               on:change={() => movie && loadTracking(movie.media_id)}
             />
             {#if !isUnreleased}
-              <button
-                type="button"
-                disabled={loggingWatch}
-                on:click={logMovieWatch}
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {watchCount > 0
-                  ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
-              >
-                {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
-              </button>
-              {#if watchCount > 0}
+              <div class="flex items-center gap-2 sm:ml-auto">
                 <button
                   type="button"
-                  disabled={unwatchingMovie}
-                  on:click={unwatchMovie}
-                  class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60"
-                  title="Remove all watches for this movie"
+                  disabled={loggingWatch}
+                  on:click={logMovieWatch}
+                  class={watchCount > 0 ? 'glass-control' : 'btn-primary-action'}
                 >
-                  {unwatchingMovie ? '...' : 'Unwatch'}
+                  {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
                 </button>
-              {/if}
+                {#if watchCount > 0}
+                  <button
+                    type="button"
+                    disabled={unwatchingMovie}
+                    on:click={unwatchMovie}
+                    class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
+                    title="Remove all watches for this movie"
+                  >
+                    {unwatchingMovie ? '...' : 'Unwatch'}
+                  </button>
+                {/if}
+              </div>
             {/if}
           </div>
 
-          <!-- Official Community Ratings, Trailer & Reddit Links -->
-          <div class="relative z-10 flex flex-wrap gap-3 items-center">
+          <!-- Community Ratings Consensus Row (Clean: only official rating badges) -->
+          <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
             <a
               href={movie.tmdb_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              class="glass-control hover:!border-cyan-400/50"
             >
-              <Icon name="tmdb" className="w-12 h-6 shrink-0" />
-              <span class="font-bold text-neutral-100">
+              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
+              <span class="font-mono font-bold text-white">
                 {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
               {#if movie.tmdb_vote_count != null}
-                <span class="text-neutral-400 text-[11px]">({movie.tmdb_vote_count.toLocaleString()} votes)</span>
+                <span class="font-mono text-slate-400 text-[11px]">({movie.tmdb_vote_count.toLocaleString()})</span>
               {/if}
             </a>
 
@@ -302,66 +323,46 @@
                 href={movie.imdb_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="glass-control hover:!border-amber-400/50"
               >
-                <Icon name="imdb" className="w-12 h-6 shrink-0" />
-                <span class="font-bold text-neutral-100">
+                <Icon name="imdb" className="w-11 h-5 shrink-0" />
+                <span class="font-mono font-bold text-white">
                   {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>
                 {#if movie.imdb_votes != null}
-                  <span class="text-neutral-400 text-[11px]">({movie.imdb_votes.toLocaleString()} votes)</span>
+                  <span class="font-mono text-slate-400 text-[11px]">({movie.imdb_votes.toLocaleString()})</span>
                 {/if}
               </a>
             {/if}
-
-            {#if movie.trailer_url}
-              <a
-                href={movie.trailer_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
-              >
-                <Icon name="play" className="w-4 h-4 text-rose-400" />
-                <span>Watch Trailer</span>
-              </a>
-            {/if}
-
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(`${movie.title} reddit`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Search Reddit discussions on Google"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-xs flex items-center gap-2 text-neutral-200 hover:text-orange-300 transition-colors shadow-sm"
-            >
-              <Icon name="reddit" className="w-4 h-4 text-orange-500" />
-              <span class="font-semibold">Reddit</span>
-            </a>
           </div>
 
           <!-- Genres -->
           {#if movie.genres && movie.genres.length > 0}
             <div class="flex flex-wrap gap-1.5">
-              {#each movie.genres as g}
-                <span class="px-3 py-1 rounded-full bg-neutral-800/80 text-neutral-200 border border-neutral-700/60 text-xs font-medium">
-                  {g}
-                </span>
+              {#each movie.genres as g (g)}
+                <span class="meta-chip">{g}</span>
               {/each}
             </div>
           {/if}
 
           {#if movie.overview}
-            <p class="text-sm text-neutral-300 leading-relaxed pt-1 max-w-4xl">
+            <p class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl">
               {movie.overview}
             </p>
           {/if}
 
           {#if movie.directors && movie.directors.length > 0}
-            <p class="text-xs text-neutral-400">
-              <span class="font-semibold text-neutral-300">Directed by:</span>
-              {#each movie.directors as d, i}
+            <p class="text-xs text-slate-400">
+              <span class="font-semibold text-slate-300">Directed by:</span>
+              {#each movie.directors as d, i (d.name + i)}
                 {#if i > 0}, {/if}
                 {#if d.id}
-                  <a href="/actors/{d.id}" class="text-neutral-200 hover:text-indigo-400 underline decoration-neutral-700 hover:decoration-indigo-400 transition-colors">{d.name}</a>
+                  <a
+                    href="/actors/{d.id}"
+                    class="text-slate-200 hover:text-indigo-300 underline decoration-white/20 hover:decoration-indigo-400 transition-colors"
+                  >
+                    {d.name}
+                  </a>
                 {:else}
                   <span>{d.name}</span>
                 {/if}
@@ -372,126 +373,179 @@
       </div>
     </div>
 
-    <!-- Metadata Subsections Grid (Box Office, Production, Languages) -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-      <!-- Box Office (Hidden if both budget and revenue are 0/null) -->
-      {#if (movie.budget && movie.budget > 0) || (movie.revenue && movie.revenue > 0)}
-        <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Box Office</h2>
-          <div class="space-y-2 text-sm">
-            {#if movie.budget && movie.budget > 0}
-              <div class="flex justify-between items-center">
-                <span class="text-neutral-400 text-xs">Budget</span>
-                <span class="font-mono font-semibold text-neutral-200">{formatCurrency(movie.budget)}</span>
-              </div>
-            {/if}
-            {#if movie.revenue && movie.revenue > 0}
-              <div class="flex justify-between items-center">
-                <span class="text-neutral-400 text-xs">Revenue</span>
-                <span class="font-mono font-semibold text-emerald-400">{formatCurrency(movie.revenue)}</span>
-              </div>
-            {/if}
+    <!-- Tightened, Top-Aligned 3-Column Bento Metadata Row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+      <!-- Card 1: Box Office -->
+      <div class="glass-card p-6 flex flex-col justify-start">
+        <h2 class="bento-label mb-3.5">Box Office</h2>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs py-1">
+            <span class="text-slate-400">Budget</span>
+            <span class="font-mono font-semibold text-slate-200">
+              {formatCurrency(movie.budget) ?? 'Unreported'}
+            </span>
+          </div>
+          <div class="flex items-center justify-between text-xs py-1">
+            <span class="text-slate-400">Revenue</span>
+            <span class="font-mono font-semibold {movie.revenue && movie.revenue > 0 ? 'text-emerald-400' : 'text-slate-400'}">
+              {formatCurrency(movie.revenue) ?? 'Unreported'}
+            </span>
           </div>
         </div>
-      {/if}
 
-      <!-- Production Details -->
-      {#if (movie.production_companies && movie.production_companies.length > 0) || (movie.production_countries && movie.production_countries.length > 0)}
-        <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Production</h2>
-          <div class="space-y-2 text-xs">
-            {#if movie.production_companies && movie.production_companies.length > 0}
-              <div>
-                <span class="text-neutral-500 block mb-1">Companies</span>
-                <div class="flex flex-wrap gap-1.5">
-                  {#each movie.production_companies as comp}
-                    <span class="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-800 text-neutral-300">
-                      {comp.name}
-                    </span>
-                  {/each}
-                </div>
-              </div>
-            {/if}
-            {#if movie.production_countries && movie.production_countries.length > 0}
-              <div>
-                <span class="text-neutral-500 block mb-1">Countries</span>
-                <span class="text-neutral-300">{movie.production_countries.join(', ')}</span>
-              </div>
-            {/if}
-          </div>
-        </div>
-      {/if}
-
-      <!-- Spoken Languages & Details -->
-      {#if movie.spoken_languages && movie.spoken_languages.length > 0}
-        <div class="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Audio & Languages</h2>
-          <div class="space-y-1 text-xs">
-            <span class="text-neutral-500 block mb-1">Spoken Languages</span>
-            <div class="flex flex-wrap gap-1.5">
-              {#each movie.spoken_languages as lang}
-                <span class="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-800 text-neutral-300">
-                  {lang}
-                </span>
-              {/each}
+        {#if roiRatio != null}
+          <div class="pt-3 mt-2 border-t border-white/[0.07] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-400">Theatrical Return</span>
+              <span
+                class="px-2 py-0.5 rounded-[6px] font-mono text-[11px] font-bold {roiRatio >= 1
+                  ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-300'
+                  : 'bg-amber-500/15 border border-amber-400/35 text-amber-300'}"
+              >
+                {roiRatio.toFixed(2)}x ROI
+              </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+              <div
+                class="h-full rounded-full {roiRatio >= 1
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                  : 'bg-amber-400'}"
+                style="width: {roiBarPercent}%;"
+              ></div>
             </div>
           </div>
+        {/if}
+      </div>
+
+      <!-- Card 2: Production -->
+      <div class="glass-card p-6 flex flex-col justify-start">
+        <h2 class="bento-label mb-3.5">Production</h2>
+        <div class="space-y-3 text-xs">
+          {#if movie.production_companies && movie.production_companies.length > 0}
+            <div>
+              <span class="text-slate-400 block mb-1.5">Companies</span>
+              <div class="flex flex-wrap gap-1.5">
+                {#each movie.production_companies as comp (comp.name)}
+                  <span class="meta-chip">{comp.name}</span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+          {#if movie.production_countries && movie.production_countries.length > 0}
+            <div>
+              <span class="text-slate-400 block mb-1.5">Countries</span>
+              <div class="flex flex-wrap gap-1.5">
+                {#each movie.production_countries as country (country)}
+                  <span class="meta-chip">{country}</span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+          {#if (!movie.production_companies || movie.production_companies.length === 0) && (!movie.production_countries || movie.production_countries.length === 0)}
+            <p class="text-slate-500">No studio or country metadata reported.</p>
+          {/if}
         </div>
-      {/if}
+      </div>
+
+      <!-- Card 3: Audio & Languages + Watch & Discuss -->
+      <div class="glass-card p-6 flex flex-col justify-start">
+        <div>
+          <h2 class="bento-label mb-3.5">Audio & Languages</h2>
+          {#if movie.spoken_languages && movie.spoken_languages.length > 0}
+            <div class="flex flex-wrap gap-1.5">
+              {#each movie.spoken_languages as lang (lang)}
+                <span class="meta-chip">{lang}</span>
+              {/each}
+            </div>
+          {:else if movie.original_language}
+            <div class="flex flex-wrap gap-1.5">
+              <span class="meta-chip">{movie.original_language.toUpperCase()}</span>
+            </div>
+          {:else}
+            <p class="text-xs text-slate-500">No language metadata reported.</p>
+          {/if}
+        </div>
+
+        <div class="pt-4 mt-4 border-t border-white/[0.07]">
+          <span class="bento-label block mb-2.5">Watch & Discuss</span>
+          <div class="flex flex-wrap items-center gap-2.5">
+            {#if movie.trailer_url}
+              <a
+                href={movie.trailer_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="glass-control hover:!border-rose-400/50"
+              >
+                <Icon name="play" className="w-4 h-4 text-rose-400" />
+                <span>Watch Trailer</span>
+              </a>
+            {/if}
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${movie.title} reddit`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Search Reddit discussions on Google"
+              class="glass-control hover:!border-orange-400/50"
+            >
+              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
+              <span>Reddit</span>
+            </a>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Collection / Franchise Section (if part of a collection) -->
     {#if movie.collection && movie.collection.parts && movie.collection.parts.length > 0}
-      <div class="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-5">
+      <div class="glass-card p-6 space-y-5">
         <div class="flex items-center justify-between">
           <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Part of the Franchise</span>
-            <h2 class="text-xl font-bold text-neutral-100 mt-0.5">{movie.collection.name}</h2>
+            <span class="bento-label !text-indigo-300">Part of the Franchise</span>
+            <h2 class="text-xl font-bold text-white mt-0.5">{movie.collection.name}</h2>
           </div>
-          <span class="text-xs text-neutral-400 font-mono">
+          <span class="text-xs text-slate-400 font-mono">
             {movie.collection.parts.length} movies
           </span>
         </div>
 
         {#if movie.collection.overview}
-          <p class="text-xs text-neutral-400 leading-relaxed max-w-3xl">
+          <p class="text-xs text-slate-400 leading-relaxed max-w-3xl">
             {movie.collection.overview}
           </p>
         {/if}
 
-        <!-- Collection Movies Grid -->
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 pt-2">
-          {#each movie.collection.parts as part}
+          {#each movie.collection.parts as part (part.tmdb_id)}
             {@const isCurrent = part.tmdb_id === movie.tmdb_id}
             <a
               href="/movies/{part.tmdb_id}"
-              class="group relative rounded-xl overflow-hidden border transition-all duration-200 flex flex-col bg-neutral-950 {isCurrent
-                ? 'border-indigo-500 shadow-md shadow-indigo-950/40 ring-1 ring-indigo-500'
-                : 'border-neutral-800 hover:border-neutral-700 hover:-translate-y-1'}"
+              class="glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group {isCurrent
+                ? '!border-indigo-400/60 ring-1 ring-indigo-500/40'
+                : 'hover:-translate-y-1'}"
             >
-              <div class="aspect-[2/3] bg-neutral-900 relative">
+              <div class="aspect-[2/3] bg-[#080a12] relative overflow-hidden">
                 {#if part.poster_path}
                   <img
                     src="https://image.tmdb.org/t/p/w300{part.poster_path}"
                     alt={part.title}
-                    class="w-full h-full object-cover"
+                    class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
                   />
                 {:else}
-                  <div class="w-full h-full flex items-center justify-center text-[10px] text-neutral-600">
+                  <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-600">
                     No Poster
                   </div>
                 {/if}
                 {#if isCurrent}
-                  <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white font-bold text-[9px]">
+                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-indigo-500/90 border border-white/25 text-white font-bold text-[9px] uppercase">
                     Current
                   </span>
                 {/if}
               </div>
-              <div class="p-2 flex-1 flex flex-col justify-between">
-                <p class="text-[11px] font-semibold text-neutral-200 line-clamp-1 group-hover:text-indigo-400">
+              <div class="p-2.5 flex-1 flex flex-col justify-between">
+                <p class="text-xs font-semibold text-slate-100 line-clamp-1 group-hover:text-indigo-300">
                   {part.title}
                 </p>
-                <div class="flex items-center justify-between text-[10px] text-neutral-400 mt-1">
+                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mt-1">
                   <span>{part.release_year ?? 'TBA'}</span>
                   {#if part.tmdb_vote_average != null}
                     <span class="text-amber-400 font-semibold">★ {part.tmdb_vote_average.toFixed(1)}</span>
@@ -505,7 +559,7 @@
     {/if}
 
     <!-- Personal Notes Editor -->
-    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
+    <div class="glass-card p-6">
       <NotesEditor
         mediaId={movie.media_id}
         notes={tracking?.library_entry?.notes ?? null}
@@ -516,33 +570,35 @@
     <!-- Cast Section -->
     {#if movie.cast && movie.cast.length > 0}
       <div class="space-y-4">
-        <h2 class="text-lg font-semibold text-neutral-100">Cast</h2>
+        <h2 class="text-lg font-semibold text-white">Cast</h2>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {#each movie.cast as c}
+          {#each movie.cast as c, i (c.id ?? c.name + i)}
             <svelte:element
               this={c.id ? 'a' : 'div'}
               href={c.id ? `/actors/${c.id}` : undefined}
-              class="group rounded-2xl bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-700 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col"
+              class="glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group hover:-translate-y-1"
             >
-              <div class="aspect-[3/4] bg-neutral-950 relative overflow-hidden">
+              <div class="aspect-[3/4] bg-[#080a12] relative overflow-hidden">
                 {#if c.profile_path}
                   <img
                     src="https://image.tmdb.org/t/p/w300{c.profile_path}"
                     alt={c.name}
                     loading="lazy"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                    class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
                   />
                 {:else}
-                  <div class="w-full h-full flex items-center justify-center text-xs text-neutral-600">
+                  <div class="w-full h-full flex items-center justify-center text-xs text-slate-600">
                     No Photo
                   </div>
                 {/if}
-                <div class="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-transparent pointer-events-none"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/80 via-transparent to-transparent pointer-events-none"></div>
               </div>
               <div class="p-3 flex-1 flex flex-col justify-between">
-                <p class="text-xs sm:text-sm font-bold text-neutral-100 group-hover:text-indigo-400 transition-colors line-clamp-1">{c.name}</p>
+                <p class="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-indigo-300 transition-colors line-clamp-1">
+                  {c.name}
+                </p>
                 {#if c.character}
-                  <p class="text-xs text-indigo-400/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
+                  <p class="text-xs text-indigo-300/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
                 {/if}
               </div>
             </svelte:element>
@@ -555,8 +611,8 @@
     {#if movie.similar && movie.similar.length > 0}
       <div class="space-y-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-neutral-100">More Like This</h2>
-          <span class="text-xs text-neutral-400 font-mono">{movie.similar.length} movies</span>
+          <h2 class="text-lg font-semibold text-white">More Like This</h2>
+          <span class="text-xs text-slate-400 font-mono">{movie.similar.length} movies</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {#each movie.similar as item (item.tmdb_id)}

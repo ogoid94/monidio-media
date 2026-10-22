@@ -6,6 +6,7 @@
     type AnimeTmdbComparisonResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
+  import { tilt } from '$lib/actions/tilt';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
@@ -137,6 +138,8 @@
     });
     unwatchingAnime = false;
   }
+
+  $: effectiveTrailerUrl = anime?.trailer_url || showMetadata?.trailer_url || null;
 </script>
 
 <svelte:head>
@@ -146,7 +149,7 @@
 <div class="mb-4">
   <a
     href="/anime"
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors"
+    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
   >
     <Icon name="chevron-left" className="w-4 h-4" />
     Back to Anime
@@ -154,63 +157,81 @@
 </div>
 
 {#if loading}
-  <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-sm text-neutral-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
+    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
     <span>Loading anime details...</span>
   </div>
 {:else if error || !anime}
-  <div class="p-8 rounded-2xl bg-rose-950/20 border border-rose-900/40 text-center text-sm text-rose-300">
+  <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Not found'}
   </div>
 {:else}
-  <article class="space-y-8">
-    <!-- Hero Header with Wide Landscape Banner & Bottom Blur -->
-    <div class="relative -mx-4 md:-mx-4 rounded-none sm:rounded-3xl border-y sm:border border-neutral-800/80 bg-neutral-900 shadow-2xl">
+  <article class="space-y-7">
+    <!-- Hero Card -->
+    <div class="glass-card relative overflow-visible p-6 md:p-7">
       {#if anime.banner_image}
-        <div class="absolute inset-0 z-0 overflow-hidden sm:rounded-3xl pointer-events-none">
+        <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
           <img
             src={anime.banner_image}
             alt=""
-            class="w-full h-full object-cover object-center opacity-45 scale-105"
+            class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-45"
           />
-          <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-900/65 to-neutral-900/40"></div>
-          <div class="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-neutral-900 via-neutral-900/90 to-transparent backdrop-blur-md"></div>
+          <div
+            class="absolute inset-0"
+            style="background: linear-gradient(90deg, #0b0e18 0%, #0b0e18 26%, rgba(11, 14, 24, 0.72) 58%, rgba(11, 14, 24, 0.25) 100%);"
+          ></div>
+          <div
+            class="absolute inset-0"
+            style="background: linear-gradient(0deg, #0b0e18 0%, rgba(11, 14, 24, 0.45) 40%, transparent 100%);"
+          ></div>
         </div>
       {/if}
 
-      <div class="relative z-10 p-6 md:p-8 flex flex-col md:flex-row gap-8">
-        {#if anime.cover_image}
-          <img
-            src={anime.cover_image}
-            alt={anime.display_title}
-            class="w-48 md:w-64 rounded-2xl object-cover self-center md:self-start border border-neutral-700/60 shadow-2xl flex-shrink-0"
-          />
-        {/if}
+      <div class="relative z-10 flex flex-col md:flex-row gap-7">
+        <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
+        <div
+          use:tilt
+          class="w-48 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+        >
+          {#if anime.cover_image}
+            <img
+              src={anime.cover_image}
+              alt={anime.display_title}
+              class="w-full h-full object-cover select-none"
+            />
+          {:else}
+            <div class="w-full h-full flex items-center justify-center text-xs text-slate-500">
+              No Cover
+            </div>
+          {/if}
+        </div>
 
-        <div class="flex-1 space-y-5">
+        <div class="flex-1 min-w-0 space-y-5">
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <h1 class="text-3xl md:text-4xl font-extrabold text-neutral-100 tracking-tight">{anime.display_title}</h1>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+                {anime.display_title}
+              </h1>
               {#if anime.is_adult}
-                <span class="px-2 py-0.5 rounded-md bg-rose-600 text-xs font-bold text-white shadow-sm">18+</span>
+                <span class="px-2 py-0.5 rounded-[6px] bg-rose-600/80 border border-white/20 text-xs font-bold text-white shadow-sm">
+                  18+
+                </span>
               {/if}
               {#if anime.status}
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800/80 border border-neutral-700 text-neutral-300">
-                  {anime.status}
-                </span>
+                <span class="meta-chip">{anime.status}</span>
               {/if}
             </div>
             {#if anime.title_romaji && anime.title_romaji !== anime.display_title}
-              <p class="text-sm text-neutral-400 mt-1">{anime.title_romaji}</p>
+              <p class="text-sm text-slate-400 mt-1">{anime.title_romaji}</p>
             {/if}
             {#if anime.title_english && anime.title_english !== anime.display_title}
-              <p class="text-xs text-neutral-500">{anime.title_english}</p>
+              <p class="text-xs text-slate-500">{anime.title_english}</p>
             {/if}
           </div>
 
           <!-- Overall Entry Progress Bar (for multi-episode TV/OVA entries, hidden for standalone movies) -->
           {#if !isMovieOrSingleStandalone && tracking?.library_entry && anime.episodes}
-            <div class="max-w-md p-3.5 rounded-2xl bg-neutral-950/70 border border-neutral-800/80 backdrop-blur-md">
+            <div class="max-w-md glass-inset p-3.5">
               <ProgressBar
                 current={episodesWatched}
                 total={anime.episodes}
@@ -220,8 +241,8 @@
             </div>
           {/if}
 
-          <!-- Tracking Bar (Status, Follow, Score, List, + Movie Watch Button) -->
-          <div class="relative z-30 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 flex flex-wrap items-center gap-4">
+          <!-- Inset Tracker Control Bar -->
+          <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
             <StatusPicker
               mediaId={anime.media_id}
               status={tracking?.library_entry?.status ?? null}
@@ -248,72 +269,76 @@
               on:change={() => anime && loadTracking(anime.media_id)}
             />
             {#if !isUnreleased}
-              {#if isMovieOrSingleStandalone}
-                <button
-                  type="button"
-                  disabled={loggingWatch}
-                  on:click={logStandaloneAnimeWatch}
-                  class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {movieWatchCount > 0
-                    ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
-                    : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
-                >
-                  {loggingWatch
-                    ? '...'
-                    : movieWatchCount > 0
-                      ? `+ Rewatch (${movieWatchCount}×)`
-                      : 'Mark Watched'}
-                </button>
-                {#if movieWatchCount > 0}
+              <div class="flex items-center gap-2 sm:ml-auto">
+                {#if isMovieOrSingleStandalone}
                   <button
                     type="button"
-                    disabled={unwatchingAnime}
-                    on:click={unwatchWholeAnime}
-                    class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60"
-                    title="Remove all watches for this movie"
+                    disabled={loggingWatch}
+                    on:click={logStandaloneAnimeWatch}
+                    class={movieWatchCount > 0 ? 'glass-control' : 'btn-primary-action'}
                   >
-                    {unwatchingAnime ? '...' : 'Unwatch'}
+                    {loggingWatch
+                      ? '...'
+                      : movieWatchCount > 0
+                        ? `+ Rewatch (${movieWatchCount}×)`
+                        : 'Mark Watched'}
                   </button>
-                {/if}
-              {:else}
-                <button
-                  type="button"
-                  disabled={markingAnime}
-                  on:click={markWholeAnimeWatched}
-                  class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 {episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes
-                    ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700'
-                    : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
-                >
-                  {markingAnime ? '...' : (episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes) ? '+ Rewatch All' : 'Mark All Watched'}
-                </button>
-                {#if episodesWatched > 0}
+                  {#if movieWatchCount > 0}
+                    <button
+                      type="button"
+                      disabled={unwatchingAnime}
+                      on:click={unwatchWholeAnime}
+                      class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
+                      title="Remove all watches for this movie"
+                    >
+                      {unwatchingAnime ? '...' : 'Unwatch'}
+                    </button>
+                  {/if}
+                {:else}
                   <button
                     type="button"
-                    disabled={unwatchingAnime}
-                    on:click={unwatchWholeAnime}
-                    class="px-4 py-2 rounded-xl text-xs font-semibold transition-all shadow-sm disabled:opacity-50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60"
-                    title="Remove all watches for this series"
+                    disabled={markingAnime}
+                    on:click={markWholeAnimeWatched}
+                    class={episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes
+                      ? 'glass-control'
+                      : 'btn-primary-action'}
                   >
-                    {unwatchingAnime ? '...' : 'Unwatch All'}
+                    {markingAnime
+                      ? '...'
+                      : episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes
+                        ? '+ Rewatch All'
+                        : 'Mark All Watched'}
                   </button>
+                  {#if episodesWatched > 0}
+                    <button
+                      type="button"
+                      disabled={unwatchingAnime}
+                      on:click={unwatchWholeAnime}
+                      class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
+                      title="Remove all watches for this series"
+                    >
+                      {unwatchingAnime ? '...' : 'Unwatch All'}
+                    </button>
+                  {/if}
                 {/if}
-              {/if}
+              </div>
             {/if}
           </div>
 
-          <!-- Community Badges: [AniList] [MAL] [IMDb] [TMDB] + Trailer & Reddit Links -->
-          <div class="relative z-10 flex flex-wrap gap-3 items-center">
+          <!-- Community Ratings Consensus Row (Clean: only official rating badges) -->
+          <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
             <a
               href={anime.anilist_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-sky-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+              class="glass-control hover:!border-sky-400/50"
             >
-              <Icon name="anilist" className="w-6 h-6 shrink-0" />
-              <span class="font-bold text-neutral-100">
+              <Icon name="anilist" className="w-5 h-5 shrink-0" />
+              <span class="font-mono font-bold text-white">
                 {anime.anilist_average_score != null ? `${anime.anilist_average_score}%` : 'N/A'}
               </span>
               {#if anime.anilist_popularity != null}
-                <span class="text-neutral-400 text-[11px]">({anime.anilist_popularity.toLocaleString()} pop)</span>
+                <span class="font-mono text-slate-400 text-[11px]">({anime.anilist_popularity.toLocaleString()})</span>
               {/if}
             </a>
 
@@ -322,14 +347,14 @@
                 href={anime.mal_url || '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-blue-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="glass-control hover:!border-indigo-400/50"
               >
-                <Icon name="mal" className="w-6 h-6 shrink-0" />
-                <span class="font-bold text-neutral-100">
+                <Icon name="mal" className="w-5 h-5 shrink-0" />
+                <span class="font-mono font-bold text-white">
                   {anime.mal_score != null ? `★ ${anime.mal_score.toFixed(2)}` : 'N/A'}
                 </span>
                 {#if anime.mal_members != null}
-                  <span class="text-neutral-400 text-[11px]">({anime.mal_members.toLocaleString()} members)</span>
+                  <span class="font-mono text-slate-400 text-[11px]">({anime.mal_members.toLocaleString()})</span>
                 {/if}
               </a>
             {/if}
@@ -339,14 +364,14 @@
                 href={showMetadata?.imdb_url || '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-amber-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="glass-control hover:!border-amber-400/50"
               >
-                <Icon name="imdb" className="w-12 h-6 shrink-0" />
-                <span class="font-bold text-neutral-100">
+                <Icon name="imdb" className="w-11 h-5 shrink-0" />
+                <span class="font-mono font-bold text-white">
                   {showMetadata?.imdb_rating != null ? `★ ${showMetadata.imdb_rating.toFixed(1)}` : 'N/A'}
                 </span>
                 {#if showMetadata?.imdb_votes != null}
-                  <span class="text-neutral-400 text-[11px]">({showMetadata.imdb_votes.toLocaleString()} votes)</span>
+                  <span class="font-mono text-slate-400 text-[11px]">({showMetadata.imdb_votes.toLocaleString()})</span>
                 {/if}
               </a>
             {/if}
@@ -356,85 +381,154 @@
                 href={showMetadata?.tmdb_url || '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-cyan-500/50 text-xs flex items-center gap-2.5 transition-colors shadow-sm"
+                class="glass-control hover:!border-cyan-400/50"
               >
-                <Icon name="tmdb" className="w-12 h-6 shrink-0" />
-                <span class="font-bold text-neutral-100">
+                <Icon name="tmdb" className="w-11 h-5 shrink-0" />
+                <span class="font-mono font-bold text-white">
                   {showMetadata?.tmdb_vote_average != null ? `★ ${showMetadata.tmdb_vote_average.toFixed(1)}` : 'N/A'}
                 </span>
                 {#if showMetadata?.tmdb_vote_count != null}
-                  <span class="text-neutral-400 text-[11px]">({showMetadata.tmdb_vote_count.toLocaleString()} votes)</span>
+                  <span class="font-mono text-slate-400 text-[11px]">({showMetadata.tmdb_vote_count.toLocaleString()})</span>
                 {/if}
               </a>
             {/if}
+          </div>
 
-            {#if anime.trailer_url || showMetadata?.trailer_url}
+          <!-- Genres -->
+          {#if anime.genres && anime.genres.length > 0}
+            <div class="flex flex-wrap gap-1.5">
+              {#each anime.genres as g (g)}
+                <span class="meta-chip">{g}</span>
+              {/each}
+            </div>
+          {/if}
+
+          {#if anime.synopsis}
+            <div class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl space-y-2">
+              {@html anime.synopsis}
+            </div>
+          {/if}
+        </div>
+      </div>
+    </div>
+
+    <!-- Tightened, Top-Aligned 3-Column Bento Metadata Row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+      <!-- Card 1: Format & Broadcast -->
+      <div class="glass-card p-6 flex flex-col justify-start">
+        <h2 class="bento-label mb-3.5">Format & Broadcast</h2>
+        <div class="space-y-1.5">
+          {#if anime.format}
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Format</span>
+              <span class="font-semibold text-slate-200">{anime.format}</span>
+            </div>
+          {/if}
+          {#if anime.status}
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Status</span>
+              <span class="font-semibold text-slate-200">{anime.status}</span>
+            </div>
+          {/if}
+          {#if anime.episodes != null}
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Episodes</span>
+              <span class="font-mono font-semibold text-slate-200">{anime.episodes}</span>
+            </div>
+          {/if}
+          {#if anime.duration_min != null}
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Runtime</span>
+              <span class="font-mono font-semibold text-slate-200">{anime.duration_min} min</span>
+            </div>
+          {/if}
+          {#if anime.season || anime.season_year}
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Season</span>
+              <span class="font-mono font-semibold text-slate-200">
+                {anime.season ?? ''} {anime.season_year ?? ''}
+              </span>
+            </div>
+          {/if}
+          {#if anime.source}
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Source</span>
+              <span class="font-semibold text-slate-200">{anime.source}</span>
+            </div>
+          {/if}
+        </div>
+      </div>
+
+      <!-- Card 2: Production -->
+      <div class="glass-card p-6 flex flex-col justify-start">
+        <h2 class="bento-label mb-3.5">Production</h2>
+        <div class="space-y-3 text-xs">
+          {#if anime.studios && anime.studios.length > 0}
+            <div>
+              <span class="text-slate-400 block mb-1.5">Studios</span>
+              <div class="flex flex-wrap gap-1.5">
+                {#each anime.studios as studio (studio)}
+                  <span class="meta-chip">{studio}</span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+          {#if anime.country_of_origin}
+            <div>
+              <span class="text-slate-400 block mb-1.5">Countries</span>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="meta-chip">{anime.country_of_origin}</span>
+              </div>
+            </div>
+          {/if}
+          {#if (!anime.studios || anime.studios.length === 0) && !anime.country_of_origin}
+            <p class="text-slate-500">No studio metadata reported.</p>
+          {/if}
+        </div>
+      </div>
+
+      <!-- Card 3: Audio & Languages + Watch & Discuss -->
+      <div class="glass-card p-6 flex flex-col justify-start">
+        <div>
+          <h2 class="bento-label mb-3.5">Audio & Languages</h2>
+          <div class="flex flex-wrap gap-1.5">
+            {#if anime.country_of_origin}
+              <span class="meta-chip">Origin: {anime.country_of_origin}</span>
+            {/if}
+            {#if anime.title_native}
+              <span class="meta-chip">{anime.title_native}</span>
+            {/if}
+            {#if !anime.country_of_origin && !anime.title_native}
+              <span class="meta-chip">JP</span>
+            {/if}
+          </div>
+        </div>
+
+        <div class="pt-4 mt-4 border-t border-white/[0.07]">
+          <span class="bento-label block mb-2.5">Watch & Discuss</span>
+          <div class="flex flex-wrap items-center gap-2.5">
+            {#if effectiveTrailerUrl}
               <a
-                href={anime.trailer_url || showMetadata?.trailer_url}
+                href={effectiveTrailerUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
+                class="glass-control hover:!border-rose-400/50"
               >
                 <Icon name="play" className="w-4 h-4 text-rose-400" />
                 <span>Watch Trailer</span>
               </a>
             {/if}
-
             <a
               href={`https://www.google.com/search?q=${encodeURIComponent(`${anime.display_title} reddit`)}`}
               target="_blank"
               rel="noopener noreferrer"
               title="Search Reddit discussions on Google"
-              class="px-3.5 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 hover:border-orange-500/50 text-neutral-300 hover:text-orange-400 text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
+              class="glass-control hover:!border-orange-400/50"
             >
               <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
               <span>Reddit</span>
             </a>
           </div>
-
-          <!-- Metadata Pills -->
-          <div class="flex flex-wrap gap-2 text-xs text-neutral-300">
-            {#if anime.format}
-              <span class="px-3 py-1 rounded-full bg-neutral-800/80 border border-neutral-700/60 font-medium">{anime.format}</span>
-            {/if}
-            {#if anime.episodes != null}
-              <span class="px-3 py-1 rounded-full bg-neutral-800/80 border border-neutral-700/60 font-medium">{anime.episodes} eps</span>
-            {/if}
-            {#if anime.duration_min != null}
-              <span class="px-3 py-1 rounded-full bg-neutral-800/80 border border-neutral-700/60 font-medium">{anime.duration_min} min</span>
-            {/if}
-            {#if anime.season || anime.season_year}
-              <span class="px-3 py-1 rounded-full bg-neutral-800/80 border border-neutral-700/60 font-medium">
-                {anime.season ?? ''} {anime.season_year ?? ''}
-              </span>
-            {/if}
-            {#if anime.source}
-              <span class="px-3 py-1 rounded-full bg-neutral-800/80 border border-neutral-700/60 font-medium">Source: {anime.source}</span>
-            {/if}
-          </div>
-
-          <!-- Genres & Studios -->
-          {#if anime.genres && anime.genres.length > 0}
-            <div class="flex flex-wrap gap-1.5">
-              {#each anime.genres as g}
-                <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-medium">
-                  {g}
-                </span>
-              {/each}
-            </div>
-          {/if}
-
-          {#if anime.studios && anime.studios.length > 0}
-            <p class="text-xs text-neutral-400">
-              <span class="font-semibold text-neutral-300">Studios:</span> {anime.studios.join(', ')}
-            </p>
-          {/if}
-
-          {#if anime.synopsis}
-            <div class="text-sm text-neutral-300 leading-relaxed pt-1 max-w-4xl space-y-2">
-              {@html anime.synopsis}
-            </div>
-          {/if}
         </div>
       </div>
     </div>
@@ -455,7 +549,7 @@
     />
 
     <!-- Personal Notes Editor -->
-    <div class="p-6 rounded-2xl bg-neutral-900 border border-neutral-800">
+    <div class="glass-card p-6">
       <NotesEditor
         mediaId={anime.media_id}
         notes={tracking?.library_entry?.notes ?? null}
@@ -465,14 +559,14 @@
 
     <!-- Tags Subsection -->
     {#if anime.tags && anime.tags.length > 0}
-      <div class="p-6 rounded-3xl bg-neutral-900 border border-neutral-800 space-y-3">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-neutral-400">Tags</h2>
+      <div class="glass-card p-6 space-y-3.5">
+        <h2 class="bento-label">Tags</h2>
         <div class="flex flex-wrap gap-2">
-          {#each anime.tags as tag}
-            <span class="px-2.5 py-1 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300">
-              {tag.tag}
+          {#each anime.tags as tag (tag.tag)}
+            <span class="meta-chip">
+              <span>{tag.tag}</span>
               {#if tag.rank}
-                <span class="text-indigo-400 text-[10px] ml-1">{tag.rank}%</span>
+                <span class="text-indigo-300 font-mono text-[10px]">{tag.rank}%</span>
               {/if}
             </span>
           {/each}
@@ -484,8 +578,8 @@
     {#if anime.similar && anime.similar.length > 0}
       <div class="space-y-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-neutral-100">More Like This</h2>
-          <span class="text-xs text-neutral-400 font-mono">{anime.similar.length} anime</span>
+          <h2 class="text-lg font-semibold text-white">More Like This</h2>
+          <span class="text-xs text-slate-400 font-mono">{anime.similar.length} anime</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {#each anime.similar as item (item.anilist_id)}

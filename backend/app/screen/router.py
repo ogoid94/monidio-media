@@ -38,6 +38,11 @@ async def list_movies(
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
     min_votes: int | None = Query(default=None, ge=0),
+    min_imdb_rating: float | None = Query(
+        default=None, ge=0.0, le=10.0, description="Min IMDb rating"
+    ),
+    min_imdb_votes: int | None = Query(default=None, ge=0, description="Min IMDb vote count"),
+    hide_unreleased: bool = Query(default=False, description="Hide unreleased titles"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
     exclude_status: list[str] | None = Query(default=None),
@@ -59,6 +64,9 @@ async def list_movies(
             year_to=year_to,
             min_rating=min_rating,
             min_votes=min_votes,
+            min_imdb_rating=min_imdb_rating,
+            min_imdb_votes=min_imdb_votes,
+            hide_unreleased=hide_unreleased,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
             sort_by=sort_by,
@@ -104,6 +112,11 @@ async def list_tv_shows(
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
     min_votes: int | None = Query(default=None, ge=0),
+    min_imdb_rating: float | None = Query(
+        default=None, ge=0.0, le=10.0, description="Min IMDb rating"
+    ),
+    min_imdb_votes: int | None = Query(default=None, ge=0, description="Min IMDb vote count"),
+    hide_unreleased: bool = Query(default=False, description="Hide unreleased titles"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
     exclude_status: list[str] | None = Query(default=None),
@@ -125,6 +138,9 @@ async def list_tv_shows(
             year_to=year_to,
             min_rating=min_rating,
             min_votes=min_votes,
+            min_imdb_rating=min_imdb_rating,
+            min_imdb_votes=min_imdb_votes,
+            hide_unreleased=hide_unreleased,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
             sort_by=sort_by,

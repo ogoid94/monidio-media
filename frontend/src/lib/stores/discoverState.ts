@@ -24,6 +24,8 @@ export interface DiscoverState {
   runtimeMax: number | null;
   minRating: number | null;
   minVotes: number | null;
+  minImdbRating?: number | null;
+  minImdbVotes?: number | null;
   hiddenStatuses: string[];
   sortBy: string;
   sortDir: 'asc' | 'desc';

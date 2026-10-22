@@ -542,9 +542,10 @@ def _build_tmdb_discover_params(
     runtime_min: int | None = None,
     runtime_max: int | None = None,
     sort_by: str | None = None,
+    hide_unreleased: bool = False,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {}
-    if sort_by:
+    if sort_by and not sort_by.startswith("imdb_"):
         params["sort_by"] = sort_by
     if genre:
         genres_list = [genre] if isinstance(genre, str) else list(genre)
@@ -571,6 +572,13 @@ def _build_tmdb_discover_params(
     if year_to is not None:
         key = "primary_release_date.lte" if kind == "movie" else "first_air_date.lte"
         params[key] = f"{year_to:04d}-12-31"
+    if hide_unreleased:
+        today_iso = datetime.now(UTC).date().isoformat()
+        key = "primary_release_date.lte" if kind == "movie" else "first_air_date.lte"
+        if key in params:
+            params[key] = min(params[key], today_iso)
+        else:
+            params[key] = today_iso
     if min_rating is not None:
         params["vote_average.gte"] = min_rating
     if min_votes is not None:
@@ -580,6 +588,18 @@ def _build_tmdb_discover_params(
     if runtime_max is not None:
         params["with_runtime.lte"] = runtime_max
     return params
+
+
+def is_raw_item_unreleased(
+    kind: Literal["movie", "tv"],
+    item: Mapping[str, Any],
+    today_iso: str,
+) -> bool:
+    """Return True if the TMDB raw item has no release date or date is in the future."""
+    date_val = item.get("release_date") if kind == "movie" else item.get("first_air_date")
+    if not date_val or not isinstance(date_val, str) or not date_val.strip():
+        return True
+    return date_val.strip() > today_iso
 
 
 async def _get_cached_tmdb_externals_map(
@@ -627,6 +647,9 @@ async def assemble_live_page(
     year_to: int | None = None,
     min_rating: float | None = None,
     min_votes: int | None = None,
+    min_imdb_rating: float | None = None,
+    min_imdb_votes: int | None = None,
+    hide_unreleased: bool = False,
     runtime_min: int | None = None,
     runtime_max: int | None = None,
     sort_by: str | None = None,
@@ -692,10 +715,13 @@ async def assemble_live_page(
             runtime_min=runtime_min,
             runtime_max=runtime_max,
             sort_by=sort_by,
+            hide_unreleased=hide_unreleased,
         )
         if mode == "discover"
         else None
     )
+
+    today_iso = datetime.now(UTC).date().isoformat()
 
     while len(kept_raw) < LIVE_PAGE_SIZE and pages_fetched < MAX_UPSTREAM_PAGES_PER_REQUEST:
         rem = remaining_time()
@@ -739,6 +765,20 @@ async def assemble_live_page(
             if not isinstance(tmdb_id, int):
                 continue
             if tmdb_id in excluded_tmdb_ids:
+                continue
+            if hide_unreleased and is_raw_item_unreleased(kind, item, today_iso):
+                continue
+            tmdb_v_avg = (
+                float(item["vote_average"])
+                if item.get("vote_average") is not None
+                else None
+            )
+            tmdb_v_cnt = (
+                int(item["vote_count"]) if item.get("vote_count") is not None else None
+            )
+            if min_rating is not None and (tmdb_v_avg is None or tmdb_v_avg < min_rating):
+                continue
+            if min_votes is not None and (tmdb_v_cnt is None or tmdb_v_cnt < min_votes):
                 continue
             if kind == "tv" and mode == "trending" and is_talk_show(item):
                 continue
@@ -789,6 +829,25 @@ async def assemble_live_page(
                     continue
 
                 if tmdb_id in excluded_tmdb_ids:
+                    current_idx = idx_in_page + 1
+                    continue
+
+                if hide_unreleased and is_raw_item_unreleased(kind, item, today_iso):
+                    current_idx = idx_in_page + 1
+                    continue
+
+                tmdb_v_avg = (
+                    float(item["vote_average"])
+                    if item.get("vote_average") is not None
+                    else None
+                )
+                tmdb_v_cnt = (
+                    int(item["vote_count"]) if item.get("vote_count") is not None else None
+                )
+                if min_rating is not None and (tmdb_v_avg is None or tmdb_v_avg < min_rating):
+                    current_idx = idx_in_page + 1
+                    continue
+                if min_votes is not None and (tmdb_v_cnt is None or tmdb_v_cnt < min_votes):
                     current_idx = idx_in_page + 1
                     continue
 
@@ -892,6 +951,28 @@ async def assemble_live_page(
         genre_ids = [int(g) for g in (item.get("genre_ids") or []) if isinstance(g, int)]
         imdb_info = imdb_lookup.get(imdb_id) if imdb_id else None
 
+        tmdb_vote_avg = (
+            float(item["vote_average"])
+            if item.get("vote_average") is not None
+            else None
+        )
+        tmdb_vote_cnt = (
+            int(item["vote_count"]) if item.get("vote_count") is not None else None
+        )
+        imdb_rat = imdb_info[0] if imdb_info else None
+        imdb_vts = imdb_info[1] if imdb_info else None
+
+        if hide_unreleased and is_raw_item_unreleased(kind, item, today_iso):
+            continue
+        if min_rating is not None and (tmdb_vote_avg is None or tmdb_vote_avg < min_rating):
+            continue
+        if min_votes is not None and (tmdb_vote_cnt is None or tmdb_vote_cnt < min_votes):
+            continue
+        if min_imdb_rating is not None and (imdb_rat is None or imdb_rat < min_imdb_rating):
+            continue
+        if min_imdb_votes is not None and (imdb_vts is None or imdb_vts < min_imdb_votes):
+            continue
+
         cards.append(
             ScreenCardItem(
                 kind=kind,
@@ -903,16 +984,10 @@ async def assemble_live_page(
                 poster_path=item.get("poster_path"),
                 backdrop_path=item.get("backdrop_path"),
                 genres=_map_genre_names(kind, genre_ids),
-                tmdb_vote_average=(
-                    float(item["vote_average"])
-                    if item.get("vote_average") is not None
-                    else None
-                ),
-                tmdb_vote_count=(
-                    int(item["vote_count"]) if item.get("vote_count") is not None else None
-                ),
-                imdb_rating=imdb_info[0] if imdb_info else None,
-                imdb_votes=imdb_info[1] if imdb_info else None,
+                tmdb_vote_average=tmdb_vote_avg,
+                tmdb_vote_count=tmdb_vote_cnt,
+                imdb_rating=imdb_rat,
+                imdb_votes=imdb_vts,
             )
         )
 
@@ -948,6 +1023,32 @@ async def assemble_live_page(
                     c.library_status = status_map[c.tmdb_id]
         except Exception as exc:
             logger.debug("Failed to enrich screen cards with library status: %s", exc)
+
+    if sort_by and sort_by.startswith("imdb_"):
+        is_desc = sort_by.endswith(".desc")
+        if "imdb_rating" in sort_by:
+            cards.sort(
+                key=lambda c: (c.imdb_rating is not None, c.imdb_rating or 0.0),
+                reverse=is_desc,
+            )
+        elif "imdb_votes" in sort_by:
+            cards.sort(
+                key=lambda c: (c.imdb_votes is not None, c.imdb_votes or 0),
+                reverse=is_desc,
+            )
+        elif "imdb_wr" in sort_by:
+            def _calc_card_wr(c: ScreenCardItem) -> float:
+                if c.imdb_rating is None or c.imdb_votes is None or c.imdb_votes <= 0:
+                    return 0.0
+                v = float(c.imdb_votes)
+                m = 1000.0
+                c_mean = 6.8
+                return (v / (v + m)) * float(c.imdb_rating) + (m / (v + m)) * c_mean
+
+            cards.sort(
+                key=lambda c: (c.imdb_rating is not None, _calc_card_wr(c)),
+                reverse=is_desc,
+            )
 
     return ScreenPageResponse(items=cards, next_cursor=next_cursor)
 

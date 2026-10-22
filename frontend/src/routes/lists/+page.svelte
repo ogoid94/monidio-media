@@ -155,8 +155,8 @@
 
 <section class="space-y-6">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Lists</h1>
-    <p class="text-sm text-neutral-400 mt-1">
+    <h1 class="text-2xl font-bold tracking-tight text-white">Lists</h1>
+    <p class="text-sm text-slate-400 mt-1">
       Built-in Favourites and custom ordered collections.
     </p>
   </div>
@@ -164,57 +164,58 @@
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <!-- Left Column: Lists + Create Form -->
     <div class="space-y-4">
-      <div class="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-2">
+      <div class="glass-card p-4 space-y-2">
+        <span class="bento-label block px-1 pb-1">Your Collections</span>
         {#each lists as lst (lst.id)}
           <button
             type="button"
             on:click={() => loadListItems(lst.id)}
-            class="w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between {selectedListId === lst.id
-              ? 'bg-neutral-800 border-indigo-500/50 text-white shadow-sm'
-              : 'bg-neutral-950 border-neutral-800 text-neutral-300 hover:bg-neutral-800/60'}"
+            class="w-full text-left p-3 rounded-[12px] border transition-all flex items-center justify-between {selectedListId === lst.id
+              ? 'glass-control-active'
+              : 'glass-inset hover:border-white/15 text-slate-300'}"
           >
             <div class="min-w-0 pr-2">
               <p class="text-xs font-semibold flex items-center gap-1.5 truncate">
                 {#if lst.kind === 'favourites'}
-                  <span class="text-rose-500">♥</span>
+                  <span class="text-rose-400">♥</span>
                 {/if}
                 <span>{lst.name}</span>
               </p>
               {#if lst.description}
-                <p class="text-[11px] text-neutral-400 truncate max-w-[180px] mt-0.5">{lst.description}</p>
+                <p class="text-[11px] text-slate-400 truncate max-w-[180px] mt-0.5">{lst.description}</p>
               {/if}
             </div>
-            <span class="text-xs text-neutral-400 font-mono shrink-0">{lst.item_count}</span>
+            <span class="text-xs text-slate-400 font-mono shrink-0">{lst.item_count}</span>
           </button>
         {/each}
       </div>
 
-      <form on:submit|preventDefault={createList} class="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3">
-        <h2 class="text-sm font-semibold text-neutral-200">New Custom List</h2>
+      <form on:submit|preventDefault={createList} class="glass-card p-5 space-y-3.5">
+        <h2 class="bento-label">New Custom List</h2>
         <div>
-          <label for="new-list-name" class="block text-xs text-neutral-400 mb-1">List Name</label>
+          <label for="new-list-name" class="block text-xs text-slate-400 mb-1">List Name</label>
           <input
             id="new-list-name"
             type="text"
             required
             bind:value={newName}
             placeholder="e.g. Sci-Fi Classics"
-            class="w-full rounded-xl bg-neutral-950 border border-neutral-800 px-3 py-2 text-xs text-neutral-100 placeholder:text-neutral-600 focus:outline-none focus:border-indigo-500"
+            class="glass-input w-full"
           />
         </div>
         <div>
-          <label for="new-list-desc" class="block text-xs text-neutral-400 mb-1">Description</label>
+          <label for="new-list-desc" class="block text-xs text-slate-400 mb-1">Description</label>
           <input
             id="new-list-desc"
             type="text"
             bind:value={newDescription}
             placeholder="Optional description..."
-            class="w-full rounded-xl bg-neutral-950 border border-neutral-800 px-3 py-2 text-xs text-neutral-100 placeholder:text-neutral-600 focus:outline-none focus:border-indigo-500"
+            class="glass-input w-full"
           />
         </div>
         <button
           type="submit"
-          class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors shadow-sm"
+          class="btn-primary-action w-full"
         >
           Create List
         </button>
@@ -224,22 +225,22 @@
     <!-- Right Column: Selected List Items -->
     <div class="md:col-span-2 space-y-4">
       {#if selectedList}
-        <div class="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="glass-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 class="text-lg font-bold text-neutral-100 flex items-center gap-2">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
               {#if selectedList.kind === 'favourites'}
-                <span class="text-rose-500">♥</span>
+                <span class="text-rose-400">♥</span>
               {/if}
               <span>{selectedList.name}</span>
             </h2>
             {#if selectedList.description}
-              <p class="text-xs text-neutral-400 mt-0.5">{selectedList.description}</p>
+              <p class="text-xs text-slate-400 mt-0.5">{selectedList.description}</p>
             {/if}
           </div>
 
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
             <!-- Grouping Switcher -->
-            <div class="inline-flex rounded-xl bg-neutral-950 p-1 border border-neutral-800">
+            <div class="glass-inset p-1 inline-flex items-center gap-1">
               {#each [
                 { id: 'order', label: 'List Order' },
                 { id: 'day', label: 'By Day Added' },
@@ -248,9 +249,9 @@
                 <button
                   type="button"
                   on:click={() => (listGrouping = opt.id as any)}
-                  class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all {listGrouping === opt.id
-                    ? 'bg-neutral-800 text-white shadow-sm'
-                    : 'text-neutral-400 hover:text-neutral-200'}"
+                  class="px-2.5 py-1 rounded-[10px] text-xs font-semibold transition-all {listGrouping === opt.id
+                    ? 'glass-control-active'
+                    : 'text-slate-400 hover:text-white'}"
                 >
                   {opt.label}
                 </button>
@@ -261,7 +262,7 @@
               <button
                 type="button"
                 on:click={() => selectedList && deleteList(selectedList.id)}
-                class="px-3 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-xs font-medium text-rose-300 transition-colors"
+                class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
               >
                 Delete List
               </button>
@@ -273,34 +274,33 @@
           {#if listGrouping === 'order'}
             <div class="space-y-2.5">
               {#each items as item, idx (item.media_id)}
-                <div class="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-between gap-3 shadow-sm hover:border-neutral-700 transition-colors">
+                <div class="glass-card p-3.5 flex items-center justify-between gap-3">
                   <div class="flex items-center gap-3.5 min-w-0">
-                    <span class="text-xs font-mono text-neutral-500 w-6 text-center shrink-0">#{idx + 1}</span>
+                    <span class="text-xs font-mono text-slate-500 w-6 text-center shrink-0">#{idx + 1}</span>
 
-                    <!-- Poster Thumbnail -->
                     {#if formatPoster(item.poster_path)}
                       <img
                         src={formatPoster(item.poster_path)}
                         alt={item.title}
-                        class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg object-cover border border-neutral-800 shrink-0 shadow-sm"
+                        class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
                         loading="lazy"
                       />
                     {:else}
-                      <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-600 shrink-0">
+                      <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                         No Pic
                       </div>
                     {/if}
 
                     <div class="min-w-0 space-y-1">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="px-2 py-0.5 rounded bg-neutral-800 text-[10px] font-bold uppercase text-neutral-300">
+                        <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
                           {item.kind}
                         </span>
-                        <a href={hrefForItem(item)} class="text-sm font-bold text-neutral-100 hover:text-indigo-400 truncate transition-colors">
+                        <a href={hrefForItem(item)} class="text-sm font-bold text-white hover:text-indigo-300 truncate transition-colors">
                           {item.title}
                         </a>
                       </div>
-                      <p class="text-[11px] text-neutral-400">
+                      <p class="text-[11px] text-slate-400 font-mono">
                         {#if item.release_year}<span>{item.release_year} · </span>{/if}
                         <span>Added {new Date(item.added_at).toLocaleDateString()}</span>
                       </p>
@@ -313,7 +313,7 @@
                       disabled={idx === 0}
                       on:click={() => moveItem(idx, -1)}
                       aria-label="Move item up"
-                      class="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 text-xs font-bold text-neutral-200 transition-colors"
+                      class="glass-control !px-2.5 disabled:opacity-40"
                     >
                       ↑
                     </button>
@@ -322,14 +322,14 @@
                       disabled={idx === items.length - 1}
                       on:click={() => moveItem(idx, 1)}
                       aria-label="Move item down"
-                      class="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 text-xs font-bold text-neutral-200 transition-colors"
+                      class="glass-control !px-2.5 disabled:opacity-40"
                     >
                       ↓
                     </button>
                     <button
                       type="button"
                       on:click={() => removeItem(item.media_id)}
-                      class="px-3 py-1.5 rounded-lg bg-rose-950/30 hover:bg-rose-900/40 border border-rose-800/40 text-xs font-semibold text-rose-300 transition-colors"
+                      class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
                     >
                       Remove
                     </button>
@@ -342,36 +342,36 @@
             <div class="space-y-6">
               {#each dayGroups as group (group.day)}
                 <div class="space-y-2.5">
-                  <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 px-1">
+                  <h3 class="bento-label text-indigo-400 px-1">
                     {group.day}
                   </h3>
                   <div class="space-y-2.5">
                     {#each group.items as item (item.media_id)}
-                      <div class="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-between gap-3 shadow-sm hover:border-neutral-700 transition-colors">
+                      <div class="glass-card p-3.5 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3.5 min-w-0">
                           {#if formatPoster(item.poster_path)}
                             <img
                               src={formatPoster(item.poster_path)}
                               alt={item.title}
-                              class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg object-cover border border-neutral-800 shrink-0 shadow-sm"
+                              class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
                               loading="lazy"
                             />
                           {:else}
-                            <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-600 shrink-0">
+                            <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                               No Pic
                             </div>
                           {/if}
 
                           <div class="min-w-0 space-y-1">
                             <div class="flex items-center gap-2 flex-wrap">
-                              <span class="px-2 py-0.5 rounded bg-neutral-800 text-[10px] font-bold uppercase text-neutral-300">
+                              <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
                                 {item.kind}
                               </span>
-                              <a href={hrefForItem(item)} class="text-sm font-bold text-neutral-100 hover:text-indigo-400 truncate transition-colors">
+                              <a href={hrefForItem(item)} class="text-sm font-bold text-white hover:text-indigo-300 truncate transition-colors">
                                 {item.title}
                               </a>
                             </div>
-                            <p class="text-[11px] text-neutral-400">
+                            <p class="text-[11px] text-slate-400 font-mono">
                               {#if item.release_year}<span>{item.release_year} · </span>{/if}
                               <span>Added {new Date(item.added_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                             </p>
@@ -381,7 +381,7 @@
                         <button
                           type="button"
                           on:click={() => removeItem(item.media_id)}
-                          class="px-3 py-1.5 rounded-lg bg-rose-950/30 hover:bg-rose-900/40 border border-rose-800/40 text-xs font-semibold text-rose-300 transition-colors shrink-0"
+                          class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20 shrink-0"
                         >
                           Remove
                         </button>
@@ -397,33 +397,33 @@
               {#each kindGroups as group (group.kind)}
                 <div class="space-y-2.5">
                   <div class="flex items-center justify-between px-1">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400">
+                    <h3 class="bento-label text-indigo-400">
                       {group.label}
                     </h3>
-                    <span class="text-xs text-neutral-400 font-mono">{group.items.length} items</span>
+                    <span class="text-xs text-slate-400 font-mono">{group.items.length} items</span>
                   </div>
                   <div class="space-y-2.5">
                     {#each group.items as item (item.media_id)}
-                      <div class="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-between gap-3 shadow-sm hover:border-neutral-700 transition-colors">
+                      <div class="glass-card p-3.5 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3.5 min-w-0">
                           {#if formatPoster(item.poster_path)}
                             <img
                               src={formatPoster(item.poster_path)}
                               alt={item.title}
-                              class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg object-cover border border-neutral-800 shrink-0 shadow-sm"
+                              class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
                               loading="lazy"
                             />
                           {:else}
-                            <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-600 shrink-0">
+                            <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                               No Pic
                             </div>
                           {/if}
 
                           <div class="min-w-0 space-y-1">
-                            <a href={hrefForItem(item)} class="text-sm font-bold text-neutral-100 hover:text-indigo-400 truncate block transition-colors">
+                            <a href={hrefForItem(item)} class="text-sm font-bold text-white hover:text-indigo-300 truncate block transition-colors">
                               {item.title}
                             </a>
-                            <p class="text-[11px] text-neutral-400">
+                            <p class="text-[11px] text-slate-400 font-mono">
                               {#if item.release_year}<span>{item.release_year} · </span>{/if}
                               <span>Added {new Date(item.added_at).toLocaleDateString()}</span>
                             </p>
@@ -433,7 +433,7 @@
                         <button
                           type="button"
                           on:click={() => removeItem(item.media_id)}
-                          class="px-3 py-1.5 rounded-lg bg-rose-950/30 hover:bg-rose-900/40 border border-rose-800/40 text-xs font-semibold text-rose-300 transition-colors shrink-0"
+                          class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20 shrink-0"
                         >
                           Remove
                         </button>
@@ -445,7 +445,7 @@
             </div>
           {/if}
         {:else if !loading}
-          <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center text-xs text-neutral-400">
+          <div class="glass-card p-8 text-center text-xs text-slate-400">
             This list has no items yet.
           </div>
         {/if}

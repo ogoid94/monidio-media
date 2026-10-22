@@ -165,14 +165,14 @@
 <section class="space-y-6">
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Watch History</h1>
-      <p class="text-sm text-neutral-400 mt-1">
+      <h1 class="text-2xl font-bold tracking-tight text-white">Watch History</h1>
+      <p class="text-sm text-slate-400 mt-1">
         Chronological watch events, episode plays, and rewatches.
       </p>
     </div>
 
     <!-- Grouping Mode Switcher -->
-    <div class="inline-flex rounded-xl bg-neutral-950 p-1 border border-neutral-800 self-start sm:self-auto">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto">
       {#each [
         { id: 'day_show', label: 'By Day & Show' },
         { id: 'show', label: 'By Show' },
@@ -181,9 +181,9 @@
         <button
           type="button"
           on:click={() => (groupingMode = opt.id as any)}
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all {groupingMode === opt.id
-            ? 'bg-neutral-800 text-white shadow-sm'
-            : 'text-neutral-400 hover:text-neutral-200'}"
+          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {groupingMode === opt.id
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
         >
           {opt.label}
         </button>
@@ -196,38 +196,36 @@
       <div class="space-y-6">
         {#each dayShowGroups as group (group.day)}
           <div class="space-y-3">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-400 px-1">
+            <h2 class="bento-label text-indigo-400 px-1">
               {group.day}
             </h2>
             <div class="space-y-3">
               {#each group.shows as show (show.mediaId)}
-                <div class="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col md:flex-row gap-4">
-                  <!-- Poster Thumbnail -->
+                <div class="glass-card p-4 flex flex-col md:flex-row gap-4">
                   {#if formatPoster(show.posterPath)}
                     <img
                       src={formatPoster(show.posterPath)}
                       alt={show.title}
-                      class="w-14 h-20 rounded-lg object-cover border border-neutral-800 shrink-0 shadow-sm"
+                      class="w-14 h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
                       loading="lazy"
                     />
                   {:else}
-                    <div class="w-14 h-20 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-600 shrink-0">
+                    <div class="w-14 h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                       No Pic
                     </div>
                   {/if}
 
                   <div class="flex-1 min-w-0 space-y-2">
                     <div class="flex flex-wrap items-center gap-2">
-                      <span class="px-2 py-0.5 rounded bg-neutral-800 text-[10px] font-bold uppercase text-neutral-300">
+                      <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
                         {show.kind}
                       </span>
-                      <a href={hrefForItem(show)} class="text-sm font-bold text-neutral-100 hover:text-indigo-400 truncate">
+                      <a href={hrefForItem(show)} class="text-sm font-bold text-white hover:text-indigo-300 truncate">
                         {show.title}
                       </a>
                     </div>
 
-                    <!-- List of Events for this Show on this Day -->
-                    <div class="divide-y divide-neutral-800/60 border-t border-neutral-800/60 pt-1">
+                    <div class="divide-y divide-white/[0.06] border-t border-white/[0.07] pt-1">
                       {#each show.events as ev (ev.id)}
                         <div class="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                           <div class="flex items-center gap-2 flex-wrap">
@@ -240,14 +238,14 @@
                                 Episode {ev.episode_number}
                               </span>
                             {:else}
-                              <span class="text-neutral-300 font-medium">Watched</span>
+                              <span class="text-slate-300 font-medium">Watched</span>
                             {/if}
                             {#if ev.play_index > 1}
-                              <span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
                                 Play #{ev.play_index}
                               </span>
                             {/if}
-                            <span class="text-neutral-500 text-[11px]">
+                            <span class="text-slate-400 font-mono text-[11px]">
                               {ev.watched_at ? new Date(ev.watched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                             </span>
                           </div>
@@ -257,19 +255,20 @@
                               <input
                                 type="datetime-local"
                                 bind:value={editDateVal}
-                                class="rounded-lg bg-neutral-950 border border-neutral-800 px-2 py-1 text-xs text-neutral-100"
+                                aria-label="Watched date and time"
+                                class="glass-input !py-1 !px-2"
                               />
                               <button
                                 type="button"
                                 on:click={() => saveDate(ev.id)}
-                                class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                                class="btn-primary-action !h-7 !px-2.5 !text-[11px]"
                               >
                                 Save
                               </button>
                               <button
                                 type="button"
                                 on:click={() => (editingId = null)}
-                                class="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300"
+                                class="glass-control !h-7 !px-2.5 !text-[11px]"
                               >
                                 Cancel
                               </button>
@@ -277,14 +276,14 @@
                               <button
                                 type="button"
                                 on:click={() => startEdit(ev)}
-                                class="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300"
+                                class="glass-control !h-7 !px-2.5 !text-[11px]"
                               >
                                 Edit Date
                               </button>
                               <button
                                 type="button"
                                 on:click={() => removeEvent(ev.id)}
-                                class="px-2 py-1 rounded bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-xs text-rose-300"
+                                class="glass-control !h-7 !px-2.5 !text-[11px] !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
                               >
                                 Delete
                               </button>
@@ -304,17 +303,16 @@
     {:else if groupingMode === 'show'}
       <div class="space-y-4">
         {#each showGroups as show (show.mediaId)}
-          <div class="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col md:flex-row gap-4">
-            <!-- Poster Thumbnail -->
+          <div class="glass-card p-4 flex flex-col md:flex-row gap-4">
             {#if formatPoster(show.posterPath)}
               <img
                 src={formatPoster(show.posterPath)}
                 alt={show.title}
-                class="w-14 h-20 rounded-lg object-cover border border-neutral-800 shrink-0 shadow-sm"
+                class="w-14 h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
                 loading="lazy"
               />
             {:else}
-              <div class="w-14 h-20 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-600 shrink-0">
+              <div class="w-14 h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                 No Pic
               </div>
             {/if}
@@ -322,19 +320,19 @@
             <div class="flex-1 min-w-0 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="px-2 py-0.5 rounded bg-neutral-800 text-[10px] font-bold uppercase text-neutral-300">
+                  <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
                     {show.kind}
                   </span>
-                  <a href={hrefForItem(show)} class="text-sm font-bold text-neutral-100 hover:text-indigo-400 truncate">
+                  <a href={hrefForItem(show)} class="text-sm font-bold text-white hover:text-indigo-300 truncate">
                     {show.title}
                   </a>
                 </div>
-                <span class="text-xs text-neutral-400 font-medium">
+                <span class="text-xs text-slate-400 font-mono">
                   {show.events.length} {show.events.length === 1 ? 'play' : 'plays'}
                 </span>
               </div>
 
-              <div class="divide-y divide-neutral-800/60 border-t border-neutral-800/60 pt-1">
+              <div class="divide-y divide-white/[0.06] border-t border-white/[0.07] pt-1">
                 {#each show.events as ev (ev.id)}
                   <div class="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div class="flex items-center gap-2 flex-wrap">
@@ -347,14 +345,14 @@
                           Episode {ev.episode_number}
                         </span>
                       {:else}
-                        <span class="text-neutral-300 font-medium">Watched</span>
+                        <span class="text-slate-300 font-medium">Watched</span>
                       {/if}
                       {#if ev.play_index > 1}
-                        <span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
                           Play #{ev.play_index}
                         </span>
                       {/if}
-                      <span class="text-neutral-400 text-[11px]">
+                      <span class="text-slate-400 font-mono text-[11px]">
                         {ev.watched_at ? new Date(ev.watched_at).toLocaleString() : 'Unknown date'}
                       </span>
                     </div>
@@ -364,19 +362,20 @@
                         <input
                           type="datetime-local"
                           bind:value={editDateVal}
-                          class="rounded-lg bg-neutral-950 border border-neutral-800 px-2 py-1 text-xs text-neutral-100"
+                          aria-label="Watched date and time"
+                          class="glass-input !py-1 !px-2"
                         />
                         <button
                           type="button"
                           on:click={() => saveDate(ev.id)}
-                          class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                          class="btn-primary-action !h-7 !px-2.5 !text-[11px]"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           on:click={() => (editingId = null)}
-                          class="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300"
+                          class="glass-control !h-7 !px-2.5 !text-[11px]"
                         >
                           Cancel
                         </button>
@@ -384,14 +383,14 @@
                         <button
                           type="button"
                           on:click={() => startEdit(ev)}
-                          class="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300"
+                          class="glass-control !h-7 !px-2.5 !text-[11px]"
                         >
                           Edit Date
                         </button>
                         <button
                           type="button"
                           on:click={() => removeEvent(ev.id)}
-                          class="px-2 py-1 rounded bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-xs text-rose-300"
+                          class="glass-control !h-7 !px-2.5 !text-[11px] !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
                         >
                           Delete
                         </button>
@@ -409,28 +408,27 @@
       <!-- Chronological Flat List -->
       <div class="space-y-3">
         {#each items as ev (ev.id)}
-          <div class="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-3.5 min-w-0">
-              <!-- Poster Thumbnail -->
               {#if formatPoster(ev.poster_path)}
                 <img
                   src={formatPoster(ev.poster_path)}
                   alt={ev.title}
-                  class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg object-cover border border-neutral-800 shrink-0 shadow-sm"
+                  class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
                   loading="lazy"
                 />
               {:else}
-                <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center text-[10px] text-neutral-600 shrink-0">
+                <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                   No Pic
                 </div>
               {/if}
 
               <div class="space-y-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2 py-0.5 rounded bg-neutral-800 text-[10px] font-bold uppercase text-neutral-300">
+                  <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
                     {ev.kind}
                   </span>
-                  <a href={hrefForItem(ev)} class="text-sm font-semibold text-neutral-100 hover:text-indigo-400 truncate">
+                  <a href={hrefForItem(ev)} class="text-sm font-semibold text-white hover:text-indigo-300 truncate">
                     {ev.title}
                   </a>
                   {#if ev.season_number != null && ev.episode_number != null}
@@ -443,12 +441,12 @@
                     </span>
                   {/if}
                   {#if ev.play_index > 1}
-                    <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                    <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
                       Play #{ev.play_index}
                     </span>
                   {/if}
                 </div>
-                <p class="text-xs text-neutral-400">
+                <p class="text-xs text-slate-400 font-mono">
                   {ev.watched_at ? new Date(ev.watched_at).toLocaleString() : 'Unknown date'}
                 </p>
               </div>
@@ -459,19 +457,20 @@
                 <input
                   type="datetime-local"
                   bind:value={editDateVal}
-                  class="rounded-lg bg-neutral-950 border border-neutral-800 px-2 py-1 text-xs text-neutral-100"
+                  aria-label="Watched date and time"
+                  class="glass-input !py-1 !px-2"
                 />
                 <button
                   type="button"
                   on:click={() => saveDate(ev.id)}
-                  class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                  class="btn-primary-action !h-7 !px-2.5 !text-[11px]"
                 >
                   Save
                 </button>
                 <button
                   type="button"
                   on:click={() => (editingId = null)}
-                  class="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300"
+                  class="glass-control !h-7 !px-2.5 !text-[11px]"
                 >
                   Cancel
                 </button>
@@ -479,14 +478,14 @@
                 <button
                   type="button"
                   on:click={() => startEdit(ev)}
-                  class="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300 transition-colors"
+                  class="glass-control !h-7 !px-2.5 !text-[11px]"
                 >
                   Edit Date
                 </button>
                 <button
                   type="button"
                   on:click={() => removeEvent(ev.id)}
-                  class="px-2.5 py-1 rounded bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-xs text-rose-300 transition-colors"
+                  class="glass-control !h-7 !px-2.5 !text-[11px] !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
                 >
                   Delete
                 </button>
@@ -497,8 +496,8 @@
       </div>
     {/if}
   {:else if !loading}
-    <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center">
-      <p class="text-neutral-400 text-sm">No watch events recorded yet.</p>
+    <div class="glass-card p-8 text-center">
+      <p class="text-slate-400 text-sm">No watch events recorded yet.</p>
     </div>
   {/if}
 
@@ -508,7 +507,7 @@
         type="button"
         disabled={loading}
         on:click={() => loadHistory(false)}
-        class="px-5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-xs font-semibold text-neutral-200 transition-colors"
+        class="glass-control px-5 disabled:opacity-50"
       >
         {loading ? 'Loading...' : 'Load More'}
       </button>

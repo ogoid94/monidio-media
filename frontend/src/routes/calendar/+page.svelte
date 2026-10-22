@@ -194,27 +194,27 @@
   <!-- Header & View Controls -->
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-neutral-100">Release Calendar</h1>
-      <p class="text-sm text-neutral-400 mt-1">
+      <h1 class="text-2xl font-bold tracking-tight text-white">Release Calendar</h1>
+      <p class="text-sm text-slate-400 mt-1">
         Upcoming episodes and movie releases for your followed titles.
       </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
       <!-- Period Navigation -->
-      <div class="inline-flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-1">
+      <div class="glass-inset p-1 inline-flex items-center gap-1">
         <button
           type="button"
           on:click={() => navigatePeriod(-1)}
           aria-label="Previous period"
-          class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+          class="p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-left" className="w-4 h-4" />
         </button>
         <button
           type="button"
           on:click={goToToday}
-          class="px-3 py-1 text-xs font-semibold text-neutral-200 hover:text-indigo-400 transition-colors"
+          class="px-3 py-1 rounded-[8px] text-xs font-semibold text-slate-200 hover:text-indigo-300 hover:bg-white/[0.06] transition-colors"
         >
           Today
         </button>
@@ -222,38 +222,38 @@
           type="button"
           on:click={() => navigatePeriod(1)}
           aria-label="Next period"
-          class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+          class="p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-right" className="w-4 h-4" />
         </button>
       </div>
 
       <!-- Month / Week / List View Switcher -->
-      <div class="inline-flex rounded-xl bg-neutral-900 p-1 border border-neutral-800">
+      <div class="glass-inset p-1 inline-flex items-center gap-1">
         <button
           type="button"
           on:click={() => handleViewChange('month')}
-          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {view === 'month'
-            ? 'bg-indigo-600 text-white shadow'
-            : 'text-neutral-400 hover:text-neutral-200'}"
+          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'month'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
         >
           Month
         </button>
         <button
           type="button"
           on:click={() => handleViewChange('week')}
-          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {view === 'week'
-            ? 'bg-indigo-600 text-white shadow'
-            : 'text-neutral-400 hover:text-neutral-200'}"
+          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'week'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
         >
           Week
         </button>
         <button
           type="button"
           on:click={() => handleViewChange('list')}
-          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors {view === 'list'
-            ? 'bg-indigo-600 text-white shadow'
-            : 'text-neutral-400 hover:text-neutral-200'}"
+          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'list'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
         >
           List
         </button>
@@ -262,19 +262,19 @@
   </div>
 
   <!-- Subheader: Current Period Label + Section Filter Pills -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-neutral-900/90 border border-neutral-800">
+  <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3">
-      <h2 class="text-base sm:text-lg font-bold text-neutral-100">
+      <h2 class="text-base sm:text-lg font-bold text-white">
         {formatPeriodHeading(calendarData, view)}
       </h2>
       {#if !loading}
-        <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
           {totalVisibleReleases} {totalVisibleReleases === 1 ? 'release' : 'releases'}
         </span>
       {/if}
     </div>
 
-    <div class="flex items-center gap-1.5 flex-wrap">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 flex-wrap">
       {#each [
         { id: 'all', label: 'All' },
         { id: 'anime', label: 'Anime' },
@@ -284,9 +284,9 @@
         <button
           type="button"
           on:click={() => (sectionFilter = tab.id as any)}
-          class="px-3 py-1 rounded-lg text-xs font-medium transition-colors {sectionFilter === tab.id
-            ? 'bg-neutral-800 text-white border border-neutral-700'
-            : 'text-neutral-400 hover:text-neutral-200 bg-neutral-950/60 border border-neutral-800/80'}"
+          class="px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
         >
           {tab.label}
         </button>
@@ -297,16 +297,16 @@
   {#if loading}
     <div class="space-y-3 animate-pulse">
       {#each Array(6) as _}
-        <div class="h-28 rounded-2xl bg-neutral-900 border border-neutral-800"></div>
+        <div class="h-28 glass-card"></div>
       {/each}
     </div>
   {:else if error}
-    <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center space-y-3">
+    <div class="glass-card p-8 text-center space-y-3">
       <p class="text-sm text-rose-400">{error}</p>
       <button
         type="button"
         on:click={loadCalendar}
-        class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+        class="glass-control"
       >
         Try Again
       </button>
@@ -316,7 +316,7 @@
     <div class="hidden md:block space-y-2">
       <div class="grid grid-cols-7 gap-2 px-1">
         {#each WEEKDAYS as dayName}
-          <div class="text-center text-xs font-semibold uppercase tracking-wider text-neutral-400 py-1">
+          <div class="text-center bento-label py-1">
             {dayName}
           </div>
         {/each}
@@ -326,24 +326,24 @@
         {#each filteredDays as day (day.date)}
           {@const dayNum = Number(day.date.slice(8, 10))}
           <div
-            class="min-h-[132px] p-2.5 rounded-2xl border flex flex-col gap-1.5 transition-colors {day.is_today
-              ? 'bg-indigo-950/25 border-indigo-500/60 ring-1 ring-indigo-500/30'
+            class="glass-card p-2.5 rounded-[16px] min-h-[132px] flex flex-col gap-1.5 transition-all {day.is_today
+              ? 'border-indigo-400/50 bg-indigo-500/10 ring-1 ring-indigo-400/30'
               : day.is_current_month
-                ? 'bg-neutral-900/90 border-neutral-800'
-                : 'bg-neutral-950/50 border-neutral-900 opacity-50'}"
+                ? ''
+                : 'opacity-45'}"
           >
             <div class="flex items-center justify-between">
               <span
                 class="text-xs font-mono font-bold {day.is_today
-                  ? 'px-2 py-0.5 rounded-full bg-indigo-600 text-white'
+                  ? 'px-2 py-0.5 rounded-full bg-indigo-500 text-white shadow-[0_0_10px_rgba(99,102,241,0.5)]'
                   : day.is_current_month
-                    ? 'text-neutral-200'
-                    : 'text-neutral-600'}"
+                    ? 'text-slate-200'
+                    : 'text-slate-600'}"
               >
                 {dayNum}
               </span>
               {#if day.items.length > 0}
-                <span class="text-[10px] font-mono text-neutral-500">{day.items.length}</span>
+                <span class="text-[10px] font-mono text-slate-400">{day.items.length}</span>
               {/if}
             </div>
 
@@ -351,7 +351,7 @@
               {#each day.items as item (item.id)}
                 <a
                   href={hrefForItem(item)}
-                  class="block p-1.5 rounded-xl bg-neutral-950/90 border border-neutral-800/90 hover:border-indigo-500/50 transition-colors text-[11px] space-y-0.5 group"
+                  class="block p-1.5 rounded-[10px] glass-inset hover:border-indigo-400/40 transition-colors text-[11px] space-y-0.5 group"
                 >
                   <div class="flex items-center justify-between gap-1">
                     <span
@@ -364,7 +364,7 @@
                       {formatEpisodeBadge(item)}
                     </span>
                   </div>
-                  <p class="font-semibold text-neutral-200 group-hover:text-indigo-300 truncate">
+                  <p class="font-semibold text-slate-200 group-hover:text-indigo-300 truncate">
                     {item.title}
                   </p>
                 </a>
@@ -378,23 +378,23 @@
     <!-- Mobile Month Agenda View (< md) -->
     <div class="md:hidden space-y-3">
       {#if releaseOnlyDays.length === 0}
-        <div class="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center space-y-2">
-          <p class="text-sm font-semibold text-neutral-200">No upcoming releases this month</p>
-          <p class="text-xs text-neutral-400">
+        <div class="glass-card p-8 text-center space-y-2">
+          <p class="text-sm font-semibold text-white">No upcoming releases this month</p>
+          <p class="text-xs text-slate-400">
             Follow airing TV shows, anime entries, or upcoming movies to see them on your calendar.
           </p>
         </div>
       {:else}
         {#each releaseOnlyDays as day (day.date)}
           <div
-            class="p-4 rounded-2xl border space-y-2.5 {day.is_today
-              ? 'bg-indigo-950/20 border-indigo-500/50'
-              : 'bg-neutral-900 border-neutral-800'}"
+            class="glass-card p-4 space-y-2.5 {day.is_today
+              ? 'border-indigo-400/50 bg-indigo-500/10'
+              : ''}"
           >
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-neutral-200">{formatFullDayLabel(day.date)}</span>
+              <span class="text-xs font-bold text-white">{formatFullDayLabel(day.date)}</span>
               {#if day.is_today}
-                <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
                   Today
                 </span>
               {/if}
@@ -403,17 +403,17 @@
               {#each day.items as item (item.id)}
                 <a
                   href={hrefForItem(item)}
-                  class="flex items-center gap-3 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 transition-colors"
+                  class="flex items-center gap-3 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-colors"
                 >
                   {#if formatPoster(item.poster_path)}
                     <img
                       src={formatPoster(item.poster_path)}
                       alt={item.title}
-                      class="w-10 h-14 rounded-lg object-cover shrink-0 border border-neutral-800"
+                      class="w-10 h-14 rounded-[8px] object-cover shrink-0 border border-white/10"
                       loading="lazy"
                     />
                   {:else}
-                    <div class="w-10 h-14 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[9px] text-neutral-600 shrink-0">
+                    <div class="w-10 h-14 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
                       No Pic
                     </div>
                   {/if}
@@ -429,9 +429,9 @@
                         {formatEpisodeBadge(item)}
                       </span>
                     </div>
-                    <p class="text-xs font-bold text-neutral-100 truncate mt-0.5">{item.title}</p>
+                    <p class="text-xs font-bold text-white truncate mt-0.5">{item.title}</p>
                     {#if item.episode_title}
-                      <p class="text-[10px] text-neutral-400 truncate">{item.episode_title}</p>
+                      <p class="text-[10px] text-slate-400 truncate">{item.episode_title}</p>
                     {/if}
                   </div>
                 </a>
@@ -447,25 +447,25 @@
     <div class="space-y-3">
       {#each filteredDays as day (day.date)}
         <div
-          class="p-4 rounded-2xl border space-y-3 {day.is_today
-            ? 'bg-indigo-950/25 border-indigo-500/60 ring-1 ring-indigo-500/30'
-            : 'bg-neutral-900 border-neutral-800'}"
+          class="glass-card p-4 space-y-3 {day.is_today
+            ? 'border-indigo-400/50 bg-indigo-500/10 ring-1 ring-indigo-400/30'
+            : ''}"
         >
-          <div class="flex items-center justify-between border-b border-neutral-800/80 pb-2.5">
+          <div class="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
             <div class="flex items-center gap-2.5">
-              <span class="text-sm font-bold text-neutral-100">
+              <span class="text-sm font-bold text-white">
                 {formatFullDayLabel(day.date)}
               </span>
-              <span class="text-xs font-mono text-neutral-500">{day.date}</span>
+              <span class="text-xs font-mono text-slate-400">{day.date}</span>
             </div>
             <div class="flex items-center gap-2">
               {#if day.items.length > 0}
-                <span class="text-xs font-mono text-neutral-400">
+                <span class="text-xs font-mono text-slate-400">
                   {day.items.length} {day.items.length === 1 ? 'release' : 'releases'}
                 </span>
               {/if}
               {#if day.is_today}
-                <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
                   Today
                 </span>
               {/if}
@@ -473,30 +473,30 @@
           </div>
 
           {#if day.items.length === 0}
-            <p class="text-xs text-neutral-500 py-1">No releases scheduled.</p>
+            <p class="text-xs text-slate-500 py-1">No releases scheduled.</p>
           {:else}
             <div class="space-y-2">
               {#each day.items as item (item.id)}
                 <a
                   href={hrefForItem(item)}
-                  class="flex items-center gap-3.5 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 transition-all group"
+                  class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
                 >
                   {#if formatPoster(item.poster_path)}
                     <img
                       src={formatPoster(item.poster_path)}
                       alt={item.title}
-                      class="w-12 h-16 rounded-lg object-cover shrink-0 border border-neutral-800"
+                      class="w-12 h-16 rounded-[8px] object-cover shrink-0 border border-white/10"
                       loading="lazy"
                     />
                   {:else}
-                    <div class="w-12 h-16 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[9px] text-neutral-600 shrink-0">
+                    <div class="w-12 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
                       No Pic
                     </div>
                   {/if}
                   <div class="min-w-0 flex-1 space-y-0.5">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span
-                        class="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-[10px] font-mono font-bold {item.kind === 'anime'
+                        class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono font-bold {item.kind === 'anime'
                           ? 'text-sky-400'
                           : item.kind === 'tv'
                             ? 'text-indigo-400'
@@ -504,15 +504,15 @@
                       >
                         {formatEpisodeBadge(item)}
                       </span>
-                      <span class="text-[10px] uppercase font-bold text-neutral-500">
+                      <span class="text-[10px] uppercase font-bold text-slate-500">
                         {item.kind}
                       </span>
                     </div>
-                    <p class="text-xs sm:text-sm font-bold text-neutral-100 group-hover:text-indigo-300 truncate">
+                    <p class="text-xs sm:text-sm font-bold text-white group-hover:text-indigo-300 truncate">
                       {item.title}
                     </p>
                     {#if item.episode_title}
-                      <p class="text-[11px] text-neutral-400 truncate">{item.episode_title}</p>
+                      <p class="text-[11px] text-slate-400 truncate">{item.episode_title}</p>
                     {/if}
                   </div>
                 </a>
@@ -526,9 +526,9 @@
   {:else}
     <!-- List View: Only Days With Releases + Posters -->
     {#if releaseOnlyDays.length === 0}
-      <div class="p-10 rounded-2xl bg-neutral-900 border border-neutral-800 text-center space-y-2">
-        <p class="text-sm font-semibold text-neutral-200">No releases scheduled for this month</p>
-        <p class="text-xs text-neutral-400">
+      <div class="glass-card p-10 text-center space-y-2">
+        <p class="text-sm font-semibold text-white">No releases scheduled for this month</p>
+        <p class="text-xs text-slate-400">
           Follow airing TV shows, anime entries, or upcoming movies to see them here.
         </p>
       </div>
@@ -536,23 +536,23 @@
       <div class="space-y-4">
         {#each releaseOnlyDays as day (day.date)}
           <div
-            class="p-4 rounded-2xl border space-y-3 {day.is_today
-              ? 'bg-indigo-950/25 border-indigo-500/60 ring-1 ring-indigo-500/30'
-              : 'bg-neutral-900 border-neutral-800'}"
+            class="glass-card p-4 space-y-3 {day.is_today
+              ? 'border-indigo-400/50 bg-indigo-500/10 ring-1 ring-indigo-400/30'
+              : ''}"
           >
-            <div class="flex items-center justify-between border-b border-neutral-800/80 pb-2.5">
+            <div class="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
               <div class="flex items-center gap-2.5">
-                <span class="text-sm font-bold text-neutral-100">
+                <span class="text-sm font-bold text-white">
                   {formatFullDayLabel(day.date)}
                 </span>
-                <span class="text-xs font-mono text-neutral-500">{day.date}</span>
+                <span class="text-xs font-mono text-slate-400">{day.date}</span>
               </div>
               <div class="flex items-center gap-2">
-                <span class="text-xs font-mono text-neutral-400">
+                <span class="text-xs font-mono text-slate-400">
                   {day.items.length} {day.items.length === 1 ? 'release' : 'releases'}
                 </span>
                 {#if day.is_today}
-                  <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
                     Today
                   </span>
                 {/if}
@@ -563,24 +563,24 @@
               {#each day.items as item (item.id)}
                 <a
                   href={hrefForItem(item)}
-                  class="flex items-center gap-3.5 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 hover:border-indigo-500/50 transition-all group"
+                  class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
                 >
                   {#if formatPoster(item.poster_path)}
                     <img
                       src={formatPoster(item.poster_path)}
                       alt={item.title}
-                      class="w-12 h-16 rounded-lg object-cover shrink-0 border border-neutral-800 shadow-sm"
+                      class="w-12 h-16 rounded-[8px] object-cover shrink-0 border border-white/10 shadow-sm"
                       loading="lazy"
                     />
                   {:else}
-                    <div class="w-12 h-16 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[9px] text-neutral-600 shrink-0">
+                    <div class="w-12 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
                       No Pic
                     </div>
                   {/if}
                   <div class="min-w-0 flex-1 space-y-0.5">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span
-                        class="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-[10px] font-mono font-bold {item.kind === 'anime'
+                        class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono font-bold {item.kind === 'anime'
                           ? 'text-sky-400'
                           : item.kind === 'tv'
                             ? 'text-indigo-400'
@@ -588,15 +588,15 @@
                       >
                         {formatEpisodeBadge(item)}
                       </span>
-                      <span class="text-[10px] uppercase font-bold text-neutral-500">
+                      <span class="text-[10px] uppercase font-bold text-slate-500">
                         {item.kind}
                       </span>
                     </div>
-                    <p class="text-xs sm:text-sm font-bold text-neutral-100 group-hover:text-indigo-300 truncate">
+                    <p class="text-xs sm:text-sm font-bold text-white group-hover:text-indigo-300 truncate">
                       {item.title}
                     </p>
                     {#if item.episode_title}
-                      <p class="text-[11px] text-neutral-400 truncate">{item.episode_title}</p>
+                      <p class="text-[11px] text-slate-400 truncate">{item.episode_title}</p>
                     {/if}
                   </div>
                 </a>

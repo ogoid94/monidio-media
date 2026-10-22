@@ -70,14 +70,14 @@
     {#each episodes as ep (ep)}
       {@const count = watchedCounts[ep] ?? 0}
       <div
-        class="p-2.5 rounded-xl border flex flex-col justify-between gap-2 transition-colors {count > 0
-          ? 'bg-emerald-950/25 border-emerald-700/50'
-          : 'bg-neutral-950 border-neutral-800'}"
+        class="glass-inset p-3 flex flex-col justify-between gap-2.5 transition-all {count > 0
+          ? '!border-emerald-400/35 !bg-emerald-500/[0.08]'
+          : ''}"
       >
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs font-semibold text-neutral-200">Ep {ep}</span>
+          <span class="text-xs font-mono font-bold text-slate-100">Ep {ep}</span>
           {#if count > 0}
-            <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+            <span class="px-1.5 py-0.5 rounded-[6px] bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono font-bold">
               {count === 1 ? 'Watched' : `${count}×`}
             </span>
           {/if}
@@ -89,9 +89,9 @@
             disabled={busyEp === ep}
             on:click={() => logEpisodeWatch(ep)}
             aria-label="Log watch for episode {ep}"
-            class="flex-1 py-1 rounded-lg text-[11px] font-semibold transition-colors {count > 0
-              ? 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200'
-              : 'bg-indigo-600 hover:bg-indigo-500 text-white'}"
+            class="flex-1 {count > 0
+              ? 'glass-control !h-7 !px-2 !text-[11px]'
+              : 'btn-primary-action !h-7 !px-2 !text-[11px]'}"
           >
             {busyEp === ep ? '...' : count > 0 ? '+ Rewatch' : 'Mark Watched'}
           </button>
@@ -101,7 +101,7 @@
               disabled={busyEp === ep}
               on:click={() => unwatchEpisode(ep)}
               aria-label="Unwatch episode {ep}"
-              class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 transition-colors"
+              class="glass-control !h-7 !px-2 !text-[11px] !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
             >
               Unwatch
             </button>
@@ -114,6 +114,7 @@
           episodeNumber={ep}
           rating={episodeRatings[ep] ?? null}
           label="Rate"
+          compact={true}
           on:change={() => dispatch('updated')}
         />
       </div>

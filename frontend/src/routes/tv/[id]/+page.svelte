@@ -157,7 +157,7 @@
 {:else}
   <article class="space-y-7">
     <!-- Hero Card -->
-    <div class="glass-card relative overflow-visible p-6 md:p-7">
+    <div class="glass-card relative z-20 overflow-visible p-6 md:p-7">
       {#if show.backdrop_path}
         <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
           <img

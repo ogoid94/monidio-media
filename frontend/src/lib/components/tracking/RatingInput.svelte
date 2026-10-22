@@ -84,7 +84,7 @@
 
 <svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
 
-<div bind:this={containerEl} class="relative inline-flex flex-col gap-1 text-left">
+<div bind:this={containerEl} class="relative inline-flex flex-col gap-1 text-left {open ? 'z-40' : ''}">
   <!-- Trigger Button -->
   <button
     type="button"

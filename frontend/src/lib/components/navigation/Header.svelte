@@ -215,7 +215,7 @@
   <!-- Spotlight search -->
   <div class="relative flex-1 max-w-xl hidden sm:block">
     <div
-      class="relative flex items-center w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
+      class="relative z-50 flex items-center w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
     >
       <Icon name="search" className="w-4 h-4 text-indigo-400 shrink-0" />
       <label for="global-search" class="sr-only">Search movies, TV shows, anime</label>

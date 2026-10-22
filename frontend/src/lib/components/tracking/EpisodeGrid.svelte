@@ -70,7 +70,7 @@
     {#each episodes as ep (ep)}
       {@const count = watchedCounts[ep] ?? 0}
       <div
-        class="glass-inset p-3 flex flex-col justify-between gap-2.5 transition-all {count > 0
+        class="glass-inset relative focus-within:z-30 p-3 flex flex-col justify-between gap-2.5 transition-all {count > 0
           ? '!border-emerald-400/35 !bg-emerald-500/[0.08]'
           : ''}"
       >

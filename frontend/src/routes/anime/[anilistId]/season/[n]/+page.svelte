@@ -596,7 +596,7 @@
 {:else}
   <article class="space-y-7">
     <!-- Season Hero Card -->
-    <div class="glass-card relative overflow-visible p-6 md:p-7">
+    <div class="glass-card relative z-20 overflow-visible p-6 md:p-7">
       {#if seasonBackdropUrl}
         <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
           <img
@@ -831,7 +831,7 @@
 
             <div
               id={`episode-${ep.episode_number}`}
-              class="glass-card p-4 transition-all duration-200 flex flex-col md:flex-row gap-5 {released
+              class="glass-card relative focus-within:z-30 p-4 transition-all duration-200 flex flex-col md:flex-row gap-5 {released
                 ? isWatched
                   ? '!border-emerald-400/25'
                   : ''

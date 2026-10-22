@@ -69,7 +69,9 @@ export function syncMediaStatusInDiscoverState(opts: {
   mediaId?: string | null;
   tmdbId?: number | null;
   anilistId?: number | null;
-  status: string | null;
+  status?: string | null;
+  imdbRating?: number | null;
+  tmdbRating?: number | null;
 }): void {
   const sections = ['movie', 'tv', 'anime'];
   for (const sec of sections) {
@@ -82,11 +84,19 @@ export function syncMediaStatusInDiscoverState(opts: {
       const matchesTmdb = opts.tmdbId != null && item.tmdb_id === opts.tmdbId;
       const matchesAnilist = opts.anilistId != null && item.anilist_id === opts.anilistId;
       if (matchesMedia || matchesTmdb || matchesAnilist) {
+        const nextStatus = opts.status !== undefined ? opts.status : item.library_status;
         return {
           ...item,
-          library_status: opts.status,
-          status: item.media_id && 'status' in item && !('airingStatus' in item) ? opts.status : item.status,
-          in_library: opts.status !== null
+          media_id: opts.mediaId ?? item.media_id,
+          library_status: nextStatus,
+          status:
+            opts.status !== undefined && item.media_id && 'status' in item && !('airingStatus' in item)
+              ? opts.status
+              : item.status,
+          in_library: opts.status !== undefined ? opts.status !== null : item.in_library,
+          imdb_rating: opts.imdbRating !== undefined && opts.imdbRating !== null ? opts.imdbRating : item.imdb_rating,
+          tmdb_vote_average:
+            opts.tmdbRating !== undefined && opts.tmdbRating !== null ? opts.tmdbRating : item.tmdb_vote_average
         };
       }
       return item;

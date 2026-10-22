@@ -286,7 +286,9 @@
     }
 
     const saved = getDiscoverState(section);
-    if (saved && saved.items && saved.items.length > 0) {
+    const canRestoreSaved =
+      saved && saved.items && saved.items.length > 0 && (!urlTab || urlTab === saved.mode);
+    if (canRestoreSaved) {
       mode = (saved.mode as any) || mode;
       searchQuery = saved.query || '';
       selectedGenres = saved.selectedGenres || [];
@@ -687,6 +689,8 @@
             kind={section}
             title={item.title}
             releaseYear={item.release_year ?? null}
+            releaseDate={item.release_date ?? null}
+            isUnreleasedOverride={item.is_unreleased ?? null}
             posterPath={item.poster_path ?? null}
             tmdbId={item.tmdb_id}
             tconst={item.imdb_id ?? null}

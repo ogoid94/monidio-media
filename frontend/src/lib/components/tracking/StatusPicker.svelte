@@ -5,6 +5,8 @@
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   export let mediaId: string;
+  export let tmdbId: number | null = null;
+  export let anilistId: number | null = null;
   export let status: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | null = null;
   export let isUnreleased = false;
 
@@ -66,7 +68,7 @@
         });
         if (response.ok) {
           status = null;
-          syncMediaStatusInDiscoverState({ mediaId, status: null });
+          syncMediaStatusInDiscoverState({ mediaId, tmdbId, anilistId, status: null });
           dispatch('change', { status: null });
         } else {
           errorMsg = `Failed to update status (${response.status}).`;
@@ -77,7 +79,7 @@
         });
         if (response.ok && data) {
           status = data.status;
-          syncMediaStatusInDiscoverState({ mediaId, status: data.status });
+          syncMediaStatusInDiscoverState({ mediaId, tmdbId, anilistId, status: data.status });
           dispatch('change', { status: data.status });
         } else {
           errorMsg = `Failed to update status (${response.status}).`;

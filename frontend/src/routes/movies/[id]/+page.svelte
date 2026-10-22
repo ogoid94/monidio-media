@@ -81,6 +81,13 @@
     } else {
       movie = data;
       await loadTracking(movie.media_id);
+      syncMediaStatusInDiscoverState({
+        mediaId: movie.media_id,
+        tmdbId: movie.tmdb_id,
+        status: tracking?.library_entry?.status ?? null,
+        imdbRating: movie.imdb_rating,
+        tmdbRating: movie.tmdb_vote_average
+      });
     }
     loading = false;
   }
@@ -258,6 +265,7 @@
           <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
             <StatusPicker
               mediaId={movie.media_id}
+              tmdbId={movie.tmdb_id}
               status={tracking?.library_entry?.status ?? null}
               {isUnreleased}
               on:change={() => movie && loadTracking(movie.media_id)}
@@ -301,7 +309,12 @@
             {/if}
           </div>
 
-          <!-- Community Ratings Consensus Row (Clean: only official rating badges) -->
+          <!-- Community Ratings Consensus Row (hidden while unreleased) -->
+          {#if isUnreleased}
+            <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
+              <span class="meta-chip">Unreleased</span>
+            </div>
+          {:else}
           <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
             <a
               href={movie.tmdb_url}
@@ -335,6 +348,7 @@
               </a>
             {/if}
           </div>
+          {/if}
 
           <!-- Genres -->
           {#if movie.genres && movie.genres.length > 0}
@@ -621,6 +635,8 @@
               tmdbId={item.tmdb_id}
               title={item.title}
               releaseYear={item.release_year ?? null}
+              releaseDate={item.release_date ?? null}
+              isUnreleasedOverride={item.is_unreleased ?? null}
               posterPath={item.poster_path ?? null}
               tmdbRating={item.tmdb_vote_average ?? null}
               imdbRating={item.imdb_rating ?? null}

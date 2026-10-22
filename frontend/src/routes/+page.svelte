@@ -130,7 +130,7 @@
             {watchingItems.length}
           </span>
         </div>
-        <a href="/tv" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
+        <a href="/library" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
           View all library →
         </a>
       </div>
@@ -241,6 +241,8 @@
             kind="movie"
             title={item.title}
             releaseYear={item.release_year ?? null}
+            releaseDate={item.release_date ?? null}
+            isUnreleasedOverride={item.is_unreleased ?? null}
             posterPath={item.poster_path ?? null}
             tmdbId={item.tmdb_id}
             tmdbRating={item.tmdb_vote_average ?? null}
@@ -277,6 +279,8 @@
             kind="tv"
             title={item.title}
             releaseYear={item.release_year ?? null}
+            releaseDate={item.release_date ?? null}
+            isUnreleasedOverride={item.is_unreleased ?? null}
             posterPath={item.poster_path ?? null}
             tmdbId={item.tmdb_id}
             tmdbRating={item.tmdb_vote_average ?? null}

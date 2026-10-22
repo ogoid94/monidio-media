@@ -245,6 +245,7 @@
           <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
             <StatusPicker
               mediaId={anime.media_id}
+              anilistId={anime.anilist_id}
               status={tracking?.library_entry?.status ?? null}
               {isUnreleased}
               on:change={() => anime && loadTracking(anime.media_id)}

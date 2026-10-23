@@ -39,6 +39,8 @@ from app.screen.models import (
     Episode,
     ImdbEpisode,
     ImdbRating,
+    ImdbTitle,
+    ImdbTmdbMap,
     Movie,
     Season,
     Show,
@@ -535,6 +537,7 @@ def _build_tmdb_discover_params(
     kind: Literal["movie", "tv"],
     *,
     genre: str | Sequence[str] | None = None,
+    excluded_genre: str | Sequence[str] | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
     min_rating: float | None = None,
@@ -547,9 +550,9 @@ def _build_tmdb_discover_params(
     params: dict[str, Any] = {}
     if sort_by and not sort_by.startswith("imdb_"):
         params["sort_by"] = sort_by
+    genre_map = TMDB_MOVIE_GENRES if kind == "movie" else TMDB_TV_GENRES
     if genre:
         genres_list = [genre] if isinstance(genre, str) else list(genre)
-        genre_map = TMDB_MOVIE_GENRES if kind == "movie" else TMDB_TV_GENRES
         matched_ids: list[str] = []
         for g in genres_list:
             if not g:
@@ -566,6 +569,28 @@ def _build_tmdb_discover_params(
                     matched_ids.append(str(m_id))
         if matched_ids:
             params["with_genres"] = ",".join(dict.fromkeys(matched_ids))
+    if excluded_genre:
+        ex_genres_list = (
+            [excluded_genre]
+            if isinstance(excluded_genre, str)
+            else list(excluded_genre)
+        )
+        matched_ex_ids: list[str] = []
+        for g in ex_genres_list:
+            if not g:
+                continue
+            g_clean = g.strip()
+            if g_clean.isdigit():
+                matched_ex_ids.append(g_clean)
+            else:
+                m_id = next(
+                    (gid for gid, gname in genre_map.items() if gname.lower() == g_clean.lower()),
+                    None,
+                )
+                if m_id is not None:
+                    matched_ex_ids.append(str(m_id))
+        if matched_ex_ids:
+            params["without_genres"] = ",".join(dict.fromkeys(matched_ex_ids))
     if year_from is not None:
         key = "primary_release_date.gte" if kind == "movie" else "first_air_date.gte"
         params[key] = f"{year_from:04d}-01-01"
@@ -632,6 +657,51 @@ async def _get_cached_tmdb_externals_map(
         )
         if checked_ts >= cutoff:
             valid_map[row.tmdb_id] = (row.imdb_id, bool(row.has_anime_keyword))
+
+    # Backfill missing IMDb IDs from stored movies/shows and imdb_tmdb_map
+    missing_imdb_tids = [tid for tid in tmdb_ids if tid not in valid_map or not valid_map[tid][0]]
+    if missing_imdb_tids:
+        try:
+            if kind == "movie":
+                m_stmt = select(Movie.tmdb_id, Movie.imdb_id).where(
+                    Movie.tmdb_id.in_(missing_imdb_tids), Movie.imdb_id.is_not(None)
+                )
+            else:
+                m_stmt = select(Show.tmdb_id, Show.imdb_id).where(
+                    Show.tmdb_id.in_(missing_imdb_tids), Show.imdb_id.is_not(None)
+                )
+            m_rows = (await session.execute(m_stmt)).all()
+            for row_tid, row_imdb in m_rows:
+                if row_imdb:
+                    if row_tid not in valid_map:
+                        valid_map[row_tid] = (row_imdb, False)
+                    elif not valid_map[row_tid][0]:
+                        valid_map[row_tid] = (row_imdb, valid_map[row_tid][1])
+
+            still_missing = [
+                tid for tid in tmdb_ids if tid not in valid_map or not valid_map[tid][0]
+            ]
+            if still_missing:
+                map_stmt = select(
+                    ImdbTmdbMap.tmdb_id,
+                    ImdbTmdbMap.tconst,
+                    ImdbTmdbMap.is_anime,
+                ).where(
+                    ImdbTmdbMap.tmdb_kind == kind,
+                    ImdbTmdbMap.tmdb_id.in_(still_missing),
+                    ImdbTmdbMap.tconst.is_not(None),
+                )
+                map_rows = (await session.execute(map_stmt)).all()
+                for r_tid, row_tconst, row_is_anime in map_rows:
+                    if r_tid is not None and row_tconst:
+                        tid_int = int(r_tid)
+                        if tid_int not in valid_map:
+                            valid_map[tid_int] = (row_tconst, bool(row_is_anime))
+                        elif not valid_map[tid_int][0]:
+                            valid_map[tid_int] = (row_tconst, valid_map[tid_int][1])
+        except Exception as exc:
+            logger.debug("Failed backfilling IMDb IDs in _get_cached_tmdb_externals_map: %s", exc)
+
     return valid_map
 
 
@@ -643,6 +713,7 @@ async def assemble_live_page(
     mode: Literal["discover", "trending", "search"] = "discover",
     cursor: str | None = None,
     genre: str | Sequence[str] | None = None,
+    excluded_genre: str | Sequence[str] | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
     min_rating: float | None = None,
@@ -704,10 +775,146 @@ async def assemble_live_page(
     pages_fetched = 0
     next_cursor: str | None = None
 
+    # If filtering or sorting by IMDb metrics in Discover mode, query local IMDb dataset
+    use_imdb_discovery = (
+        mode == "discover"
+        and (
+            (bool(sort_by and sort_by.startswith("imdb_")))
+            or (min_imdb_rating is not None and min_imdb_rating > 0)
+            or (min_imdb_votes is not None and min_imdb_votes > 0)
+        )
+    )
+    if use_imdb_discovery:
+        try:
+            stmt_imdb = select(ImdbTitle).where(
+                ImdbTitle.section == kind, ImdbTitle.is_adult.is_(False)
+            )
+            if query and query.strip():
+                pat = f"%{query.strip()}%"
+                stmt_imdb = stmt_imdb.where(
+                    sa.or_(
+                        ImdbTitle.primary_title.ilike(pat),
+                        ImdbTitle.original_title.ilike(pat),
+                    )
+                )
+            if year_from is not None:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.start_year >= year_from)
+            if year_to is not None:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.start_year <= year_to)
+            if hide_unreleased:
+                cur_yr = datetime.now(UTC).year
+                stmt_imdb = stmt_imdb.where(
+                    ImdbTitle.start_year.is_not(None), ImdbTitle.start_year <= cur_yr
+                )
+            if genre:
+                g_list = [genre] if isinstance(genre, str) else list(genre)
+                for g_item in g_list:
+                    if g_item and g_item.strip():
+                        stmt_imdb = stmt_imdb.where(
+                            ImdbTitle.genres.any(g_item.strip())  # type: ignore[arg-type]
+                        )
+            if excluded_genre:
+                ex_list = (
+                    [excluded_genre]
+                    if isinstance(excluded_genre, str)
+                    else list(excluded_genre)
+                )
+                for ex_item in ex_list:
+                    if ex_item and ex_item.strip():
+                        stmt_imdb = stmt_imdb.where(
+                            ~ImdbTitle.genres.any(ex_item.strip())  # type: ignore[arg-type]
+                        )
+            if min_imdb_rating is not None:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.rating >= Decimal(str(min_imdb_rating)))
+            if min_imdb_votes is not None:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.votes >= min_imdb_votes)
+            if runtime_min is not None:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.runtime_min >= runtime_min)
+            if runtime_max is not None:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.runtime_min <= runtime_max)
+
+            sort_fld = "wr"
+            sort_dir = "desc"
+            if sort_by:
+                clean_sort = sort_by.removeprefix("imdb_")
+                if "." in clean_sort:
+                    fld, d = clean_sort.split(".", 1)
+                    sort_fld = (
+                        fld
+                        if fld in ("wr", "votes", "rating", "year", "title", "runtime")
+                        else "wr"
+                    )
+                    sort_dir = "asc" if d.lower() == "asc" else "desc"
+                else:
+                    sort_fld = (
+                        clean_sort
+                        if clean_sort in ("wr", "votes", "rating", "year", "title", "runtime")
+                        else "wr"
+                    )
+
+            col_map = {
+                "wr": ImdbTitle.wr,
+                "votes": ImdbTitle.votes,
+                "rating": ImdbTitle.rating,
+                "year": ImdbTitle.start_year,
+                "title": ImdbTitle.primary_title,
+                "runtime": ImdbTitle.runtime_min,
+            }
+            sort_c = col_map.get(sort_fld, ImdbTitle.wr)
+            if sort_dir == "asc":
+                stmt_imdb = stmt_imdb.order_by(sort_c.asc().nulls_last(), ImdbTitle.tconst.asc())
+            else:
+                stmt_imdb = stmt_imdb.order_by(sort_c.desc().nulls_last(), ImdbTitle.tconst.desc())
+
+            stmt_imdb = stmt_imdb.limit(LIVE_PAGE_SIZE)
+            res_imdb = list((await session.execute(stmt_imdb)).scalars().all())
+
+            if res_imdb:
+                tconsts = [r.tconst for r in res_imdb]
+                map_res = (
+                    await session.execute(
+                        select(ImdbTmdbMap).where(ImdbTmdbMap.tconst.in_(tconsts))
+                    )
+                ).scalars().all()
+                map_by_tc = {m.tconst: m for m in map_res}
+
+                imdb_cards: list[ScreenCardItem] = []
+                for row in res_imdb:
+                    m_entry = map_by_tc.get(row.tconst)
+                    imdb_cards.append(
+                        ScreenCardItem(
+                            kind=kind,
+                            tmdb_id=m_entry.tmdb_id if m_entry and m_entry.tmdb_id else 0,
+                            imdb_id=row.tconst,
+                            title=row.primary_title,
+                            release_year=row.start_year,
+                            release_date=(
+                                f"{row.start_year}-01-01" if row.start_year else None
+                            ),
+                            is_unreleased=bool(
+                                row.start_year and row.start_year > datetime.now(UTC).year
+                            ),
+                            overview=None,
+                            poster_path=m_entry.poster_path if m_entry else None,
+                            backdrop_path=None,
+                            genres=list(row.genres or []),
+                            tmdb_vote_average=None,
+                            tmdb_vote_count=None,
+                            imdb_rating=float(row.rating),
+                            imdb_votes=int(row.votes),
+                        )
+                    )
+                return ScreenPageResponse(items=imdb_cards, next_cursor=None)
+        except Exception as exc:
+            logger.debug(
+                "Local IMDb discovery query failed, falling back to upstream TMDB: %s", exc
+            )
+
     discover_params = (
         _build_tmdb_discover_params(
             kind,
             genre=genre,
+            excluded_genre=excluded_genre,
             year_from=year_from,
             year_to=year_to,
             min_rating=min_rating,
@@ -929,6 +1136,41 @@ async def assemble_live_page(
             if pages_fetched >= MAX_UPSTREAM_PAGES_PER_REQUEST:
                 next_cursor = encode_live_cursor(current_page, 0)
                 break
+
+    # Backfill any remaining items in kept_raw without an IMDb ID
+    missing_raw_tids = [int(it["id"]) for it, iid in kept_raw if not iid]
+    if missing_raw_tids:
+        backfilled_raw_map: dict[int, str] = {}
+        try:
+            if kind == "movie":
+                m_stmt = select(Movie.tmdb_id, Movie.imdb_id).where(
+                    Movie.tmdb_id.in_(missing_raw_tids), Movie.imdb_id.is_not(None)
+                )
+            else:
+                m_stmt = select(Show.tmdb_id, Show.imdb_id).where(
+                    Show.tmdb_id.in_(missing_raw_tids), Show.imdb_id.is_not(None)
+                )
+            for tid, imdb_id_val in (await session.execute(m_stmt)).all():
+                if imdb_id_val:
+                    backfilled_raw_map[tid] = imdb_id_val
+
+            remaining_missing = [tid for tid in missing_raw_tids if tid not in backfilled_raw_map]
+            if remaining_missing:
+                map_stmt = select(ImdbTmdbMap.tmdb_id, ImdbTmdbMap.tconst).where(
+                    ImdbTmdbMap.tmdb_kind == kind,
+                    ImdbTmdbMap.tmdb_id.in_(remaining_missing),
+                    ImdbTmdbMap.tconst.is_not(None),
+                )
+                for r_tid, tc_val in (await session.execute(map_stmt)).all():
+                    if r_tid is not None and tc_val:
+                        backfilled_raw_map[int(r_tid)] = tc_val
+
+            if backfilled_raw_map:
+                kept_raw = [
+                    (it, iid or backfilled_raw_map.get(int(it["id"]))) for it, iid in kept_raw
+                ]
+        except Exception as exc:
+            logger.debug("Failed backfilling kept_raw IMDb IDs: %s", exc)
 
     imdb_ids = [imdb_id for _, imdb_id in kept_raw if imdb_id]
     imdb_lookup: dict[str, tuple[float, int]] = {}
@@ -1720,6 +1962,42 @@ async def _extract_and_enrich_similar_items(
     candidate_ids = [int(it["id"]) for it in filtered_raw]
     ext_map = await _get_cached_tmdb_externals_map(session, kind, candidate_ids)
 
+    missing_similar = [
+        cid for cid in candidate_ids if cid not in ext_map or not ext_map[cid][0]
+    ][:15]
+    if missing_similar:
+        client = get_tmdb_client()
+        semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
+
+        async def _resolve_similar_http(cid: int) -> tuple[int, str | None, bool]:
+            async with semaphore:
+                try:
+                    sim_details = await client.fetch_details(
+                        kind, cid, append_to_response="external_ids,keywords"
+                    )
+                    ext_ids = sim_details.get("external_ids") or {}
+                    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or sim_details.get("imdb_id"))
+                    _, has_anime_kw = extract_keywords_from_details(sim_details)
+                    return cid, imdb_id, has_anime_kw
+                except Exception:
+                    return cid, None, False
+
+        sim_tasks = [_resolve_similar_http(cid) for cid in missing_similar]
+        try:
+            sim_results = await asyncio.wait_for(
+                asyncio.gather(*sim_tasks, return_exceptions=True), timeout=2.0
+            )
+            new_sim_resolved: list[tuple[int, str | None, bool]] = []
+            for _cid, s_res in zip(missing_similar, sim_results, strict=False):
+                if isinstance(s_res, tuple) and len(s_res) == 3:
+                    resolved_cid, res_imdb, res_anime = s_res
+                    ext_map[resolved_cid] = (res_imdb, res_anime)
+                    new_sim_resolved.append((resolved_cid, res_imdb, res_anime))
+            if new_sim_resolved:
+                await _batch_upsert_tmdb_externals(session, kind, new_sim_resolved)
+        except Exception as exc:
+            logger.debug("Failed resolving missing similar externals: %s", exc)
+
     kept_items: list[tuple[dict[str, Any], str | None]] = []
     for item in filtered_raw:
         cid = int(item["id"])
@@ -2244,6 +2522,62 @@ async def get_person_detail(
 
     movie_ext_map = await _get_cached_tmdb_externals_map(session, "movie", movie_ids)
     tv_ext_map = await _get_cached_tmdb_externals_map(session, "tv", tv_ids)
+
+    # Concurrently resolve missing credit external IDs (prioritizing highest vote counts/popularity)
+    missing_credits: list[tuple[Literal["movie", "tv"], int]] = []
+    for (k, cid), _bundle in dedup_credits.items():
+        lookup = movie_ext_map if k == "movie" else tv_ext_map
+        if cid not in lookup or not lookup[cid][0]:
+            missing_credits.append((k, cid))
+
+    if missing_credits:
+        missing_credits.sort(
+            key=lambda x: (
+                float(dedup_credits[x]["item"].get("popularity") or 0.0),
+                int(dedup_credits[x]["item"].get("vote_count") or 0),
+            ),
+            reverse=True,
+        )
+        to_resolve = missing_credits[:30]
+        semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
+
+        async def _resolve_credit_http(
+            k: Literal["movie", "tv"], cid: int
+        ) -> tuple[int, str | None, bool]:
+            async with semaphore:
+                try:
+                    details = await client.fetch_details(
+                        k, cid, append_to_response="external_ids,keywords"
+                    )
+                    ext_ids = details.get("external_ids") or {}
+                    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+                    _, has_anime_kw = extract_keywords_from_details(details)
+                    return cid, imdb_id, has_anime_kw
+                except Exception:
+                    return cid, None, False
+
+        tasks = [_resolve_credit_http(k, cid) for (k, cid) in to_resolve]
+        try:
+            results = await asyncio.wait_for(
+                asyncio.gather(*tasks, return_exceptions=True), timeout=2.5
+            )
+            new_movie_resolved: list[tuple[int, str | None, bool]] = []
+            new_tv_resolved: list[tuple[int, str | None, bool]] = []
+            for (k, _cid), res in zip(to_resolve, results, strict=False):
+                if isinstance(res, tuple) and len(res) == 3:
+                    resolved_cid, res_imdb, res_anime = res
+                    if k == "movie":
+                        movie_ext_map[resolved_cid] = (res_imdb, res_anime)
+                        new_movie_resolved.append((resolved_cid, res_imdb, res_anime))
+                    else:
+                        tv_ext_map[resolved_cid] = (res_imdb, res_anime)
+                        new_tv_resolved.append((resolved_cid, res_imdb, res_anime))
+            if new_movie_resolved:
+                await _batch_upsert_tmdb_externals(session, "movie", new_movie_resolved)
+            if new_tv_resolved:
+                await _batch_upsert_tmdb_externals(session, "tv", new_tv_resolved)
+        except Exception as exc:
+            logger.debug("Failed resolving missing credit externals in get_person_detail: %s", exc)
 
     kept_entries: list[tuple[Literal["movie", "tv"], int, dict[str, Any], str | None]] = []
     all_imdb_ids: list[str] = []

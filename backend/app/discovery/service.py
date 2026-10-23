@@ -225,8 +225,10 @@ async def discover_imdb_titles(
     year_from: int | None = None,
     year_to: int | None = None,
     genres: Sequence[str] | None = None,
+    excluded_genres: Sequence[str] | None = None,
     min_rating: float | None = None,
     min_votes: int | None = None,
+    hide_unreleased: bool = False,
     title_type: str | None = None,
     runtime_min: int | None = None,
     runtime_max: int | None = None,
@@ -274,6 +276,15 @@ async def discover_imdb_titles(
         clean_genres = [g.strip() for g in genres if g and g.strip()]
         for g in clean_genres:
             stmt = stmt.where(ImdbTitle.genres.any(g))  # type: ignore[arg-type]
+
+    if excluded_genres:
+        clean_ex_genres = [g.strip() for g in excluded_genres if g and g.strip()]
+        for g in clean_ex_genres:
+            stmt = stmt.where(~ImdbTitle.genres.any(g))  # type: ignore[arg-type]
+
+    if hide_unreleased:
+        current_year = datetime.now(UTC).year
+        stmt = stmt.where(ImdbTitle.start_year.is_not(None), ImdbTitle.start_year <= current_year)
 
     if min_rating is not None:
         stmt = stmt.where(ImdbTitle.rating >= Decimal(str(min_rating)))

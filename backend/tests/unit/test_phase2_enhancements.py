@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.comparison import build_anime_tmdb_comparison
-from app.anime.service import list_anime, list_trending_anime
+from app.anime.service import list_anime
 from app.screen.service import (
     _build_tmdb_discover_params,
     assemble_live_page,
@@ -106,8 +106,8 @@ def test_is_raw_item_unreleased() -> None:
 
 
 @pytest.mark.asyncio
-async def test_list_anime_and_trending_hide_unmapped() -> None:
-    """Verify list_anime and list_trending_anime append EXISTS on anibridge_mappings."""
+async def test_list_anime_excluded_genre() -> None:
+    """Verify list_anime supports excluded_genre and does NOT hide full entries by default."""
     executed_statements: list[str] = []
 
     mock_session = AsyncMock(spec=AsyncSession)
@@ -121,18 +121,18 @@ async def test_list_anime_and_trending_hide_unmapped() -> None:
 
     mock_session.execute = mock_execute
 
-    # 1. list_anime with explicit hide_unmapped=True
-    await list_anime(mock_session, hide_unmapped=True)
-    assert any("anibridge_mappings" in s for s in executed_statements)
+    # 1. list_anime with excluded_genre should add NOT genres.any
+    await list_anime(mock_session, excluded_genre=["Ecchi", "Hentai"])
+    assert any("genres" in s for s in executed_statements)
 
     executed_statements.clear()
 
-    # 2. list_trending_anime with user_preferences hide_unmapped_anime
-    await list_trending_anime(
+    # 2. list_anime should NOT add anibridge_mappings to catalog query
+    await list_anime(
         mock_session,
         user_preferences={"hide_unmapped_anime": True},
     )
-    assert any("anibridge_mappings" in s for s in executed_statements)
+    assert not any("anibridge_mappings" in s for s in executed_statements)
 
 
 @pytest.mark.asyncio
@@ -240,6 +240,19 @@ async def test_anime_comparison_filters_uningested_ids() -> None:
 
     # anime_entries in comparison should NOT include 9999
     assert all(a.anilist_id != 9999 for a in comparison.anime_entries)
+
+    # When user_preferences has hide_unmapped_anime=True, Season 2 is omitted entirely
+    with patch(
+        "app.anime.comparison.get_tmdb_show_seasons_for_comparison",
+        return_value=fake_tmdb_bundle,
+    ):
+        comparison_hide = await build_anime_tmdb_comparison(
+            mock_session,  # type: ignore[arg-type]
+            focal_anilist_id=100,
+            user_preferences={"hide_unmapped_anime": True},
+        )
+    assert len(comparison_hide.main_seasons) == 1
+    assert comparison_hide.main_seasons[0].season_number == 1
 
 
 @pytest.mark.asyncio

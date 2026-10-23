@@ -34,6 +34,9 @@ async def list_movies(
     q: str | None = Query(default=None, description="Search query"),
     mode: Literal["discover", "trending", "search"] = Query(default="discover"),
     genre: list[str] | None = Query(default=None, description="TMDB genre name(s) or ID(s)"),
+    excluded_genre: list[str] | None = Query(
+        default=None, description="TMDB genre name(s) or ID(s) to exclude"
+    ),
     year_from: int | None = Query(default=None, ge=1888, le=2100),
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
@@ -60,6 +63,7 @@ async def list_movies(
             mode=mode,
             cursor=cursor,
             genre=genre,
+            excluded_genre=excluded_genre,
             year_from=year_from,
             year_to=year_to,
             min_rating=min_rating,
@@ -108,6 +112,9 @@ async def list_tv_shows(
     q: str | None = Query(default=None, description="Search query"),
     mode: Literal["discover", "trending", "search"] = Query(default="discover"),
     genre: list[str] | None = Query(default=None, description="TMDB genre name(s) or ID(s)"),
+    excluded_genre: list[str] | None = Query(
+        default=None, description="TMDB genre name(s) or ID(s) to exclude"
+    ),
     year_from: int | None = Query(default=None, ge=1888, le=2100),
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
@@ -134,6 +141,7 @@ async def list_tv_shows(
             mode=mode,
             cursor=cursor,
             genre=genre,
+            excluded_genre=excluded_genre,
             year_from=year_from,
             year_to=year_to,
             min_rating=min_rating,

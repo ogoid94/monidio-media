@@ -554,8 +554,13 @@ async def build_anime_tmdb_comparison(
     preferred_tmdb_id: int | None = None,
     tmdb_client: Any = None,
     user_id: uuid.UUID | None = None,
+    user_preferences: dict[str, Any] | None = None,
 ) -> AnimeTmdbComparisonResponse:
     """Resolve AniBridge mappings, TMDB seasons, and related AniList entries for comparison."""
+    eff_hide_unmapped = bool(
+        (user_preferences or {}).get("hide_unmapped_anime")
+        or ((user_preferences or {}).get("anime") or {}).get("hide_unmapped_anime")
+    )
     dataset_status = await _get_dataset_status(session)
 
     direct_relations, franchise_relations = await _collect_franchise_relations(
@@ -685,12 +690,14 @@ async def build_anime_tmdb_comparison(
             .all()
         )
 
-    mapped_anilist_ids = {
+    mapped_anibridge_aids = {
         edge.source_id
         if edge.source_provider == "anilist"
         else edge.target_id
-        for edge in all_show_edges
+        for edge in (all_show_edges + initial_edges)
+        if edge.source_provider == "anilist" or edge.target_provider == "anilist"
     }
+    mapped_anilist_ids = mapped_anibridge_aids
     all_anilist_ids = sorted(
         {focal_anilist_id}
         | set(direct_relations.keys())
@@ -1344,6 +1351,8 @@ async def build_anime_tmdb_comparison(
             continue
         if rel_aid not in anime_rows_by_id:
             continue
+        if eff_hide_unmapped and rel_aid not in mapped_anibridge_aids:
+            continue
         a_entry = anime_by_id.get(rel_aid)
         raw_row = anime_rows_by_id.get(rel_aid) or {}
         other_related_entries.append(
@@ -1395,6 +1404,8 @@ async def build_anime_tmdb_comparison(
         franchise_parts: list[AnimeFranchisePartItem] = []
         for aid in franchise_node_ids:
             if aid != focal_anilist_id and aid not in anime_rows_by_id:
+                continue
+            if eff_hide_unmapped and aid != focal_anilist_id and aid not in mapped_anibridge_aids:
                 continue
             a_entry = anime_by_id.get(aid)
             raw_row = anime_rows_by_id.get(aid) or {}
@@ -1688,6 +1699,14 @@ async def build_anime_tmdb_comparison(
                     ratio_label="Unmapped",
                 )
             )
+
+    if eff_hide_unmapped:
+        main_seasons = [s for s in main_seasons if len(s.parts) > 0]
+        if specials_season and len(specials_season.parts) == 0:
+            specials_season = None
+        alignment_rows = [
+            r for r in alignment_rows if r.kind not in ("unmapped_anime", "unmapped_tmdb")
+        ]
 
     return AnimeTmdbComparisonResponse(
         focal_anilist_id=focal_anilist_id,

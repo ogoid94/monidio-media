@@ -65,6 +65,7 @@ async def get_anime_catalog(
     format: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     genre: list[str] | None = Query(default=None),
+    excluded_genre: list[str] | None = Query(default=None),
     studio: str | None = Query(default=None),
     min_score: float | None = Query(default=None, ge=0.0, le=10.0),
     runtime_min: int | None = Query(default=None, ge=0),
@@ -93,6 +94,7 @@ async def get_anime_catalog(
             format_filter=format,
             status_filter=status_filter,
             genre=genre,
+            excluded_genre=excluded_genre,
             studio=studio,
             min_score=min_score,
             runtime_min=runtime_min,
@@ -151,9 +153,11 @@ async def get_anime_tmdb_comparison_endpoint(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="anilist_id must be a positive integer.",
         )
+    user_prefs = (current_user.settings.preferences or {}) if current_user.settings else None
     return await build_anime_tmdb_comparison(
         session,
         focal_anilist_id=anilist_id,
         preferred_tmdb_id=tmdb_id,
         user_id=current_user.id,
+        user_preferences=user_prefs,
     )

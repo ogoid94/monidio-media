@@ -242,6 +242,7 @@ async def list_anime(
     status: str | None = None,
     status_filter: str | None = None,
     genre: str | Sequence[str] | None = None,
+    excluded_genre: str | Sequence[str] | None = None,
     studio: str | Sequence[str] | None = None,
     min_score: float | None = None,
     runtime_min: int | None = None,
@@ -258,26 +259,6 @@ async def list_anime(
 ) -> AnimeCatalogResponse:
     """Query local anime_view with filters and keyset pagination."""
     stmt = select(anime_view)
-
-    eff_hide_unmapped = hide_unmapped
-    if eff_hide_unmapped is None:
-        eff_hide_unmapped = bool(
-            (user_preferences or {}).get("hide_unmapped_anime")
-            or ((user_preferences or {}).get("anime") or {}).get("hide_unmapped_anime")
-        )
-
-    if eff_hide_unmapped:
-        stmt = stmt.where(
-            sa.text(
-                """
-                EXISTS (
-                    SELECT 1 FROM anibridge_mappings ab
-                    WHERE (ab.source_provider = 'anilist' AND ab.source_id = anime_view.anilist_id)
-                       OR (ab.target_provider = 'anilist' AND ab.target_id = anime_view.anilist_id)
-                )
-                """
-            )
-        )
 
     if not show_adult:
         stmt = stmt.where(anime_view.c.is_adult.is_(False))
@@ -312,6 +293,14 @@ async def list_anime(
         for g in genres_list:
             if g and g.strip():
                 stmt = stmt.where(anime_view.c.genres.any(g.strip()))
+
+    if excluded_genre:
+        ex_genres_list = (
+            [excluded_genre] if isinstance(excluded_genre, str) else list(excluded_genre)
+        )
+        for g in ex_genres_list:
+            if g and g.strip():
+                stmt = stmt.where(~anime_view.c.genres.any(g.strip()))
 
     if studio:
         studios_list = [studio] if isinstance(studio, str) else list(studio)
@@ -446,26 +435,6 @@ async def list_trending_anime(
             anime_view.c.start_date <= today_iso,
         ),
     )
-
-    eff_hide_unmapped = hide_unmapped
-    if eff_hide_unmapped is None:
-        eff_hide_unmapped = bool(
-            (user_preferences or {}).get("hide_unmapped_anime")
-            or ((user_preferences or {}).get("anime") or {}).get("hide_unmapped_anime")
-        )
-
-    if eff_hide_unmapped:
-        stmt = stmt.where(
-            sa.text(
-                """
-                EXISTS (
-                    SELECT 1 FROM anibridge_mappings ab
-                    WHERE (ab.source_provider = 'anilist' AND ab.source_id = anime_view.anilist_id)
-                       OR (ab.target_provider = 'anilist' AND ab.target_id = anime_view.anilist_id)
-                )
-                """
-            )
-        )
 
     if not show_adult:
         stmt = stmt.where(anime_view.c.is_adult.is_(False))

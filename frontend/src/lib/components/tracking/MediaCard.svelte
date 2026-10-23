@@ -208,16 +208,16 @@
           {/if}
         </div>
       {:else if tmdbRating != null || imdbRating != null}
-        <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center justify-start gap-2.5 flex-wrap">
           {#if tmdbRating != null}
             <span class="flex items-center gap-1.5 text-cyan-300 font-mono font-semibold text-[11px]" title="TMDB Rating">
-              <Icon name="tmdb" className="w-10 h-4 shrink-0" />
+              <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />
               <span>{tmdbRating.toFixed(1)}</span>
             </span>
           {/if}
           {#if imdbRating != null}
             <span class="flex items-center gap-1.5 text-amber-400 font-mono font-semibold text-[11px]" title="IMDb Rating">
-              <Icon name="imdb" className="w-10 h-4 shrink-0" />
+              <Icon name="imdb" className="w-7 h-3.5 shrink-0" />
               <span>{imdbRating.toFixed(1)}</span>
             </span>
           {/if}

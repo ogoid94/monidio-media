@@ -55,6 +55,7 @@
   // Unified Discover state (2 scores + 2 min votes)
   let items: ScreenCardItem[] = [];
   let selectedGenres: string[] = [];
+  let excludedGenres: string[] = [];
   let yearFrom: number = 1900;
   let yearTo: number = 2027;
   let runtimeMin: number = 0;
@@ -76,6 +77,9 @@
   function toggleGenre(g: string) {
     if (selectedGenres.includes(g)) {
       selectedGenres = selectedGenres.filter((item) => item !== g);
+      excludedGenres = [...excludedGenres, g];
+    } else if (excludedGenres.includes(g)) {
+      excludedGenres = excludedGenres.filter((item) => item !== g);
     } else {
       selectedGenres = [...selectedGenres, g];
     }
@@ -100,6 +104,7 @@
       libraryStatus,
       query: searchQuery,
       selectedGenres,
+      excludedGenres,
       yearFrom,
       yearTo,
       runtimeMin,
@@ -131,6 +136,7 @@
 
   $: activeFiltersCount =
     selectedGenres.length +
+    excludedGenres.length +
     (yearFrom !== 1900 || yearTo !== 2027 ? 1 : 0) +
     (runtimeMin !== 0 || runtimeMax !== 300 ? 1 : 0) +
     (minTmdbRating ? 1 : 0) +
@@ -209,6 +215,7 @@
 
     if (effectiveMode === 'discover') {
       if (selectedGenres.length > 0) queryParams.genre = selectedGenres;
+      if (excludedGenres.length > 0) queryParams.excluded_genre = excludedGenres;
       if (yearFrom !== 1900) queryParams.year_from = yearFrom;
       if (yearTo !== 2027) queryParams.year_to = yearTo;
       if (runtimeMin !== 0) queryParams.runtime_min = runtimeMin;
@@ -254,6 +261,7 @@
 
   function resetFilters() {
     selectedGenres = [];
+    excludedGenres = [];
     yearFrom = 1900;
     yearTo = 2027;
     runtimeMin = 0;
@@ -292,6 +300,7 @@
       mode = (saved.mode as any) || mode;
       searchQuery = saved.query || '';
       selectedGenres = saved.selectedGenres || [];
+      excludedGenres = saved.excludedGenres || [];
       yearFrom = saved.yearFrom ?? 1900;
       yearTo = saved.yearTo ?? 2027;
       runtimeMin = saved.runtimeMin ?? 0;
@@ -492,6 +501,8 @@
             tmdbId={item.tmdb_id}
             anilistId={item.anilist_id}
             rating={item.title_rating ?? null}
+            tmdbRating={(item as any).tmdb_vote_average ?? null}
+            imdbRating={(item as any).imdb_rating ?? null}
             status={item.status}
             isAdult={item.is_adult}
             episodesWatched={item.episodes_watched}
@@ -525,18 +536,27 @@
         on:reset={resetFilters}
       >
         <div class="space-y-4">
-          <!-- Multi-Genre Pills -->
+          <!-- Tri-State Genre Pills -->
           <div>
-            <span class="bento-label block mb-2">Genres (Multi-Select)</span>
+            <div class="flex items-center justify-between mb-2">
+              <span class="bento-label">Genres (Include / Exclude)</span>
+              <span class="text-[10px] text-slate-400">Click to include (+), click again to exclude (−)</span>
+            </div>
             <div class="flex flex-wrap gap-1.5">
               {#each availableGenres as g}
-                {@const isSelected = selectedGenres.includes(g)}
+                {@const isIncluded = selectedGenres.includes(g)}
+                {@const isExcluded = excludedGenres.includes(g)}
                 <button
                   type="button"
                   on:click={() => toggleGenre(g)}
-                  class="{isSelected ? 'meta-chip glass-control-active' : 'meta-chip'}"
+                  class="{isIncluded
+                    ? 'meta-chip bg-indigo-600/30 text-indigo-200 border-indigo-500/50 font-semibold shadow-sm'
+                    : isExcluded
+                      ? 'meta-chip bg-rose-600/30 text-rose-200 border-rose-500/50 font-semibold shadow-sm'
+                      : 'meta-chip'}"
+                  title={isIncluded ? 'Click to exclude' : isExcluded ? 'Click to clear' : 'Click to include'}
                 >
-                  {g}
+                  {#if isIncluded}+ {g}{:else if isExcluded}− {g}{:else}{g}{/if}
                 </button>
               {/each}
             </div>
@@ -562,90 +582,179 @@
             />
           </div>
 
-          <!-- 2 Score Filters + 2 Min Votes Filters + Sort Controls -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
-            <div>
-              <label for="min-imdb-rating" class="block text-[11px] font-medium text-amber-300/90 mb-1">
-                IMDb Rating &amp; Min Votes
-              </label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="min-imdb-rating"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="10"
-                  bind:value={minImdbRating}
-                  placeholder="IMDb ★ (e.g. 7.5)"
-                  class="glass-input w-1/2"
-                />
-                <input
-                  id="min-imdb-votes"
-                  type="number"
-                  min="0"
-                  bind:value={minImdbVotes}
-                  placeholder="Min votes (e.g. 1000)"
-                  aria-label="Minimum IMDb votes"
-                  class="glass-input w-1/2"
-                />
+          <!-- Rating & Votes Clickable Preset Bars -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+            <!-- IMDb Presets -->
+            <div class="space-y-3 p-3.5 rounded-[14px] bg-amber-500/[0.03] border border-amber-500/15">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                    <Icon name="imdb" className="w-6 h-3 object-left" />
+                    <span>IMDb Minimum Rating</span>
+                  </span>
+                  {#if minImdbRating}
+                    <span class="text-[11px] font-mono text-amber-400 font-bold">{minImdbRating}★+</span>
+                  {/if}
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  {#each [
+                    { val: '', label: 'Any' },
+                    { val: '5', label: '5+' },
+                    { val: '6', label: '6+' },
+                    { val: '6.5', label: '6.5+' },
+                    { val: '7', label: '7+' },
+                    { val: '7.5', label: '7.5+' },
+                    { val: '8', label: '8+' },
+                    { val: '8.5', label: '8.5+' }
+                  ] as r}
+                    {@const active = minImdbRating === r.val}
+                    <button
+                      type="button"
+                      on:click={() => { minImdbRating = active && r.val ? '' : r.val; }}
+                      class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
+                        ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
+                        : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
+                    >
+                      {r.label}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-semibold text-amber-300/90">IMDb Minimum Votes</span>
+                  {#if minImdbVotes}
+                    <span class="text-[11px] font-mono text-amber-400 font-bold">{Number(minImdbVotes).toLocaleString()}+</span>
+                  {/if}
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  {#each [
+                    { val: '', label: 'Any' },
+                    { val: '100', label: '100+' },
+                    { val: '500', label: '500+' },
+                    { val: '1000', label: '1k+' },
+                    { val: '5000', label: '5k+' },
+                    { val: '10000', label: '10k+' },
+                    { val: '25000', label: '25k+' },
+                    { val: '50000', label: '50k+' },
+                    { val: '100000', label: '100k+' }
+                  ] as v}
+                    {@const active = minImdbVotes === v.val}
+                    <button
+                      type="button"
+                      on:click={() => { minImdbVotes = active && v.val ? '' : v.val; }}
+                      class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
+                        ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
+                        : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
+                    >
+                      {v.label}
+                    </button>
+                  {/each}
+                </div>
               </div>
             </div>
 
-            <div>
-              <label for="min-tmdb-rating" class="block text-[11px] font-medium text-cyan-300/90 mb-1">
-                TMDB Rating &amp; Min Votes
-              </label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="min-tmdb-rating"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="10"
-                  bind:value={minTmdbRating}
-                  placeholder="TMDB ★ (e.g. 7.0)"
-                  class="glass-input w-1/2"
-                />
-                <input
-                  id="min-tmdb-votes"
-                  type="number"
-                  min="0"
-                  bind:value={minTmdbVotes}
-                  placeholder="Min votes (e.g. 200)"
-                  aria-label="Minimum TMDB votes"
-                  class="glass-input w-1/2"
-                />
+            <!-- TMDB Presets -->
+            <div class="space-y-3 p-3.5 rounded-[14px] bg-cyan-500/[0.03] border border-cyan-500/15">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
+                    <Icon name="tmdb" className="w-6 h-3 object-left" />
+                    <span>TMDB Minimum Rating</span>
+                  </span>
+                  {#if minTmdbRating}
+                    <span class="text-[11px] font-mono text-cyan-400 font-bold">{minTmdbRating}★+</span>
+                  {/if}
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  {#each [
+                    { val: '', label: 'Any' },
+                    { val: '5', label: '5+' },
+                    { val: '6', label: '6+' },
+                    { val: '6.5', label: '6.5+' },
+                    { val: '7', label: '7+' },
+                    { val: '7.5', label: '7.5+' },
+                    { val: '8', label: '8+' },
+                    { val: '8.5', label: '8.5+' }
+                  ] as r}
+                    {@const active = minTmdbRating === r.val}
+                    <button
+                      type="button"
+                      on:click={() => { minTmdbRating = active && r.val ? '' : r.val; }}
+                      class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
+                        ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
+                        : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
+                    >
+                      {r.label}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-semibold text-cyan-300/90">TMDB Minimum Votes</span>
+                  {#if minTmdbVotes}
+                    <span class="text-[11px] font-mono text-cyan-400 font-bold">{Number(minTmdbVotes).toLocaleString()}+</span>
+                  {/if}
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  {#each [
+                    { val: '', label: 'Any' },
+                    { val: '100', label: '100+' },
+                    { val: '500', label: '500+' },
+                    { val: '1000', label: '1k+' },
+                    { val: '5000', label: '5k+' },
+                    { val: '10000', label: '10k+' },
+                    { val: '25000', label: '25k+' },
+                    { val: '50000', label: '50k+' },
+                    { val: '100000', label: '100k+' }
+                  ] as v}
+                    {@const active = minTmdbVotes === v.val}
+                    <button
+                      type="button"
+                      on:click={() => { minTmdbVotes = active && v.val ? '' : v.val; }}
+                      class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
+                        ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
+                        : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
+                    >
+                      {v.label}
+                    </button>
+                  {/each}
+                </div>
               </div>
             </div>
+          </div>
 
-            <div>
-              <label for="discover-sort" class="block text-[11px] font-medium text-slate-400 mb-1">
-                Sort By &amp; Direction
-              </label>
-              <div class="flex items-center gap-1.5">
-                <select
-                  id="discover-sort"
-                  bind:value={sortBy}
-                  class="glass-input flex-1"
-                >
-                  <option value="popularity">Popularity</option>
-                  <option value="imdb_wr">IMDb Weighted Rating</option>
-                  <option value="imdb_rating">IMDb Rating</option>
-                  <option value="imdb_votes">IMDb Vote Count</option>
-                  <option value="tmdb_rating">TMDB Rating</option>
-                  <option value="tmdb_votes">TMDB Vote Count</option>
-                  <option value="release_date">Release Date</option>
-                </select>
-                <select
-                  id="discover-sort-dir"
-                  bind:value={sortDir}
-                  aria-label="Sort direction"
-                  class="glass-input w-28"
-                >
-                  <option value="desc">Desc ↓</option>
-                  <option value="asc">Asc ↑</option>
-                </select>
-              </div>
+          <!-- Sort Controls -->
+          <div class="pt-2">
+            <label for="discover-sort" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Sort By &amp; Direction
+            </label>
+            <div class="flex items-center gap-2 max-w-md">
+              <select
+                id="discover-sort"
+                bind:value={sortBy}
+                class="glass-input flex-1"
+              >
+                <option value="popularity">Popularity</option>
+                <option value="imdb_wr">IMDb Weighted Rating</option>
+                <option value="imdb_rating">IMDb Rating</option>
+                <option value="imdb_votes">IMDb Vote Count</option>
+                <option value="tmdb_rating">TMDB Rating</option>
+                <option value="tmdb_votes">TMDB Vote Count</option>
+                <option value="release_date">Release Date</option>
+              </select>
+              <select
+                id="discover-sort-dir"
+                bind:value={sortDir}
+                aria-label="Sort direction"
+                class="glass-input w-28"
+              >
+                <option value="desc">Desc ↓</option>
+                <option value="asc">Asc ↑</option>
+              </select>
             </div>
           </div>
         </div>

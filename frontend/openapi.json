@@ -8693,6 +8693,25 @@
           },
           {
             "in": "query",
+            "name": "excluded_genre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Excluded Genre"
+            }
+          },
+          {
+            "in": "query",
             "name": "studio",
             "required": false,
             "schema": {
@@ -10586,6 +10605,27 @@
             }
           },
           {
+            "description": "TMDB genre name(s) or ID(s) to exclude",
+            "in": "query",
+            "name": "excluded_genre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "TMDB genre name(s) or ID(s) to exclude",
+              "title": "Excluded Genre"
+            }
+          },
+          {
             "in": "query",
             "name": "year_from",
             "required": false,
@@ -11132,6 +11172,27 @@
               ],
               "description": "TMDB genre name(s) or ID(s)",
               "title": "Genre"
+            }
+          },
+          {
+            "description": "TMDB genre name(s) or ID(s) to exclude",
+            "in": "query",
+            "name": "excluded_genre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "TMDB genre name(s) or ID(s) to exclude",
+              "title": "Excluded Genre"
             }
           },
           {

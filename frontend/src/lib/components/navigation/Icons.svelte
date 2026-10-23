@@ -30,14 +30,14 @@
   <img
     src="https://upload.wikimedia.org/wikipedia/commons/8/89/Tmdb.new.logo.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
     alt="TMDB"
-    class="object-contain select-none {className}"
+    class="object-contain object-left select-none {className}"
     loading="lazy"
   />
 {:else if name === 'imdb'}
   <img
     src="https://upload.wikimedia.org/wikipedia/commons/6/69/IMDB_Logo_2016.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
     alt="IMDb"
-    class="object-contain select-none {className}"
+    class="object-contain object-left select-none {className}"
     loading="lazy"
   />
 {:else if name === 'anilist'}

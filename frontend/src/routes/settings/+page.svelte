@@ -204,10 +204,10 @@
       />
       <div>
         <label for="hide-unmapped-anime" class="text-sm font-medium text-white cursor-pointer">
-          Hide unmapped AniList anime entries
+          Hide unmapped AniList sub-items
         </label>
         <p class="text-xs text-slate-400 mt-0.5">
-          Hides anime entries in discovery and trending that do not have a TMDB mapping in AniBridge.
+          Hides unmapped anime seasons, specials, and franchise relations that are not matched with TMDB in AniBridge to prevent &quot;Anime entry not found&quot; screens.
         </p>
       </div>
     </div>

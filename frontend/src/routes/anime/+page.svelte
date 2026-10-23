@@ -34,6 +34,7 @@
   let format = '';
   let status = '';
   let selectedGenres: string[] = [];
+  let excludedGenres: string[] = [];
   let hiddenStatuses: string[] = [];
   let studio = '';
   let minScore = '';
@@ -78,6 +79,9 @@
   function toggleGenre(g: string) {
     if (selectedGenres.includes(g)) {
       selectedGenres = selectedGenres.filter((item) => item !== g);
+      excludedGenres = [...excludedGenres, g];
+    } else if (excludedGenres.includes(g)) {
+      excludedGenres = excludedGenres.filter((item) => item !== g);
     } else {
       selectedGenres = [...selectedGenres, g];
     }
@@ -101,6 +105,7 @@
       mode,
       query: q,
       selectedGenres,
+      excludedGenres,
       yearFrom,
       yearTo,
       runtimeMin: null,
@@ -123,6 +128,7 @@
     (format ? 1 : 0) +
     (status ? 1 : 0) +
     selectedGenres.length +
+    excludedGenres.length +
     (hiddenStatuses.length > 0 ? 1 : 0) +
     (studio ? 1 : 0) +
     (minScore ? 1 : 0) +
@@ -232,6 +238,7 @@
           format: format || undefined,
           status: status || undefined,
           genre: selectedGenres.length > 0 ? selectedGenres : undefined,
+          excluded_genre: excludedGenres.length > 0 ? excludedGenres : undefined,
           exclude_status: effectiveExclude.length > 0 ? effectiveExclude : undefined,
           studio: studio.trim() || undefined,
           min_score: minScore ? Number(minScore) : undefined,
@@ -288,6 +295,7 @@
     format = '';
     status = '';
     selectedGenres = [];
+    excludedGenres = [];
     hiddenStatuses = [];
     studio = '';
     minScore = '';
@@ -309,6 +317,7 @@
       }
       q = saved.query || '';
       selectedGenres = saved.selectedGenres || [];
+      excludedGenres = saved.excludedGenres || [];
       if (saved.yearFrom != null) yearFrom = saved.yearFrom;
       if (saved.yearTo != null) yearTo = saved.yearTo;
       hiddenStatuses = saved.hiddenStatuses || [];
@@ -357,16 +366,16 @@
       </p>
     </div>
 
-    <!-- Mode Selector Tabs -->
+    <!-- Mode Selector Tabs (Uniform: Discover | Seasonal Trending | My Library) -->
     <div class="glass-inset p-1 flex items-center gap-1 self-start sm:self-auto">
       <button
         type="button"
-        on:click={() => handleModeChange('library')}
-        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+        on:click={() => handleModeChange('discover')}
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
-        Library
+        Discover
       </button>
       <button
         type="button"
@@ -379,12 +388,12 @@
       </button>
       <button
         type="button"
-        on:click={() => handleModeChange('discover')}
-        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+        on:click={() => handleModeChange('library')}
+        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
-        Discover
+        My Library
       </button>
     </div>
   </div>
@@ -470,6 +479,8 @@
             posterPath={item.poster_path ?? null}
             anilistId={item.anilist_id}
             rating={item.title_rating ?? null}
+            tmdbRating={(item as any).tmdb_vote_average ?? null}
+            imdbRating={(item as any).imdb_rating ?? null}
             status={item.status}
             episodesWatched={item.episodes_watched}
             totalEpisodes={item.total_episodes}
@@ -658,20 +669,27 @@
             </div>
           </div>
 
-          <!-- Multi-Genre Pills -->
+          <!-- Tri-State Genre Pills -->
           <div>
-            <span class="bento-label block mb-2">Genres (Multi-Select)</span>
+            <div class="flex items-center justify-between mb-2">
+              <span class="bento-label">Genres (Include / Exclude)</span>
+              <span class="text-[10px] text-slate-400">Click to include (+), click again to exclude (−)</span>
+            </div>
             <div class="flex flex-wrap gap-1.5">
               {#each ANIME_GENRES as g}
-                {@const isSelected = selectedGenres.includes(g)}
+                {@const isIncluded = selectedGenres.includes(g)}
+                {@const isExcluded = excludedGenres.includes(g)}
                 <button
                   type="button"
                   on:click={() => toggleGenre(g)}
-                  class="{isSelected
-                    ? 'meta-chip glass-control-active'
-                    : 'meta-chip'}"
+                  class="{isIncluded
+                    ? 'meta-chip bg-indigo-600/30 text-indigo-200 border-indigo-500/50 font-semibold shadow-sm'
+                    : isExcluded
+                      ? 'meta-chip bg-rose-600/30 text-rose-200 border-rose-500/50 font-semibold shadow-sm'
+                      : 'meta-chip'}"
+                  title={isIncluded ? 'Click to exclude' : isExcluded ? 'Click to clear' : 'Click to include'}
                 >
-                  {g}
+                  {#if isIncluded}+ {g}{:else if isExcluded}− {g}{:else}{g}{/if}
                 </button>
               {/each}
             </div>
@@ -750,18 +768,34 @@
               />
             </div>
 
-            <div>
-              <label for="anime-min-score" class="block text-[11px] font-medium text-slate-400 mb-1">Min Score (0-10)</label>
-              <input
-                id="anime-min-score"
-                type="number"
-                step="0.1"
-                min="0"
-                max="10"
-                bind:value={minScore}
-                placeholder="e.g. 7.5"
-                class="glass-input w-full"
-              />
+            <div class="sm:col-span-2 lg:col-span-1">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-medium text-indigo-300">Min Score</span>
+                {#if minScore}
+                  <span class="text-[11px] font-mono text-indigo-300 font-bold">{minScore}★+</span>
+                {/if}
+              </div>
+              <div class="flex flex-wrap gap-1">
+                {#each [
+                  { val: '', label: 'Any' },
+                  { val: '6', label: '6+' },
+                  { val: '7', label: '7+' },
+                  { val: '7.5', label: '7.5+' },
+                  { val: '8', label: '8+' },
+                  { val: '8.5', label: '8.5+' }
+                ] as r}
+                  {@const active = minScore === r.val}
+                  <button
+                    type="button"
+                    on:click={() => { minScore = active && r.val ? '' : r.val; }}
+                    class="px-2 py-0.5 rounded-[7px] text-[11px] font-mono font-medium transition-all {active
+                      ? 'bg-indigo-600/30 text-indigo-200 border border-indigo-500/50 font-bold shadow-sm'
+                      : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
+                  >
+                    {r.label}
+                  </button>
+                {/each}
+              </div>
             </div>
           </div>
         </div>

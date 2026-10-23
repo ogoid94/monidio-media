@@ -4316,6 +4316,7 @@ export interface operations {
                 format?: string | null;
                 status?: string | null;
                 genre?: string[] | null;
+                excluded_genre?: string[] | null;
                 studio?: string | null;
                 min_score?: number | null;
                 runtime_min?: number | null;
@@ -5171,6 +5172,8 @@ export interface operations {
                 mode?: "discover" | "trending" | "search";
                 /** @description TMDB genre name(s) or ID(s) */
                 genre?: string[] | null;
+                /** @description TMDB genre name(s) or ID(s) to exclude */
+                excluded_genre?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
@@ -5380,6 +5383,8 @@ export interface operations {
                 mode?: "discover" | "trending" | "search";
                 /** @description TMDB genre name(s) or ID(s) */
                 genre?: string[] | null;
+                /** @description TMDB genre name(s) or ID(s) to exclude */
+                excluded_genre?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;

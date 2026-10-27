@@ -75,8 +75,16 @@
     if (apiErr || !data) {
       error = 'TV show entry not found.';
       show = null;
+      loading = false;
     } else {
       show = data;
+      loading = false;
+      syncMediaStatusInDiscoverState({
+        mediaId: show.media_id,
+        tmdbId: show.tmdb_id,
+        imdbRating: show.imdb_rating,
+        tmdbRating: show.tmdb_vote_average
+      });
       await loadTracking(show.media_id);
       syncMediaStatusInDiscoverState({
         mediaId: show.media_id,
@@ -86,7 +94,6 @@
         tmdbRating: show.tmdb_vote_average
       });
     }
-    loading = false;
   }
 
   async function loadTracking(mediaId: string) {

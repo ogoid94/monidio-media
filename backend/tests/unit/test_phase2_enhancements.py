@@ -19,6 +19,8 @@ from app.anime.comparison import build_anime_tmdb_comparison
 from app.anime.service import list_anime
 from app.screen.service import (
     _build_tmdb_discover_params,
+    _extract_and_enrich_similar_items,
+    _match_imdb_ratings_by_title_and_year,
     assemble_live_page,
     is_raw_item_unreleased,
 )
@@ -365,4 +367,51 @@ async def test_list_library_entries_search_and_followed_filter() -> None:
 
     assert page.items == []
     assert any("is_followed" in s and "anime_entries" in s for s in executed_statements)
+
+
+@pytest.mark.asyncio
+async def test_similar_items_resolves_imdb_locally_without_extra_tmdb_http() -> None:
+    """Verify _extract_and_enrich_similar_items resolves missing IMDb scores via local
+    imdb_titles without firing extra TMDB HTTP requests.
+    """
+    mock_session = AsyncMock(spec=AsyncSession)
+    mock_res = MagicMock()
+    mock_res.all.return_value = [
+        ("tt0133093", "The Matrix", "The Matrix", 1999, 8.7, 2000000),
+    ]
+    mock_session.execute.return_value = mock_res
+
+    raw_items = [
+        {
+            "id": 603,
+            "title": "The Matrix",
+            "original_title": "The Matrix",
+            "release_date": "1999-03-31",
+            "vote_average": 8.2,
+            "vote_count": 24000,
+        }
+    ]
+
+    matched = await _match_imdb_ratings_by_title_and_year(mock_session, "movie", raw_items)
+    assert 603 in matched
+    assert matched[603] == ("tt0133093", 8.7, 2000000)
+
+    with (
+        patch("app.screen.service._get_cached_tmdb_externals_map", return_value={}),
+        patch("app.screen.service.get_tmdb_client") as mock_get_client,
+    ):
+        cards = await _extract_and_enrich_similar_items(
+            mock_session,
+            "movie",
+            100,
+            {"recommendations": {"results": raw_items}},
+            overrides={},
+        )
+        mock_get_client.assert_not_called()
+        assert len(cards) == 1
+        assert cards[0].tmdb_id == 603
+        assert cards[0].imdb_id == "tt0133093"
+        assert cards[0].imdb_rating == 8.7
+        assert cards[0].imdb_votes == 2000000
+
 

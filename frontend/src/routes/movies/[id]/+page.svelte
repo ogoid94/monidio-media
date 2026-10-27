@@ -78,8 +78,16 @@
     if (apiErr || !data) {
       error = 'Movie entry not found.';
       movie = null;
+      loading = false;
     } else {
       movie = data;
+      loading = false;
+      syncMediaStatusInDiscoverState({
+        mediaId: movie.media_id,
+        tmdbId: movie.tmdb_id,
+        imdbRating: movie.imdb_rating,
+        tmdbRating: movie.tmdb_vote_average
+      });
       await loadTracking(movie.media_id);
       syncMediaStatusInDiscoverState({
         mediaId: movie.media_id,
@@ -89,7 +97,6 @@
         tmdbRating: movie.tmdb_vote_average
       });
     }
-    loading = false;
   }
 
   async function loadTracking(mediaId: string) {

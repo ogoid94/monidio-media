@@ -485,6 +485,104 @@ async def get_imdb_ratings_by_tconsts(
     }
 
 
+async def _match_imdb_ratings_by_title_and_year(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    items: Sequence[Mapping[str, Any]],
+) -> dict[int, tuple[str, float, int]]:
+    """Fast local SQL fallback matching uncached TMDB items against imdb_titles by (title, year).
+
+    Uses ix_imdb_titles_section_start_year without making any external TMDB HTTP requests.
+    Returns {tmdb_id: (tconst, rating, votes)}.
+    """
+    if not items:
+        return {}
+
+    candidates: list[tuple[int, set[str], int]] = []
+    years: set[int] = set()
+    all_titles: set[str] = set()
+
+    for item in items:
+        cid = item.get("id")
+        if not isinstance(cid, int) or cid <= 0:
+            continue
+        date_str = item.get("release_date") if kind == "movie" else item.get("first_air_date")
+        yr = _parse_year(date_str if isinstance(date_str, str) else None)
+        if yr is None:
+            continue
+
+        item_titles: set[str] = set()
+        for k in ("title", "name", "original_title", "original_name"):
+            val = item.get(k)
+            if isinstance(val, str) and val.strip():
+                item_titles.add(val.strip().lower())
+        if not item_titles:
+            continue
+
+        candidates.append((cid, item_titles, yr))
+        years.add(yr)
+        all_titles.update(item_titles)
+
+    if not candidates or not years or not all_titles:
+        return {}
+
+    try:
+        stmt = (
+            select(
+                ImdbTitle.tconst,
+                ImdbTitle.primary_title,
+                ImdbTitle.original_title,
+                ImdbTitle.start_year,
+                ImdbTitle.rating,
+                ImdbTitle.votes,
+            )
+            .where(
+                ImdbTitle.section == kind,
+                ImdbTitle.start_year.in_(list(years)),
+                sa.or_(
+                    sa.func.lower(ImdbTitle.primary_title).in_(list(all_titles)),
+                    sa.func.lower(ImdbTitle.original_title).in_(list(all_titles)),
+                ),
+            )
+            .order_by(ImdbTitle.votes.desc())
+        )
+        rows = (await session.execute(stmt)).all()
+    except Exception as exc:
+        logger.debug("Local imdb_titles fallback query failed: %s", exc)
+        return {}
+
+    # Index rows by (year, lower_title) keeping highest-voted match first
+    by_year_and_title: dict[tuple[int, str], tuple[str, float, int]] = {}
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) < 6:
+            continue
+        tconst, p_title, o_title, s_year, rating, votes = row
+        if not tconst or s_year is None or rating is None or votes is None:
+            continue
+        entry = (str(tconst), float(rating), int(votes))
+        yr_int = int(s_year)
+        if isinstance(p_title, str) and p_title.strip():
+            key_p = (yr_int, p_title.strip().lower())
+            if key_p not in by_year_and_title:
+                by_year_and_title[key_p] = entry
+        if isinstance(o_title, str) and o_title.strip():
+            key_o = (yr_int, o_title.strip().lower())
+            if key_o not in by_year_and_title:
+                by_year_and_title[key_o] = entry
+
+    matched: dict[int, tuple[str, float, int]] = {}
+    for cid, item_titles, yr in candidates:
+        best: tuple[str, float, int] | None = None
+        for t_lower in item_titles:
+            cand = by_year_and_title.get((yr, t_lower))
+            if cand is not None and (best is None or cand[2] > best[2]):
+                best = cand
+        if best is not None:
+            matched[cid] = best
+
+    return matched
+
+
 async def get_episode_imdb_ratings(
     session: AsyncSession,
     parent_tconst: str | None,
@@ -1137,41 +1235,6 @@ async def assemble_live_page(
                 next_cursor = encode_live_cursor(current_page, 0)
                 break
 
-    # Backfill any remaining items in kept_raw without an IMDb ID
-    missing_raw_tids = [int(it["id"]) for it, iid in kept_raw if not iid]
-    if missing_raw_tids:
-        backfilled_raw_map: dict[int, str] = {}
-        try:
-            if kind == "movie":
-                m_stmt = select(Movie.tmdb_id, Movie.imdb_id).where(
-                    Movie.tmdb_id.in_(missing_raw_tids), Movie.imdb_id.is_not(None)
-                )
-            else:
-                m_stmt = select(Show.tmdb_id, Show.imdb_id).where(
-                    Show.tmdb_id.in_(missing_raw_tids), Show.imdb_id.is_not(None)
-                )
-            for tid, imdb_id_val in (await session.execute(m_stmt)).all():
-                if imdb_id_val:
-                    backfilled_raw_map[tid] = imdb_id_val
-
-            remaining_missing = [tid for tid in missing_raw_tids if tid not in backfilled_raw_map]
-            if remaining_missing:
-                map_stmt = select(ImdbTmdbMap.tmdb_id, ImdbTmdbMap.tconst).where(
-                    ImdbTmdbMap.tmdb_kind == kind,
-                    ImdbTmdbMap.tmdb_id.in_(remaining_missing),
-                    ImdbTmdbMap.tconst.is_not(None),
-                )
-                for r_tid, tc_val in (await session.execute(map_stmt)).all():
-                    if r_tid is not None and tc_val:
-                        backfilled_raw_map[int(r_tid)] = tc_val
-
-            if backfilled_raw_map:
-                kept_raw = [
-                    (it, iid or backfilled_raw_map.get(int(it["id"]))) for it, iid in kept_raw
-                ]
-        except Exception as exc:
-            logger.debug("Failed backfilling kept_raw IMDb IDs: %s", exc)
-
     imdb_ids = [imdb_id for _, imdb_id in kept_raw if imdb_id]
     imdb_lookup: dict[str, tuple[float, int]] = {}
     if imdb_ids:
@@ -1185,6 +1248,13 @@ async def assemble_live_page(
             except TimeoutError:
                 imdb_lookup = {}
 
+    unmatched_raw_items = [it for it, iid in kept_raw if not iid or iid not in imdb_lookup]
+    title_year_lookup: dict[int, tuple[str, float, int]] = {}
+    if unmatched_raw_items and remaining_time() > 0:
+        title_year_lookup = await _match_imdb_ratings_by_title_and_year(
+            session, kind, unmatched_raw_items
+        )
+
     cards: list[ScreenCardItem] = []
     for item, imdb_id in kept_raw:
         tmdb_id = int(item["id"])
@@ -1192,6 +1262,10 @@ async def assemble_live_page(
         date_str = item.get("release_date") if kind == "movie" else item.get("first_air_date")
         genre_ids = [int(g) for g in (item.get("genre_ids") or []) if isinstance(g, int)]
         imdb_info = imdb_lookup.get(imdb_id) if imdb_id else None
+        if imdb_info is None and tmdb_id in title_year_lookup:
+            fb_tconst, fb_rat, fb_vts = title_year_lookup[tmdb_id]
+            imdb_id = imdb_id or fb_tconst
+            imdb_info = (fb_rat, fb_vts)
 
         tmdb_vote_avg = (
             float(item["vote_average"])
@@ -1962,42 +2036,6 @@ async def _extract_and_enrich_similar_items(
     candidate_ids = [int(it["id"]) for it in filtered_raw]
     ext_map = await _get_cached_tmdb_externals_map(session, kind, candidate_ids)
 
-    missing_similar = [
-        cid for cid in candidate_ids if cid not in ext_map or not ext_map[cid][0]
-    ][:15]
-    if missing_similar:
-        client = get_tmdb_client()
-        semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
-
-        async def _resolve_similar_http(cid: int) -> tuple[int, str | None, bool]:
-            async with semaphore:
-                try:
-                    sim_details = await client.fetch_details(
-                        kind, cid, append_to_response="external_ids,keywords"
-                    )
-                    ext_ids = sim_details.get("external_ids") or {}
-                    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or sim_details.get("imdb_id"))
-                    _, has_anime_kw = extract_keywords_from_details(sim_details)
-                    return cid, imdb_id, has_anime_kw
-                except Exception:
-                    return cid, None, False
-
-        sim_tasks = [_resolve_similar_http(cid) for cid in missing_similar]
-        try:
-            sim_results = await asyncio.wait_for(
-                asyncio.gather(*sim_tasks, return_exceptions=True), timeout=2.0
-            )
-            new_sim_resolved: list[tuple[int, str | None, bool]] = []
-            for _cid, s_res in zip(missing_similar, sim_results, strict=False):
-                if isinstance(s_res, tuple) and len(s_res) == 3:
-                    resolved_cid, res_imdb, res_anime = s_res
-                    ext_map[resolved_cid] = (res_imdb, res_anime)
-                    new_sim_resolved.append((resolved_cid, res_imdb, res_anime))
-            if new_sim_resolved:
-                await _batch_upsert_tmdb_externals(session, kind, new_sim_resolved)
-        except Exception as exc:
-            logger.debug("Failed resolving missing similar externals: %s", exc)
-
     kept_items: list[tuple[dict[str, Any], str | None]] = []
     for item in filtered_raw:
         cid = int(item["id"])
@@ -2014,6 +2052,14 @@ async def _extract_and_enrich_similar_items(
 
     imdb_ids = [iid for _, iid in kept_items if iid]
     imdb_lookup = await get_imdb_ratings_by_tconsts(session, imdb_ids) if imdb_ids else {}
+
+    unmatched_sim_items = [it for it, iid in kept_items if not iid or iid not in imdb_lookup]
+    sim_title_year_lookup = (
+        await _match_imdb_ratings_by_title_and_year(session, kind, unmatched_sim_items)
+        if unmatched_sim_items
+        else {}
+    )
+
     status_map = await _get_user_screen_library_status_map(
         session,
         kind,
@@ -2029,6 +2075,10 @@ async def _extract_and_enrich_similar_items(
         date_str = item.get("release_date") if kind == "movie" else item.get("first_air_date")
         genre_ids = [int(g) for g in (item.get("genre_ids") or []) if isinstance(g, int)]
         imdb_info = imdb_lookup.get(imdb_id) if imdb_id else None
+        if imdb_info is None and cid in sim_title_year_lookup:
+            fb_tconst, fb_rat, fb_vts = sim_title_year_lookup[cid]
+            imdb_id = imdb_id or fb_tconst
+            imdb_info = (fb_rat, fb_vts)
         lib_status = status_map.get(cid)
 
         cards.append(
@@ -2253,6 +2303,7 @@ async def get_show_detail(
     *,
     user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
+    include_similar: bool = True,
 ) -> ShowDetailResponse | None:
     """Return TV Show detail with seasons list and IMDb rating/votes."""
     overrides = await get_overrides_map(session, "tv")
@@ -2370,13 +2421,17 @@ async def get_show_detail(
     )
     await session.commit()
 
-    similar_cards = await _extract_and_enrich_similar_items(
-        session,
-        "tv",
-        tmdb_id,
-        details,
-        overrides=overrides,
-        user_id=user_id,
+    similar_cards = (
+        await _extract_and_enrich_similar_items(
+            session,
+            "tv",
+            tmdb_id,
+            details,
+            overrides=overrides,
+            user_id=user_id,
+        )
+        if include_similar
+        else []
     )
 
     return ShowDetailResponse(
@@ -2523,62 +2578,6 @@ async def get_person_detail(
     movie_ext_map = await _get_cached_tmdb_externals_map(session, "movie", movie_ids)
     tv_ext_map = await _get_cached_tmdb_externals_map(session, "tv", tv_ids)
 
-    # Concurrently resolve missing credit external IDs (prioritizing highest vote counts/popularity)
-    missing_credits: list[tuple[Literal["movie", "tv"], int]] = []
-    for (k, cid), _bundle in dedup_credits.items():
-        lookup = movie_ext_map if k == "movie" else tv_ext_map
-        if cid not in lookup or not lookup[cid][0]:
-            missing_credits.append((k, cid))
-
-    if missing_credits:
-        missing_credits.sort(
-            key=lambda x: (
-                float(dedup_credits[x]["item"].get("popularity") or 0.0),
-                int(dedup_credits[x]["item"].get("vote_count") or 0),
-            ),
-            reverse=True,
-        )
-        to_resolve = missing_credits[:30]
-        semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
-
-        async def _resolve_credit_http(
-            k: Literal["movie", "tv"], cid: int
-        ) -> tuple[int, str | None, bool]:
-            async with semaphore:
-                try:
-                    details = await client.fetch_details(
-                        k, cid, append_to_response="external_ids,keywords"
-                    )
-                    ext_ids = details.get("external_ids") or {}
-                    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
-                    _, has_anime_kw = extract_keywords_from_details(details)
-                    return cid, imdb_id, has_anime_kw
-                except Exception:
-                    return cid, None, False
-
-        tasks = [_resolve_credit_http(k, cid) for (k, cid) in to_resolve]
-        try:
-            results = await asyncio.wait_for(
-                asyncio.gather(*tasks, return_exceptions=True), timeout=2.5
-            )
-            new_movie_resolved: list[tuple[int, str | None, bool]] = []
-            new_tv_resolved: list[tuple[int, str | None, bool]] = []
-            for (k, _cid), res in zip(to_resolve, results, strict=False):
-                if isinstance(res, tuple) and len(res) == 3:
-                    resolved_cid, res_imdb, res_anime = res
-                    if k == "movie":
-                        movie_ext_map[resolved_cid] = (res_imdb, res_anime)
-                        new_movie_resolved.append((resolved_cid, res_imdb, res_anime))
-                    else:
-                        tv_ext_map[resolved_cid] = (res_imdb, res_anime)
-                        new_tv_resolved.append((resolved_cid, res_imdb, res_anime))
-            if new_movie_resolved:
-                await _batch_upsert_tmdb_externals(session, "movie", new_movie_resolved)
-            if new_tv_resolved:
-                await _batch_upsert_tmdb_externals(session, "tv", new_tv_resolved)
-        except Exception as exc:
-            logger.debug("Failed resolving missing credit externals in get_person_detail: %s", exc)
-
     kept_entries: list[tuple[Literal["movie", "tv"], int, dict[str, Any], str | None]] = []
     all_imdb_ids: list[str] = []
 
@@ -2599,6 +2598,28 @@ async def get_person_detail(
     imdb_ratings_map = (
         await get_imdb_ratings_by_tconsts(session, all_imdb_ids) if all_imdb_ids else {}
     )
+
+    unmatched_movie_items = [
+        bundle["item"]
+        for k, _cid, bundle, iid in kept_entries
+        if k == "movie" and (not iid or iid not in imdb_ratings_map)
+    ]
+    unmatched_tv_items = [
+        bundle["item"]
+        for k, _cid, bundle, iid in kept_entries
+        if k == "tv" and (not iid or iid not in imdb_ratings_map)
+    ]
+    movie_title_year_map = (
+        await _match_imdb_ratings_by_title_and_year(session, "movie", unmatched_movie_items)
+        if unmatched_movie_items
+        else {}
+    )
+    tv_title_year_map = (
+        await _match_imdb_ratings_by_title_and_year(session, "tv", unmatched_tv_items)
+        if unmatched_tv_items
+        else {}
+    )
+
     movie_status_map = await _get_user_screen_library_status_map(
         session, "movie", [cid for k, cid, _, _ in kept_entries if k == "movie"], user_id
     )
@@ -2613,6 +2634,12 @@ async def get_person_detail(
         date_str = item.get("release_date") if kind == "movie" else item.get("first_air_date")
         genre_ids = [int(g) for g in (item.get("genre_ids") or []) if isinstance(g, int)]
         imdb_info = imdb_ratings_map.get(c_imdb_id) if c_imdb_id else None
+        if imdb_info is None:
+            fb_lookup = movie_title_year_map if kind == "movie" else tv_title_year_map
+            if cid in fb_lookup:
+                fb_tconst, fb_rat, fb_vts = fb_lookup[cid]
+                c_imdb_id = c_imdb_id or fb_tconst
+                imdb_info = (fb_rat, fb_vts)
         lib_status = (
             movie_status_map.get(cid) if kind == "movie" else tv_status_map.get(cid)
         )
@@ -2690,7 +2717,9 @@ async def get_season_detail(
     tmdb_client: TmdbApiClient | None = None,
 ) -> SeasonDetailResponse | None:
     """Return TV Season detail with episode-level TMDB and IMDb ratings & votes (T-13)."""
-    show = await get_show_detail(session, tmdb_id, tmdb_client=tmdb_client)
+    show = await get_show_detail(
+        session, tmdb_id, tmdb_client=tmdb_client, include_similar=False
+    )
     if show is None:
         return None
 

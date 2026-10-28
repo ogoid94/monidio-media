@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
+import sqlalchemy as sa
 from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +39,12 @@ from app.screen.models import (
     Movie,
     Show,
 )
-from app.screen.service import ensure_stored, resolve_tmdb_external
+from app.screen.service import (
+    ensure_stored,
+    get_anibridge_mapped_show_ids,
+    is_an_seg_2_fallback_anime,
+    resolve_tmdb_external,
+)
 from app.tracking.models import LibraryEntry
 from app.tracking.schemas import (
     LibraryEntryResponse,
@@ -140,6 +146,7 @@ def _apply_imdb_keyset(
         or_(
             sort_col > cursor_val,
             and_(sort_col == cursor_val, ImdbTitle.tconst > cursor_tconst),
+            sort_col.is_(None),
         )
     )
 
@@ -368,7 +375,11 @@ async def discover_imdb_titles(
                 imdb_url=f"https://www.imdb.com/title/{r.tconst}/",
                 poster_path=cm.poster_path if cm else None,
                 tmdb_id=cm.tmdb_id if cm else None,
-                tmdb_vote_average=stored_tmdb_scores.get(r.tconst),
+                tmdb_vote_average=(
+                    float(cm.tmdb_vote_average)
+                    if cm and cm.tmdb_vote_average is not None
+                    else stored_tmdb_scores.get(r.tconst)
+                ),
                 in_library=lib_status is not None,
                 library_status=lib_status,
                 is_dismissed=r.tconst in dismissed_set,
@@ -410,10 +421,16 @@ async def _upsert_imdb_tmdb_map(
     tmdb_kind: ImdbSectionLiteral | None,
     poster_path: str | None,
     is_anime: bool,
+    tmdb_vote_average: float | None = None,
     now: datetime,
 ) -> ImdbPosterItem:
     bind = session.get_bind()
     dialect = getattr(bind.dialect, "name", "") if bind is not None else ""
+    vote_dec = (
+        Decimal(str(round(tmdb_vote_average, 2)))
+        if tmdb_vote_average is not None
+        else None
+    )
 
     if dialect == "postgresql":
         stmt = pg_insert(ImdbTmdbMap).values(
@@ -422,6 +439,7 @@ async def _upsert_imdb_tmdb_map(
             tmdb_kind=tmdb_kind,
             poster_path=poster_path,
             is_anime=is_anime,
+            tmdb_vote_average=vote_dec,
             checked_at=now,
         )
         stmt = stmt.on_conflict_do_update(
@@ -431,6 +449,9 @@ async def _upsert_imdb_tmdb_map(
                 "tmdb_kind": stmt.excluded.tmdb_kind,
                 "poster_path": stmt.excluded.poster_path,
                 "is_anime": stmt.excluded.is_anime,
+                "tmdb_vote_average": sa.func.coalesce(
+                    stmt.excluded.tmdb_vote_average, ImdbTmdbMap.tmdb_vote_average
+                ),
                 "checked_at": stmt.excluded.checked_at,
             },
         )
@@ -449,6 +470,7 @@ async def _upsert_imdb_tmdb_map(
                     tmdb_kind=tmdb_kind,
                     poster_path=poster_path,
                     is_anime=is_anime,
+                    tmdb_vote_average=vote_dec,
                     checked_at=now,
                 )
             )
@@ -457,6 +479,8 @@ async def _upsert_imdb_tmdb_map(
             existing.tmdb_kind = tmdb_kind
             existing.poster_path = poster_path
             existing.is_anime = is_anime
+            if vote_dec is not None or existing.tmdb_vote_average is None:
+                existing.tmdb_vote_average = vote_dec
             existing.checked_at = now
     await session.flush()
 
@@ -466,6 +490,7 @@ async def _upsert_imdb_tmdb_map(
         tmdb_kind=tmdb_kind,
         poster_path=poster_path,
         is_anime=is_anime,
+        tmdb_vote_average=tmdb_vote_average,
     )
 
 
@@ -495,7 +520,12 @@ async def resolve_single_imdb_tconst(
             tmdb_id=existing.tmdb_id,
             tmdb_kind=existing.tmdb_kind,
             poster_path=existing.poster_path,
-            is_anime=False,
+            is_anime=bool(existing.is_anime),
+            tmdb_vote_average=(
+                float(existing.tmdb_vote_average)
+                if existing.tmdb_vote_average is not None
+                else None
+            ),
         )
 
     client = tmdb_client or get_tmdb_client()
@@ -540,10 +570,16 @@ async def resolve_single_imdb_tconst(
     poster_path = (
         str(first["poster_path"]) if isinstance(first.get("poster_path"), str) else None
     )
+    vote_avg = (
+        float(first["vote_average"])
+        if first.get("vote_average") is not None
+        else None
+    )
 
     # Check anime segregation (AN-SEG-1 / AN-SEG-2 / AN-SEG-3)
+    has_anime_kw = False
     try:
-        await resolve_tmdb_external(
+        _, has_anime_kw = await resolve_tmdb_external(
             session,
             section,
             tmdb_id,
@@ -556,13 +592,20 @@ async def resolve_single_imdb_tconst(
                 f"TMDB upstream service is temporarily unavailable while resolving {tconst}: {exc}"
             ) from exc
 
+    is_anime = bool(has_anime_kw or is_an_seg_2_fallback_anime(first))
+    if section == "tv":
+        mapped_show_ids = await get_anibridge_mapped_show_ids(session, [tmdb_id])
+        if tmdb_id in mapped_show_ids:
+            is_anime = True
+
     return await _upsert_imdb_tmdb_map(
         session,
         tconst=tconst,
         tmdb_id=tmdb_id,
         tmdb_kind=section,
         poster_path=poster_path,
-        is_anime=False,
+        is_anime=is_anime,
+        tmdb_vote_average=vote_avg,
         now=current_time,
     )
 
@@ -654,8 +697,12 @@ async def resolve_imdb_posters(
                     tmdb_id=cached.tmdb_id,
                     tmdb_kind=cached.tmdb_kind,
                     poster_path=cached.poster_path,
-                    is_anime=False,
-                    tmdb_vote_average=stored_scores.get(cached.tmdb_id) if cached.tmdb_id else None,
+                    is_anime=bool(cached.is_anime),
+                    tmdb_vote_average=(
+                        float(cached.tmdb_vote_average)
+                        if cached.tmdb_vote_average is not None
+                        else stored_scores.get(cached.tmdb_id) if cached.tmdb_id else None
+                    ),
                 )
         else:
             to_fetch.append((tc, sec))
@@ -721,29 +768,34 @@ async def resolve_imdb_posters(
             if first.get("vote_average") is not None
             else stored_scores.get(tmdb_id)
         )
-        await resolve_tmdb_external(
-            session,
-            sec,
-            tmdb_id,
-            tmdb_client=client,
-        )
+        has_anime_kw = False
+        try:
+            _, has_anime_kw = await resolve_tmdb_external(
+                session,
+                sec,
+                tmdb_id,
+                tmdb_client=client,
+            )
+        except Exception as exc:
+            logger.debug("Failed checking external anime keywords for %s: %s", tmdb_id, exc)
+
+        is_anime = bool(has_anime_kw or is_an_seg_2_fallback_anime(first))
+        if sec == "tv":
+            mapped_show_ids = await get_anibridge_mapped_show_ids(session, [tmdb_id])
+            if tmdb_id in mapped_show_ids:
+                is_anime = True
+
         upserted = await _upsert_imdb_tmdb_map(
             session,
             tconst=tc,
             tmdb_id=tmdb_id,
             tmdb_kind=sec,
             poster_path=poster_path,
-            is_anime=False,
+            is_anime=is_anime,
+            tmdb_vote_average=vote_avg,
             now=current_time,
         )
-        out[tc] = ImdbPosterItem(
-            tconst=upserted.tconst,
-            tmdb_id=upserted.tmdb_id,
-            tmdb_kind=upserted.tmdb_kind,
-            poster_path=upserted.poster_path,
-            is_anime=upserted.is_anime,
-            tmdb_vote_average=vote_avg,
-        )
+        out[tc] = upserted
 
     await session.commit()
     return out

@@ -264,6 +264,7 @@ class ImdbTmdbMap(Base):
     tmdb_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tmdb_kind: Mapped[str | None] = mapped_column(String, nullable=True)
     poster_path: Mapped[str | None] = mapped_column(String, nullable=True)
+    tmdb_vote_average: Mapped[Decimal | None] = mapped_column(Numeric(4, 2), nullable=True)
     is_anime: Mapped[bool] = mapped_column(
         Boolean, server_default=text("false"), default=False, nullable=False
     )

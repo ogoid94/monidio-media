@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
 
-  export let min: number = 1900;
+  export let min: number = 1970;
   export let max: number = 2027;
   export let step: number = 1;
   export let valueMin: number = min;

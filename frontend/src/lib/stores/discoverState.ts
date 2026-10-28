@@ -27,6 +27,7 @@ export interface DiscoverState {
   minVotes: number | null;
   minImdbRating?: number | null;
   minImdbVotes?: number | null;
+  ratingSource?: 'imdb' | 'tmdb';
   hiddenStatuses: string[];
   sortBy: string;
   sortDir: 'asc' | 'desc';

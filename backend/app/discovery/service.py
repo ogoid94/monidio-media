@@ -404,9 +404,9 @@ async def discover_imdb_titles(
 
 
 def _is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
-    """Positive matches are kept indefinitely; 'no match' rows expire after 30 days (R36, D-10)."""
+    """Positive matches are kept once tmdb_vote_average is populated; negatives expire in 30d."""
     if entry.tmdb_id is not None:
-        return True
+        return entry.tmdb_vote_average is not None
     checked = entry.checked_at
     if checked.tzinfo is None:
         checked = checked.replace(tzinfo=UTC)

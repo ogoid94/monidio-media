@@ -139,6 +139,88 @@ def decode_live_cursor(cursor: str | None) -> tuple[int, int]:
         raise ValueError("Invalid pagination cursor") from exc
 
 
+def encode_imdb_cursor(
+    sort_field: str,
+    sort_dir: str,
+    sort_val: Any,
+    tconst: str,
+) -> str:
+    """Encode keyset cursor on (sort_value, tconst)."""
+    if isinstance(sort_val, Decimal):
+        serialized_val: Any = str(sort_val)
+    else:
+        serialized_val = sort_val
+    payload = {
+        "s": sort_field,
+        "d": sort_dir,
+        "v": serialized_val,
+        "id": tconst,
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def decode_imdb_cursor(cursor: str) -> tuple[str, str, Any, str]:
+    """Decode keyset cursor into (sort_field, sort_dir, sort_val, tconst)."""
+    try:
+        raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict) or "id" not in data:
+            raise ValueError("Missing cursor id")
+        return (
+            str(data.get("s", "wr")),
+            str(data.get("d", "desc")),
+            data.get("v"),
+            str(data["id"]),
+        )
+    except Exception as exc:
+        raise ValueError(f"Invalid IMDb pagination cursor: {cursor}") from exc
+
+
+def _coerce_imdb_cursor_value(sort_field: str, raw_val: Any) -> Any:
+    if raw_val is None:
+        return None
+    if sort_field in ("wr", "rating"):
+        return Decimal(str(raw_val))
+    if sort_field in ("votes", "year", "runtime"):
+        return int(raw_val)
+    return str(raw_val)
+
+
+def _apply_imdb_keyset(
+    stmt: Any,
+    sort_col: Any,
+    cursor_val: Any,
+    cursor_tconst: str,
+    *,
+    sort_dir: Literal["asc", "desc"],
+) -> Any:
+    """Apply NULL-safe keyset predicate matching ORDER BY sort_col <DIR> NULLS LAST, tconst ASC."""
+    if cursor_val is None:
+        return stmt.where(
+            sa.and_(
+                sort_col.is_(None),
+                ImdbTitle.tconst > cursor_tconst,
+            )
+        )
+
+    if sort_dir == "desc":
+        return stmt.where(
+            sa.or_(
+                sort_col < cursor_val,
+                sa.and_(sort_col == cursor_val, ImdbTitle.tconst > cursor_tconst),
+                sort_col.is_(None),
+            )
+        )
+
+    return stmt.where(
+        sa.or_(
+            sort_col > cursor_val,
+            sa.and_(sort_col == cursor_val, ImdbTitle.tconst > cursor_tconst),
+        )
+    )
+
+
 # ===========================================================================
 # 2. Anime Segregation (AN-SEG-1, AN-SEG-2, AN-SEG-3)
 # ===========================================================================
@@ -239,14 +321,148 @@ def is_an_seg_2_fallback_anime(item: dict[str, Any]) -> bool:
     )
 
 
+anibridge_mappings_table = sa.table(
+    "anibridge_mappings",
+    sa.column("id", sa.UUID),
+    sa.column("source_provider", sa.String),
+    sa.column("source_id", sa.Integer),
+    sa.column("source_scope", sa.String),
+    sa.column("target_provider", sa.String),
+    sa.column("target_id", sa.Integer),
+    sa.column("target_scope", sa.String),
+)
+
+
+async def get_anibridge_mapped_show_ids(
+    session: AsyncSession,
+    tmdb_ids: Sequence[int],
+) -> set[int]:
+    """Return subset of tmdb_ids present in anibridge_mappings."""
+    if not tmdb_ids:
+        return set()
+    try:
+        tids_list = list(
+            dict.fromkeys(
+                int(t)
+                for t in tmdb_ids
+                if isinstance(t, (int, str)) and str(t).isdigit()
+            )
+        )
+        if not tids_list:
+            return set()
+        stmt = (
+            select(
+                sa.case(
+                    (
+                        anibridge_mappings_table.c.source_provider == "tmdb_show",
+                        anibridge_mappings_table.c.source_id,
+                    ),
+                    else_=anibridge_mappings_table.c.target_id,
+                )
+            )
+            .where(
+                sa.or_(
+                    sa.and_(
+                        anibridge_mappings_table.c.source_provider == "tmdb_show",
+                        anibridge_mappings_table.c.source_id.in_(tids_list),
+                    ),
+                    sa.and_(
+                        anibridge_mappings_table.c.target_provider == "tmdb_show",
+                        anibridge_mappings_table.c.target_id.in_(tids_list),
+                    ),
+                )
+            )
+            .distinct()
+        )
+        res = await session.execute(stmt)
+        return {int(row[0]) for row in res.all() if row[0] is not None}
+    except Exception as exc:
+        logger.debug("Failed querying anibridge_mappings for shows: %s", exc)
+        return set()
+
+
+async def get_anibridge_anilist_id_for_tmdb(
+    session: AsyncSession,
+    tmdb_id: int,
+) -> int | None:
+    """Return AniList ID for a TMDB show mapped in anibridge_mappings, preferring 's1' scope."""
+    try:
+        scope_col = sa.case(
+            (
+                anibridge_mappings_table.c.source_provider == "tmdb_show",
+                anibridge_mappings_table.c.source_scope,
+            ),
+            else_=anibridge_mappings_table.c.target_scope,
+        )
+        stmt = (
+            select(
+                sa.case(
+                    (
+                        anibridge_mappings_table.c.source_provider == "tmdb_show",
+                        anibridge_mappings_table.c.target_id,
+                    ),
+                    else_=anibridge_mappings_table.c.source_id,
+                ).label("anilist_id"),
+            )
+            .where(
+                sa.or_(
+                    sa.and_(
+                        anibridge_mappings_table.c.source_provider == "tmdb_show",
+                        anibridge_mappings_table.c.source_id == tmdb_id,
+                    ),
+                    sa.and_(
+                        anibridge_mappings_table.c.target_provider == "tmdb_show",
+                        anibridge_mappings_table.c.target_id == tmdb_id,
+                    ),
+                )
+            )
+            .order_by(
+                sa.case(
+                    (scope_col == "s1", 0),
+                    else_=1,
+                ),
+                anibridge_mappings_table.c.id,
+            )
+            .limit(1)
+        )
+        row = (await session.execute(stmt)).first()
+        return int(row[0]) if row and row[0] is not None else None
+    except Exception as exc:
+        logger.debug("Failed checking anibridge anilist mapping for tmdb_id=%s: %s", tmdb_id, exc)
+        return None
+
+
 def filter_anime(
     item: Mapping[str, Any],
     *,
     override_action: str | None = None,
     has_anime_keyword: bool | None = None,
+    is_anibridge_mapped: bool = False,
 ) -> bool:
-    """Return True unless explicitly hidden via an admin force_hide override."""
-    return override_action != "force_hide"
+    """Return True if the TMDB item should be KEPT (not anime), False if it must be HIDDEN.
+
+    Order of precedence (PRD §4.1 & ARCHITECTURE §6):
+    1. AN-SEG-3: Admin override `force_hide` -> False (drop), `force_show` -> True (keep).
+    2. AniBridge: present in anibridge_mappings -> False (drop).
+    3. AN-SEG-2: Animation genre + Japanese original_language/origin_country -> False (drop).
+    4. AN-SEG-1: TMDB 'anime' keyword (`has_anime_keyword=True`) -> False (drop).
+    """
+    if override_action == "force_hide":
+        return False
+    if override_action == "force_show":
+        return True
+
+    if is_anibridge_mapped:
+        return False
+
+    if is_an_seg_2_fallback_anime(dict(item)):
+        return False
+
+    if has_anime_keyword is True:
+        return False
+
+    _, inline_has_anime = extract_keywords_from_details(dict(item))
+    return not inline_has_anime
 
 
 def is_anime_title(
@@ -254,11 +470,14 @@ def is_anime_title(
     *,
     override_action: str | None = None,
     has_anime_keyword: bool = False,
+    is_anibridge_mapped: bool = False,
 ) -> bool:
     """Return True if a TMDB item is anime under AN-SEG-1, AN-SEG-2, or AN-SEG-4."""
     if override_action == "force_show":
         return False
     if override_action == "force_hide":
+        return True
+    if is_anibridge_mapped:
         return True
     if has_anime_keyword:
         return True
@@ -937,6 +1156,12 @@ async def assemble_live_page(
                 clean_sort = sort_by.removeprefix("imdb_")
                 if "." in clean_sort:
                     fld, d = clean_sort.split(".", 1)
+                    if fld in ("vote_count", "tmdb_votes"):
+                        fld = "votes"
+                    elif fld in ("vote_average", "tmdb_rating"):
+                        fld = "rating"
+                    elif fld in ("primary_release_date", "first_air_date", "release_date"):
+                        fld = "year"
                     sort_fld = (
                         fld
                         if fld in ("wr", "votes", "rating", "year", "title", "runtime")
@@ -944,9 +1169,16 @@ async def assemble_live_page(
                     )
                     sort_dir = "asc" if d.lower() == "asc" else "desc"
                 else:
+                    fld = clean_sort
+                    if fld in ("vote_count", "tmdb_votes"):
+                        fld = "votes"
+                    elif fld in ("vote_average", "tmdb_rating"):
+                        fld = "rating"
+                    elif fld in ("primary_release_date", "first_air_date", "release_date"):
+                        fld = "year"
                     sort_fld = (
-                        clean_sort
-                        if clean_sort in ("wr", "votes", "rating", "year", "title", "runtime")
+                        fld
+                        if fld in ("wr", "votes", "rating", "year", "title", "runtime")
                         else "wr"
                     )
 
@@ -959,13 +1191,51 @@ async def assemble_live_page(
                 "runtime": ImdbTitle.runtime_min,
             }
             sort_c = col_map.get(sort_fld, ImdbTitle.wr)
+
+            if cursor:
+                try:
+                    c_sort, c_dir, raw_val, c_tconst = decode_imdb_cursor(cursor)
+                    if c_sort == sort_fld and c_dir == sort_dir:
+                        coerced_val = _coerce_imdb_cursor_value(sort_fld, raw_val)
+                        stmt_imdb = _apply_imdb_keyset(
+                            stmt_imdb,
+                            sort_c,
+                            coerced_val,
+                            c_tconst,
+                            sort_dir=cast(Literal["asc", "desc"], sort_dir),
+                        )
+                except Exception as exc:
+                    logger.debug("Failed decoding IMDb cursor: %s", exc)
+
             if sort_dir == "asc":
                 stmt_imdb = stmt_imdb.order_by(sort_c.asc().nulls_last(), ImdbTitle.tconst.asc())
             else:
                 stmt_imdb = stmt_imdb.order_by(sort_c.desc().nulls_last(), ImdbTitle.tconst.desc())
 
-            stmt_imdb = stmt_imdb.limit(LIVE_PAGE_SIZE)
-            res_imdb = list((await session.execute(stmt_imdb)).scalars().all())
+            stmt_imdb = stmt_imdb.limit(LIVE_PAGE_SIZE + 1)
+            raw_res = list((await session.execute(stmt_imdb)).scalars().all())
+            has_more = len(raw_res) > LIVE_PAGE_SIZE
+            res_imdb = raw_res[:LIVE_PAGE_SIZE]
+
+            if kind == "tv" and res_imdb:
+                tconsts_check = [r.tconst for r in res_imdb]
+                map_res = (
+                    await session.execute(
+                        select(ImdbTmdbMap).where(ImdbTmdbMap.tconst.in_(tconsts_check))
+                    )
+                ).scalars().all()
+                mapped_tids = [m.tmdb_id for m in map_res if m.tmdb_id is not None]
+                if mapped_tids:
+                    ab_show_ids = await get_anibridge_mapped_show_ids(session, mapped_tids)
+                    if ab_show_ids:
+                        tv_ovs = await get_overrides_map(session, "tv")
+                        anime_tconsts = {
+                            m.tconst
+                            for m in map_res
+                            if m.tmdb_id in ab_show_ids
+                            and tv_ovs.get(m.tmdb_id) != "force_show"
+                        }
+                        res_imdb = [r for r in res_imdb if r.tconst not in anime_tconsts]
 
             if res_imdb:
                 tconsts = [r.tconst for r in res_imdb]
@@ -975,6 +1245,44 @@ async def assemble_live_page(
                     )
                 ).scalars().all()
                 map_by_tc = {m.tconst: m for m in map_res}
+
+                stored_tmdb_scores: dict[str, float] = {}
+                try:
+                    if kind == "movie":
+                        score_rows = (
+                            await session.execute(
+                                select(Movie.imdb_id, Movie.vote_average).where(
+                                    Movie.imdb_id.in_(tconsts), Movie.vote_average.is_not(None)
+                                )
+                            )
+                        ).all()
+                    else:
+                        score_rows = (
+                            await session.execute(
+                                select(Show.imdb_id, Show.vote_average).where(
+                                    Show.imdb_id.in_(tconsts), Show.vote_average.is_not(None)
+                                )
+                            )
+                        ).all()
+                    stored_tmdb_scores = {
+                        str(r[0]): float(r[1]) for r in score_rows if r[0] and r[1] is not None
+                    }
+                except Exception as exc:
+                    logger.debug("Failed querying stored scores for imdb cards: %s", exc)
+
+                next_cursor = None
+                if has_more and res_imdb:
+                    last_row = res_imdb[-1]
+                    attr_name = {
+                        "wr": "wr",
+                        "votes": "votes",
+                        "rating": "rating",
+                        "year": "start_year",
+                        "title": "primary_title",
+                        "runtime": "runtime_min",
+                    }.get(sort_fld, "wr")
+                    last_val = getattr(last_row, attr_name)
+                    next_cursor = encode_imdb_cursor(sort_fld, sort_dir, last_val, last_row.tconst)
 
                 imdb_cards: list[ScreenCardItem] = []
                 for row in res_imdb:
@@ -996,13 +1304,13 @@ async def assemble_live_page(
                             poster_path=m_entry.poster_path if m_entry else None,
                             backdrop_path=None,
                             genres=list(row.genres or []),
-                            tmdb_vote_average=None,
+                            tmdb_vote_average=stored_tmdb_scores.get(row.tconst),
                             tmdb_vote_count=None,
                             imdb_rating=float(row.rating),
                             imdb_votes=int(row.votes),
                         )
                     )
-                return ScreenPageResponse(items=imdb_cards, next_cursor=None)
+                return ScreenPageResponse(items=imdb_cards, next_cursor=next_cursor)
         except Exception as exc:
             logger.debug(
                 "Local IMDb discovery query failed, falling back to upstream TMDB: %s", exc
@@ -1063,6 +1371,16 @@ async def assemble_live_page(
 
         slice_items = list(enumerate(results[current_idx:], start=current_idx))
 
+        mapped_anibridge_show_ids: set[int] = set()
+        if kind == "tv":
+            candidate_show_ids = [
+                item["id"] for _, item in slice_items if isinstance(item.get("id"), int)
+            ]
+            if candidate_show_ids:
+                mapped_anibridge_show_ids = await get_anibridge_mapped_show_ids(
+                    session, candidate_show_ids
+                )
+
         # 1. Identify candidates that pass immediate AN-SEG-3 / AN-SEG-2 checks
         candidates_to_resolve: list[int] = []
         for _, item in slice_items:
@@ -1088,7 +1406,13 @@ async def assemble_live_page(
             if kind == "tv" and mode == "trending" and is_talk_show(item):
                 continue
             ov_action = overrides.get(tmdb_id)
-            if filter_anime(item, override_action=ov_action, has_anime_keyword=False):
+            is_mapped = tmdb_id in mapped_anibridge_show_ids
+            if filter_anime(
+                item,
+                override_action=ov_action,
+                has_anime_keyword=False,
+                is_anibridge_mapped=is_mapped,
+            ):
                 candidates_to_resolve.append(tmdb_id)
 
         # 2. Batch-fetch cached tmdb_external rows on session (single query)
@@ -1161,7 +1485,13 @@ async def assemble_live_page(
                     continue
 
                 ov_action = overrides.get(tmdb_id)
-                if not filter_anime(item, override_action=ov_action, has_anime_keyword=False):
+                is_mapped = tmdb_id in mapped_anibridge_show_ids
+                if not filter_anime(
+                    item,
+                    override_action=ov_action,
+                    has_anime_keyword=False,
+                    is_anibridge_mapped=is_mapped,
+                ):
                     current_idx = idx_in_page + 1
                     continue
 
@@ -1193,6 +1523,7 @@ async def assemble_live_page(
                     item,
                     override_action=ov_action,
                     has_anime_keyword=has_anime_kw,
+                    is_anibridge_mapped=is_mapped,
                 ):
                     continue
 
@@ -1506,9 +1837,7 @@ async def ensure_stored(
     overrides = await get_overrides_map(session, kind)
     ov_action = overrides.get(tmdb_id)
 
-    if not filter_anime(
-        details, override_action=ov_action, has_anime_keyword=has_anime_kw
-    ) or (
+    if ov_action == "force_hide" or (
         reject_anime
         and is_anime_title(
             details, override_action=ov_action, has_anime_keyword=has_anime_kw
@@ -2011,6 +2340,12 @@ async def _extract_and_enrich_similar_items(
         return []
 
     seen_ids: set[int] = {focal_tmdb_id}
+    mapped_anibridge_show_ids: set[int] = set()
+    if kind == "tv":
+        raw_ids = [int(it["id"]) for it in raw_candidates if isinstance(it.get("id"), int)]
+        if raw_ids:
+            mapped_anibridge_show_ids = await get_anibridge_mapped_show_ids(session, raw_ids)
+
     filtered_raw: list[dict[str, Any]] = []
     for item in raw_candidates:
         cid = item.get("id")
@@ -2019,7 +2354,13 @@ async def _extract_and_enrich_similar_items(
         if bool(item.get("adult")):
             continue
         ov_action = overrides.get(cid)
-        if not filter_anime(item, override_action=ov_action, has_anime_keyword=False):
+        is_mapped = cid in mapped_anibridge_show_ids
+        if not filter_anime(
+            item,
+            override_action=ov_action,
+            has_anime_keyword=False,
+            is_anibridge_mapped=is_mapped,
+        ):
             continue
         if ov_action != "force_show" and is_an_seg_2_fallback_anime(item):
             continue
@@ -2310,6 +2651,11 @@ async def get_show_detail(
     ov_action = overrides.get(tmdb_id)
     if ov_action == "force_hide":
         return None
+
+    if ov_action != "force_show":
+        mapped_anilist = await get_anibridge_anilist_id_for_tmdb(session, tmdb_id)
+        if mapped_anilist is not None:
+            return None
 
     client = tmdb_client or get_tmdb_client()
     details = await client.fetch_details(

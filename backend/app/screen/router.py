@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.responses import RedirectResponse
 
 from app.core.db import get_db_session
 from app.screen.client import TmdbNotFoundError
@@ -18,7 +19,9 @@ from app.screen.schemas import (
 )
 from app.screen.service import (
     assemble_live_page,
+    get_anibridge_anilist_id_for_tmdb,
     get_movie_detail,
+    get_overrides_map,
     get_person_detail,
     get_season_detail,
     get_show_detail,
@@ -167,8 +170,19 @@ async def get_tv_show_entry(
     tmdb_id: int,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
-) -> ShowDetailResponse:
+) -> Any:
     """Return full TV Show details with seasons and TMDB + IMDb ratings."""
+    overrides = await get_overrides_map(session, "tv")
+    ov_action = overrides.get(tmdb_id)
+    if ov_action != "force_show":
+        mapped_anilist_id = await get_anibridge_anilist_id_for_tmdb(session, tmdb_id)
+        if mapped_anilist_id:
+            return RedirectResponse(
+                url=f"/api/v1/anime/{mapped_anilist_id}",
+                status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+                headers={"X-Anilist-Id": str(mapped_anilist_id)},
+            )
+
     try:
         show = await get_show_detail(session, tmdb_id, user_id=current_user.id)
     except TmdbNotFoundError as exc:

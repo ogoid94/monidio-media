@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import tracemalloc
 import uuid
+from collections import namedtuple
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+from starlette.responses import RedirectResponse
 
 from app.catalog.models import Media
 from app.ingestion.imdb.job import compute_weighted_rating, run_imdb_refresh
@@ -26,15 +28,22 @@ from app.screen.models import (
     TmdbExternal,
     TmdbOverride,
 )
+from app.screen.router import get_tv_show_entry
 from app.screen.service import (
+    _coerce_imdb_cursor_value,
     assemble_live_page,
+    decode_imdb_cursor,
     decode_live_cursor,
+    encode_imdb_cursor,
     ensure_dismissal_media,
     ensure_stored,
     filter_anime,
+    get_anibridge_anilist_id_for_tmdb,
+    get_anibridge_mapped_show_ids,
     get_season_detail,
     get_show_detail,
 )
+from app.users.models import User
 
 
 class InMemoryM2Result:
@@ -56,6 +65,13 @@ class InMemoryM2Result:
             return self._rows[0] if self._rows else None
         return self._rows
 
+    def first(self) -> Any:
+        all_rows = self.all()
+        return all_rows[0] if all_rows else None
+
+    def __iter__(self) -> Any:
+        return iter(self.all())
+
 
 class InMemoryM2Session:
     """In-memory session double supporting M2 Screen and IMDb models."""
@@ -76,6 +92,7 @@ class InMemoryM2Session:
         self.imdb_titles_new: dict[str, dict[str, Any]] = {}
         self.imdb_episodes_new: dict[str, dict[str, Any]] = {}
         self.ingestion_runs: dict[uuid.UUID, IngestionRun] = {}
+        self.anibridge_mappings: list[dict[str, Any]] = []
         self._pending: list[Any] = []
 
     async def __aenter__(self) -> InMemoryM2Session:
@@ -234,6 +251,62 @@ class InMemoryM2Session:
                 return InMemoryM2Result(self.media_by_tmdb.get((kind, tid)))
             return InMemoryM2Result(list(self.media.values()))
 
+        if "FROM anibridge_mappings" in stmt_str:
+            compiled = stmt.compile()
+            p_vals: set[str] = set()
+            if compiled.params:
+                for v in compiled.params.values():
+                    if isinstance(v, (list, tuple, set)):
+                        p_vals.update(str(x) for x in v)
+                    else:
+                        p_vals.add(str(v))
+            if "anilist_id" in stmt_str:
+                anilist_rows: list[tuple[int]] = []
+                for m in self.anibridge_mappings:
+                    s_id = str(m.get("source_id", ""))
+                    t_id = str(m.get("target_id", ""))
+                    if p_vals and not (s_id in p_vals or t_id in p_vals):
+                        continue
+                    if m.get("source_provider") == "tmdb_show":
+                        anilist_rows.append((int(m.get("target_id", 0)),))
+                    elif m.get("target_provider") == "tmdb_show":
+                        anilist_rows.append((int(m.get("source_id", 0)),))
+                return InMemoryM2Result(anilist_rows)
+            elif "CASE" in stmt_str:
+                case_rows: list[tuple[str]] = []
+                for m in self.anibridge_mappings:
+                    s_id = str(m.get("source_id", ""))
+                    t_id = str(m.get("target_id", ""))
+                    if p_vals and not (s_id in p_vals or t_id in p_vals):
+                        continue
+                    if m.get("source_provider") == "tmdb_show":
+                        case_rows.append((s_id,))
+                    elif m.get("target_provider") == "tmdb_show":
+                        case_rows.append((t_id,))
+                return InMemoryM2Result(case_rows)
+            else:
+                AnibridgeFullRow = namedtuple(
+                    "AnibridgeFullRow",
+                    [
+                        "source_provider",
+                        "source_id",
+                        "target_provider",
+                        "target_id",
+                        "target_season",
+                    ],
+                    defaults=[None],
+                )
+                return InMemoryM2Result([
+                    AnibridgeFullRow(
+                        source_provider=m.get("source_provider", ""),
+                        source_id=str(m.get("source_id", "")),
+                        target_provider=m.get("target_provider", ""),
+                        target_id=str(m.get("target_id", "")),
+                        target_season=m.get("target_season"),
+                    )
+                    for m in self.anibridge_mappings
+                ])
+
         return InMemoryM2Result([])
 
 
@@ -262,35 +335,42 @@ def m2_session_factory(m2_session: InMemoryM2Session) -> Any:
 
 
 def test_filter_anime_segregation_rules() -> None:
-    """Verify filter_anime only drops on explicit admin force_hide override."""
+    """Verify AN-SEG-1 (keyword), AN-SEG-2 (Animation + JA/JP), and AN-SEG-3 (overrides)."""
     # Regular western movie -> kept
     western_movie = {"id": 100, "genre_ids": [28, 12], "original_language": "en"}
     assert filter_anime(western_movie) is True
 
-    # Japanese animation without override -> kept
+    # AN-SEG-2: Animation (16) + Japanese language -> dropped immediately
     jp_anim = {"id": 101, "genre_ids": [ANIMATION_GENRE_ID], "original_language": "ja"}
-    assert filter_anime(jp_anim) is True
+    assert filter_anime(jp_anim) is False
 
-    # Japanese TV anim without override -> kept
+    # AN-SEG-2: Animation (16) + JP origin_country -> dropped immediately
     jp_tv_anim = {
         "id": 102,
         "genre_ids": [ANIMATION_GENRE_ID],
         "original_language": "en",
         "origin_country": ["JP"],
     }
-    assert filter_anime(jp_tv_anim) is True
+    assert filter_anime(jp_tv_anim) is False
 
-    # Western Animation (e.g. Pixar) -> kept
+    # Western Animation (e.g. Pixar) -> kept by AN-SEG-2
     pixar = {"id": 103, "genre_ids": [ANIMATION_GENRE_ID], "original_language": "en"}
     assert filter_anime(pixar) is True
 
-    # Item with anime keyword -> kept
-    assert filter_anime(pixar, has_anime_keyword=True) is True
+    # AN-SEG-1: Item with anime keyword -> dropped
+    assert filter_anime(pixar, has_anime_keyword=True) is False
 
-    # force_show -> kept
+    # AniBridge mapping -> dropped
+    assert filter_anime(western_movie, is_anibridge_mapped=True) is False
+
+    # AN-SEG-3: force_show overrides AN-SEG-1, AN-SEG-2, and AniBridge
     assert filter_anime(jp_anim, override_action="force_show", has_anime_keyword=True) is True
+    assert (
+        filter_anime(western_movie, override_action="force_show", is_anibridge_mapped=True)
+        is True
+    )
 
-    # force_hide drops item
+    # AN-SEG-3: force_hide drops otherwise valid non-anime
     assert filter_anime(western_movie, override_action="force_hide") is False
     assert filter_anime(jp_anim, override_action="force_hide") is False
 
@@ -873,3 +953,93 @@ async def test_get_movie_detail_with_collection_and_box_office() -> None:
     assert movie.collection is not None
     assert movie.collection.name == "Star Wars Collection"
     assert len(movie.collection.parts) == 2
+
+
+@pytest.mark.asyncio
+async def test_anibridge_mapped_show_segregated_and_redirects(m2_session: Any) -> None:
+    """Verify AniBridge-mapped shows are segregated from TV and redirected to Anime."""
+    # Seed mapping: Apothecary Diaries (AniList 161645 -> TMDB 220542)
+    m2_session.anibridge_mappings = [
+        {
+            "source_provider": "anilist",
+            "source_id": "161645",
+            "target_provider": "tmdb_show",
+            "target_id": "220542",
+            "target_season": 1,
+        }
+    ]
+
+    # 1. get_anibridge_mapped_show_ids returns the mapped show ID
+    mapped_ids = await get_anibridge_mapped_show_ids(m2_session, [220542, 999999])
+    assert mapped_ids == {220542}
+
+    # 2. get_anibridge_anilist_id_for_tmdb resolves to 161645
+    anilist_id = await get_anibridge_anilist_id_for_tmdb(m2_session, 220542)
+    assert anilist_id == 161645
+    assert await get_anibridge_anilist_id_for_tmdb(m2_session, 999999) is None
+
+    # 3. get_show_detail returns None because it's anime
+    def dummy_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": 220542,
+                "name": "The Apothecary Diaries",
+                "original_language": "ja",
+                "origin_country": ["JP"],
+                "first_air_date": "2023-10-22",
+                "vote_average": 8.7,
+                "vote_count": 500,
+                "seasons": [{"season_number": 1, "name": "Season 1", "episode_count": 24}],
+                "external_ids": {},
+                "keywords": {"results": []},
+                "credits": {},
+            },
+        )
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(dummy_handler))
+    tmdb_client = TmdbApiClient(api_key="test", http_client=http_client)
+    detail = await get_show_detail(m2_session, 220542, tmdb_client=tmdb_client)
+    assert detail is None
+
+    # 4. get_tv_show_entry returns a 307 redirect with X-Anilist-Id header
+    user = User(id=uuid.uuid4(), email="user@example.com")
+    resp = await get_tv_show_entry(tmdb_id=220542, current_user=user, session=m2_session)
+    assert isinstance(resp, RedirectResponse)
+    assert resp.status_code == 307
+    assert resp.headers["location"] == "/api/v1/anime/161645"
+    assert resp.headers["x-anilist-id"] == "161645"
+
+    # 5. force_show override allows viewing through TV
+    m2_session.overrides[("tv", 220542)] = TmdbOverride(
+        kind="tv", tmdb_id=220542, action="force_show"
+    )
+    detail_override = await get_show_detail(m2_session, 220542, tmdb_client=tmdb_client)
+    assert detail_override is not None
+    assert detail_override.name == "The Apothecary Diaries"
+
+    await http_client.aclose()
+
+
+def test_imdb_keyset_cursor_encoding_and_coercion() -> None:
+    """Verify IMDb keyset cursor encoding, decoding, and coercion."""
+    cursor_desc = encode_imdb_cursor("wr", "desc", 8.45, "tt1234567")
+    sort_fld, sort_dir, val, tconst = decode_imdb_cursor(cursor_desc)
+    assert sort_fld == "wr"
+    assert sort_dir == "desc"
+    assert val == 8.45
+    assert tconst == "tt1234567"
+    assert _coerce_imdb_cursor_value("wr", val) == Decimal("8.45")
+
+    cursor_asc = encode_imdb_cursor("votes", "asc", 50000, "tt7654321")
+    sort_fld, sort_dir, val, tconst = decode_imdb_cursor(cursor_asc)
+    assert sort_fld == "votes"
+    assert sort_dir == "asc"
+    assert val == 50000
+    assert _coerce_imdb_cursor_value("votes", val) == 50000
+
+    # Year cursor
+    cursor_year = encode_imdb_cursor("year", "desc", 2024, "tt0000001")
+    _, _, y_val, _ = decode_imdb_cursor(cursor_year)
+    assert y_val == 2024
+    assert _coerce_imdb_cursor_value("year", y_val) == 2024

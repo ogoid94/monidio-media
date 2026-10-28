@@ -69,9 +69,16 @@
   async function loadShow(id: number) {
     loading = true;
     error = null;
-    const { data, error: apiErr } = await api.GET('/api/v1/tv/{tmdb_id}', {
+    const { data, error: apiErr, response } = await api.GET('/api/v1/tv/{tmdb_id}', {
       params: { path: { tmdb_id: id } }
     });
+    const redirectedAnilistId =
+      response?.headers?.get('x-anilist-id') || (data as any)?.anilist_id;
+    if (redirectedAnilistId) {
+      goto(`/anime/${redirectedAnilistId}`, { replaceState: true });
+      return;
+    }
+
     if (apiErr || !data) {
       error = 'TV show entry not found.';
       show = null;

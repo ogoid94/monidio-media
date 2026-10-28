@@ -16,6 +16,7 @@ dependencies = [
     "pyjwt[crypto]>=2.9",
     "apscheduler>=3.10,<4",
     "cachetools>=5.5",
+    "certifi>=2026.10.19",
     "kagglehub>=0.3",
     "lxml>=5.3",
     "python-multipart>=0.0.12",

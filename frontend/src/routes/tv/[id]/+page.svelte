@@ -73,7 +73,9 @@
       params: { path: { tmdb_id: id } }
     });
     const redirectedAnilistId =
-      response?.headers?.get('x-anilist-id') || (data as any)?.anilist_id;
+      response?.headers?.get('x-anilist-id') ||
+      (data as any)?.anilist_id ||
+      response?.url?.match(/\/anime\/(\d+)/)?.[1];
     if (redirectedAnilistId) {
       goto(`/anime/${redirectedAnilistId}`, { replaceState: true });
       return;

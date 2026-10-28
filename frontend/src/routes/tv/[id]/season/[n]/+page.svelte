@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
   import {
     api,
     type SeasonDetailResponse,
@@ -74,7 +75,7 @@
   async function loadSeason(id: number, sNum: number) {
     loading = true;
     error = null;
-    const { data, error: apiErr } = await api.GET('/api/v1/tv/{tmdb_id}/season/{season_number}', {
+    const { data, error: apiErr, response } = await api.GET('/api/v1/tv/{tmdb_id}/season/{season_number}', {
       params: {
         path: {
           tmdb_id: id,
@@ -82,6 +83,15 @@
         }
       }
     });
+    const redirectedAnilistId =
+      response?.headers?.get('x-anilist-id') ||
+      (data as any)?.anilist_id ||
+      response?.url?.match(/\/anime\/(\d+)/)?.[1];
+    if (redirectedAnilistId) {
+      goto(`/anime/${redirectedAnilistId}/season/${sNum}`, { replaceState: true });
+      return;
+    }
+
     if (apiErr || !data) {
       error = 'Season details not found.';
       season = null;

@@ -1340,6 +1340,8 @@ async def assemble_live_page(
                         }
                         res_imdb = [r for r in res_imdb if r.tconst not in anime_tconsts]
 
+            imdb_cards: list[ScreenCardItem] = []
+            next_cursor = None
             if res_imdb:
                 tconsts = [r.tconst for r in res_imdb]
                 map_res = (
@@ -1373,7 +1375,6 @@ async def assemble_live_page(
                 except Exception as exc:
                     logger.debug("Failed querying stored scores for imdb cards: %s", exc)
 
-                next_cursor = None
                 if has_more and res_imdb:
                     last_row = res_imdb[-1]
                     attr_name = {
@@ -1387,7 +1388,6 @@ async def assemble_live_page(
                     last_val = getattr(last_row, attr_name)
                     next_cursor = encode_imdb_cursor(sort_fld, sort_dir, last_val, last_row.tconst)
 
-                imdb_cards: list[ScreenCardItem] = []
                 for row in res_imdb:
                     m_entry = map_by_tc.get(row.tconst)
                     tmdb_vote_avg = (
@@ -1461,7 +1461,7 @@ async def assemble_live_page(
                                 "Failed to enrich imdb screen cards with library status: %s", exc
                             )
 
-                return ScreenPageResponse(items=imdb_cards, next_cursor=next_cursor)
+            return ScreenPageResponse(items=imdb_cards, next_cursor=next_cursor)
         except Exception as exc:
             logger.debug(
                 "Local IMDb discovery query failed, falling back to upstream TMDB: %s", exc

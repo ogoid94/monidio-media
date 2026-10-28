@@ -1127,3 +1127,67 @@ async def test_assemble_live_page_imdb_mode_keyset_cursor_not_rejected(
         deadline_seconds=0.0,
     )
     assert res is not None
+
+
+def test_is_map_entry_fresh() -> None:
+    """Verify _is_map_entry_fresh requires tmdb_vote_average for positive matches."""
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+
+    from app.discovery.service import _is_map_entry_fresh
+    from app.screen.models import ImdbTmdbMap
+
+    now = datetime.now(UTC)
+
+    # 1. Positive match with tmdb_vote_average -> Fresh
+    fresh_entry = ImdbTmdbMap(
+        tconst="tt0111161",
+        tmdb_id=278,
+        tmdb_vote_average=Decimal("8.70"),
+        checked_at=now,
+    )
+    assert _is_map_entry_fresh(fresh_entry, now) is True
+
+    # 2. Positive match without tmdb_vote_average -> Stale (needs backfill)
+    stale_entry = ImdbTmdbMap(
+        tconst="tt0111161",
+        tmdb_id=278,
+        tmdb_vote_average=None,
+        checked_at=now,
+    )
+    assert _is_map_entry_fresh(stale_entry, now) is False
+
+    # 3. Negative match within 30 days -> Fresh
+    recent_negative = ImdbTmdbMap(
+        tconst="tt9999999",
+        tmdb_id=None,
+        checked_at=now - timedelta(days=10),
+    )
+    assert _is_map_entry_fresh(recent_negative, now) is True
+
+    # 4. Negative match older than 30 days -> Stale
+    old_negative = ImdbTmdbMap(
+        tconst="tt9999999",
+        tmdb_id=None,
+        checked_at=now - timedelta(days=31),
+    )
+    assert _is_map_entry_fresh(old_negative, now) is False
+
+
+@pytest.mark.asyncio
+async def test_assemble_live_page_empty_imdb_results_does_not_fall_through(
+    m2_session: InMemoryM2Session,
+) -> None:
+    """Verify empty IMDb results return empty items and do not fall through to live TMDB."""
+    client = TmdbApiClient(api_key="test")
+    # In InMemoryM2Session, imdb_titles is empty by default, so stmt_imdb returns []
+    res = await assemble_live_page(
+        m2_session,
+        "movie",
+        mode="discover",
+        min_imdb_votes=100000,
+        tmdb_client=client,
+    )
+    assert res is not None
+    assert res.items == []
+    assert res.next_cursor is None

@@ -230,6 +230,9 @@ def clear_all_caches() -> None:
 cf_access_keys_cache = register_cache(
     BoundedTTLCache(name="cf_access_keys", maxsize=1, ttl=3600)
 )
+cf_unknown_kids_cache = register_cache(
+    BoundedTTLCache(name="cf_unknown_kids", maxsize=512, ttl=60)
+)
 tmdb_trending_cache = register_cache(
     BoundedTTLCache(name="tmdb_trending", maxsize=50, ttl=21600)
 )
@@ -244,6 +247,7 @@ __all__ = [
     "BoundedTTLCache",
     "CacheMetrics",
     "cf_access_keys_cache",
+    "cf_unknown_kids_cache",
     "clear_all_caches",
     "get_all_cache_stats",
     "get_cache",

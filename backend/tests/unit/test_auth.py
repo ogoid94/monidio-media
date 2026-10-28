@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from typing import Any
@@ -591,3 +592,48 @@ async def test_verify_token_unconfigured_domain_fails_fast_without_network(
         assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
         assert "unconfigured" in exc_info.value.detail.lower()
         mock_http_get.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_unknown_kid_negative_caching_and_single_flight(
+    trusted_keys: RSAKeyHelper,
+    auth_settings: Settings,
+) -> None:
+    """Unknown kid is negatively cached and concurrent requests coalesce via single-flight."""
+    from app.core.cache import cf_unknown_kids_cache
+
+    cf_access_keys_cache.clear()
+    cf_unknown_kids_cache.clear()
+
+    with patch("app.core.auth.fetch_jwks", new_callable=AsyncMock) as mock_fetch:
+        mock_fetch.return_value = trusted_keys.jwks
+
+        # Initial request with unknown kid
+        with pytest.raises(HTTPException) as exc1:
+            await get_public_key("unknown-kid-1", auth_settings)
+        assert exc1.value.status_code == status.HTTP_401_UNAUTHORIZED
+        assert mock_fetch.call_count == 1
+
+        # Second request with same unknown kid: should hit negative cache with 0 extra network calls
+        with pytest.raises(HTTPException) as exc2:
+            await get_public_key("unknown-kid-1", auth_settings)
+        assert exc2.value.status_code == status.HTTP_401_UNAUTHORIZED
+        assert mock_fetch.call_count == 1  # No additional network fetch
+
+        # Third request with different unknown kid within rate limit interval: 0 extra network calls
+        with pytest.raises(HTTPException) as exc3:
+            await get_public_key("unknown-kid-2", auth_settings)
+        assert exc3.value.status_code == status.HTTP_401_UNAUTHORIZED
+        assert mock_fetch.call_count == 1  # Rate limited, no extra network fetch
+
+        # Concurrent requests with unknown kids should coalesce and not trigger stampedes
+        tasks = [
+            get_public_key(f"concurrent-unknown-{i}", auth_settings)
+            for i in range(10)
+        ]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        for r in results:
+            assert isinstance(r, HTTPException)
+            assert r.status_code == status.HTTP_401_UNAUTHORIZED
+        assert mock_fetch.call_count == 1  # Still 1, zero stampede
+

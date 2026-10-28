@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
+import time
 from typing import Any
 
 import httpx
@@ -17,10 +19,23 @@ from jwt.exceptions import (
 )
 from pydantic import BaseModel, Field
 
-from app.core.cache import cf_access_keys_cache
+from app.core.cache import cf_access_keys_cache, cf_unknown_kids_cache
 from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
+
+# Single-flight lock and minimum refresh interval to prevent JWKS fetch stampedes and DoS
+_jwks_refresh_lock = asyncio.Lock()
+_last_jwks_refresh_time: float = 0.0
+MIN_JWKS_REFRESH_INTERVAL_SECONDS = 10.0
+
+
+def reset_jwks_refresh_state() -> None:
+    """Reset the JWKS refresh timestamp and caches (used in tests)."""
+    global _last_jwks_refresh_time
+    _last_jwks_refresh_time = 0.0
+    cf_access_keys_cache.clear()
+    cf_unknown_kids_cache.clear()
 
 
 class AuthClaims(BaseModel):
@@ -59,43 +74,95 @@ async def fetch_jwks(certs_url: str) -> dict[str, Any]:
 
 async def get_public_key(kid: str, settings: Settings) -> Any:
     """Retrieve and cache the RSA public key matching the token kid."""
-    jwks = cf_access_keys_cache.get("jwks")
-    if not jwks or not isinstance(jwks, dict):
-        if not settings.cf_access_team_domain.strip() or not settings.cf_access_certs_url:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Cloudflare Access team domain is unconfigured.",
-            )
-        jwks = await fetch_jwks(settings.cf_access_certs_url)
-        cf_access_keys_cache.set("jwks", jwks)
-
-    keys = jwks.get("keys", []) if isinstance(jwks, dict) else []
-    matching_key = next((k for k in keys if isinstance(k, dict) and k.get("kid") == kid), None)
-
-    # Key rotation fallback: if kid is missing, refresh JWKS once
-    if (
-        matching_key is None
-        and settings.cf_access_team_domain.strip()
-        and settings.cf_access_certs_url
-    ):
-        jwks = await fetch_jwks(settings.cf_access_certs_url)
-        cf_access_keys_cache.set("jwks", jwks)
-        keys = jwks.get("keys", []) if isinstance(jwks, dict) else []
-        matching_key = next((k for k in keys if isinstance(k, dict) and k.get("kid") == kid), None)
-
-    if matching_key is None:
+    # 1. Reject immediately if kid was recently negatively cached
+    if kid in cf_unknown_kids_cache:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=f"Unknown or unverified signing key ID (kid: {kid}).",
         )
 
-    try:
-        return jwt.PyJWK.from_dict(matching_key).key
-    except Exception as exc:
+    # 2. Fast check: verify domain is configured before taking locks or fetching
+    if not settings.cf_access_team_domain.strip() or not settings.cf_access_certs_url:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Failed to construct RSA public key from JWK: {exc}",
-        ) from exc
+            detail="Cloudflare Access team domain is unconfigured.",
+        )
+
+    # 3. Check cached JWKS
+    jwks = cf_access_keys_cache.get("jwks")
+    if jwks and isinstance(jwks, dict):
+        keys = jwks.get("keys", []) if isinstance(jwks, dict) else []
+        matching_key = next((k for k in keys if isinstance(k, dict) and k.get("kid") == kid), None)
+        if matching_key is not None:
+            try:
+                return jwt.PyJWK.from_dict(matching_key).key
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail=f"Failed to construct RSA public key from JWK: {exc}",
+                ) from exc
+
+    # 4. Single-flight JWKS refresh (for missing kid or initial fetch)
+    async with _jwks_refresh_lock:
+        # Re-check negative cache
+        if kid in cf_unknown_kids_cache:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Unknown or unverified signing key ID (kid: {kid}).",
+            )
+
+        # Check if another concurrent coroutine populated/refreshed the cache while waiting
+        if "jwks" in cf_access_keys_cache:
+            current_jwks = cf_access_keys_cache.get("jwks")
+            if current_jwks and isinstance(current_jwks, dict):
+                keys = current_jwks.get("keys", []) if isinstance(current_jwks, dict) else []
+                matching_key = next(
+                    (k for k in keys if isinstance(k, dict) and k.get("kid") == kid),
+                    None,
+                )
+                if matching_key is not None:
+                    try:
+                        return jwt.PyJWK.from_dict(matching_key).key
+                    except Exception as exc:
+                        raise HTTPException(
+                            status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail=f"Failed to construct RSA public key from JWK: {exc}",
+                        ) from exc
+
+                # If this JWKS was refreshed recently, rate limit outbound calls
+                fetched_at = current_jwks.get("_fetched_at")
+                if (
+                    isinstance(fetched_at, (int, float))
+                    and (time.monotonic() - fetched_at) < MIN_JWKS_REFRESH_INTERVAL_SECONDS
+                ):
+                    cf_unknown_kids_cache.set(kid, True)
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail=f"Unknown or unverified signing key ID (kid: {kid}).",
+                    )
+
+        # Fetch from network with single flight
+        new_jwks = await fetch_jwks(settings.cf_access_certs_url)
+        new_jwks["_fetched_at"] = time.monotonic()
+        cf_access_keys_cache.set("jwks", new_jwks)
+
+        keys = new_jwks.get("keys", []) if isinstance(new_jwks, dict) else []
+        matching_key = next((k for k in keys if isinstance(k, dict) and k.get("kid") == kid), None)
+
+        if matching_key is None:
+            cf_unknown_kids_cache.set(kid, True)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Unknown or unverified signing key ID (kid: {kid}).",
+            )
+
+        try:
+            return jwt.PyJWK.from_dict(matching_key).key
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Failed to construct RSA public key from JWK: {exc}",
+            ) from exc
 
 
 async def verify_cf_access_token(token: str, settings: Settings) -> AuthClaims:

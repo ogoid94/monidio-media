@@ -15,6 +15,7 @@
     { prefix: '/anime', label: 'Anime', href: '/anime' },
     { prefix: '/movies', label: 'Movies', href: '/movies' },
     { prefix: '/tv', label: 'TV Shows', href: '/tv' },
+    { prefix: '/continue-watching', label: 'Continue Watching', href: '/continue-watching' },
     { prefix: '/actors', label: 'Actors', href: null },
     { prefix: '/search', label: 'Search', href: '/search' },
     { prefix: '/lists', label: 'Lists', href: '/lists' },

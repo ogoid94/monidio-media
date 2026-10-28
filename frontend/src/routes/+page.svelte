@@ -130,8 +130,8 @@
             {watchingItems.length}
           </span>
         </div>
-        <a href="/library" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
-          View all library →
+        <a href="/continue-watching" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
+          View all watching →
         </a>
       </div>
 

@@ -6,6 +6,7 @@ export interface NavItem {
     | 'movies'
     | 'tv'
     | 'anime'
+    | 'play'
     | 'lists'
     | 'library'
     | 'history'
@@ -25,6 +26,7 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
   { path: '/anime', label: 'Anime', icon: 'anime', mobilePrimary: true, group: 'catalog' },
   { path: '/movies', label: 'Movies', icon: 'movies', mobilePrimary: true, group: 'catalog' },
   { path: '/tv', label: 'TV Shows', icon: 'tv', mobilePrimary: true, group: 'catalog' },
+  { path: '/continue-watching', label: 'Watching', icon: 'play', group: 'tracking' },
   { path: '/lists', label: 'Lists', icon: 'lists', group: 'tracking' },
   { path: '/library', label: 'Library', icon: 'library', group: 'tracking' },
   { path: '/history', label: 'History', icon: 'history', group: 'tracking' },

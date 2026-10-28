@@ -64,6 +64,9 @@ def test_alembic_offline_sql_generation() -> None:
     assert "CREATE TABLE rec_dismissals" in sql_output
     assert "CREATE OR REPLACE VIEW anime_view" in sql_output
     assert "DROP TABLE anime_airing_state" in sql_output
+    assert "CREATE TABLE anibridge_dataset_meta" in sql_output
+    assert "CREATE TABLE anibridge_mappings" in sql_output
+    assert "DROP TABLE rec_dismissals" in sql_output
     assert "ON DELETE CASCADE" in sql_output
 
 
@@ -114,7 +117,8 @@ async def test_alembic_upgrade_downgrade_cycle() -> None:
                 "imdb_titles",
                 "imdb_episodes",
                 "imdb_tmdb_map",
-                "rec_dismissals",
+                "anibridge_dataset_meta",
+                "anibridge_mappings",
             }
             assert expected.issubset(tables)
 

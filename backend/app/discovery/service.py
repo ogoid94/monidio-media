@@ -17,7 +17,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.models import Media
-from app.discovery.models import RecDismissal
 from app.discovery.schemas import (
     MOVIE_IMDB_TYPES,
     TV_IMDB_TYPES,
@@ -36,6 +35,8 @@ from app.screen.client import (
 from app.screen.models import (
     ImdbTitle,
     ImdbTmdbMap,
+    Movie,
+    Show,
 )
 from app.screen.service import ensure_stored, resolve_tmdb_external
 from app.tracking.models import LibraryEntry
@@ -139,7 +140,6 @@ def _apply_imdb_keyset(
         or_(
             sort_col > cursor_val,
             and_(sort_col == cursor_val, ImdbTitle.tconst > cursor_tconst),
-            sort_col.is_(None),
         )
     )
 
@@ -181,38 +181,8 @@ async def _get_user_imdb_tracking_state(
     for tc, status in (await session.execute(mapped_lib_stmt)).all():
         lib_map.setdefault(str(tc), str(status))
 
-    dis_stmt = (
-        select(Media.imdb_id)
-        .join(RecDismissal, RecDismissal.media_id == Media.id)
-        .where(
-            RecDismissal.user_id == user_id,
-            Media.kind == section,
-            Media.imdb_id.is_not(None),
-        )
-    )
-    dismissed_set = {
-        str(row[0]) for row in (await session.execute(dis_stmt)).all() if row[0]
-    }
-
-    mapped_dis_stmt = (
-        select(ImdbTmdbMap.tconst)
-        .join(
-            Media,
-            and_(
-                Media.kind == ImdbTmdbMap.tmdb_kind,
-                Media.tmdb_id == ImdbTmdbMap.tmdb_id,
-            ),
-        )
-        .join(RecDismissal, RecDismissal.media_id == Media.id)
-        .where(
-            RecDismissal.user_id == user_id,
-            ImdbTmdbMap.tmdb_kind == section,
-        )
-    )
-    for (tc,) in (await session.execute(mapped_dis_stmt)).all():
-        dismissed_set.add(str(tc))
-
-    return lib_map, dismissed_set
+    # M6 recommendations and dismissals de-scoped per R61
+    return lib_map, set()
 
 
 async def discover_imdb_titles(
@@ -345,6 +315,7 @@ async def discover_imdb_titles(
     # Attach any already-cached posters from imdb_tmdb_map without making external calls
     tconsts = [r.tconst for r in kept]
     cached_map: dict[str, ImdbTmdbMap] = {}
+    stored_tmdb_scores: dict[str, float] = {}
     if tconsts:
         map_rows = (
             await session.execute(
@@ -352,6 +323,28 @@ async def discover_imdb_titles(
             )
         ).scalars().all()
         cached_map = {m.tconst: m for m in map_rows}
+        try:
+            if section == "movie":
+                score_rows = (
+                    await session.execute(
+                        select(Movie.imdb_id, Movie.vote_average).where(
+                            Movie.imdb_id.in_(tconsts), Movie.vote_average.is_not(None)
+                        )
+                    )
+                ).all()
+            else:
+                score_rows = (
+                    await session.execute(
+                        select(Show.imdb_id, Show.vote_average).where(
+                            Show.imdb_id.in_(tconsts), Show.vote_average.is_not(None)
+                        )
+                    )
+                ).all()
+            stored_tmdb_scores = {
+                str(r[0]): float(r[1]) for r in score_rows if r[0] and r[1] is not None
+            }
+        except Exception as exc:
+            logger.debug("Failed querying stored scores for imdb discover: %s", exc)
 
     items: list[ImdbDiscoverCardItem] = []
     for r in kept:
@@ -375,6 +368,7 @@ async def discover_imdb_titles(
                 imdb_url=f"https://www.imdb.com/title/{r.tconst}/",
                 poster_path=cm.poster_path if cm else None,
                 tmdb_id=cm.tmdb_id if cm else None,
+                tmdb_vote_average=stored_tmdb_scores.get(r.tconst),
                 in_library=lib_status is not None,
                 library_status=lib_status,
                 is_dismissed=r.tconst in dismissed_set,
@@ -616,6 +610,35 @@ async def resolve_imdb_posters(
     ).scalars().all()
     existing_map = {r.tconst: r for r in existing_rows}
 
+    cached_tmdb_ids = [r.tmdb_id for r in existing_rows if r.tmdb_id is not None]
+    stored_scores: dict[int, float] = {}
+    if cached_tmdb_ids:
+        try:
+            m_res = (
+                await session.execute(
+                    select(Movie.tmdb_id, Movie.vote_average).where(
+                        Movie.tmdb_id.in_(cached_tmdb_ids),
+                        Movie.vote_average.is_not(None),
+                    )
+                )
+            ).all()
+            for tid, vavg in m_res:
+                if tid is not None and vavg is not None:
+                    stored_scores[int(tid)] = float(vavg)
+            s_res = (
+                await session.execute(
+                    select(Show.tmdb_id, Show.vote_average).where(
+                        Show.tmdb_id.in_(cached_tmdb_ids),
+                        Show.vote_average.is_not(None),
+                    )
+                )
+            ).all()
+            for tid, vavg in s_res:
+                if tid is not None and vavg is not None:
+                    stored_scores[int(tid)] = float(vavg)
+        except Exception as exc:
+            logger.debug("Failed querying stored scores for cached imdb posters: %s", exc)
+
     out: dict[str, ImdbPosterItem] = {}
     to_fetch: list[tuple[str, ImdbSectionLiteral]] = []
 
@@ -632,6 +655,7 @@ async def resolve_imdb_posters(
                     tmdb_kind=cached.tmdb_kind,
                     poster_path=cached.poster_path,
                     is_anime=False,
+                    tmdb_vote_average=stored_scores.get(cached.tmdb_id) if cached.tmdb_id else None,
                 )
         else:
             to_fetch.append((tc, sec))
@@ -692,13 +716,18 @@ async def resolve_imdb_posters(
             if isinstance(first.get("poster_path"), str)
             else None
         )
+        vote_avg = (
+            float(first["vote_average"])
+            if first.get("vote_average") is not None
+            else stored_scores.get(tmdb_id)
+        )
         await resolve_tmdb_external(
             session,
             sec,
             tmdb_id,
             tmdb_client=client,
         )
-        out[tc] = await _upsert_imdb_tmdb_map(
+        upserted = await _upsert_imdb_tmdb_map(
             session,
             tconst=tc,
             tmdb_id=tmdb_id,
@@ -706,6 +735,14 @@ async def resolve_imdb_posters(
             poster_path=poster_path,
             is_anime=False,
             now=current_time,
+        )
+        out[tc] = ImdbPosterItem(
+            tconst=upserted.tconst,
+            tmdb_id=upserted.tmdb_id,
+            tmdb_kind=upserted.tmdb_kind,
+            poster_path=upserted.poster_path,
+            is_anime=upserted.is_anime,
+            tmdb_vote_average=vote_avg,
         )
 
     await session.commit()

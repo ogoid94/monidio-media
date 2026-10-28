@@ -17,7 +17,6 @@ from app.anime.models import AnimeEntry, MalStat
 from app.anime.service import list_trending_anime
 from app.catalog.models import Media
 from app.catalog.service import bulk_upsert_anime
-from app.discovery.models import RecDismissal
 from app.discovery.service import (
     ImdbMappingError,
     ImdbUpstreamUnavailableError,
@@ -185,7 +184,6 @@ class InMemoryM5Database:
         self.movies: dict[int, Movie] = {}
         self.shows: dict[int, Show] = {}
         self.library_entries: dict[tuple[uuid.UUID, uuid.UUID], LibraryEntry] = {}
-        self.rec_dismissals: dict[tuple[uuid.UUID, uuid.UUID], RecDismissal] = {}
         self.ratings: list[Rating] = []
         self.watch_events: list[WatchEvent] = []
         self.lists: list[List] = []
@@ -268,8 +266,6 @@ class InMemoryM5Session:
                 if getattr(obj, "id", None) is None:
                     obj.id = uuid.uuid4()
                 self.db.library_entries[(obj.user_id, obj.media_id)] = obj
-            elif isinstance(obj, RecDismissal):
-                self.db.rec_dismissals[(obj.user_id, obj.media_id)] = obj
             elif isinstance(obj, List):
                 if getattr(obj, "id", None) is None:
                     obj.id = uuid.uuid4()
@@ -536,15 +532,7 @@ class InMemoryM5Session:
                                 rows.append((m.tconst, entry.status))
                 return InMemoryResult(rows)
             if "rec_dismissals" in sql_str:
-                uid_val = next((v for k, v in p.items() if "user_id" in k), None)
-                rows = []
-                for (u, m_id), _dis in self.db.rec_dismissals.items():
-                    if u == uid_val and m_id in self.db.media:
-                        med = self.db.media[m_id]
-                        for m in self.db.imdb_tmdb_map.values():
-                            if m.tmdb_id == med.tmdb_id and m.tmdb_kind == med.kind:
-                                rows.append((m.tconst,))
-                return InMemoryResult(rows)
+                return InMemoryResult([])
 
             tc_in = next(
                 (v for k, v in p.items() if "tconst" in k and isinstance(v, (list, tuple, set))),
@@ -573,14 +561,7 @@ class InMemoryM5Session:
                             rows.append((med.imdb_id, entry.status))
                 return InMemoryResult(rows)
             if "rec_dismissals" in sql_str:
-                uid_val = next((v for k, v in p.items() if "user_id" in k), None)
-                rows = []
-                for (u, m_id), _dis in self.db.rec_dismissals.items():
-                    if u == uid_val and m_id in self.db.media:
-                        med = self.db.media[m_id]
-                        if med.imdb_id:
-                            rows.append((med.imdb_id,))
-                return InMemoryResult(rows)
+                return InMemoryResult([])
 
             anilist_id = next((v for k, v in p.items() if "anilist_id" in k), None)
             if anilist_id:
@@ -648,16 +629,7 @@ class InMemoryM5Session:
 
         # 7. rec_dismissals
         if "FROM rec_dismissals" in sql_str:
-            compiled = stmt.compile()
-            p = compiled.params
-            uid_val = next((v for k, v in p.items() if "user_id" in k), None)
-            rows = []
-            for (u, m_id), _dis in self.db.rec_dismissals.items():
-                if u == uid_val and m_id in self.db.media:
-                    med = self.db.media[m_id]
-                    if med.imdb_id:
-                        rows.append((med.imdb_id,))
-            return InMemoryResult(rows)
+            return InMemoryResult([])
 
         # 8. tmdb_overrides
         if "FROM tmdb_overrides" in sql_str:

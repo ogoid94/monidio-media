@@ -217,6 +217,7 @@ def _apply_imdb_keyset(
         sa.or_(
             sort_col > cursor_val,
             sa.and_(sort_col == cursor_val, ImdbTitle.tconst > cursor_tconst),
+            sort_col.is_(None),
         )
     )
 
@@ -332,6 +333,26 @@ anibridge_mappings_table = sa.table(
     sa.column("target_scope", sa.String),
 )
 
+anime_entries_table = sa.table(
+    "anime_entries",
+    sa.column("anilist_id", sa.Integer),
+)
+
+TMDB_TO_IMDB_GENRE_MAP: dict[str, list[str]] = {
+    "Action & Adventure": ["Action", "Adventure"],
+    "Sci-Fi & Fantasy": ["Sci-Fi", "Fantasy"],
+    "Science Fiction": ["Sci-Fi"],
+    "War & Politics": ["War"],
+    "Reality": ["Reality-TV"],
+    "Talk": ["Talk-Show"],
+}
+
+
+def map_tmdb_genre_to_imdb(g: str) -> list[str]:
+    """Map composite or differently-named TMDB genres to atomic IMDb genres."""
+    clean = g.strip()
+    return TMDB_TO_IMDB_GENRE_MAP.get(clean, [clean])
+
 
 async def get_anibridge_mapped_show_ids(
     session: AsyncSession,
@@ -394,15 +415,20 @@ async def get_anibridge_anilist_id_for_tmdb(
             ),
             else_=anibridge_mappings_table.c.target_scope,
         )
+        anilist_id_col = sa.case(
+            (
+                anibridge_mappings_table.c.source_provider == "tmdb_show",
+                anibridge_mappings_table.c.target_id,
+            ),
+            else_=anibridge_mappings_table.c.source_id,
+        )
         stmt = (
-            select(
-                sa.case(
-                    (
-                        anibridge_mappings_table.c.source_provider == "tmdb_show",
-                        anibridge_mappings_table.c.target_id,
-                    ),
-                    else_=anibridge_mappings_table.c.source_id,
-                ).label("anilist_id"),
+            select(anilist_id_col.label("anilist_id"))
+            .select_from(
+                anibridge_mappings_table.join(
+                    anime_entries_table,
+                    anime_entries_table.c.anilist_id == anilist_id_col,
+                )
             )
             .where(
                 sa.or_(
@@ -989,14 +1015,11 @@ async def _get_cached_tmdb_externals_map(
                 )
             m_rows = (await session.execute(m_stmt)).all()
             for row_tid, row_imdb in m_rows:
-                if row_imdb:
-                    if row_tid not in valid_map:
-                        valid_map[row_tid] = (row_imdb, False)
-                    elif not valid_map[row_tid][0]:
-                        valid_map[row_tid] = (row_imdb, valid_map[row_tid][1])
+                if row_imdb and row_tid in valid_map and not valid_map[row_tid][0]:
+                    valid_map[row_tid] = (row_imdb, valid_map[row_tid][1])
 
             still_missing = [
-                tid for tid in tmdb_ids if tid not in valid_map or not valid_map[tid][0]
+                tid for tid in tmdb_ids if tid in valid_map and not valid_map[tid][0]
             ]
             if still_missing:
                 map_stmt = select(
@@ -1012,9 +1035,9 @@ async def _get_cached_tmdb_externals_map(
                 for r_tid, row_tconst, row_is_anime in map_rows:
                     if r_tid is not None and row_tconst:
                         tid_int = int(r_tid)
-                        if tid_int not in valid_map:
-                            valid_map[tid_int] = (row_tconst, bool(row_is_anime))
-                        elif not valid_map[tid_int][0]:
+                        if bool(row_is_anime):
+                            valid_map[tid_int] = (row_tconst, True)
+                        elif tid_int in valid_map and not valid_map[tid_int][0]:
                             valid_map[tid_int] = (row_tconst, valid_map[tid_int][1])
         except Exception as exc:
             logger.debug("Failed backfilling IMDb IDs in _get_cached_tmdb_externals_map: %s", exc)
@@ -1048,38 +1071,56 @@ async def assemble_live_page(
 ) -> ScreenPageResponse:
     """Assemble a full page of up to 20 non-anime items on the server (ARCHITECTURE §6)."""
     start_monotonic = time.monotonic()
-    start_page, start_idx = decode_live_cursor(cursor)
+    # If filtering or sorting by IMDb metrics in Discover mode, query local IMDb dataset
+    use_imdb_discovery = (
+        mode == "discover"
+        and (
+            (bool(sort_by and sort_by.startswith("imdb_")))
+            or (min_imdb_rating is not None and min_imdb_rating > 0)
+            or (min_imdb_votes is not None and min_imdb_votes > 0)
+        )
+    )
+    if not use_imdb_discovery:
+        start_page, start_idx = decode_live_cursor(cursor)
+    else:
+        start_page, start_idx = 1, 0
+
     client = tmdb_client or get_tmdb_client()
     overrides = await get_overrides_map(session, kind)
     semaphore = asyncio.Semaphore(MAX_EXTERNAL_CONCURRENCY)
 
     excluded_tmdb_ids: set[int] = set()
+    excluded_imdb_ids: set[str] = set()
+    _media_t = sa.table(
+        "media",
+        sa.column("id", sa.UUID),
+        sa.column("kind", sa.String),
+        sa.column("tmdb_id", sa.Integer),
+        sa.column("imdb_id", sa.String),
+    )
+    _lib_t = sa.table(
+        "library_entries",
+        sa.column("user_id", sa.UUID),
+        sa.column("media_id", sa.UUID),
+        sa.column("status", sa.String),
+    )
     if user_id and exclude_statuses:
-        _media_t = sa.table(
-            "media",
-            sa.column("id", sa.UUID),
-            sa.column("kind", sa.String),
-            sa.column("tmdb_id", sa.Integer),
-        )
-        _lib_t = sa.table(
-            "library_entries",
-            sa.column("user_id", sa.UUID),
-            sa.column("media_id", sa.UUID),
-            sa.column("status", sa.String),
-        )
         stmt_ex = (
-            select(_media_t.c.tmdb_id)
+            select(_media_t.c.tmdb_id, _media_t.c.imdb_id)
             .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
             .where(
                 _lib_t.c.user_id == user_id,
                 _media_t.c.kind == kind,
                 _lib_t.c.status.in_(list(exclude_statuses)),
-                _media_t.c.tmdb_id.is_not(None),
             )
         )
         try:
             res_ex = await session.execute(stmt_ex)
-            excluded_tmdb_ids = {int(r[0]) for r in res_ex.all() if r[0] is not None}
+            for r in res_ex.all():
+                if r[0] is not None:
+                    excluded_tmdb_ids.add(int(r[0]))
+                if r[1] is not None:
+                    excluded_imdb_ids.add(str(r[1]))
         except Exception as exc:
             logger.debug("Failed to query excluded library statuses: %s", exc)
 
@@ -1091,16 +1132,6 @@ async def assemble_live_page(
     current_idx = start_idx
     pages_fetched = 0
     next_cursor: str | None = None
-
-    # If filtering or sorting by IMDb metrics in Discover mode, query local IMDb dataset
-    use_imdb_discovery = (
-        mode == "discover"
-        and (
-            (bool(sort_by and sort_by.startswith("imdb_")))
-            or (min_imdb_rating is not None and min_imdb_rating > 0)
-            or (min_imdb_votes is not None and min_imdb_votes > 0)
-        )
-    )
     if use_imdb_discovery:
         try:
             stmt_imdb = select(ImdbTitle).where(
@@ -1127,9 +1158,15 @@ async def assemble_live_page(
                 g_list = [genre] if isinstance(genre, str) else list(genre)
                 for g_item in g_list:
                     if g_item and g_item.strip():
-                        stmt_imdb = stmt_imdb.where(
-                            ImdbTitle.genres.any(g_item.strip())  # type: ignore[arg-type]
-                        )
+                        mapped = map_tmdb_genre_to_imdb(g_item)
+                        if len(mapped) == 1:
+                            stmt_imdb = stmt_imdb.where(
+                                ImdbTitle.genres.any(mapped[0])  # type: ignore[arg-type]
+                            )
+                        elif len(mapped) > 1:
+                            stmt_imdb = stmt_imdb.where(
+                                sa.or_(*(ImdbTitle.genres.any(m) for m in mapped))  # type: ignore[arg-type]
+                            )
             if excluded_genre:
                 ex_list = (
                     [excluded_genre]
@@ -1138,9 +1175,11 @@ async def assemble_live_page(
                 )
                 for ex_item in ex_list:
                     if ex_item and ex_item.strip():
-                        stmt_imdb = stmt_imdb.where(
-                            ~ImdbTitle.genres.any(ex_item.strip())  # type: ignore[arg-type]
-                        )
+                        mapped = map_tmdb_genre_to_imdb(ex_item)
+                        for m in mapped:
+                            stmt_imdb = stmt_imdb.where(
+                                ~ImdbTitle.genres.any(m)  # type: ignore[arg-type]
+                            )
             if min_imdb_rating is not None:
                 stmt_imdb = stmt_imdb.where(ImdbTitle.rating >= Decimal(str(min_imdb_rating)))
             if min_imdb_votes is not None:
@@ -1150,13 +1189,77 @@ async def assemble_live_page(
             if runtime_max is not None:
                 stmt_imdb = stmt_imdb.where(ImdbTitle.runtime_min <= runtime_max)
 
+            if excluded_imdb_ids:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.tconst.not_in(list(excluded_imdb_ids)))
+            if excluded_tmdb_ids:
+                ex_tmdb_subq = select(ImdbTmdbMap.tconst).where(
+                    ImdbTmdbMap.tmdb_id.in_(list(excluded_tmdb_ids))
+                )
+                stmt_imdb = stmt_imdb.where(~ImdbTitle.tconst.in_(ex_tmdb_subq))
+
+            ov_map = await get_overrides_map(session, kind)
+            force_show_tmdb_ids = {tid for tid, act in ov_map.items() if act == "force_show"}
+            force_hide_tmdb_ids = {tid for tid, act in ov_map.items() if act == "force_hide"}
+
+            anime_tmdb_crit = [ImdbTmdbMap.is_anime.is_(True)]
+            if force_show_tmdb_ids:
+                anime_tmdb_crit.append(~ImdbTmdbMap.tmdb_id.in_(list(force_show_tmdb_ids)))
+            stmt_imdb = stmt_imdb.where(
+                ~ImdbTitle.tconst.in_(select(ImdbTmdbMap.tconst).where(sa.and_(*anime_tmdb_crit)))
+            )
+
+            anime_ext_crit = [
+                TmdbExternal.has_anime_keyword.is_(True),
+                TmdbExternal.kind == kind,
+                TmdbExternal.imdb_id.is_not(None),
+            ]
+            if force_show_tmdb_ids:
+                anime_ext_crit.append(~TmdbExternal.tmdb_id.in_(list(force_show_tmdb_ids)))
+            stmt_imdb = stmt_imdb.where(
+                ~ImdbTitle.tconst.in_(select(TmdbExternal.imdb_id).where(sa.and_(*anime_ext_crit)))
+            )
+
+            if kind == "tv":
+                ab_case = sa.case(
+                    (
+                        anibridge_mappings_table.c.source_provider == "tmdb_show",
+                        anibridge_mappings_table.c.source_id,
+                    ),
+                    else_=anibridge_mappings_table.c.target_id,
+                )
+                ab_conds = [
+                    sa.or_(
+                        anibridge_mappings_table.c.source_provider == "tmdb_show",
+                        anibridge_mappings_table.c.target_provider == "tmdb_show",
+                    )
+                ]
+                if force_show_tmdb_ids:
+                    ab_conds.append(~ab_case.in_(list(force_show_tmdb_ids)))
+                anibridge_show_ids_subq = select(ab_case).where(sa.and_(*ab_conds))
+                stmt_imdb = stmt_imdb.where(
+                    ~ImdbTitle.tconst.in_(
+                        select(ImdbTmdbMap.tconst).where(
+                            ImdbTmdbMap.tmdb_id.in_(anibridge_show_ids_subq)
+                        )
+                    )
+                )
+
+            if force_hide_tmdb_ids:
+                stmt_imdb = stmt_imdb.where(
+                    ~ImdbTitle.tconst.in_(
+                        select(ImdbTmdbMap.tconst).where(
+                            ImdbTmdbMap.tmdb_id.in_(list(force_hide_tmdb_ids))
+                        )
+                    )
+                )
+
             sort_fld = "wr"
             sort_dir = "desc"
             if sort_by:
                 clean_sort = sort_by.removeprefix("imdb_")
                 if "." in clean_sort:
                     fld, d = clean_sort.split(".", 1)
-                    if fld in ("vote_count", "tmdb_votes"):
+                    if fld in ("vote_count", "tmdb_votes", "popularity", "trending"):
                         fld = "votes"
                     elif fld in ("vote_average", "tmdb_rating"):
                         fld = "rating"
@@ -1170,7 +1273,7 @@ async def assemble_live_page(
                     sort_dir = "asc" if d.lower() == "asc" else "desc"
                 else:
                     fld = clean_sort
-                    if fld in ("vote_count", "tmdb_votes"):
+                    if fld in ("vote_count", "tmdb_votes", "popularity", "trending"):
                         fld = "votes"
                     elif fld in ("vote_average", "tmdb_rating"):
                         fld = "rating"
@@ -1210,7 +1313,7 @@ async def assemble_live_page(
             if sort_dir == "asc":
                 stmt_imdb = stmt_imdb.order_by(sort_c.asc().nulls_last(), ImdbTitle.tconst.asc())
             else:
-                stmt_imdb = stmt_imdb.order_by(sort_c.desc().nulls_last(), ImdbTitle.tconst.desc())
+                stmt_imdb = stmt_imdb.order_by(sort_c.desc().nulls_last(), ImdbTitle.tconst.asc())
 
             stmt_imdb = stmt_imdb.limit(LIVE_PAGE_SIZE + 1)
             raw_res = list((await session.execute(stmt_imdb)).scalars().all())
@@ -1287,6 +1390,11 @@ async def assemble_live_page(
                 imdb_cards: list[ScreenCardItem] = []
                 for row in res_imdb:
                     m_entry = map_by_tc.get(row.tconst)
+                    tmdb_vote_avg = (
+                        float(m_entry.tmdb_vote_average)
+                        if m_entry and m_entry.tmdb_vote_average is not None
+                        else stored_tmdb_scores.get(row.tconst)
+                    )
                     imdb_cards.append(
                         ScreenCardItem(
                             kind=kind,
@@ -1304,12 +1412,55 @@ async def assemble_live_page(
                             poster_path=m_entry.poster_path if m_entry else None,
                             backdrop_path=None,
                             genres=list(row.genres or []),
-                            tmdb_vote_average=stored_tmdb_scores.get(row.tconst),
+                            tmdb_vote_average=tmdb_vote_avg,
                             tmdb_vote_count=None,
                             imdb_rating=float(row.rating),
                             imdb_votes=int(row.votes),
                         )
                     )
+
+                if user_id and imdb_cards:
+                    valid_tids = [c.tmdb_id for c in imdb_cards if c.tmdb_id]
+                    valid_iids = [c.imdb_id for c in imdb_cards if c.imdb_id]
+                    or_clauses = []
+                    if valid_tids:
+                        or_clauses.append(_media_t.c.tmdb_id.in_(valid_tids))
+                    if valid_iids:
+                        or_clauses.append(_media_t.c.imdb_id.in_(valid_iids))
+                    if or_clauses:
+                        stmt_lib = (
+                            select(_media_t.c.tmdb_id, _media_t.c.imdb_id, _lib_t.c.status)
+                            .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
+                            .where(
+                                _lib_t.c.user_id == user_id,
+                                _media_t.c.kind == kind,
+                                sa.or_(*or_clauses),
+                            )
+                        )
+                        try:
+                            lib_res = await session.execute(stmt_lib)
+                            tmdb_status_map: dict[int, str] = {}
+                            imdb_status_map: dict[str, str] = {}
+                            for lib_r in lib_res.all():
+                                st = str(lib_r[2])
+                                if lib_r[0] is not None:
+                                    tmdb_status_map[int(lib_r[0])] = st
+                                if lib_r[1] is not None:
+                                    imdb_status_map[str(lib_r[1])] = st
+                            for c in imdb_cards:
+                                card_status: str | None = None
+                                if c.tmdb_id and c.tmdb_id in tmdb_status_map:
+                                    card_status = tmdb_status_map[c.tmdb_id]
+                                elif c.imdb_id and c.imdb_id in imdb_status_map:
+                                    card_status = imdb_status_map[c.imdb_id]
+                                if card_status:
+                                    c.in_library = True
+                                    c.library_status = card_status
+                        except Exception as exc:
+                            logger.debug(
+                                "Failed to enrich imdb screen cards with library status: %s", exc
+                            )
+
                 return ScreenPageResponse(items=imdb_cards, next_cursor=next_cursor)
         except Exception as exc:
             logger.debug(

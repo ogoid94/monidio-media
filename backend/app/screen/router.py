@@ -228,8 +228,19 @@ async def get_tv_season_entry(
     season_number: int,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
-) -> SeasonDetailResponse:
+) -> Any:
     """Return TV Season details with episode-level TMDB and IMDb ratings & votes."""
+    overrides = await get_overrides_map(session, "tv")
+    ov_action = overrides.get(tmdb_id)
+    if ov_action != "force_show":
+        mapped_anilist_id = await get_anibridge_anilist_id_for_tmdb(session, tmdb_id)
+        if mapped_anilist_id:
+            return RedirectResponse(
+                url=f"/api/v1/anime/{mapped_anilist_id}",
+                status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+                headers={"X-Anilist-Id": str(mapped_anilist_id)},
+            )
+
     try:
         season = await get_season_detail(session, tmdb_id, season_number)
     except TmdbNotFoundError as exc:

@@ -22,14 +22,16 @@ from app.screen.models import (
     Episode,
     ImdbEpisode,
     ImdbRating,
+    ImdbTitle,
     Movie,
     Season,
     Show,
     TmdbExternal,
     TmdbOverride,
 )
-from app.screen.router import get_tv_show_entry
+from app.screen.router import get_tv_season_entry, get_tv_show_entry
 from app.screen.service import (
+    _apply_imdb_keyset,
     _coerce_imdb_cursor_value,
     assemble_live_page,
     decode_imdb_cursor,
@@ -42,6 +44,7 @@ from app.screen.service import (
     get_anibridge_mapped_show_ids,
     get_season_detail,
     get_show_detail,
+    map_tmdb_genre_to_imdb,
 )
 from app.users.models import User
 
@@ -93,6 +96,7 @@ class InMemoryM2Session:
         self.imdb_episodes_new: dict[str, dict[str, Any]] = {}
         self.ingestion_runs: dict[uuid.UUID, IngestionRun] = {}
         self.anibridge_mappings: list[dict[str, Any]] = []
+        self.anime_entries: set[int] = set()
         self._pending: list[Any] = []
 
     async def __aenter__(self) -> InMemoryM2Session:
@@ -267,10 +271,13 @@ class InMemoryM2Session:
                     t_id = str(m.get("target_id", ""))
                     if p_vals and not (s_id in p_vals or t_id in p_vals):
                         continue
+                    aid = None
                     if m.get("source_provider") == "tmdb_show":
-                        anilist_rows.append((int(m.get("target_id", 0)),))
+                        aid = int(m.get("target_id", 0))
                     elif m.get("target_provider") == "tmdb_show":
-                        anilist_rows.append((int(m.get("source_id", 0)),))
+                        aid = int(m.get("source_id", 0))
+                    if aid is not None and (not self.anime_entries or aid in self.anime_entries):
+                        anilist_rows.append((aid,))
                 return InMemoryM2Result(anilist_rows)
             elif "CASE" in stmt_str:
                 case_rows: list[tuple[str]] = []
@@ -1002,13 +1009,26 @@ async def test_anibridge_mapped_show_segregated_and_redirects(m2_session: Any) -
     detail = await get_show_detail(m2_session, 220542, tmdb_client=tmdb_client)
     assert detail is None
 
-    # 4. get_tv_show_entry returns a 307 redirect with X-Anilist-Id header
+    # 4. get_tv_show_entry and get_tv_season_entry return a 307 redirect with X-Anilist-Id header
     user = User(id=uuid.uuid4(), email="user@example.com")
     resp = await get_tv_show_entry(tmdb_id=220542, current_user=user, session=m2_session)
     assert isinstance(resp, RedirectResponse)
     assert resp.status_code == 307
     assert resp.headers["location"] == "/api/v1/anime/161645"
     assert resp.headers["x-anilist-id"] == "161645"
+
+    resp_season = await get_tv_season_entry(
+        tmdb_id=220542, season_number=1, current_user=user, session=m2_session
+    )
+    assert isinstance(resp_season, RedirectResponse)
+    assert resp_season.status_code == 307
+    assert resp_season.headers["location"] == "/api/v1/anime/161645"
+    assert resp_season.headers["x-anilist-id"] == "161645"
+
+    # Un-ingested anime does not resolve in AniList join
+    m2_session.anime_entries = {999999}  # 161645 is not ingested
+    assert await get_anibridge_anilist_id_for_tmdb(m2_session, 220542) is None
+    m2_session.anime_entries.clear()
 
     # 5. force_show override allows viewing through TV
     m2_session.overrides[("tv", 220542)] = TmdbOverride(
@@ -1043,3 +1063,67 @@ def test_imdb_keyset_cursor_encoding_and_coercion() -> None:
     _, _, y_val, _ = decode_imdb_cursor(cursor_year)
     assert y_val == 2024
     assert _coerce_imdb_cursor_value("year", y_val) == 2024
+
+
+def test_tmdb_to_imdb_genre_mapping() -> None:
+    """Verify TMDB composite genre names map to atomic IMDb genres."""
+    assert map_tmdb_genre_to_imdb("Action & Adventure") == ["Action", "Adventure"]
+    assert map_tmdb_genre_to_imdb("Sci-Fi & Fantasy") == ["Sci-Fi", "Fantasy"]
+    assert map_tmdb_genre_to_imdb("Science Fiction") == ["Sci-Fi"]
+    assert map_tmdb_genre_to_imdb("War & Politics") == ["War"]
+    assert map_tmdb_genre_to_imdb("Reality") == ["Reality-TV"]
+    assert map_tmdb_genre_to_imdb("Talk") == ["Talk-Show"]
+    assert map_tmdb_genre_to_imdb("Drama") == ["Drama"]
+    assert map_tmdb_genre_to_imdb("Animation") == ["Animation"]
+
+
+def test_imdb_keyset_sort_direction_and_null_handling() -> None:
+    """Verify _apply_imdb_keyset handles NULLs in asc and tie-breaker in desc/asc."""
+    import sqlalchemy as sa
+    from sqlalchemy.dialects import postgresql
+
+    base_stmt = sa.select(ImdbTitle)
+
+    # 1. Ascending sort includes IS NULL in the predicate
+    stmt_asc = _apply_imdb_keyset(
+        base_stmt,
+        ImdbTitle.rating,
+        Decimal("7.5"),
+        "tt0000001",
+        sort_dir="asc",
+    )
+    compiled_asc = str(stmt_asc.compile(dialect=postgresql.dialect()))
+    assert "IS NULL" in compiled_asc
+    assert "rating >" in compiled_asc or "rating >=" in compiled_asc or "rating > " in compiled_asc
+    assert "tconst >" in compiled_asc
+
+    # 2. Descending sort includes IS NULL and tie-breaker
+    stmt_desc = _apply_imdb_keyset(
+        base_stmt,
+        ImdbTitle.votes,
+        50000,
+        "tt0000002",
+        sort_dir="desc",
+    )
+    compiled_desc = str(stmt_desc.compile(dialect=postgresql.dialect()))
+    assert "IS NULL" in compiled_desc
+    assert "votes <" in compiled_desc
+    assert "tconst >" in compiled_desc
+
+
+@pytest.mark.asyncio
+async def test_assemble_live_page_imdb_mode_keyset_cursor_not_rejected(
+    m2_session: InMemoryM2Session,
+) -> None:
+    """Verify assemble_live_page in IMDb mode does not reject keyset cursor with 400 ValueError."""
+    keyset_cursor = encode_imdb_cursor("wr", "desc", 8.2, "tt0111161")
+
+    # In IMDb mode (min_imdb_votes > 0), cursor must NOT be passed to decode_live_cursor
+    res = await assemble_live_page(
+        m2_session,
+        "movie",
+        min_imdb_votes=10000,
+        cursor=keyset_cursor,
+        deadline_seconds=0.0,
+    )
+    assert res is not None

@@ -95,13 +95,17 @@ def clean_str(val: Any) -> str | None:
 
 
 def clean_description(raw: Any) -> str | None:
-    """Strip HTML tags, convert <br> to newline, and unescape HTML entities."""
+    """Strip HTML tags, convert <br> to newline, and unescape HTML entities to plain text."""
     s = clean_str(raw)
     if not s:
         return None
     text = _BR_RE.sub("\n", s)
-    text = _HTML_TAG_RE.sub("", text)
     text = html.unescape(text)
+    text = _BR_RE.sub("\n", text)
+    prev = None
+    while prev != text:
+        prev = text
+        text = _HTML_TAG_RE.sub("", text)
     cleaned_lines = [line.strip() for line in text.splitlines()]
     result = "\n".join(cleaned_lines).strip()
     return result or None

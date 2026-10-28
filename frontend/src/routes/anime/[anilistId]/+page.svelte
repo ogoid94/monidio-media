@@ -405,9 +405,9 @@
           {/if}
 
           {#if anime.synopsis}
-            <div class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl space-y-2">
-              {@html anime.synopsis}
-            </div>
+            <p class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl whitespace-pre-line">
+              {anime.synopsis}
+            </p>
           {/if}
         </div>
       </div>

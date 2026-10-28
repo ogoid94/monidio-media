@@ -561,6 +561,13 @@ def test_anilist_cleaner_html_dates_and_json() -> None:
         clean_description("Line 1<br>Line 2<br/><b>Bold &amp; Co.</b>")
         == "Line 1\nLine 2\nBold & Co."
     )
+    # Verify entity-encoded HTML tags are unescaped and stripped so no active markup emerges
+    assert clean_description("&lt;script&gt;alert('xss')&lt;/script&gt;") == "alert('xss')"
+    assert clean_description("&lt;img src=x onerror=alert(1)&gt;Hello") == "Hello"
+    assert (
+        clean_description("&lt;b&gt;Important&lt;/b&gt; text &amp; more")
+        == "Important text & more"
+    )
     assert format_iso_date("2024.0", "4.0", "12.0") == "2024-04-12"
     assert format_iso_date("2024.0", "4.0", "") == "2024-04"
     assert format_iso_date("2024.0", "", "") == "2024"

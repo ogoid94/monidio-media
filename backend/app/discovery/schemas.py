@@ -35,6 +35,7 @@ class ImdbDiscoverCardItem(BaseModel):
     imdb_url: str
     poster_path: str | None = None
     tmdb_id: int | None = None
+    tmdb_vote_average: float | None = None
     in_library: bool = False
     library_status: LibraryStatus | None = None
     is_dismissed: bool = False
@@ -55,6 +56,7 @@ class ImdbPosterItem(BaseModel):
     tmdb_kind: ImdbSectionLiteral | None = None
     poster_path: str | None = None
     is_anime: bool = False
+    tmdb_vote_average: float | None = None
 
 
 class ImdbPostersResponse(BaseModel):

@@ -20,6 +20,8 @@ from app.stats.service import get_user_stats
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.users.service import get_or_create_user
 
+pytestmark = pytest.mark.docker
+
 
 @pytest.fixture
 async def db_session() -> AsyncGenerator[AsyncSession, None]:

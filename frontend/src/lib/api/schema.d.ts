@@ -2098,6 +2098,8 @@ export interface components {
             title_type: string;
             /** Tmdb Id */
             tmdb_id?: number | null;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
             /** Votes */
             votes: number;
             /** Wr */
@@ -2131,6 +2133,8 @@ export interface components {
             tmdb_id?: number | null;
             /** Tmdb Kind */
             tmdb_kind?: ("movie" | "tv") | null;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
         };
         /**
          * ImdbPostersResponse

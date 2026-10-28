@@ -3318,6 +3318,17 @@
             ],
             "title": "Tmdb Id"
           },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
           "votes": {
             "title": "Votes",
             "type": "integer"
@@ -3422,6 +3433,17 @@
               }
             ],
             "title": "Tmdb Kind"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
           }
         },
         "required": [

@@ -241,6 +241,46 @@
       items = reset ? data.items : [...items, ...data.items];
       nextCursor = data.next_cursor ?? null;
       persistCurrentState();
+      resolveMissingPosters(data.items);
+    }
+  }
+
+  async function resolveMissingPosters(newItems: ScreenCardItem[]) {
+    const missing = newItems.filter(
+      (it) => it.imdb_id && (!it.poster_path || it.tmdb_vote_average == null || it.tmdb_id === 0)
+    );
+    if (missing.length === 0) return;
+
+    for (let i = 0; i < missing.length; i += 50) {
+      const chunk = missing.slice(i, i + 50).map((it) => it.imdb_id as string);
+      try {
+        const { data } = await api.GET('/api/v1/imdb/posters', {
+          params: {
+            query: {
+              tconst: chunk,
+              section
+            }
+          }
+        });
+        if (data && data.posters) {
+          items = items.map((it) => {
+            if (it.imdb_id && data.posters[it.imdb_id]) {
+              const p = data.posters[it.imdb_id];
+              return {
+                ...it,
+                poster_path: it.poster_path || p.poster_path,
+                tmdb_id: it.tmdb_id && it.tmdb_id > 0 ? it.tmdb_id : (p.tmdb_id ?? it.tmdb_id),
+                tmdb_vote_average:
+                  it.tmdb_vote_average != null ? it.tmdb_vote_average : (p.tmdb_vote_average ?? null)
+              };
+            }
+            return it;
+          });
+          persistCurrentState();
+        }
+      } catch {
+        // Ignore background poster resolution error
+      }
     }
   }
 
@@ -318,6 +358,8 @@
 
       if (mode === 'library') {
         fetchLibrary(true);
+      } else {
+        resolveMissingPosters(items);
       }
     } else if (mode === 'library') {
       fetchLibrary(true);
@@ -792,7 +834,7 @@
       </div>
     {:else}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
-        {#each items as item, idx (item.tmdb_id)}
+        {#each items as item, idx (item.imdb_id || item.tmdb_id || idx)}
           <MediaCard
             mediaId={null}
             kind={section}

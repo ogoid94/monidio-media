@@ -23,7 +23,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 - Create media rows only through catalog.service (`get_or_create`, `bulk_upsert_anime`).
   catalog never fetches external data.
 - Store Movies/TV details only through `screen.service.ensure_stored()`, and only when a title
-  enters a library, list, rating or watch history. Dismissals create the media row only.
+  enters a library, list, rating or watch history.
 - The first watch event or rating for a title creates its library entry
   (movies Completed, else Watching).
 
@@ -59,7 +59,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 ## Jobs
 
 - Long work (ingestion, imports, TMDB refresh) goes into the jobs table, never inside a request.
-- Lanes in core/jobs.py: `bulk` (anilist_ingest, mal_sync, imdb_refresh) concurrency 1;
+- Lanes in core/jobs.py: `bulk` (anilist_ingest, mal_sync, imdb_refresh, anibridge_sync) concurrency 1;
   `other` (tmdb_refresh_library, import_file) concurrency 2.
 - Claim sets a new `lease_token`. Heartbeat (every 30 s, own task/thread) and finish use
   `WHERE id = :id AND lease_token = :token`; 0 rows → stop, roll back, log `lease_lost`.
@@ -108,10 +108,10 @@ description: Backend conventions for FastAPI/SQLAlchemy code
   MAL seasonal HTML fixture, AniList GraphQL JSON (no live network).
 - Required: CF Access auth (header only, cookie rejected, ADMIN_EMAILS, sub stored), user
   isolation, cascade delete, position validation, auto library entry, AniList cleaning +
-  upsert, MAL seasonal scraper mapping, AniList airing update, IMDb filter + type/section mapping + episode
+  upsert, MAL seasonal scraper mapping, IMDb filter + type/section mapping + episode
   mapping + swap, IMDb discover filters/sorts + weighted rating + keyset pagination,
   IMDb→TMDB mapping (kind match, negative re-check), tmdb_external resolution, import parsers +
   conflict rule + ±1 h dedupe + play_index idempotency + concurrent imports per user, upload limits, anime exclusion, adult
   policy, live list page assembly (full pages, cursor),
-  job lanes + lease + reaper + enqueue de-duplication, anime_view airing precedence, cache maxsize, calendar estimate.
+  job lanes + lease + reaper + enqueue de-duplication, cache maxsize, calendar estimate.
 - Plus the failure tests listed per milestone in ROADMAP.

@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: Apply when working on the AniList, AniList airing, MAL or IMDb ingestion jobs, or user imports (Trakt, MAL)
+description: Apply when working on the AniList, AniBridge, MAL or IMDb ingestion jobs, or user imports (Trakt, MAL)
 ---
 
 # Data ingestion rules
@@ -8,7 +8,7 @@ description: Apply when working on the AniList, AniList airing, MAL or IMDb inge
 - Follow @../../docs/INGESTION.md exactly. Jobs live in backend/app/ingestion/ and write
   directly to Postgres. No SQLite, no subprocess, no HTML scraping (except MAL seasonal HTML scraping in app/ingestion/mal/).
 - Enqueue with `ON CONFLICT DO NOTHING` (one active job per type); never check-then-insert.
-- Lanes: AniList sync (`anilist_ingest`), MAL and IMDb are `bulk` (one at a time); TMDB library refresh and imports
+- Lanes: AniList sync (`anilist_ingest`), MAL, IMDb, and AniBridge (`anibridge_sync`) are `bulk` (one at a time); TMDB library refresh and imports
   are `other`.
 - Every job: heartbeat every 30 s with its lease token (stop and roll back if lost), CPU-heavy
   parsing in `asyncio.to_thread`, writes an ingestion_runs row, and is **safe to run twice** —

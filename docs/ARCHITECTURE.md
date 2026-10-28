@@ -4,12 +4,12 @@
 
 | Topic | Decision | Why |
 |---|---|---|
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async) + Alembic, Pydantic v2, httpx, `uv`; `lxml` only for the MAL XML user import | One language for app and ingestion. No HTML scraping, no BeautifulSoup. |
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async) + Alembic, Pydantic v2, httpx, `uv`; `lxml` only for the MAL XML user import; `beautifulsoup4` exclusively for MAL seasonal scraping in `app/ingestion/mal/` | One language for app and ingestion. No other HTML scraping. |
 | Frontend | SvelteKit + TypeScript, **adapter-static (SPA)**, Tailwind CSS, Chart.js | No Node server at runtime. |
 | Serving | **FastAPI serves the built SPA** and the API on one port, **one Uvicorn worker process** | One container, same origin; in-process caches stay consistent. |
 | Database | PostgreSQL 16 + `pg_trgm` | Single store for app data and all catalog data. |
 | Media identity | **One `media` table**; all user data references `media_id` | One reference pattern for every section. |
-| Ingestion | Worker jobs writing directly to Postgres: AniList (Kaggle baseline + GraphQL sync), MAL seasonal scraper, IMDb | No SQLite, no subprocess, no scraping. |
+| Ingestion | Worker jobs writing directly to Postgres: AniList (Kaggle baseline + GraphQL sync), MAL seasonal scraper, IMDb, AniBridge | No SQLite, no subprocess. |
 | Background jobs | Postgres `jobs` table + worker container (same image), `SELECT … FOR UPDATE SKIP LOCKED`, two lanes (`bulk` = 1, `other` = 2), heartbeat + lease token + reaper. APScheduler **in the worker** only enqueues jobs | No Redis; a reassigned job can't be completed by its old runner. |
 | Caching | In-process **size-bounded** TTL caches (`cachetools`), stats on the admin page | Fixed memory ceiling inside the 512 MB limit. |
 | Auth | Cloudflare Access JWT from the `Cf-Access-Jwt-Assertion` **header only**, verified by a FastAPI dependency (PyJWT) | No passwords/sessions; no cookie CSRF surface. |
@@ -68,8 +68,8 @@ optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credent
 Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
 `--exclude-table-data` for rebuildable catalog tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
 `anime_relations`, `anime_recommendations`, `mal_stats`, `imdb_*`,
-`imdb_tmdb_map`, `tmdb_external`, `jobs`). Files older than 14 days are deleted. Restore =
-`pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, and TMDB library refresh (`tmdb_refresh_library`).
+`imdb_tmdb_map`, `tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `jobs`). Files older than 14 days are deleted. Restore =
+`pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, AniBridge (`anibridge_sync`), and TMDB library refresh (`tmdb_refresh_library`).
 
 **Status reporting:** the backup script records every attempt in the `backup_runs` table
 (DATA_MODEL §1) using `psql`: it inserts a `running` row before `pg_dump` and updates it to

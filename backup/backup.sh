@@ -102,7 +102,8 @@ perform_backup() {
         --exclude-table-data="anime_tags" \
         --exclude-table-data="anime_relations" \
         --exclude-table-data="anime_recommendations" \
-        --exclude-table-data="anime_airing_state" \
+        --exclude-table-data="anibridge_dataset_meta" \
+        --exclude-table-data="anibridge_mappings" \
         --exclude-table-data="mal_stats" \
         --exclude-table-data="imdb_*" \
         --exclude-table-data="imdb_tmdb_map" \

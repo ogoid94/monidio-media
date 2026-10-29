@@ -1,239 +1,59 @@
-"""Statistics aggregation service (M8, PRD §9, DATA_MODEL §7)."""
+"""Statistics aggregation service facade and orchestrator (M8, PRD §9, DATA_MODEL §7)."""
 
 from __future__ import annotations
 
-import itertools
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Literal
+from typing import Literal
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.datetime_utils import ensure_utc, resolve_user_tz
+from app.stats.aggregators import (
+    BreakdownAccumulator,
+    PersonAccumulator,
+    build_period_series,
+    compute_streaks,
+    extract_credits_people_with_ids,
+    finalize_breakdowns,
+    finalize_people,
+    format_decade,
+    round_hours,
+)
+from app.stats.queries import (
+    fetch_library_completion_counts,
+    fetch_ratings_with_provider_scores,
+    fetch_screen_credits_for_stats,
+    fetch_user_timezone,
+    fetch_watch_events_with_metadata,
+)
+from app.stats.recap import compute_yearly_recap
 from app.stats.schemas import (
-    BreakdownItem,
     HeatmapDayItem,
     PeopleStats,
-    PersonStatItem,
     ProviderRatingComparison,
     RatingBucketItem,
     RatingsStats,
-    RecapTopTitleItem,
     SectionCompletionItem,
     SectionWatchTime,
     StatsBreakdowns,
     StatsResponse,
     StatsSectionLiteral,
     StreakAndHeatmapStats,
-    TimePeriodBucket,
     WatchTimeTotals,
-    YearlyRecapStats,
 )
 
 SECTIONS: tuple[StatsSectionLiteral, ...] = ("movie", "tv", "anime")
 _resolve_timezone = resolve_user_tz
 
-
-def _round_hours(minutes: int) -> float:
-    return round(minutes / 60.0, 1)
-
-
-def _format_decade(year: int | None) -> str | None:
-    if year is None or year < 1880 or year > 2100:
-        return None
-    decade_start = (year // 10) * 10
-    return f"{decade_start}s"
-
-
-def _extract_credits_people_with_ids(
-    credits: Any,
-) -> tuple[
-    list[tuple[str, str | None, int | None]],
-    list[tuple[str, str | None, int | None]],
-]:
-    """Extract (actors, directors) as [(name, profile_path, person_id)] from stored credits."""
-    if not isinstance(credits, dict):
-        return [], []
-
-    actors: list[tuple[str, str | None, int | None]] = []
-    seen_actors: set[str] = set()
-    raw_cast = credits.get("cast")
-    if isinstance(raw_cast, list):
-        for member in raw_cast[:25]:
-            if not isinstance(member, dict):
-                continue
-            name = str(member.get("name") or "").strip()
-            if not name or name in seen_actors:
-                continue
-            seen_actors.add(name)
-            profile = (
-                str(member["profile_path"]).strip()
-                if isinstance(member.get("profile_path"), str) and member.get("profile_path")
-                else None
-            )
-            pid = int(member["id"]) if isinstance(member.get("id"), int) else None
-            actors.append((name, profile, pid))
-
-    directors: list[tuple[str, str | None, int | None]] = []
-    seen_directors: set[str] = set()
-
-    # Check explicit 'directors' list first, then fallback to 'crew' with job=='Director'
-    raw_directors = credits.get("directors")
-    if isinstance(raw_directors, list):
-        for d in raw_directors:
-            if isinstance(d, dict):
-                name = str(d.get("name") or "").strip()
-                profile = (
-                    str(d["profile_path"]).strip()
-                    if isinstance(d.get("profile_path"), str) and d.get("profile_path")
-                    else None
-                )
-                pid = int(d["id"]) if isinstance(d.get("id"), int) else None
-            elif isinstance(d, str):
-                name = d.strip()
-                profile = None
-                pid = None
-            else:
-                continue
-            if name and name not in seen_directors:
-                seen_directors.add(name)
-                directors.append((name, profile, pid))
-
-    raw_crew = credits.get("crew")
-    if isinstance(raw_crew, list):
-        for member in raw_crew:
-            if not isinstance(member, dict):
-                continue
-            job = str(member.get("job") or "").strip().lower()
-            if job != "director":
-                continue
-            name = str(member.get("name") or "").strip()
-            if not name or name in seen_directors:
-                continue
-            seen_directors.add(name)
-            profile = (
-                str(member["profile_path"]).strip()
-                if isinstance(member.get("profile_path"), str) and member.get("profile_path")
-                else None
-            )
-            pid = int(member["id"]) if isinstance(member.get("id"), int) else None
-            directors.append((name, profile, pid))
-
-    return actors, directors
-
-
-@dataclass(slots=True)
-class _BreakdownAccumulator:
-    titles: set[str] = field(default_factory=set)
-    event_count: int = 0
-    minutes: int = 0
-    ratings: dict[str, int] = field(default_factory=dict)
-
-
-@dataclass(slots=True)
-class _PersonAccumulator:
-    titles: set[str] = field(default_factory=set)
-    event_count: int = 0
-    minutes: int = 0
-    profile_path: str | None = None
-    person_id: int | None = None
-
-
-def _finalize_breakdowns(
-    acc_map: dict[str, _BreakdownAccumulator],
-    *,
-    limit: int = 25,
-) -> list[BreakdownItem]:
-    items: list[BreakdownItem] = []
-    for label, acc in acc_map.items():
-        if not label:
-            continue
-        avg_rating: float | None = None
-        if acc.ratings:
-            avg_rating = round(sum(acc.ratings.values()) / len(acc.ratings), 2)
-        items.append(
-            BreakdownItem(
-                label=label,
-                title_count=len(acc.titles),
-                event_count=acc.event_count,
-                minutes=acc.minutes,
-                hours=_round_hours(acc.minutes),
-                average_user_rating=avg_rating,
-            )
-        )
-    items.sort(key=lambda x: (-x.minutes, -x.title_count, -x.event_count, x.label.lower()))
-    return items[:limit]
-
-
-def _finalize_people(
-    acc_map: dict[str, _PersonAccumulator],
-    *,
-    limit: int = 20,
-) -> list[PersonStatItem]:
-    items = [
-        PersonStatItem(
-            person_id=acc.person_id,
-            name=name,
-            title_count=len(acc.titles),
-            event_count=acc.event_count,
-            minutes=acc.minutes,
-            hours=_round_hours(acc.minutes),
-            profile_path=acc.profile_path,
-        )
-        for name, acc in acc_map.items()
-        if name
-    ]
-    items.sort(key=lambda x: (-x.minutes, -x.event_count, -x.title_count, x.name.lower()))
-    return items[:limit]
-
-
-def _compute_streaks(
-    active_dates: set[date],
-    today_local: date,
-) -> tuple[int, int, date | None, date | None]:
-    """Compute (current_streak, longest_streak, longest_start, longest_end)."""
-    if not active_dates:
-        return 0, 0, None, None
-
-    sorted_dates = sorted(active_dates)
-    longest_len = 1
-    longest_start = sorted_dates[0]
-    longest_end = sorted_dates[0]
-
-    cur_len = 1
-    cur_start = sorted_dates[0]
-
-    for prev_d, next_d in itertools.pairwise(sorted_dates):
-        if (next_d - prev_d).days == 1:
-            cur_len += 1
-        else:
-            cur_len = 1
-            cur_start = next_d
-
-        if cur_len >= longest_len:
-            longest_len = cur_len
-            longest_start = cur_start
-            longest_end = next_d
-
-    # Current streak is active if the user logged a watch today or yesterday
-    anchor = (
-        today_local
-        if today_local in active_dates
-        else (today_local - timedelta(days=1))
-        if (today_local - timedelta(days=1)) in active_dates
-        else None
-    )
-    current_streak = 0
-    if anchor is not None:
-        cursor = anchor
-        while cursor in active_dates:
-            current_streak += 1
-            cursor -= timedelta(days=1)
-
-    return current_streak, longest_len, longest_start, longest_end
+# Backwards-compatible aliases for private helper symbols
+_round_hours = round_hours
+_format_decade = format_decade
+_extract_credits_people_with_ids = extract_credits_people_with_ids
+_finalize_breakdowns = finalize_breakdowns
+_finalize_people = finalize_people
+_compute_streaks = compute_streaks
 
 
 async def get_user_stats(
@@ -250,14 +70,7 @@ async def get_user_stats(
         current_utc = current_utc.replace(tzinfo=UTC)
 
     if user_timezone is None:
-        tz_row = (
-            await session.execute(
-                text("SELECT timezone FROM user_settings WHERE user_id = :uid"),
-                {"uid": user_id},
-            )
-        ).first()
-        if tz_row is not None and tz_row[0]:
-            user_timezone = str(tz_row[0])
+        user_timezone = await fetch_user_timezone(session, user_id)
 
     user_tz, canonical_tz = resolve_user_tz(user_timezone)
     today_local = current_utc.astimezone(user_tz).date()
@@ -266,132 +79,18 @@ async def get_user_stats(
     current_month_key = f"{today_local.year:04d}-{today_local.month:02d}"
     current_year_key = f"{today_local.year:04d}"
 
-    # -------------------------------------------------------------------------
-    # 1. Load all WatchEvents with resolved duration & metadata (DATA_MODEL §7)
-    # -------------------------------------------------------------------------
-    watch_rows = (
-        await session.execute(
-            text(
-                """
-                WITH show_avg_runtime AS (
-                    SELECT
-                        show_media_id,
-                        ROUND(AVG(runtime))::int AS avg_runtime
-                    FROM episodes
-                    WHERE runtime IS NOT NULL AND runtime > 0
-                    GROUP BY show_media_id
-                )
-                SELECT
-                    we.id AS event_id,
-                    we.media_id,
-                    we.season_number,
-                    we.episode_number,
-                    we.watched_at,
-                    m.kind,
-                    m.tmdb_id,
-                    m.anilist_id,
-                    COALESCE(
-                        mv.title,
-                        sh.name,
-                        ae.title_english,
-                        ae.title_romaji,
-                        ae.title_native,
-                        m.title,
-                        'Untitled'
-                    ) AS display_title,
-                    COALESCE(mv.poster_path, sh.poster_path, ae.cover_image) AS poster_path,
-                    COALESCE(
-                        EXTRACT(YEAR FROM mv.release_date)::int,
-                        EXTRACT(YEAR FROM sh.first_air_date)::int,
-                        ae.season_year,
-                        m.release_year
-                    ) AS release_year,
-                    CASE
-                        WHEN m.kind = 'movie' THEN COALESCE(mv.runtime, 0)
-                        WHEN m.kind = 'tv' THEN COALESCE(ep.runtime, sar.avg_runtime, 0)
-                        WHEN m.kind = 'anime' THEN COALESCE(ae.duration_min, 0)
-                        ELSE 0
-                    END AS duration_min,
-                    COALESCE(mv.genres, sh.genres, ae.genres) AS genres,
-                    ae.studios AS studios,
-                    sh.networks AS networks,
-                    CASE
-                        WHEN m.kind = 'movie' THEN mv.countries
-                        WHEN m.kind = 'tv' THEN sh.origin_country
-                        WHEN m.kind = 'anime' AND ae.country_of_origin IS NOT NULL
-                            THEN ARRAY[ae.country_of_origin]::text[]
-                        ELSE NULL
-                    END AS countries
-                FROM watch_events we
-                JOIN media m ON m.id = we.media_id
-                LEFT JOIN movies mv ON mv.media_id = m.id
-                LEFT JOIN shows sh ON sh.media_id = m.id
-                LEFT JOIN episodes ep
-                    ON ep.show_media_id = m.id
-                   AND ep.season_number = we.season_number
-                   AND ep.episode_number = we.episode_number
-                LEFT JOIN show_avg_runtime sar ON sar.show_media_id = m.id
-                LEFT JOIN anime_entries ae ON ae.media_id = m.id
-                WHERE we.user_id = :uid
-                ORDER BY we.watched_at ASC NULLS FIRST, we.created_at ASC
-                """
-            ),
-            {"uid": user_id},
-        )
-    ).mappings().all()
+    # 1. Load watch events with duration & metadata
+    watch_rows = await fetch_watch_events_with_metadata(session, user_id)
 
-    # -------------------------------------------------------------------------
-    # 2. Load User Ratings & External Provider Scores (PRD §9)
-    # -------------------------------------------------------------------------
-    rating_rows = (
-        await session.execute(
-            text(
-                """
-                SELECT
-                    r.media_id,
-                    r.season_number,
-                    r.episode_number,
-                    r.rating,
-                    m.kind,
-                    mv.vote_average AS movie_tmdb_score,
-                    sh.vote_average AS show_tmdb_score,
-                    ep.vote_average AS ep_tmdb_score,
-                    ir_title.rating AS title_imdb_score,
-                    ir_ep.rating AS ep_imdb_score,
-                    ae.anilist_average_score AS anilist_score,
-                    ms.score AS mal_score
-                FROM ratings r
-                JOIN media m ON m.id = r.media_id
-                LEFT JOIN movies mv ON mv.media_id = m.id
-                LEFT JOIN shows sh ON sh.media_id = m.id
-                LEFT JOIN episodes ep
-                    ON ep.show_media_id = m.id
-                   AND ep.season_number = r.season_number
-                   AND ep.episode_number = r.episode_number
-                LEFT JOIN imdb_ratings ir_title
-                    ON ir_title.tconst = COALESCE(mv.imdb_id, sh.imdb_id, m.imdb_id)
-                LEFT JOIN imdb_episodes ie
-                    ON ie.parent_tconst = COALESCE(sh.imdb_id, m.imdb_id)
-                   AND ie.season = r.season_number
-                   AND ie.episode = r.episode_number
-                LEFT JOIN imdb_ratings ir_ep ON ir_ep.tconst = ie.tconst
-                LEFT JOIN anime_entries ae ON ae.media_id = m.id
-                LEFT JOIN mal_stats ms ON ms.mal_id = COALESCE(ae.mal_id, m.mal_id)
-                WHERE r.user_id = :uid
-                """
-            ),
-            {"uid": user_id},
-        )
-    ).mappings().all()
+    # 2. Load user ratings and provider scores
+    rating_rows = await fetch_ratings_with_provider_scores(session, user_id)
 
     title_ratings_by_media: dict[str, int] = {}
     for r_row in rating_rows:
         if r_row["season_number"] is None and r_row["episode_number"] is None:
             title_ratings_by_media[str(r_row["media_id"])] = int(r_row["rating"])
 
-    # -------------------------------------------------------------------------
     # 3. Aggregate Watch Time, Periods, Streaks, Breakdowns & People
-    # -------------------------------------------------------------------------
     section_minutes: dict[StatsSectionLiteral, int] = {"movie": 0, "tv": 0, "anime": 0}
     section_events: dict[StatsSectionLiteral, int] = {"movie": 0, "tv": 0, "anime": 0}
     section_titles: dict[StatsSectionLiteral, set[str]] = {
@@ -415,19 +114,16 @@ async def get_user_stats(
     )
     available_years_set: set[int] = {today_local.year}
 
-    genre_acc: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
-    studio_acc: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
-    network_acc: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
-    decade_acc: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
-    country_acc: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
+    genre_acc: dict[str, BreakdownAccumulator] = defaultdict(BreakdownAccumulator)
+    studio_acc: dict[str, BreakdownAccumulator] = defaultdict(BreakdownAccumulator)
+    network_acc: dict[str, BreakdownAccumulator] = defaultdict(BreakdownAccumulator)
+    decade_acc: dict[str, BreakdownAccumulator] = defaultdict(BreakdownAccumulator)
+    country_acc: dict[str, BreakdownAccumulator] = defaultdict(BreakdownAccumulator)
 
-    actor_acc: dict[str, _PersonAccumulator] = defaultdict(_PersonAccumulator)
-    director_acc: dict[str, _PersonAccumulator] = defaultdict(_PersonAccumulator)
+    actor_acc: dict[str, PersonAccumulator] = defaultdict(PersonAccumulator)
+    director_acc: dict[str, PersonAccumulator] = defaultdict(PersonAccumulator)
 
-    # Track screen media stats for batched credits breakdown
     screen_media_stats: dict[uuid.UUID, list[int]] = defaultdict(lambda: [0, 0])
-
-    # Cache parsed credits per media_id to avoid re-parsing for multi-episode shows
     parsed_credits_cache: dict[
         str,
         tuple[
@@ -471,7 +167,6 @@ async def get_user_stats(
             daily_activity[local_date]["minutes"] += dur
             available_years_set.add(local_date.year)
 
-        # Breakdowns: genres
         for g in row["genres"] or []:
             g_clean = str(g).strip()
             if g_clean:
@@ -482,7 +177,6 @@ async def get_user_stats(
                 if user_title_rating is not None:
                     b.ratings[mid_str] = user_title_rating
 
-        # Breakdowns: studios (Anime)
         for st in row["studios"] or []:
             st_clean = str(st).strip()
             if st_clean:
@@ -493,7 +187,6 @@ async def get_user_stats(
                 if user_title_rating is not None:
                     b.ratings[mid_str] = user_title_rating
 
-        # Breakdowns: networks (TV)
         for net in row["networks"] or []:
             net_clean = str(net).strip()
             if net_clean:
@@ -504,9 +197,8 @@ async def get_user_stats(
                 if user_title_rating is not None:
                     b.ratings[mid_str] = user_title_rating
 
-        # Breakdowns: decade
         rel_year = int(row["release_year"]) if row["release_year"] is not None else None
-        decade_label = _format_decade(rel_year)
+        decade_label = format_decade(rel_year)
         if decade_label:
             b = decade_acc[decade_label]
             b.titles.add(mid_str)
@@ -515,7 +207,6 @@ async def get_user_stats(
             if user_title_rating is not None:
                 b.ratings[mid_str] = user_title_rating
 
-        # Breakdowns: country
         for c in row["countries"] or []:
             c_clean = str(c).strip().upper()
             if c_clean:
@@ -526,7 +217,6 @@ async def get_user_stats(
                 if user_title_rating is not None:
                     b.ratings[mid_str] = user_title_rating
 
-        # Collect screen media stats for batched credits breakdown
         if sec in ("movie", "tv"):
             mid_uuid = row["media_id"]
             if isinstance(mid_uuid, str):
@@ -535,21 +225,12 @@ async def get_user_stats(
             screen_media_stats[mid_uuid][1] += dur
 
     if screen_media_stats:
-        credits_rows = (
-            await session.execute(
-                text(
-                    """
-                    SELECT media_id, credits FROM movies WHERE media_id = ANY(:mids)
-                    UNION ALL
-                    SELECT media_id, credits FROM shows WHERE media_id = ANY(:mids)
-                    """
-                ),
-                {"mids": list(screen_media_stats.keys())},
-            )
-        ).mappings().all()
+        credits_rows = await fetch_screen_credits_for_stats(
+            session, list(screen_media_stats.keys())
+        )
         for c_row in credits_rows:
             mid_str = str(c_row["media_id"])
-            actors, directors = _extract_credits_people_with_ids(c_row["credits"])
+            actors, directors = extract_credits_people_with_ids(c_row["credits"])
             parsed_credits_cache[mid_str] = (actors, directors)
             ev_cnt, mins = screen_media_stats[c_row["media_id"]]
             for actor_name, actor_profile, actor_pid in actors:
@@ -578,34 +259,12 @@ async def get_user_stats(
         SectionWatchTime(
             section=sec,
             minutes=section_minutes[sec],
-            hours=_round_hours(section_minutes[sec]),
+            hours=round_hours(section_minutes[sec]),
             event_count=section_events[sec],
             distinct_titles=len(section_titles[sec]),
         )
         for sec in SECTIONS
     ]
-
-    def _build_period_series(
-        raw_buckets: dict[str, dict[str, int]],
-        *,
-        max_items: int,
-    ) -> list[TimePeriodBucket]:
-        sorted_keys = sorted(raw_buckets.keys())[-max_items:]
-        return [
-            TimePeriodBucket(
-                period=k,
-                movie_minutes=raw_buckets[k]["movie"],
-                tv_minutes=raw_buckets[k]["tv"],
-                anime_minutes=raw_buckets[k]["anime"],
-                total_minutes=(
-                    raw_buckets[k]["movie"]
-                    + raw_buckets[k]["tv"]
-                    + raw_buckets[k]["anime"]
-                ),
-                event_count=raw_buckets[k]["events"],
-            )
-            for k in sorted_keys
-        ]
 
     this_week_mins = (
         week_buckets[current_week_key]["movie"]
@@ -631,37 +290,35 @@ async def get_user_stats(
 
     watch_time_totals = WatchTimeTotals(
         total_minutes=total_minutes,
-        total_hours=_round_hours(total_minutes),
+        total_hours=round_hours(total_minutes),
         total_days=round(total_minutes / 1440.0, 2),
         total_events=total_events,
         this_week_minutes=this_week_mins,
         this_month_minutes=this_month_mins,
         this_year_minutes=this_year_mins,
         per_section=per_section_watch_time,
-        by_week=_build_period_series(week_buckets, max_items=52),
-        by_month=_build_period_series(month_buckets, max_items=36),
-        by_year=_build_period_series(year_buckets, max_items=20),
+        by_week=build_period_series(week_buckets, max_items=52),
+        by_month=build_period_series(month_buckets, max_items=36),
+        by_year=build_period_series(year_buckets, max_items=20),
     )
 
     breakdowns = StatsBreakdowns(
-        genres=_finalize_breakdowns(genre_acc, limit=25),
-        studios=_finalize_breakdowns(studio_acc, limit=20),
-        networks=_finalize_breakdowns(network_acc, limit=20),
+        genres=finalize_breakdowns(genre_acc, limit=25),
+        studios=finalize_breakdowns(studio_acc, limit=20),
+        networks=finalize_breakdowns(network_acc, limit=20),
         decades=sorted(
-            _finalize_breakdowns(decade_acc, limit=20),
+            finalize_breakdowns(decade_acc, limit=20),
             key=lambda d: d.label,
         ),
-        countries=_finalize_breakdowns(country_acc, limit=20),
+        countries=finalize_breakdowns(country_acc, limit=20),
     )
 
     people_stats = PeopleStats(
-        actors=_finalize_people(actor_acc, limit=20),
-        directors=_finalize_people(director_acc, limit=20),
+        actors=finalize_people(actor_acc, limit=20),
+        directors=finalize_people(director_acc, limit=20),
     )
 
-    # -------------------------------------------------------------------------
-    # 4. Rating Distribution & Provider Comparisons (MAL, AniList, TMDB, IMDb)
-    # -------------------------------------------------------------------------
+    # 4. Rating Distribution & Provider Comparisons
     dist_map: dict[int, dict[str, int]] = {
         score: {"all": 0, "movie": 0, "tv": 0, "anime": 0}
         for score in range(1, 11)
@@ -700,7 +357,6 @@ async def get_user_stats(
         else:
             episode_r_count += 1
 
-        # Compare user score vs external provider on 1..10 scale
         if kind == "anime" and is_title_level:
             if r_row["mal_score"] is not None:
                 mal_val = float(r_row["mal_score"])
@@ -779,24 +435,8 @@ async def get_user_stats(
         provider_comparisons=provider_comparisons,
     )
 
-    # -------------------------------------------------------------------------
-    # 5. Completion & Drop Rates (PRD §9)
-    # -------------------------------------------------------------------------
-    lib_rows = (
-        await session.execute(
-            text(
-                """
-                SELECT m.kind, le.status, COUNT(*)::int AS cnt
-                FROM library_entries le
-                JOIN media m ON m.id = le.media_id
-                WHERE le.user_id = :uid
-                GROUP BY m.kind, le.status
-                """
-            ),
-            {"uid": user_id},
-        )
-    ).mappings().all()
-
+    # 5. Completion & Drop Rates
+    lib_rows = await fetch_library_completion_counts(session, user_id)
     status_counts: dict[str, dict[str, int]] = {
         scope: {"watching": 0, "completed": 0, "plan_to_watch": 0, "dropped": 0}
         for scope in ("all", "movie", "tv", "anime")
@@ -828,11 +468,9 @@ async def get_user_stats(
             )
         )
 
-    # -------------------------------------------------------------------------
-    # 6. Streaks & 365-Day Activity Heatmap (PRD §9)
-    # -------------------------------------------------------------------------
+    # 6. Streaks & Heatmap
     active_dates = set(daily_activity.keys())
-    cur_streak, max_streak, max_start, max_end = _compute_streaks(active_dates, today_local)
+    cur_streak, max_streak, max_start, max_end = compute_streaks(active_dates, today_local)
 
     heatmap_start = today_local - timedelta(days=364)
     heatmap_days: list[HeatmapDayItem] = []
@@ -857,196 +495,15 @@ async def get_user_stats(
         heatmap=heatmap_days,
     )
 
-    # -------------------------------------------------------------------------
-    # 7. Yearly Recap (PRD §9)
-    # -------------------------------------------------------------------------
-    available_years = sorted(available_years_set, reverse=True)
-    target_year = recap_year if recap_year is not None else available_years[0]
-    if target_year not in available_years_set:
-        available_years = sorted({*available_years_set, target_year}, reverse=True)
-
-    recap_sec_mins: dict[StatsSectionLiteral, int] = {"movie": 0, "tv": 0, "anime": 0}
-    recap_sec_events: dict[StatsSectionLiteral, int] = {"movie": 0, "tv": 0, "anime": 0}
-    recap_sec_titles: dict[StatsSectionLiteral, set[str]] = {
-        "movie": set(),
-        "tv": set(),
-        "anime": set(),
-    }
-    recap_months: dict[str, dict[str, int]] = {
-        f"{target_year:04d}-{m:02d}": {"movie": 0, "tv": 0, "anime": 0, "events": 0}
-        for m in range(1, 13)
-    }
-    recap_genres: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
-    recap_studios: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
-    recap_networks: dict[str, _BreakdownAccumulator] = defaultdict(_BreakdownAccumulator)
-    recap_actors: dict[str, _PersonAccumulator] = defaultdict(_PersonAccumulator)
-    recap_directors: dict[str, _PersonAccumulator] = defaultdict(_PersonAccumulator)
-    recap_active_dates: set[date] = set()
-    recap_titles_map: dict[str, dict[str, Any]] = {}
-
-    for row in watch_rows:
-        watched_at = row["watched_at"]
-        if watched_at is None:
-            continue
-        w_utc = ensure_utc(watched_at)
-        assert w_utc is not None
-        local_dt = w_utc.astimezone(user_tz)
-        if local_dt.year != target_year:
-            continue
-
-        kind = str(row["kind"])
-        if kind not in ("movie", "tv", "anime"):
-            continue
-        sec_r: StatsSectionLiteral = kind  # type: ignore[assignment]
-        mid_str = str(row["media_id"])
-        dur = max(0, int(row["duration_min"] or 0))
-        user_title_rating = title_ratings_by_media.get(mid_str)
-
-        recap_sec_mins[sec_r] += dur
-        recap_sec_events[sec_r] += 1
-        recap_sec_titles[sec_r].add(mid_str)
-        recap_active_dates.add(local_dt.date())
-
-        mo_key = f"{target_year:04d}-{local_dt.month:02d}"
-        recap_months[mo_key][sec_r] += dur
-        recap_months[mo_key]["events"] += 1
-
-        if mid_str not in recap_titles_map:
-            recap_titles_map[mid_str] = {
-                "media_id": mid_str,
-                "kind": sec_r,
-                "tmdb_id": int(row["tmdb_id"]) if row["tmdb_id"] is not None else None,
-                "anilist_id": int(row["anilist_id"]) if row["anilist_id"] is not None else None,
-                "title": str(row["display_title"]),
-                "poster_path": row["poster_path"],
-                "user_rating": user_title_rating,
-                "minutes_watched": 0,
-                "event_count": 0,
-            }
-        recap_titles_map[mid_str]["minutes_watched"] += dur
-        recap_titles_map[mid_str]["event_count"] += 1
-
-        for g in row["genres"] or []:
-            g_clean = str(g).strip()
-            if g_clean:
-                b = recap_genres[g_clean]
-                b.titles.add(mid_str)
-                b.event_count += 1
-                b.minutes += dur
-                if user_title_rating is not None:
-                    b.ratings[mid_str] = user_title_rating
-
-        for st in row["studios"] or []:
-            st_clean = str(st).strip()
-            if st_clean:
-                b = recap_studios[st_clean]
-                b.titles.add(mid_str)
-                b.event_count += 1
-                b.minutes += dur
-                if user_title_rating is not None:
-                    b.ratings[mid_str] = user_title_rating
-
-        for net in row["networks"] or []:
-            net_clean = str(net).strip()
-            if net_clean:
-                b = recap_networks[net_clean]
-                b.titles.add(mid_str)
-                b.event_count += 1
-                b.minutes += dur
-                if user_title_rating is not None:
-                    b.ratings[mid_str] = user_title_rating
-
-        if sec_r in ("movie", "tv") and mid_str in parsed_credits_cache:
-            actors, directors = parsed_credits_cache[mid_str]
-            for actor_name, actor_profile, actor_pid in actors:
-                pa = recap_actors[actor_name]
-                pa.titles.add(mid_str)
-                pa.event_count += 1
-                pa.minutes += dur
-                if pa.profile_path is None and actor_profile is not None:
-                    pa.profile_path = actor_profile
-                if pa.person_id is None and actor_pid is not None:
-                    pa.person_id = actor_pid
-            for dir_name, dir_profile, dir_pid in directors:
-                pd = recap_directors[dir_name]
-                pd.titles.add(mid_str)
-                pd.event_count += 1
-                pd.minutes += dur
-                if pd.profile_path is None and dir_profile is not None:
-                    pd.profile_path = dir_profile
-                if pd.person_id is None and dir_pid is not None:
-                    pd.person_id = dir_pid
-
-    _, recap_longest_streak, _, _ = _compute_streaks(recap_active_dates, today_local)
-    recap_total_mins = sum(recap_sec_mins.values())
-    recap_total_events = sum(recap_sec_events.values())
-    recap_all_titles = (
-        recap_sec_titles["movie"] | recap_sec_titles["tv"] | recap_sec_titles["anime"]
-    )
-    recap_rated_scores = [
-        int(t["user_rating"])
-        for t in recap_titles_map.values()
-        if t["user_rating"] is not None
-    ]
-
-    top_recap_titles = sorted(
-        recap_titles_map.values(),
-        key=lambda t: (
-            -(t["user_rating"] or 0),
-            -t["minutes_watched"],
-            -t["event_count"],
-            t["title"].lower(),
-        ),
-    )[:12]
-
-    recap_stats = YearlyRecapStats(
-        year=target_year,
-        available_years=available_years,
-        total_minutes=recap_total_mins,
-        total_hours=_round_hours(recap_total_mins),
-        total_events=recap_total_events,
-        distinct_titles=len(recap_all_titles),
-        movies_watched=recap_sec_events["movie"],
-        tv_episodes_watched=recap_sec_events["tv"],
-        anime_episodes_watched=recap_sec_events["anime"],
-        active_days=len(recap_active_dates),
-        longest_streak_days=recap_longest_streak,
-        average_rating=(
-            round(sum(recap_rated_scores) / len(recap_rated_scores), 2)
-            if recap_rated_scores
-            else None
-        ),
-        per_section=[
-            SectionWatchTime(
-                section=sec,
-                minutes=recap_sec_mins[sec],
-                hours=_round_hours(recap_sec_mins[sec]),
-                event_count=recap_sec_events[sec],
-                distinct_titles=len(recap_sec_titles[sec]),
-            )
-            for sec in SECTIONS
-        ],
-        by_month=[
-            TimePeriodBucket(
-                period=k,
-                movie_minutes=recap_months[k]["movie"],
-                tv_minutes=recap_months[k]["tv"],
-                anime_minutes=recap_months[k]["anime"],
-                total_minutes=(
-                    recap_months[k]["movie"]
-                    + recap_months[k]["tv"]
-                    + recap_months[k]["anime"]
-                ),
-                event_count=recap_months[k]["events"],
-            )
-            for k in sorted(recap_months.keys())
-        ],
-        top_genres=_finalize_breakdowns(recap_genres, limit=10),
-        top_studios=_finalize_breakdowns(recap_studios, limit=10),
-        top_networks=_finalize_breakdowns(recap_networks, limit=10),
-        top_actors=_finalize_people(recap_actors, limit=10),
-        top_directors=_finalize_people(recap_directors, limit=10),
-        top_titles=[RecapTopTitleItem(**t) for t in top_recap_titles],
+    # 7. Yearly Recap
+    recap_stats = compute_yearly_recap(
+        watch_rows=watch_rows,
+        parsed_credits_cache=parsed_credits_cache,
+        title_ratings_by_media=title_ratings_by_media,
+        available_years_set=available_years_set,
+        recap_year=recap_year,
+        today_local=today_local,
+        user_tz=user_tz,
     )
 
     return StatsResponse(
@@ -1059,3 +516,16 @@ async def get_user_stats(
         people=people_stats,
         recap=recap_stats,
     )
+
+
+__all__ = [
+    "SECTIONS",
+    "_compute_streaks",
+    "_extract_credits_people_with_ids",
+    "_finalize_breakdowns",
+    "_finalize_people",
+    "_format_decade",
+    "_resolve_timezone",
+    "_round_hours",
+    "get_user_stats",
+]

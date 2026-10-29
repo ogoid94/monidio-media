@@ -12,6 +12,8 @@ from app.core.db import get_db_session
 from app.core.errors import ValidationError
 from app.screen.client import TmdbNotFoundError
 from app.screen.schemas import (
+    ImdbPostersResponse,
+    ImdbSectionLiteral,
     MovieDetailResponse,
     PersonDetailResponse,
     ScreenPageResponse,
@@ -26,6 +28,7 @@ from app.screen.service import (
     get_person_detail,
     get_season_detail,
     get_show_detail,
+    resolve_imdb_posters,
 )
 from app.users.dependencies import get_current_user
 from app.users.models import User
@@ -275,3 +278,15 @@ async def get_tv_season_entry(
         )
     await session.commit()
     return season
+
+
+@router.get("/imdb/posters", response_model=ImdbPostersResponse)
+async def get_imdb_posters_batch(
+    tconst: list[str] = Query(..., max_length=50),
+    section: ImdbSectionLiteral | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ImdbPostersResponse:
+    """Resolve TMDB posters for up to 50 visible IMDb tconsts (D-10)."""
+    posters = await resolve_imdb_posters(session, tconst, section=section)
+    return ImdbPostersResponse(posters=posters)

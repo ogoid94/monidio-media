@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Get Ingestion Runs
-         * @description Return recent catalog ingestion runs (AniList, MAL, IMDb, AniList Airing).
+         * @description Return recent catalog ingestion runs.
          */
         get: operations["get_ingestion_runs_api_v1_admin_ingestion_runs_get"];
         put?: never;
@@ -96,9 +96,6 @@ export interface paths {
         /**
          * Trigger Job
          * @description Enqueue a background job from administrative trigger.
-         *
-         *     Returns 201 Created if enqueued.
-         *     Returns 409 Conflict if an active job of this type is already queued or running (AC-11).
          */
         post: operations["trigger_job_api_v1_admin_jobs_post"];
         delete?: never;

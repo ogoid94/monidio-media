@@ -41,7 +41,7 @@ class NotFoundError(DomainError):
 class ValidationError(DomainError, ValueError):
     """Raised when input violates domain invariants or cursor/filter rules (HTTP 422/400)."""
 
-    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+    status_code = getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422)
     code = "validation_error"
 
 

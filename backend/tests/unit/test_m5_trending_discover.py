@@ -17,9 +17,6 @@ from app.anime.models import AnimeEntry, MalStat
 from app.anime.service import list_trending_anime
 from app.catalog.models import Media
 from app.catalog.service import bulk_upsert_anime
-from app.discovery.service import (
-    resolve_imdb_posters,
-)
 from app.screen.client import TmdbApiError
 from app.screen.models import (
     ImdbRating,
@@ -29,6 +26,9 @@ from app.screen.models import (
     Show,
     TmdbExternal,
     TmdbOverride,
+)
+from app.screen.service import (
+    resolve_imdb_posters,
 )
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.users.models import List, User, UserSettings

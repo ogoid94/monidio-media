@@ -7769,7 +7769,7 @@
     },
     "/api/v1/admin/ingestion-runs": {
       "get": {
-        "description": "Return recent catalog ingestion runs (AniList, MAL, IMDb, AniList Airing).",
+        "description": "Return recent catalog ingestion runs.",
         "operationId": "get_ingestion_runs_api_v1_admin_ingestion_runs_get",
         "parameters": [
           {
@@ -7815,7 +7815,7 @@
     },
     "/api/v1/admin/jobs": {
       "post": {
-        "description": "Enqueue a background job from administrative trigger.\n\nReturns 201 Created if enqueued.\nReturns 409 Conflict if an active job of this type is already queued or running (AC-11).",
+        "description": "Enqueue a background job from administrative trigger.",
         "operationId": "trigger_job_api_v1_admin_jobs_post",
         "requestBody": {
           "content": {
@@ -8761,7 +8761,7 @@
         },
         "summary": "Get Imdb Posters Batch",
         "tags": [
-          "discovery"
+          "screen"
         ]
       }
     },

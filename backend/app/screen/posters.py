@@ -1,4 +1,4 @@
-"""Discovery service: IMDb poster resolution (M5/R36/D-10)."""
+"""IMDb poster resolution and TMDB mapping cache (M5/R36/D-10)."""
 
 from __future__ import annotations
 
@@ -15,10 +15,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.anibridge import get_anibridge_mapped_show_ids
-from app.discovery.schemas import (
-    ImdbPosterItem,
-    ImdbSectionLiteral,
-)
 from app.screen.client import (
     TmdbApiClient,
     get_tmdb_client,
@@ -30,7 +26,11 @@ from app.screen.models import (
     Show,
     TmdbExternal,
 )
-from app.screen.service import (
+from app.screen.schemas import (
+    ImdbPosterItem,
+    ImdbSectionLiteral,
+)
+from app.screen.segregation import (
     get_overrides_map,
     is_an_seg_2_fallback_anime,
     resolve_tmdb_external,
@@ -43,7 +43,7 @@ MAX_POSTER_BATCH = 50
 FIND_CONCURRENCY_LIMIT = 5
 
 
-def _is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
+def is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
     """Positive matches are kept once tmdb_vote_average is populated; negatives expire in 30d."""
     if entry.tmdb_id is not None:
         return entry.tmdb_vote_average is not None
@@ -53,7 +53,10 @@ def _is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
     return (now - checked) < timedelta(days=NEGATIVE_CACHE_TTL_DAYS)
 
 
-async def _upsert_imdb_tmdb_map(
+_is_map_entry_fresh = is_map_entry_fresh
+
+
+async def upsert_imdb_tmdb_map(
     session: AsyncSession,
     *,
     tconst: str,
@@ -64,6 +67,7 @@ async def _upsert_imdb_tmdb_map(
     tmdb_vote_average: float | None = None,
     now: datetime,
 ) -> ImdbPosterItem:
+    """Upsert an IMDb-TMDB mapping entry."""
     bind = session.get_bind()
     dialect = getattr(bind.dialect, "name", "") if bind is not None else ""
     vote_dec = (
@@ -215,7 +219,7 @@ async def resolve_imdb_posters(
     for tc in clean_ids:
         sec = section_by_tconst.get(tc, section or "movie")
         cached = existing_map.get(tc)
-        if cached is not None and _is_map_entry_fresh(cached, current_time):
+        if cached is not None and is_map_entry_fresh(cached, current_time):
             if cached.tmdb_id is not None and cached.tmdb_kind != sec:
                 out[tc] = ImdbPosterItem(tconst=tc)
             else:
@@ -269,7 +273,7 @@ async def resolve_imdb_posters(
         results_key = "movie_results" if sec == "movie" else "tv_results"
         candidates = find_data.get(results_key)
         if not isinstance(candidates, list) or not candidates:
-            out[tc] = await _upsert_imdb_tmdb_map(
+            out[tc] = await upsert_imdb_tmdb_map(
                 session,
                 tconst=tc,
                 tmdb_id=None,
@@ -282,7 +286,7 @@ async def resolve_imdb_posters(
 
         first = candidates[0]
         if not isinstance(first, dict) or not isinstance(first.get("id"), int):
-            out[tc] = await _upsert_imdb_tmdb_map(
+            out[tc] = await upsert_imdb_tmdb_map(
                 session,
                 tconst=tc,
                 tmdb_id=None,
@@ -355,7 +359,7 @@ async def resolve_imdb_posters(
                 or (sec == "tv" and tmdb_id in ab_mapped_ids)
             )
 
-        upserted = await _upsert_imdb_tmdb_map(
+        upserted = await upsert_imdb_tmdb_map(
             session,
             tconst=tc,
             tmdb_id=tmdb_id,
@@ -369,3 +373,8 @@ async def resolve_imdb_posters(
 
     await session.commit()
     return out
+
+
+# Aliases for backwards compatibility
+_is_map_entry_fresh = is_map_entry_fresh
+_upsert_imdb_tmdb_map = upsert_imdb_tmdb_map

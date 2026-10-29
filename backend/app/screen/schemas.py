@@ -285,3 +285,24 @@ class TmdbOverridesResponse(BaseModel):
     """List of TMDB anime overrides."""
 
     items: list[TmdbOverrideItem]
+
+
+ImdbSectionLiteral = Literal["movie", "tv"]
+
+
+class ImdbPosterItem(BaseModel):
+    """Resolved TMDB poster and mapping metadata for a single IMDb tconst."""
+
+    tconst: str
+    tmdb_id: int | None = None
+    tmdb_kind: ImdbSectionLiteral | None = None
+    poster_path: str | None = None
+    is_anime: bool = False
+    tmdb_vote_average: float | None = None
+
+
+class ImdbPostersResponse(BaseModel):
+    """Batch response for /api/v1/imdb/posters."""
+
+    posters: dict[str, ImdbPosterItem]
+

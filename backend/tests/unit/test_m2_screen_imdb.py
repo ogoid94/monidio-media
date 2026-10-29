@@ -1135,8 +1135,8 @@ def test_is_map_entry_fresh() -> None:
     from datetime import UTC, datetime, timedelta
     from decimal import Decimal
 
-    from app.discovery.service import _is_map_entry_fresh
     from app.screen.models import ImdbTmdbMap
+    from app.screen.service import _is_map_entry_fresh
 
     now = datetime.now(UTC)
 

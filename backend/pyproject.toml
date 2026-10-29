@@ -79,7 +79,7 @@ type = "forbidden"
 source_modules = ["app.core"]
 forbidden_modules = [
     "app.users", "app.catalog", "app.ingestion", "app.screen", "app.anime",
-    "app.tracking", "app.imports", "app.discovery", "app.calendar", "app.stats",
+    "app.tracking", "app.imports", "app.calendar", "app.stats",
     "app.admin", "app.main", "app.worker",
 ]
 
@@ -89,7 +89,7 @@ type = "forbidden"
 source_modules = ["app.catalog"]
 forbidden_modules = [
     "app.users", "app.ingestion", "app.screen", "app.anime", "app.tracking",
-    "app.imports", "app.discovery", "app.calendar", "app.stats", "app.admin",
+    "app.imports", "app.calendar", "app.stats", "app.admin",
 ]
 
 [[tool.importlinter.contracts]]
@@ -98,7 +98,7 @@ type = "forbidden"
 source_modules = ["app.ingestion"]
 forbidden_modules = [
     "app.users", "app.screen", "app.anime", "app.tracking", "app.imports",
-    "app.discovery", "app.calendar", "app.stats", "app.admin",
+    "app.calendar", "app.stats", "app.admin",
     "app.catalog.models", "app.catalog.schemas",
 ]
 allow_indirect_imports = true
@@ -108,7 +108,7 @@ name = "tracking.queries is a read-only leaf"
 type = "forbidden"
 source_modules = ["app.tracking.queries"]
 forbidden_modules = [
-    "app.screen", "app.anime", "app.discovery", "app.calendar", "app.stats",
+    "app.screen", "app.anime", "app.calendar", "app.stats",
     "app.imports", "app.admin", "app.ingestion", "app.tracking.service",
     "app.tracking.router",
 ]

@@ -46,7 +46,6 @@ from app.tracking.service import (
     delete_rating,
     delete_watch_event,
     get_media_tracking_state,
-    get_or_create_favourites_list,
     list_items_in_list,
     list_library_entries,
     list_user_lists,
@@ -483,46 +482,6 @@ async def remove_list_item(
     """Remove a media item from a list."""
     try:
         await remove_item_from_list(session, current_user.id, list_id, media_id)
-        await session.commit()
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
-    except TrackingNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
-        ) from exc
-
-
-@router.post(
-    "/favourites",
-    response_model=ListItemResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def post_favourite(
-    payload: ListItemAddRequest,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
-) -> ListItemResponse:
-    """Add a media item to the built-in Favourites list."""
-    try:
-        fav = await get_or_create_favourites_list(session, current_user.id)
-        res = await add_item_to_list(session, current_user.id, fav.id, payload)
-        await session.commit()
-        return res
-    except TrackingNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
-        ) from exc
-
-
-@router.delete("/favourites/{media_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_favourite(
-    media_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
-) -> Response:
-    """Remove a media item from the built-in Favourites list."""
-    try:
-        fav = await get_or_create_favourites_list(session, current_user.id)
-        await remove_item_from_list(session, current_user.id, fav.id, media_id)
         await session.commit()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except TrackingNotFoundError as exc:

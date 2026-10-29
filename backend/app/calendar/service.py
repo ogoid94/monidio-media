@@ -22,7 +22,6 @@ from app.calendar.schemas import (
 from app.screen.service import get_tmdb_show_seasons_for_comparison
 
 DEFAULT_TIMEZONE = "Europe/Zurich"
-UNKNOWN_EPISODES_WEEKS_AHEAD = 12
 MAX_WINDOW_DAYS = 93
 _SEASON_RE = re.compile(r"^s(\d+)$", re.IGNORECASE)
 
@@ -193,75 +192,6 @@ def _translate_edge_pairs(
     return pairs
 
 
-def estimate_anime_episode_dates(
-    *,
-    next_airing_episode: int | None,
-    next_airing_at: datetime | None,
-    start_date_str: str | None,
-    episodes: int | None,
-    user_tz: ZoneInfo,
-    now_utc: datetime | None = None,
-    window_start: date | None = None,
-    window_end: date | None = None,
-) -> list[tuple[int, date]]:
-    """Legacy helper retained for backwards compatibility."""
-    current_utc = now_utc or datetime.now(UTC)
-    if current_utc.tzinfo is None:
-        current_utc = current_utc.replace(tzinfo=UTC)
-    today_local = current_utc.astimezone(user_tz).date()
-
-    anchor_ep: int | None = None
-    anchor_date: date | None = None
-
-    if (
-        next_airing_episode is not None
-        and next_airing_episode >= 1
-        and next_airing_at is not None
-    ):
-        airing_utc = (
-            next_airing_at.replace(tzinfo=UTC)
-            if next_airing_at.tzinfo is None
-            else next_airing_at.astimezone(UTC)
-        )
-        if airing_utc >= current_utc:
-            anchor_ep = int(next_airing_episode)
-            anchor_date = airing_utc.astimezone(user_tz).date()
-
-    if anchor_ep is None or anchor_date is None:
-        parsed_start = _parse_iso_date(start_date_str)
-        if parsed_start is None:
-            return []
-        anchor_ep = 1
-        anchor_date = parsed_start
-
-    results: list[tuple[int, date]] = []
-    if episodes is not None and episodes > 0:
-        if anchor_ep > episodes:
-            return []
-        for ep_num in range(anchor_ep, int(episodes) + 1):
-            ep_date = anchor_date + timedelta(days=7 * (ep_num - anchor_ep))
-            if window_start is not None and ep_date < window_start:
-                continue
-            if window_end is not None and ep_date > window_end:
-                break
-            results.append((ep_num, ep_date))
-        return results
-
-    horizon_end = max(today_local, anchor_date) + timedelta(weeks=UNKNOWN_EPISODES_WEEKS_AHEAD)
-    ep_num = anchor_ep
-    while True:
-        ep_date = anchor_date + timedelta(days=7 * (ep_num - anchor_ep))
-        if ep_date > horizon_end:
-            break
-        if window_end is not None and ep_date > window_end:
-            break
-        if window_start is None or ep_date >= window_start:
-            results.append((ep_num, ep_date))
-        ep_num += 1
-
-    return results
-
-
 async def _load_tmdb_episodes_for_anime(
     session: AsyncSession,
     tmdb_ids: set[int],
@@ -417,7 +347,6 @@ async def get_user_calendar(
                 title=str(r["title"]),
                 poster_path=r["poster_path"],
                 release_date=rel_date,
-                is_estimated=False,
                 library_status=r["library_status"],
             )
         )
@@ -474,7 +403,6 @@ async def get_user_calendar(
                 season_number=s_num,
                 episode_number=e_num,
                 episode_title=r["episode_name"],
-                is_estimated=False,
                 library_status=r["library_status"],
             )
         )
@@ -518,7 +446,6 @@ async def get_user_calendar(
                 title=str(r["show_name"]),
                 poster_path=r["poster_path"],
                 release_date=next_dt,
-                is_estimated=False,
                 library_status=r["library_status"],
             )
         )
@@ -659,7 +586,6 @@ async def get_user_calendar(
                         season_number=s_num,
                         episode_number=al_ep,
                         episode_title=ep_name or f"Episode {al_ep}",
-                        is_estimated=False,
                         library_status=a_row["library_status"],
                     )
                 )

@@ -6,45 +6,26 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class SectionPreferences(BaseModel):
-    """Preferences for movies or TV shows (genres, score filters)."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    liked_genres: list[str] = Field(default_factory=list)
-    excluded_genres: list[str] = Field(default_factory=list)
-    min_score: float | None = Field(default=None, ge=0.0, le=10.0)
-    year_from: int | None = Field(default=None, ge=1900, le=2100)
-    year_to: int | None = Field(default=None, ge=1900, le=2100)
-
-
-class AnimePreferences(BaseModel):
-    """Preferences for anime catalog filtering and recommendations."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    liked_genres: list[str] = Field(default_factory=list)
-    excluded_genres: list[str] = Field(default_factory=list)
-    excluded_tags: list[str] = Field(default_factory=list)
-    excluded_formats: list[str] = Field(default_factory=list)
-    min_score: float | None = Field(default=None, ge=0.0, le=10.0)
-    year_from: int | None = Field(default=None, ge=1900, le=2100)
-    year_to: int | None = Field(default=None, ge=1900, le=2100)
-    hide_unmapped_anime: bool = False
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UserPreferences(BaseModel):
     """Structured preferences document stored in user_settings.preferences JSONB."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="ignore")
 
     hide_unmapped_anime: bool = False
-    anime: AnimePreferences = Field(default_factory=AnimePreferences)
-    movie: SectionPreferences = Field(default_factory=SectionPreferences)
-    tv: SectionPreferences = Field(default_factory=SectionPreferences)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _extract_legacy(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            hide_unmapped = data.get("hide_unmapped_anime")
+            if hide_unmapped is None and isinstance(data.get("anime"), dict):
+                hide_unmapped = data["anime"].get("hide_unmapped_anime")
+            if hide_unmapped is not None:
+                return {"hide_unmapped_anime": bool(hide_unmapped)}
+        return data
 
 
 class UserSettingsResponse(BaseModel):

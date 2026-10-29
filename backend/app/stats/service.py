@@ -134,17 +134,6 @@ def _extract_credits_people_with_ids(
     return actors, directors
 
 
-def _extract_credits_people(
-    credits: Any,
-) -> tuple[list[tuple[str, str | None]], list[tuple[str, str | None]]]:
-    """Extract (actors, directors) as [(name, profile_path)] from stored credits JSONB."""
-    actors, directors = _extract_credits_people_with_ids(credits)
-    return (
-        [(n, p) for n, p, _ in actors],
-        [(n, p) for n, p, _ in directors],
-    )
-
-
 @dataclass(slots=True)
 class _BreakdownAccumulator:
     titles: set[str] = field(default_factory=set)

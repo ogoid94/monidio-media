@@ -15,6 +15,7 @@ import pytest
 from starlette.responses import RedirectResponse
 
 from app.catalog.models import Media
+from app.catalog.service import get_or_create as catalog_get_or_create
 from app.ingestion.imdb.job import compute_weighted_rating, run_imdb_refresh
 from app.ingestion.models import IngestionRun
 from app.screen.client import ANIMATION_GENRE_ID, TmdbApiClient
@@ -37,7 +38,6 @@ from app.screen.service import (
     decode_imdb_cursor,
     decode_live_cursor,
     encode_imdb_cursor,
-    ensure_dismissal_media,
     ensure_stored,
     filter_anime,
     get_anibridge_anilist_id_for_tmdb,
@@ -594,11 +594,12 @@ async def test_tmdb_client_backoff_on_429_and_503() -> None:
 async def test_ensure_stored_vs_dismissal_boundary(
     m2_session: Any,
 ) -> None:
-    """Verify dismissal creates only media row while ensure_stored persists Movie/Show details."""
-    # 1. Dismissal -> media row only, no Movie row
-    dismissed_media_id = await ensure_dismissal_media(
-        m2_session, "movie", 550, title="Fight Club", release_year=1999
+    """Verify media row resolution while ensure_stored persists Movie/Show details."""
+    # 1. Existing media -> media row only, no Movie row
+    existing_media = await catalog_get_or_create(
+        m2_session, kind="movie", tmdb_id=550, title="Fight Club", release_year=1999
     )
+    dismissed_media_id = existing_media.id
     assert dismissed_media_id in m2_session.media
     assert 550 not in m2_session.movies
 

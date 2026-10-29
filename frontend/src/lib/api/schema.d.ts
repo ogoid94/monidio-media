@@ -271,46 +271,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/favourites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Post Favourite
-         * @description Add a media item to the built-in Favourites list.
-         */
-        post: operations["post_favourite_api_v1_favourites_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/favourites/{media_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove Favourite
-         * @description Remove a media item from the built-in Favourites list.
-         */
-        delete: operations["remove_favourite_api_v1_favourites__media_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/imdb/posters": {
         parameters: {
             query?: never;
@@ -325,46 +285,6 @@ export interface paths {
         get: operations["get_imdb_posters_batch_api_v1_imdb_posters_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imdb/{section}/discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Imdb Discover
-         * @description Query local IMDb catalog with weighted rating and keyset pagination (D-8, D-9).
-         */
-        get: operations["get_imdb_discover_api_v1_imdb__section__discover_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imdb/{tconst}/library": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Post Imdb To Library
-         * @description Resolve an IMDb title via TMDB /find and add it to the user's library (D-10).
-         */
-        post: operations["post_imdb_to_library_api_v1_imdb__tconst__library_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -991,89 +911,6 @@ export interface components {
             tmdb_vote_count?: number | null;
         };
         /**
-         * AlignmentAnimeBlock
-         * @description AniList block in a comparison alignment row.
-         */
-        AlignmentAnimeBlock: {
-            /** Anilist Id */
-            anilist_id: number;
-            /** Anilist Score */
-            anilist_score?: number | null;
-            /** Anilist Url */
-            anilist_url: string;
-            /** Cover Image */
-            cover_image?: string | null;
-            /** Display Title */
-            display_title: string;
-            /**
-             * Episode Count
-             * @default 0
-             */
-            episode_count: number;
-            /** Episode Numbers */
-            episode_numbers?: number[];
-            /** Episode Ranges */
-            episode_ranges?: components["schemas"]["EpisodeRangeSpan"][];
-            /** Episodes Total */
-            episodes_total?: number | null;
-            /** Format */
-            format?: string | null;
-            /**
-             * Is Focal
-             * @default false
-             */
-            is_focal: boolean;
-            /** Mal Id */
-            mal_id?: number | null;
-            /** Mal Score */
-            mal_score?: number | null;
-            /** Mal Url */
-            mal_url?: string | null;
-            /**
-             * Mapping Status
-             * @default complete
-             * @enum {string}
-             */
-            mapping_status: "complete" | "partial" | "unmapped" | "conflicting";
-            /** Media Id */
-            media_id?: string | null;
-            /** Ratio */
-            ratio?: number | null;
-            /**
-             * Ratio Label
-             * @default 1:1
-             */
-            ratio_label: string;
-        };
-        /**
-         * AlignmentTmdbBlock
-         * @description TMDB block in a comparison alignment row.
-         */
-        AlignmentTmdbBlock: {
-            /**
-             * Episode Count
-             * @default 0
-             */
-            episode_count: number;
-            /** Episode Numbers */
-            episode_numbers?: number[];
-            /** Episode Ranges */
-            episode_ranges?: components["schemas"]["EpisodeRangeSpan"][];
-            /**
-             * Is Mapped
-             * @default true
-             */
-            is_mapped: boolean;
-            /** Season Name */
-            season_name: string;
-            /** Season Number */
-            season_number: number;
-            /** Season Scope */
-            season_scope: string;
-            /** Tmdb Id */
-            tmdb_id: number;
-        };
-        /**
          * AnimeCardItem
          * @description Card representation of an anime entry in catalog/trending lists.
          */
@@ -1300,8 +1137,6 @@ export interface components {
             title_native?: string | null;
             /** Title Romaji */
             title_romaji?: string | null;
-            /** Trailer Url */
-            trailer_url?: string | null;
         };
         /**
          * AnimeFranchiseCollection
@@ -1378,8 +1213,6 @@ export interface components {
          * @description Full response for /api/v1/anime/{anilist_id}/tmdb-comparison.
          */
         AnimeTmdbComparisonResponse: {
-            /** Alignment Rows */
-            alignment_rows?: components["schemas"]["ComparisonAlignmentRow"][];
             /** Anime Entries */
             anime_entries?: components["schemas"]["AnimeComparisonEntryItem"][];
             /** Candidate Tmdb Ids */
@@ -1565,11 +1398,6 @@ export interface components {
             /** Id */
             id: string;
             /**
-             * Is Estimated
-             * @default false
-             */
-            is_estimated: boolean;
-            /**
              * Kind
              * @enum {string}
              */
@@ -1667,34 +1495,6 @@ export interface components {
             tmdb_id: number;
             /** Tmdb Vote Average */
             tmdb_vote_average?: number | null;
-        };
-        /**
-         * ComparisonAlignmentRow
-         * @description Contiguous alignment slice between TMDB and AniList.
-         */
-        ComparisonAlignmentRow: {
-            /** Anime Blocks */
-            anime_blocks?: components["schemas"]["AlignmentAnimeBlock"][];
-            /** Conflict Reason */
-            conflict_reason?: string | null;
-            /**
-             * Is Conflicting
-             * @default false
-             */
-            is_conflicting: boolean;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "mapped" | "unmapped_tmdb" | "unmapped_anime" | "conflict";
-            /**
-             * Ratio Label
-             * @default 1:1
-             */
-            ratio_label: string;
-            /** Row Id */
-            row_id: string;
-            tmdb_block?: components["schemas"]["AlignmentTmdbBlock"] | null;
         };
         /**
          * ComparisonMainSeasonItem
@@ -2032,88 +1832,6 @@ export interface components {
              * @default 0
              */
             minutes: number;
-        };
-        /**
-         * ImdbAddToLibraryRequest
-         * @description Request body for adding an IMDb Discover item to the user's library via TMDB mapping.
-         */
-        ImdbAddToLibraryRequest: {
-            /** Section */
-            section?: ("movie" | "tv") | null;
-            /**
-             * Status
-             * @default plan_to_watch
-             * @enum {string}
-             */
-            status: "watching" | "completed" | "plan_to_watch" | "dropped";
-        };
-        /**
-         * ImdbDiscoverCardItem
-         * @description Single item in IMDb Discover results (PRD D-8, D-9, D-10).
-         */
-        ImdbDiscoverCardItem: {
-            /** End Year */
-            end_year?: number | null;
-            /** Genres */
-            genres?: string[];
-            /** Imdb Url */
-            imdb_url: string;
-            /**
-             * In Library
-             * @default false
-             */
-            in_library: boolean;
-            /**
-             * Is Adult
-             * @default false
-             */
-            is_adult: boolean;
-            /**
-             * Is Dismissed
-             * @default false
-             */
-            is_dismissed: boolean;
-            /** Library Status */
-            library_status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
-            /** Original Title */
-            original_title?: string | null;
-            /** Poster Path */
-            poster_path?: string | null;
-            /** Primary Title */
-            primary_title: string;
-            /** Rating */
-            rating: number;
-            /** Runtime Min */
-            runtime_min?: number | null;
-            /**
-             * Section
-             * @enum {string}
-             */
-            section: "movie" | "tv";
-            /** Start Year */
-            start_year?: number | null;
-            /** Tconst */
-            tconst: string;
-            /** Title Type */
-            title_type: string;
-            /** Tmdb Id */
-            tmdb_id?: number | null;
-            /** Tmdb Vote Average */
-            tmdb_vote_average?: number | null;
-            /** Votes */
-            votes: number;
-            /** Wr */
-            wr?: number | null;
-        };
-        /**
-         * ImdbDiscoverPageResponse
-         * @description Keyset-paginated IMDb Discover response.
-         */
-        ImdbDiscoverPageResponse: {
-            /** Items */
-            items: components["schemas"]["ImdbDiscoverCardItem"][];
-            /** Next Cursor */
-            next_cursor?: string | null;
         };
         /**
          * ImdbPosterItem
@@ -4474,68 +4192,6 @@ export interface operations {
             };
         };
     };
-    post_favourite_api_v1_favourites_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ListItemAddRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListItemResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_favourite_api_v1_favourites__media_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_imdb_posters_batch_api_v1_imdb_posters_get: {
         parameters: {
             query: {
@@ -4555,88 +4211,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImdbPostersResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_imdb_discover_api_v1_imdb__section__discover_get: {
-        parameters: {
-            query?: {
-                q?: string | null;
-                title_type?: string | null;
-                year_from?: number | null;
-                year_to?: number | null;
-                genre?: string[] | null;
-                min_rating?: number | null;
-                min_votes?: number | null;
-                runtime_min?: number | null;
-                runtime_max?: number | null;
-                hide_tracked?: boolean;
-                exclude_status?: string[] | null;
-                sort?: "wr" | "votes" | "rating" | "year" | "title" | "runtime";
-                sort_dir?: "asc" | "desc";
-                limit?: number;
-                cursor?: string | null;
-            };
-            header?: never;
-            path: {
-                section: "movie" | "tv";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImdbDiscoverPageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_imdb_to_library_api_v1_imdb__tconst__library_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tconst: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ImdbAddToLibraryRequest"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryEntryResponse"];
                 };
             };
             /** @description Validation Error */

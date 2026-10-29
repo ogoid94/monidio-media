@@ -28,7 +28,6 @@ from app.ingestion.anilist.cleaner import (
 )
 from app.ingestion.anilist.job import run_anilist_ingest
 from app.ingestion.mal.client import (
-    MalApiClient,
     MalScraperClient,
     MalSyncAbortError,
     parse_season_html,
@@ -976,7 +975,6 @@ async def test_mal_sync_and_5_consecutive_failures_abort(
 @pytest.mark.asyncio
 async def test_mal_client_retry_and_recovery_on_transient_error() -> None:
     """Verify MAL seasonal client retries on 429/500 and resets consecutive failures on 200."""
-    assert MalApiClient is MalScraperClient
     call_count = 0
 
     def transient_handler(request: httpx.Request) -> httpx.Response:

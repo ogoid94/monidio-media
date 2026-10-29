@@ -3,13 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from unittest.mock import AsyncMock, MagicMock
-
-import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.schemas import AnimeCardItem, AnimeCatalogResponse
-from app.anime.service import _enrich_anime_cards_with_library_status
 from app.screen.schemas import ScreenCardItem
 
 
@@ -52,38 +47,3 @@ def test_anime_catalog_response_schema() -> None:
     assert resp.season == "WINTER"
     assert resp.season_year == 2026
     assert resp.next_cursor is None
-
-
-@pytest.mark.asyncio
-async def test_enrich_anime_cards_with_library_status() -> None:
-    """Verify _enrich_anime_cards_with_library_status populates matching media_ids."""
-    u_id = uuid.uuid4()
-    tracked_m_id = uuid.uuid4()
-    untracked_m_id = uuid.uuid4()
-
-    cards = [
-        AnimeCardItem(
-            media_id=tracked_m_id,
-            anilist_id=1,
-            display_title="Tracked",
-            anilist_url="https://anilist.co/anime/1",
-        ),
-        AnimeCardItem(
-            media_id=untracked_m_id,
-            anilist_id=2,
-            display_title="Untracked",
-            anilist_url="https://anilist.co/anime/2",
-        ),
-    ]
-
-    mock_session = AsyncMock(spec=AsyncSession)
-    mock_result = MagicMock()
-    mock_result.all.return_value = [(tracked_m_id, "watching")]
-    mock_session.execute.return_value = mock_result
-
-    await _enrich_anime_cards_with_library_status(mock_session, u_id, cards)
-
-    assert cards[0].in_library is True
-    assert cards[0].library_status == "watching"
-    assert cards[1].in_library is False
-    assert cards[1].library_status is None

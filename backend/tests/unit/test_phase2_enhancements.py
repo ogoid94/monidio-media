@@ -25,29 +25,30 @@ from app.screen.service import (
     is_raw_item_unreleased,
 )
 from app.tracking.service import list_library_entries
-from app.users.schemas import AnimePreferences, UserPreferences
+from app.users.schemas import UserPreferences
 from tests.unit.test_anibridge_comparison import _make_edge, _MockComparisonSession
 
 
 def test_user_preferences_hide_unmapped_anime_schema() -> None:
-    """Verify that UserPreferences and AnimePreferences correctly support hide_unmapped_anime."""
-    anime_prefs = AnimePreferences(hide_unmapped_anime=True)
-    assert anime_prefs.hide_unmapped_anime is True
+    """Verify that UserPreferences correctly supports hide_unmapped_anime
+    and legacy nested extraction.
+    """
+    default_prefs = UserPreferences()
+    assert default_prefs.hide_unmapped_anime is False
 
-    user_prefs = UserPreferences(
-        hide_unmapped_anime=True,
-        anime=AnimePreferences(hide_unmapped_anime=True),
-    )
+    user_prefs = UserPreferences(hide_unmapped_anime=True)
     assert user_prefs.hide_unmapped_anime is True
-    assert user_prefs.anime.hide_unmapped_anime is True
 
     dumped = user_prefs.model_dump()
-    assert dumped["hide_unmapped_anime"] is True
-    assert dumped["anime"]["hide_unmapped_anime"] is True
+    assert dumped == {"hide_unmapped_anime": True}
 
     restored = UserPreferences.model_validate(dumped)
     assert restored.hide_unmapped_anime is True
-    assert restored.anime.hide_unmapped_anime is True
+
+    # Legacy nested JSON structure backwards compatibility
+    legacy_dumped = {"anime": {"hide_unmapped_anime": True}}
+    legacy_restored = UserPreferences.model_validate(legacy_dumped)
+    assert legacy_restored.hide_unmapped_anime is True
 
 
 def test_build_tmdb_discover_params_hide_unreleased_and_imdb_sort() -> None:

@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.exceptions import (
     CatalogError,
-    DuplicateMediaError,
     InvalidMediaKindError,
     MediaConstraintViolationError,
     MediaNotFoundError,
@@ -22,11 +21,7 @@ from app.catalog.exceptions import (
 from app.catalog.models import Media
 from app.catalog.schemas import (
     AnimeUpsertItem,
-    MediaCreate,
     MediaKind,
-    MediaLookupQuery,
-    MediaResponse,
-    MediaUpdate,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,23 +32,16 @@ VALID_KINDS = {"movie", "tv", "anime"}
 __all__ = [
     "AnimeUpsertItem",
     "CatalogError",
-    "DuplicateMediaError",
     "InvalidMediaKindError",
     "Media",
     "MediaConstraintViolationError",
-    "MediaCreate",
     "MediaKind",
-    "MediaLookupQuery",
     "MediaNotFoundError",
-    "MediaResponse",
-    "MediaUpdate",
     "bulk_upsert_anime",
-    "delete_media",
     "get_media_by_external_id",
     "get_media_by_id",
     "get_media_by_ids",
     "get_or_create",
-    "update_media",
 ]
 
 
@@ -413,46 +401,3 @@ async def get_media_by_external_id(
             return rows[0] if rows else None
     return None
 
-
-async def update_media(
-    session: AsyncSession,
-    media_id: uuid.UUID,
-    updates: MediaUpdate | dict[str, Any],
-) -> Media:
-    """Enrich or update metadata on an existing Media record."""
-    media = await get_media_by_id(session, media_id)
-    if media is None:
-        raise MediaNotFoundError(f"Media with id '{media_id}' not found.")
-
-    if isinstance(updates, MediaUpdate):
-        update_dict = updates.model_dump(exclude_unset=True)
-    else:
-        update_dict = updates
-
-    modified = False
-    for field in ("title", "release_year", "imdb_id", "mal_id"):
-        if (
-            field in update_dict
-            and update_dict[field] is not None
-            and getattr(media, field) != update_dict[field]
-        ):
-            setattr(media, field, update_dict[field])
-            modified = True
-
-    if modified:
-        await session.flush()
-
-    return media
-
-
-async def delete_media(
-    session: AsyncSession,
-    media_id: uuid.UUID,
-) -> bool:
-    """Delete a Media record by UUID. Returns True if deleted, False if not found."""
-    media = await get_media_by_id(session, media_id)
-    if media is None:
-        return False
-    await session.delete(media)
-    await session.flush()
-    return True

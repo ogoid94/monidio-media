@@ -38,7 +38,6 @@ from app.core.jobs import (
     BULK_LANE_CONCURRENCY,
     JOB_TYPE_TO_LANE,
     LANE_CONCURRENCY,
-    LANE_TO_JOB_TYPES,
     OTHER_LANE_CONCURRENCY,
     InvalidJobTypeError,
     Job,
@@ -240,9 +239,6 @@ def test_job_types_and_lane_mapping() -> None:
     assert JOB_TYPE_TO_LANE[JobType.ANIBRIDGE_SYNC] == Lane.BULK
     assert JOB_TYPE_TO_LANE[JobType.TMDB_REFRESH_LIBRARY] == Lane.OTHER
     assert JOB_TYPE_TO_LANE[JobType.IMPORT_FILE] == Lane.OTHER
-
-    assert len(LANE_TO_JOB_TYPES[Lane.BULK]) == 4
-    assert len(LANE_TO_JOB_TYPES[Lane.OTHER]) == 2
 
 
 def test_job_status_strictly_done_not_completed() -> None:

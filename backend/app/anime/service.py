@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 import base64
-import contextlib
-import dis
 import json
 import logging
-import sys
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -69,7 +66,6 @@ anime_view = sa.table(
     sa.column("mal_members", sa.Integer),
     sa.column("mal_url", sa.String),
 )
-anime_view_table = anime_view
 
 library_entries_ref = sa.table(
     "library_entries",
@@ -92,9 +88,6 @@ def get_current_anime_season(now: datetime | None = None) -> tuple[str, int]:
     return "FALL", dt.year
 
 
-current_anime_season = get_current_anime_season
-
-
 def encode_cursor(sort_val: Any, anilist_id: int, extra: Any = None) -> str:
     if isinstance(sort_val, Decimal):
         sort_val = str(sort_val)
@@ -105,21 +98,26 @@ def encode_cursor(sort_val: Any, anilist_id: int, extra: Any = None) -> str:
     return base64.urlsafe_b64encode(raw).decode("ascii")
 
 
-class DecodedCursor(tuple[Any, ...]):
-    """Cursor tuple supporting unpacking as either 2 items (v, id) or 3 items (v, id, e)."""
+class DecodedCursor:
+    """Decoded keyset pagination cursor with explicit typed attributes."""
 
-    def __new__(cls, v: Any, anilist_id: int, extra: Any = None) -> DecodedCursor:
-        return super().__new__(cls, (v, anilist_id, extra))
+    __slots__ = ("anilist_id", "extra", "value")
+
+    def __init__(self, value: Any, anilist_id: int, extra: Any = None) -> None:
+        self.value = value
+        self.anilist_id = anilist_id
+        self.extra = extra
 
     def __iter__(self) -> Any:
-        with contextlib.suppress(Exception):
-            f = sys._getframe(1)
-            for i in dis.get_instructions(f.f_code):
-                if i.offset >= f.f_lasti:
-                    if i.opname == "UNPACK_SEQUENCE" and i.argval == 2:
-                        return iter((self[0], self[1]))
-                    break
-        return super().__iter__()
+        if self.extra is not None:
+            return iter((self.value, self.anilist_id, self.extra))
+        return iter((self.value, self.anilist_id))
+
+    def __getitem__(self, index: int) -> Any:
+        return (self.value, self.anilist_id, self.extra)[index]
+
+    def __len__(self) -> int:
+        return 3 if self.extra is not None else 2
 
 
 def decode_cursor(cursor: str, *, is_decimal: bool = False) -> DecodedCursor:
@@ -160,21 +158,6 @@ async def _get_user_anime_library_map(
         elif isinstance(row, (tuple, list)) and len(row) >= 2:
             out[row[0]] = str(row[1])
     return out
-
-
-async def _enrich_anime_cards_with_library_status(
-    session: AsyncSession,
-    user_id: uuid.UUID | None,
-    items: list[AnimeCardItem],
-) -> None:
-    if not user_id or not items:
-        return
-    lib_map = await _get_user_anime_library_map(session, user_id, [it.media_id for it in items])
-    for it in items:
-        status = lib_map.get(it.media_id)
-        if status:
-            it.in_library = True
-            it.library_status = status
 
 
 async def _is_media_tracked_by_user(
@@ -400,9 +383,6 @@ async def list_anime(
     return AnimeCatalogResponse(items=items, next_cursor=next_cursor)
 
 
-list_anime_catalog = list_anime
-
-
 async def list_trending_anime(
     session: AsyncSession,
     *,
@@ -497,9 +477,6 @@ async def list_trending_anime(
         season=eff_season,
         season_year=eff_year,
     )
-
-
-list_seasonal_trending_anime = list_trending_anime
 
 
 async def get_anime_detail(

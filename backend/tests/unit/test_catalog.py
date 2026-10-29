@@ -14,17 +14,14 @@ from __future__ import annotations
 
 import ast
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from app.catalog.exceptions import (
     CatalogError,
-    DuplicateMediaError,
     InvalidMediaKindError,
     MediaConstraintViolationError,
     MediaNotFoundError,
@@ -32,19 +29,13 @@ from app.catalog.exceptions import (
 from app.catalog.models import Media
 from app.catalog.schemas import (
     AnimeUpsertItem,
-    MediaCreate,
-    MediaLookupQuery,
-    MediaResponse,
-    MediaUpdate,
 )
 from app.catalog.service import (
     bulk_upsert_anime,
-    delete_media,
     get_media_by_external_id,
     get_media_by_id,
     get_media_by_ids,
     get_or_create,
-    update_media,
 )
 
 # ===========================================================================
@@ -244,83 +235,6 @@ def catalog_session() -> InMemoryCatalogSession:
 # ===========================================================================
 
 
-def test_media_create_valid_anime() -> None:
-    item = MediaCreate(
-        kind="anime", anilist_id=16498, title="Attack on Titan", release_year=2013
-    )
-    assert item.kind == "anime"
-    assert item.anilist_id == 16498
-    assert item.tmdb_id is None
-    assert item.title == "Attack on Titan"
-
-
-def test_media_create_valid_movie() -> None:
-    item = MediaCreate(
-        kind="movie",
-        tmdb_id=550,
-        title="Fight Club",
-        release_year=1999,
-        imdb_id="tt0137523",
-    )
-    assert item.kind == "movie"
-    assert item.tmdb_id == 550
-    assert item.anilist_id is None
-    assert item.imdb_id == "tt0137523"
-
-
-def test_media_create_valid_tv() -> None:
-    item = MediaCreate(
-        kind="tv", tmdb_id=1399, title="Game of Thrones", release_year=2011
-    )
-    assert item.kind == "tv"
-    assert item.tmdb_id == 1399
-    assert item.anilist_id is None
-
-
-def test_media_create_rejection_invalid_kind() -> None:
-    with pytest.raises(ValidationError):
-        MediaCreate(kind="manga", anilist_id=100)  # type: ignore[arg-type]
-
-
-def test_media_create_rejection_anime_missing_anilist_id() -> None:
-    with pytest.raises(ValidationError, match="requires a non-null anilist_id"):
-        MediaCreate(kind="anime", title="No AniList ID")
-
-
-def test_media_create_rejection_anime_with_tmdb_id() -> None:
-    with pytest.raises(ValidationError, match="forbids tmdb_id"):
-        MediaCreate(kind="anime", anilist_id=100, tmdb_id=200)
-
-
-def test_media_create_rejection_movie_missing_tmdb_id() -> None:
-    with pytest.raises(ValidationError, match="requires a non-null tmdb_id"):
-        MediaCreate(kind="movie", title="Missing TMDB")
-
-
-def test_media_create_rejection_movie_with_anilist_id() -> None:
-    with pytest.raises(ValidationError, match="forbids anilist_id"):
-        MediaCreate(kind="movie", tmdb_id=550, anilist_id=100)
-
-
-def test_media_create_rejection_invalid_imdb_format() -> None:
-    with pytest.raises(ValidationError, match="Invalid IMDb ID format"):
-        MediaCreate(kind="movie", tmdb_id=550, imdb_id="bad_imdb_id")
-
-
-def test_media_create_valid_imdb_formats() -> None:
-    item1 = MediaCreate(kind="movie", tmdb_id=550, imdb_id="tt0137523")
-    assert item1.imdb_id == "tt0137523"
-    item2 = MediaCreate(kind="movie", tmdb_id=551, imdb_id="ev0000001")
-    assert item2.imdb_id == "ev0000001"
-
-
-def test_media_create_year_range_validation() -> None:
-    with pytest.raises(ValidationError):
-        MediaCreate(kind="movie", tmdb_id=1, release_year=1800)
-    with pytest.raises(ValidationError):
-        MediaCreate(kind="movie", tmdb_id=1, release_year=2200)
-
-
 def test_anime_upsert_item_normalization() -> None:
     item = AnimeUpsertItem(
         anilist_id=1, title="Cowboy Bebop", release_year=1998, mal_id=1
@@ -337,55 +251,10 @@ def test_anime_upsert_item_normalization() -> None:
     assert item_extra.anilist_id == 2
 
 
-def test_media_response_serialization() -> None:
-    now = datetime.now(UTC)
-    media = Media(
-        id=uuid.uuid4(),
-        kind="anime",
-        title="Death Note",
-        release_year=2006,
-        anilist_id=1535,
-        mal_id=1535,
-        created_at=now,
-    )
-    resp = MediaResponse.model_validate(media)
-    assert resp.id == media.id
-    assert resp.kind == "anime"
-    assert resp.title == "Death Note"
-    assert resp.anilist_id == 1535
-    assert resp.created_at == now
-
-    # Also works without created_at populated
-    media_no_date = Media(id=uuid.uuid4(), kind="tv", tmdb_id=100)
-    resp_no_date = MediaResponse.model_validate(media_no_date)
-    assert resp_no_date.created_at is None
-
-
-def test_media_update_validation() -> None:
-    update_data = MediaUpdate(title="Updated Title", release_year=2020)
-    assert update_data.title == "Updated Title"
-    assert update_data.release_year == 2020
-
-    with pytest.raises(ValidationError):
-        MediaUpdate.model_validate({"title": "Test", "extra_field": "forbidden"})
-
-
-def test_media_lookup_query() -> None:
-    query = MediaLookupQuery(kind="anime", anilist_id=100)
-    assert query.kind == "anime"
-    assert query.anilist_id == 100
-
-
-# ===========================================================================
-# 2. Domain Exceptions Hierarchy Tests
-# ===========================================================================
-
-
 def test_exceptions_hierarchy() -> None:
     assert issubclass(MediaNotFoundError, CatalogError)
     assert issubclass(InvalidMediaKindError, (CatalogError, ValueError))
     assert issubclass(MediaConstraintViolationError, (CatalogError, ValueError))
-    assert issubclass(DuplicateMediaError, CatalogError)
 
 
 # ===========================================================================
@@ -865,43 +734,6 @@ async def test_get_media_by_external_id(
     ) is None
 
 
-@pytest.mark.asyncio
-async def test_update_media_success(
-    catalog_session: InMemoryCatalogSession,
-) -> None:
-    media = await get_or_create(
-        catalog_session, kind="movie", tmdb_id=600, title="Initial"
-    )
-
-    updated = await update_media(
-        catalog_session,
-        media.id,
-        MediaUpdate(title="Updated Title", imdb_id="tt0000600"),
-    )
-    assert updated.title == "Updated Title"
-    assert updated.imdb_id == "tt0000600"
-
-
-@pytest.mark.asyncio
-async def test_update_media_not_found(
-    catalog_session: InMemoryCatalogSession,
-) -> None:
-    with pytest.raises(MediaNotFoundError):
-        await update_media(catalog_session, uuid.uuid4(), MediaUpdate(title="Fail"))
-
-
-@pytest.mark.asyncio
-async def test_delete_media_success_and_missing(
-    catalog_session: InMemoryCatalogSession,
-) -> None:
-    media = await get_or_create(catalog_session, kind="anime", anilist_id=701)
-    assert await delete_media(catalog_session, media.id) is True
-    assert (await get_media_by_id(catalog_session, media.id)) is None
-
-    # Delete non-existent
-    assert await delete_media(catalog_session, uuid.uuid4()) is False
-
-
 # ===========================================================================
 # 6. Database Model Metadata Constraint Checks
 # ===========================================================================
@@ -964,9 +796,6 @@ def test_catalog_service_facade_reexports() -> None:
     assert hasattr(svc, "Media")
     assert hasattr(svc, "AnimeUpsertItem")
     assert hasattr(svc, "MediaKind")
-    assert hasattr(svc, "MediaCreate")
-    assert hasattr(svc, "MediaResponse")
-    assert hasattr(svc, "MediaUpdate")
     assert hasattr(svc, "CatalogError")
     assert hasattr(svc, "get_or_create")
     assert hasattr(svc, "bulk_upsert_anime")

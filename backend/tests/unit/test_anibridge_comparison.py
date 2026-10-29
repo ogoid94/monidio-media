@@ -362,7 +362,7 @@ class TestTmdbImdbEnrichment:
     @pytest.mark.asyncio
     async def test_get_tmdb_show_seasons_for_comparison_enrichment(self) -> None:
         mock_client = AsyncMock()
-        mock_client.get_tv_details.return_value = {
+        show_payload = {
             "id": 1429,
             "name": "Attack on Titan",
             "poster_path": "/poster.jpg",
@@ -380,6 +380,8 @@ class TestTmdbImdbEnrichment:
                 }
             ],
         }
+        mock_client.fetch_details.return_value = show_payload
+        mock_client.get_tv_details.return_value = show_payload
         season_payload = {
             "season_number": 1,
             "episodes": [
@@ -394,6 +396,7 @@ class TestTmdbImdbEnrichment:
                 }
             ],
         }
+        mock_client.fetch_season_details.return_value = season_payload
         mock_client.get_tv_season.return_value = season_payload
         mock_client.get_tv_season_details.return_value = season_payload
 

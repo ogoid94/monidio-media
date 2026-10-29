@@ -29,7 +29,6 @@ import uuid
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from app.catalog.exceptions import (
@@ -39,7 +38,6 @@ from app.catalog.exceptions import (
 from app.catalog.models import Media
 from app.catalog.schemas import (
     AnimeUpsertItem,
-    MediaCreate,
 )
 from app.catalog.service import (
     bulk_upsert_anime,
@@ -242,35 +240,6 @@ class TestChallenge1InvalidKindsAndCombinations:
     """Adversarial stress-testing of kind validation and provider exclusivity."""
 
     @pytest.mark.parametrize(
-        "invalid_kind",
-        [
-            "podcast",
-            "book",
-            "",
-            "   ",
-            "\t\n",
-            "comic",
-            "manga",
-            "light_novel",
-            "game",
-            "documentary",
-            "series",
-        ],
-    )
-    def test_schema_rejects_invalid_kinds(self, invalid_kind: str) -> None:
-        """MediaCreate schema strictly rejects unsupported kind values."""
-        with pytest.raises(ValidationError):
-            MediaCreate(kind=invalid_kind, tmdb_id=1)  # type: ignore[arg-type]
-
-    @pytest.mark.parametrize("cased_kind", ["Anime", "ANIME", "MOVIE", "Movie", "TV", "Tv"])
-    def test_schema_rejects_uppercase_and_titlecase_kinds(self, cased_kind: str) -> None:
-        """MediaCreate schema requires exact lowercase Literal['movie', 'tv', 'anime']."""
-        aid = 1 if "anime" in cased_kind.lower() else None
-        tid = 1 if "anime" not in cased_kind.lower() else None
-        with pytest.raises(ValidationError):
-            MediaCreate(kind=cased_kind, anilist_id=aid, tmdb_id=tid)  # type: ignore[arg-type]
-
-    @pytest.mark.parametrize(
         "unrecognized_kind",
         ["podcast", "book", "", "   ", "manga", "novel", "cartoon"],
     )
@@ -305,10 +274,6 @@ class TestChallenge1InvalidKindsAndCombinations:
         with pytest.raises(MediaConstraintViolationError, match="cannot have tmdb_id"):
             await get_or_create(adv_session, kind="anime", anilist_id=1234, tmdb_id=5678)
 
-        # Also verify schema layer rejection
-        with pytest.raises(ValidationError, match="forbids tmdb_id"):
-            MediaCreate(kind="anime", anilist_id=1234, tmdb_id=5678)
-
     @pytest.mark.parametrize("screen_kind", ["movie", "tv"])
     @pytest.mark.asyncio
     async def test_mutual_exclusivity_screen_with_anilist_id_rejected(
@@ -317,9 +282,6 @@ class TestChallenge1InvalidKindsAndCombinations:
         """Movie/TV cannot have anilist_id (violates ck_media_screen_tmdb)."""
         with pytest.raises(MediaConstraintViolationError, match="cannot have anilist_id"):
             await get_or_create(adv_session, kind=screen_kind, tmdb_id=5678, anilist_id=1234)
-
-        with pytest.raises(ValidationError, match="forbids anilist_id"):
-            MediaCreate(kind=screen_kind, tmdb_id=5678, anilist_id=1234)  # type: ignore[arg-type]
 
     @pytest.mark.asyncio
     async def test_anime_without_anilist_or_mal_rejected(

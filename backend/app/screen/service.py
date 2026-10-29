@@ -1867,26 +1867,6 @@ def _parse_iso_date(val: str | None) -> date | None:
         return None
 
 
-async def ensure_dismissal_media(
-    session: AsyncSession,
-    kind: Literal["movie", "tv"],
-    tmdb_id: int,
-    *,
-    title: str = "Dismissed Title",
-    release_year: int | None = None,
-) -> uuid.UUID:
-    """Create ONLY media identity for a dismissal without storing Movie/Show (R3)."""
-    media = await catalog_get_or_create(
-        session,
-        kind=kind,
-        tmdb_id=tmdb_id,
-        title=title,
-        release_year=release_year,
-    )
-    await session.commit()
-    return media.id
-
-
 async def ensure_stored(
     session: AsyncSession,
     kind: Literal["movie", "tv"],
@@ -3436,13 +3416,20 @@ async def get_tmdb_show_seasons_for_comparison(
     client = tmdb_client or get_tmdb_client()
     raw_show: dict[str, Any] | None = None
     try:
-        try:
-            raw_show = await client.get_tv_details(
+        if hasattr(client, "fetch_details"):
+            raw_show = await client.fetch_details(
+                "tv",
                 tmdb_id,
                 append_to_response="external_ids,videos",
             )
-        except TypeError:
-            raw_show = await client.get_tv_details(tmdb_id)
+        elif hasattr(client, "get_tv_details"):
+            try:
+                raw_show = await client.get_tv_details(
+                    tmdb_id,
+                    append_to_response="external_ids,videos",
+                )
+            except TypeError:
+                raw_show = await client.get_tv_details(tmdb_id)
     except Exception as exc:
         logger.warning(
             "TMDB TV comparison lookup failed for tmdb_id=%d: %s",
@@ -3620,7 +3607,12 @@ async def get_tmdb_show_seasons_for_comparison(
 
         # Fetch season episode list from TMDB client if available
         s_detail: dict[str, Any] | None = None
-        if hasattr(client, "get_tv_season_details"):
+        if hasattr(client, "fetch_season_details"):
+            try:
+                s_detail = await client.fetch_season_details(tmdb_id, s_num)
+            except Exception:
+                s_detail = None
+        elif hasattr(client, "get_tv_season_details"):
             try:
                 s_detail = await client.get_tv_season_details(tmdb_id, s_num)
             except Exception:

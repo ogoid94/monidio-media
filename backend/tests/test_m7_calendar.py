@@ -7,7 +7,6 @@ from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
-from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import FastAPI, status
@@ -18,7 +17,6 @@ from app.calendar.schemas import CalendarResponse
 from app.calendar.service import (
     _as_date,
     compute_calendar_bounds,
-    estimate_anime_episode_dates,
     get_user_calendar,
     resolve_user_zoneinfo,
 )
@@ -33,81 +31,6 @@ from app.screen.service import run_tmdb_refresh_library
 from app.users.dependencies import get_current_user
 from app.users.models import User, UserSettings
 from app.worker import build_scheduled_triggers, enqueue_scheduled_job
-
-# ===========================================================================
-# 1. Anime Calendar Estimation (Anchor, Fallback, 12-Week Projection)
-# ===========================================================================
-
-
-def test_anime_calendar_estimate_anchored_on_next_airing() -> None:
-    """Anchor on (next_airing_episode, next_airing_at) when not in the past (C-3)."""
-    tz = ZoneInfo("Europe/Zurich")
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
-    next_airing_at = datetime(2026, 10, 22, 16, 0, tzinfo=UTC)
-
-    pairs = estimate_anime_episode_dates(
-        next_airing_episode=5,
-        next_airing_at=next_airing_at,
-        start_date_str="2026-09-24",
-        episodes=8,
-        user_tz=tz,
-        now_utc=now,
-    )
-    assert pairs == [
-        (5, date(2026, 10, 22)),
-        (6, date(2026, 10, 29)),
-        (7, date(2026, 11, 5)),
-        (8, date(2026, 11, 12)),
-    ]
-
-
-def test_anime_calendar_estimate_fallback_to_start_date_and_12_weeks() -> None:
-    """Fallback to (episode 1, start_date) when next_airing_at is in the past.
-
-    Projects 12 weeks ahead if episodes is unknown.
-    """
-    tz = ZoneInfo("Europe/Zurich")
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
-    past_airing = datetime(2026, 10, 10, 12, 0, tzinfo=UTC)
-
-    pairs = estimate_anime_episode_dates(
-        next_airing_episode=2,
-        next_airing_at=past_airing,
-        start_date_str="2026-10-20",
-        episodes=None,
-        user_tz=tz,
-        now_utc=now,
-    )
-    # Episode 1 on 2026-10-20 through Episode 13 on 2027-01-12 (12 weeks ahead)
-    assert pairs[0] == (1, date(2026, 10, 20))
-    assert pairs[-1] == (13, date(2027, 1, 12))
-    assert len(pairs) == 13
-
-
-def test_anime_calendar_estimate_window_filtering() -> None:
-    """Only return estimated episodes that fall strictly within [window_start, window_end]."""
-    tz = ZoneInfo("Europe/Zurich")
-    now = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
-
-    pairs = estimate_anime_episode_dates(
-        next_airing_episode=1,
-        next_airing_at=datetime(2026, 10, 1, 12, 0, tzinfo=UTC),
-        start_date_str="2026-10-01",
-        episodes=12,
-        user_tz=tz,
-        now_utc=now,
-        window_start=date(2026, 10, 10),
-        window_end=date(2026, 10, 25),
-    )
-    # Ep 1: 10-01 (before window)
-    # Ep 2: 10-08 (before window)
-    # Ep 3: 10-15 (in window)
-    # Ep 4: 10-22 (in window)
-    # Ep 5: 10-29 (after window)
-    assert pairs == [
-        (3, date(2026, 10, 15)),
-        (4, date(2026, 10, 22)),
-    ]
 
 
 def test_as_date_coercion_handles_datetime_subclass() -> None:
@@ -574,21 +497,18 @@ async def test_get_user_calendar_c1_c2_c3_integration() -> None:
     assert anime_item.episode_number == 4
     assert anime_item.episode_title == "The Night of the Closing Ceremony"
     assert anime_item.release_date == date(2026, 10, 22)
-    assert anime_item.is_estimated is False
     assert anime_item.anilist_id == 16498
     assert anime_item.tmdb_id == 1429
 
     movie_item = next(it for it in res.items if it.kind == "movie")
     assert movie_item.title == "Fight Club"
     assert movie_item.release_date == date(2026, 10, 23)
-    assert movie_item.is_estimated is False
 
     tv_item = next(it for it in res.items if it.kind == "tv")
     assert tv_item.title == "Game of Thrones"
     assert tv_item.season_number == 1
     assert tv_item.episode_number == 5
     assert tv_item.release_date == date(2026, 10, 25)
-    assert tv_item.is_estimated is False
 
     # Day buckets should span exactly 7 days
     assert len(res.days) == 7

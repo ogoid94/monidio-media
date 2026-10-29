@@ -139,7 +139,7 @@
     unwatchingAnime = false;
   }
 
-  $: effectiveTrailerUrl = anime?.trailer_url || showMetadata?.trailer_url || null;
+  $: effectiveTrailerUrl = showMetadata?.trailer_url || null;
 </script>
 
 <svelte:head>

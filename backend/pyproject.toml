@@ -117,7 +117,6 @@ forbidden_modules = [
     "app.screen.router",
     "app.screen.models",
     "app.screen.client",
-    "app.screen.tmdb_client",
 ]
 allow_indirect_imports = true
 

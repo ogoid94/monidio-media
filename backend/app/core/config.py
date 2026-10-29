@@ -73,7 +73,6 @@ class Settings(BaseSettings):
     tmdb_api_key: str = ""
     kaggle_username: str = ""  # Optional; AniList dataset is public (zero credentials needed)
     kaggle_key: str = ""  # Optional; AniList dataset is public (zero credentials needed)
-    mal_client_id: str = ""
     imdb_min_votes: int = 100
     imdb_wr_m: int = 1000
     anibridge_mappings_url: str = (

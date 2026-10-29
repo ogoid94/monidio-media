@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, type ListSummaryResponse, type ListItemResponse } from '$lib/api';
+  import { getDayKey } from '$lib/utils/dates';
+  import ListItemRow from '$lib/components/tracking/ListItemRow.svelte';
 
   let lists: ListSummaryResponse[] = [];
   let selectedListId: string | null = null;
@@ -81,40 +83,6 @@
       body: { media_ids: items.map((i) => i.media_id) }
     });
     if (data) items = data;
-  }
-
-  function hrefForItem(item: { kind: string; tmdb_id?: number | null; anilist_id?: number | null }): string {
-    if (item.kind === 'anime' && item.anilist_id) return `/anime/${item.anilist_id}`;
-    if (item.kind === 'movie' && item.tmdb_id) return `/movies/${item.tmdb_id}`;
-    if (item.kind === 'tv' && item.tmdb_id) return `/tv/${item.tmdb_id}`;
-    return '/';
-  }
-
-  function formatPoster(p: string | null | undefined): string | null {
-    if (!p) return null;
-    return p.startsWith('http') ? p : `https://image.tmdb.org/t/p/w200${p}`;
-  }
-
-  function getDayKey(dateStr: string | null | undefined): string {
-    if (!dateStr) return 'Unknown Date';
-    try {
-      const d = new Date(dateStr);
-      const today = new Date();
-      const yesterday = new Date();
-      yesterday.setDate(today.getDate() - 1);
-
-      if (d.toDateString() === today.toDateString()) return 'Today';
-      if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-
-      return d.toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
-      });
-    } catch {
-      return dateStr.slice(0, 10);
-    }
   }
 
   $: dayGroups = ((): { day: string; items: ListItemResponse[] }[] => {
@@ -274,67 +242,13 @@
           {#if listGrouping === 'order'}
             <div class="space-y-2.5">
               {#each items as item, idx (item.media_id)}
-                <div class="glass-card p-3.5 flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3.5 min-w-0">
-                    <span class="text-xs font-mono text-slate-500 w-6 text-center shrink-0">#{idx + 1}</span>
-
-                    {#if formatPoster(item.poster_path)}
-                      <img
-                        src={formatPoster(item.poster_path)}
-                        alt={item.title}
-                        class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-                        loading="lazy"
-                      />
-                    {:else}
-                      <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                        No Pic
-                      </div>
-                    {/if}
-
-                    <div class="min-w-0 space-y-1">
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-                          {item.kind}
-                        </span>
-                        <a href={hrefForItem(item)} class="text-sm font-bold text-white hover:text-indigo-300 truncate transition-colors">
-                          {item.title}
-                        </a>
-                      </div>
-                      <p class="text-[11px] text-slate-400 font-mono">
-                        {#if item.release_year}<span>{item.release_year} · </span>{/if}
-                        <span>Added {new Date(item.added_at).toLocaleDateString()}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      on:click={() => moveItem(idx, -1)}
-                      aria-label="Move item up"
-                      class="glass-control !px-2.5 disabled:opacity-40"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === items.length - 1}
-                      on:click={() => moveItem(idx, 1)}
-                      aria-label="Move item down"
-                      class="glass-control !px-2.5 disabled:opacity-40"
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      on:click={() => removeItem(item.media_id)}
-                      class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
+                <ListItemRow
+                  {item}
+                  index={idx}
+                  totalItems={items.length}
+                  on:move={(e) => moveItem(e.detail.index, e.detail.delta)}
+                  on:remove={(e) => removeItem(e.detail)}
+                />
               {/each}
             </div>
 
@@ -347,45 +261,11 @@
                   </h3>
                   <div class="space-y-2.5">
                     {#each group.items as item (item.media_id)}
-                      <div class="glass-card p-3.5 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3.5 min-w-0">
-                          {#if formatPoster(item.poster_path)}
-                            <img
-                              src={formatPoster(item.poster_path)}
-                              alt={item.title}
-                              class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-                              loading="lazy"
-                            />
-                          {:else}
-                            <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                              No Pic
-                            </div>
-                          {/if}
-
-                          <div class="min-w-0 space-y-1">
-                            <div class="flex items-center gap-2 flex-wrap">
-                              <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-                                {item.kind}
-                              </span>
-                              <a href={hrefForItem(item)} class="text-sm font-bold text-white hover:text-indigo-300 truncate transition-colors">
-                                {item.title}
-                              </a>
-                            </div>
-                            <p class="text-[11px] text-slate-400 font-mono">
-                              {#if item.release_year}<span>{item.release_year} · </span>{/if}
-                              <span>Added {new Date(item.added_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          on:click={() => removeItem(item.media_id)}
-                          class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20 shrink-0"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                      <ListItemRow
+                        {item}
+                        timeOnly={true}
+                        on:remove={(e) => removeItem(e.detail)}
+                      />
                     {/each}
                   </div>
                 </div>
@@ -404,40 +284,11 @@
                   </div>
                   <div class="space-y-2.5">
                     {#each group.items as item (item.media_id)}
-                      <div class="glass-card p-3.5 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3.5 min-w-0">
-                          {#if formatPoster(item.poster_path)}
-                            <img
-                              src={formatPoster(item.poster_path)}
-                              alt={item.title}
-                              class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-                              loading="lazy"
-                            />
-                          {:else}
-                            <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                              No Pic
-                            </div>
-                          {/if}
-
-                          <div class="min-w-0 space-y-1">
-                            <a href={hrefForItem(item)} class="text-sm font-bold text-white hover:text-indigo-300 truncate block transition-colors">
-                              {item.title}
-                            </a>
-                            <p class="text-[11px] text-slate-400 font-mono">
-                              {#if item.release_year}<span>{item.release_year} · </span>{/if}
-                              <span>Added {new Date(item.added_at).toLocaleDateString()}</span>
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          on:click={() => removeItem(item.media_id)}
-                          class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20 shrink-0"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                      <ListItemRow
+                        {item}
+                        showKindChip={false}
+                        on:remove={(e) => removeItem(e.detail)}
+                      />
                     {/each}
                   </div>
                 </div>

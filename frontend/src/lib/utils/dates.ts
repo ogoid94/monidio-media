@@ -49,6 +49,8 @@ export function getRelativeDayKey(dateStr: string | null | undefined): string {
   }
 }
 
+export const getDayKey = getRelativeDayKey;
+
 export function toDatetimeLocalValue(isoString: string | null | undefined): string {
   if (!isoString) return '';
   const d = new Date(isoString);

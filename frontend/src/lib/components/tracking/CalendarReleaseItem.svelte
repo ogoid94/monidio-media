@@ -1,0 +1,76 @@
+<script lang="ts">
+  import type { CalendarReleaseItem as ReleaseItem } from '$lib/api';
+  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { formatCalendarBadge } from '$lib/utils/calendarGrid';
+
+  export let item: ReleaseItem;
+  export let variant: 'cell' | 'agenda' | 'row' = 'row';
+
+  $: href = mediaHref(item);
+  $: posterUrl = variant === 'cell' ? null : tmdbImageUrl(item.poster_path, 'w200');
+  $: badgeText = formatCalendarBadge(item);
+  $: badgeColor =
+    item.kind === 'anime'
+      ? 'text-sky-400'
+      : item.kind === 'tv'
+        ? 'text-indigo-400'
+        : 'text-emerald-400';
+</script>
+
+{#if variant === 'cell'}
+  <a
+    {href}
+    class="block p-1.5 rounded-[10px] glass-inset hover:border-indigo-400/40 transition-colors text-[11px] space-y-0.5 group"
+  >
+    <div class="flex items-center justify-between gap-1">
+      <span class="font-mono font-bold text-[10px] {badgeColor}">
+        {badgeText}
+      </span>
+    </div>
+    <p class="font-semibold text-slate-200 group-hover:text-indigo-300 truncate">
+      {item.title}
+    </p>
+  </a>
+{:else}
+  <a
+    {href}
+    class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
+  >
+    {#if posterUrl}
+      <img
+        src={posterUrl}
+        alt={item.title}
+        class="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[8px] object-cover shrink-0 border border-white/10 shadow-sm"
+        loading="lazy"
+      />
+    {:else}
+      <div class="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
+        No Pic
+      </div>
+    {/if}
+    <div class="min-w-0 flex-1 space-y-0.5">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span
+          class="{variant === 'row'
+            ? 'px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10'
+            : ''} text-[10px] font-mono font-bold {badgeColor}"
+        >
+          {badgeText}
+        </span>
+        {#if variant === 'row'}
+          <span class="text-[10px] uppercase font-bold text-slate-500">
+            {item.kind}
+          </span>
+        {/if}
+      </div>
+      <p class="text-xs {variant === 'row' ? 'sm:text-sm' : ''} font-bold text-white group-hover:text-indigo-300 truncate">
+        {item.title}
+      </p>
+      {#if item.episode_title}
+        <p class="{variant === 'agenda' ? 'text-[10px]' : 'text-[11px]'} text-slate-400 truncate">
+          {item.episode_title}
+        </p>
+      {/if}
+    </div>
+  </a>
+{/if}

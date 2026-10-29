@@ -6,9 +6,17 @@
     api,
     type CalendarResponse,
     type CalendarDayBucket,
-    type CalendarReleaseItem
+    type CalendarReleaseItem as ReleaseItem
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
+  import {
+    WEEKDAYS,
+    addMonthsIso,
+    addDaysIso,
+    formatFullDayLabel,
+    formatCalendarPeriodHeading
+  } from '$lib/utils/calendarGrid';
 
   let view: 'month' | 'week' | 'list' = 'month';
   let anchorDate: string = '';
@@ -18,20 +26,6 @@
   let loading = true;
   let error: string | null = null;
   let activeRequestId = 0;
-
-  const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  function addMonths(isoDate: string, delta: number): string {
-    const [y, m] = isoDate.split('-').map(Number);
-    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-    return d.toISOString().slice(0, 10);
-  }
-
-  function addDays(isoDate: string, delta: number): string {
-    const d = new Date(isoDate + 'T12:00:00Z');
-    d.setUTCDate(d.getUTCDate() + delta);
-    return d.toISOString().slice(0, 10);
-  }
 
   function syncUrl() {
     const params = new URLSearchParams();
@@ -86,7 +80,7 @@
 
   function navigatePeriod(delta: number) {
     const base = anchorDate || calendarData?.reference_date || new Date().toISOString().slice(0, 10);
-    anchorDate = view === 'week' ? addDays(base, delta * 7) : addMonths(base, delta);
+    anchorDate = view === 'week' ? addDaysIso(base, delta * 7) : addMonthsIso(base, delta);
     syncUrl();
     loadCalendar();
   }
@@ -97,69 +91,7 @@
     loadCalendar();
   }
 
-  function hrefForItem(item: CalendarReleaseItem): string {
-    if (item.kind === 'anime' && item.anilist_id) {
-      return item.season_number != null
-        ? `/anime/${item.anilist_id}/season/${item.season_number}`
-        : `/anime/${item.anilist_id}`;
-    }
-    if (item.kind === 'tv' && item.tmdb_id) {
-      return item.season_number != null
-        ? `/tv/${item.tmdb_id}/season/${item.season_number}`
-        : `/tv/${item.tmdb_id}`;
-    }
-    if (item.kind === 'movie' && item.tmdb_id) return `/movies/${item.tmdb_id}`;
-    return '/';
-  }
-
-  function formatPoster(poster: string | null | undefined): string | null {
-    if (!poster) return null;
-    return poster.startsWith('http') ? poster : `https://image.tmdb.org/t/p/w200${poster}`;
-  }
-
-  function formatEpisodeBadge(item: CalendarReleaseItem): string {
-    if (item.kind === 'movie') return 'Movie Release';
-    if (item.season_number != null && item.episode_number != null) {
-      return `S${item.season_number}E${item.episode_number}`;
-    }
-    if (item.episode_number != null) {
-      return `Ep ${item.episode_number}`;
-    }
-    return 'Next Airing';
-  }
-
-  function formatFullDayLabel(isoDate: string): string {
-    const d = new Date(isoDate + 'T12:00:00Z');
-    return d.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'UTC'
-    });
-  }
-
-  function formatPeriodHeading(
-    data: CalendarResponse | null,
-    activeView: 'month' | 'week' | 'list'
-  ): string {
-    if (!data) return 'Release Calendar';
-    if (activeView === 'month' || activeView === 'list') {
-      const d = new Date(data.reference_date + 'T12:00:00Z');
-      return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    }
-    const s = new Date(data.start_date + 'T12:00:00Z');
-    const e = new Date(data.end_date + 'T12:00:00Z');
-    const sLabel = s.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-    const eLabel = e.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone: 'UTC'
-    });
-    return `${sLabel} – ${eLabel}`;
-  }
-
-  function filterItems(items: CalendarReleaseItem[], kindFilter: string): CalendarReleaseItem[] {
+  function filterItems(items: ReleaseItem[], kindFilter: string): ReleaseItem[] {
     if (kindFilter === 'all') return items;
     return items.filter((i) => i.kind === kindFilter);
   }
@@ -265,7 +197,7 @@
   <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <h2 class="text-base sm:text-lg font-bold text-white">
-        {formatPeriodHeading(calendarData, view)}
+        {formatCalendarPeriodHeading(calendarData, view)}
       </h2>
       {#if !loading}
         <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
@@ -349,25 +281,7 @@
 
             <div class="space-y-1.5 overflow-y-auto max-h-48 pr-0.5">
               {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="block p-1.5 rounded-[10px] glass-inset hover:border-indigo-400/40 transition-colors text-[11px] space-y-0.5 group"
-                >
-                  <div class="flex items-center justify-between gap-1">
-                    <span
-                      class="font-mono font-bold text-[10px] {item.kind === 'anime'
-                        ? 'text-sky-400'
-                        : item.kind === 'tv'
-                          ? 'text-indigo-400'
-                          : 'text-emerald-400'}"
-                    >
-                      {formatEpisodeBadge(item)}
-                    </span>
-                  </div>
-                  <p class="font-semibold text-slate-200 group-hover:text-indigo-300 truncate">
-                    {item.title}
-                  </p>
-                </a>
+                <CalendarReleaseItem {item} variant="cell" />
               {/each}
             </div>
           </div>
@@ -401,40 +315,7 @@
             </div>
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="flex items-center gap-3 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-colors"
-                >
-                  {#if formatPoster(item.poster_path)}
-                    <img
-                      src={formatPoster(item.poster_path)}
-                      alt={item.title}
-                      class="w-10 h-14 rounded-[8px] object-cover shrink-0 border border-white/10"
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="w-10 h-14 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                      No Pic
-                    </div>
-                  {/if}
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        class="text-[10px] font-mono font-bold {item.kind === 'anime'
-                          ? 'text-sky-400'
-                          : item.kind === 'tv'
-                            ? 'text-indigo-400'
-                            : 'text-emerald-400'}"
-                      >
-                        {formatEpisodeBadge(item)}
-                      </span>
-                    </div>
-                    <p class="text-xs font-bold text-white truncate mt-0.5">{item.title}</p>
-                    {#if item.episode_title}
-                      <p class="text-[10px] text-slate-400 truncate">{item.episode_title}</p>
-                    {/if}
-                  </div>
-                </a>
+                <CalendarReleaseItem {item} variant="agenda" />
               {/each}
             </div>
           </div>
@@ -477,45 +358,7 @@
           {:else}
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
-                >
-                  {#if formatPoster(item.poster_path)}
-                    <img
-                      src={formatPoster(item.poster_path)}
-                      alt={item.title}
-                      class="w-12 h-16 rounded-[8px] object-cover shrink-0 border border-white/10"
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="w-12 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                      No Pic
-                    </div>
-                  {/if}
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono font-bold {item.kind === 'anime'
-                          ? 'text-sky-400'
-                          : item.kind === 'tv'
-                            ? 'text-indigo-400'
-                            : 'text-emerald-400'}"
-                      >
-                        {formatEpisodeBadge(item)}
-                      </span>
-                      <span class="text-[10px] uppercase font-bold text-slate-500">
-                        {item.kind}
-                      </span>
-                    </div>
-                    <p class="text-xs sm:text-sm font-bold text-white group-hover:text-indigo-300 truncate">
-                      {item.title}
-                    </p>
-                    {#if item.episode_title}
-                      <p class="text-[11px] text-slate-400 truncate">{item.episode_title}</p>
-                    {/if}
-                  </div>
-                </a>
+                <CalendarReleaseItem {item} variant="row" />
               {/each}
             </div>
           {/if}
@@ -561,45 +404,7 @@
 
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
-                >
-                  {#if formatPoster(item.poster_path)}
-                    <img
-                      src={formatPoster(item.poster_path)}
-                      alt={item.title}
-                      class="w-12 h-16 rounded-[8px] object-cover shrink-0 border border-white/10 shadow-sm"
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="w-12 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                      No Pic
-                    </div>
-                  {/if}
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono font-bold {item.kind === 'anime'
-                          ? 'text-sky-400'
-                          : item.kind === 'tv'
-                            ? 'text-indigo-400'
-                            : 'text-emerald-400'}"
-                      >
-                        {formatEpisodeBadge(item)}
-                      </span>
-                      <span class="text-[10px] uppercase font-bold text-slate-500">
-                        {item.kind}
-                      </span>
-                    </div>
-                    <p class="text-xs sm:text-sm font-bold text-white group-hover:text-indigo-300 truncate">
-                      {item.title}
-                    </p>
-                    {#if item.episode_title}
-                      <p class="text-[11px] text-slate-400 truncate">{item.episode_title}</p>
-                    {/if}
-                  </div>
-                </a>
+                <CalendarReleaseItem {item} variant="row" />
               {/each}
             </div>
           </div>

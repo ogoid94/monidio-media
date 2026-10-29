@@ -131,53 +131,59 @@
 
     <!-- Episode Tracking, Reddit & Personal Rating Row -->
     {#if isReleased}
-      <div class="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            on:click={() => dispatch('logWatch', episodeNumber)}
-            class={isWatched ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
-          >
-            {busy ? '...' : isWatched ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
-          </button>
-
-          {#if isWatched}
+      <slot name="footer">
+        <div class="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
             <button
               type="button"
               disabled={busy}
-              on:click={() => dispatch('unwatch', episodeNumber)}
-              class="glass-control !h-8 !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
+              on:click={() => dispatch('logWatch', episodeNumber)}
+              class={isWatched ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
             >
-              Unwatch
+              {busy ? '...' : isWatched ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
             </button>
-          {/if}
 
-          {#if redditSearchQuery}
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(redditSearchQuery)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Search Reddit episode discussion on Google"
-              class="glass-control !h-8 !w-8 !px-0 hover:!border-orange-400/50"
-            >
-              <Icon name="reddit" className="w-3.5 h-3.5 text-[#FF4500]" />
-            </a>
-          {/if}
+            {#if isWatched}
+              <button
+                type="button"
+                disabled={busy}
+                on:click={() => dispatch('unwatch', episodeNumber)}
+                class="glass-control !h-8 !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
+              >
+                Unwatch
+              </button>
+            {/if}
 
-          <slot name="actions" />
+            {#if redditSearchQuery}
+              <a
+                href={`https://www.google.com/search?q=${encodeURIComponent(redditSearchQuery)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Search Reddit episode discussion on Google"
+                class="glass-control !h-8 !w-8 !px-0 hover:!border-orange-400/50"
+              >
+                <Icon name="reddit" className="w-3.5 h-3.5 text-[#FF4500]" />
+              </a>
+            {/if}
+
+            <slot name="actions" />
+          </div>
+
+          {#if mediaId}
+            <RatingInput
+              {mediaId}
+              {seasonNumber}
+              {episodeNumber}
+              rating={userRating ?? null}
+              label="Score"
+              on:change={(e) => dispatch('ratingChange', e.detail.rating)}
+            />
+          {/if}
         </div>
-
-        {#if mediaId}
-          <RatingInput
-            {mediaId}
-            {seasonNumber}
-            {episodeNumber}
-            rating={userRating ?? null}
-            label="Score"
-            on:change={(e) => dispatch('ratingChange', e.detail.rating)}
-          />
-        {/if}
+      </slot>
+    {:else}
+      <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-500 italic">
+        Airs on {airDate ?? 'a future date'} — tracking available upon release
       </div>
     {/if}
   </div>

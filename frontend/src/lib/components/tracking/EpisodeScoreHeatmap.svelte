@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { EpisodeItem } from '$lib/api';
+  import { isAirDateReleased } from '$lib/utils/dates';
 
   export let episodes: EpisodeItem[] = [];
   export let defaultSource: 'tmdb' | 'imdb' | 'avg' = 'avg';
@@ -9,12 +10,7 @@
 
   let source: 'tmdb' | 'imdb' | 'avg' = defaultSource;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-
-  function isReleased(airDate: string | null | undefined): boolean {
-    if (!airDate) return false;
-    return airDate <= todayStr;
-  }
+  const isReleased = (airDate: string | null | undefined) => isAirDateReleased(airDate, true);
 
   function getScore(ep: EpisodeItem, src: 'tmdb' | 'imdb' | 'avg'): number | null {
     if (src === 'tmdb') return ep.tmdb_vote_average ?? null;

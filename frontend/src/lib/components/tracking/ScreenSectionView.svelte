@@ -100,17 +100,6 @@
     persistCurrentState();
   }
 
-  function toggleGenre(g: string) {
-    if (selectedGenres.includes(g)) {
-      selectedGenres = selectedGenres.filter((item) => item !== g);
-      excludedGenres = [...excludedGenres, g];
-    } else if (excludedGenres.includes(g)) {
-      excludedGenres = excludedGenres.filter((item) => item !== g);
-    } else {
-      selectedGenres = [...selectedGenres, g];
-    }
-  }
-
   function toggleHideStatus(s: string) {
     if (hiddenStatuses.includes(s)) {
       hiddenStatuses = hiddenStatuses.filter((item) => item !== s);

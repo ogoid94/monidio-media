@@ -6,10 +6,10 @@
     type SeasonDetailResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
-  import { tilt } from '$lib/actions/tilt';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -217,126 +217,94 @@
 {:else}
   <article class="space-y-7">
     <!-- Season Hero Card -->
-    <div class="glass-card relative z-20 overflow-visible p-6 md:p-7">
-      {#if season.backdrop_path}
-        <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
-          <img
-            src="https://image.tmdb.org/t/p/original{season.backdrop_path}"
-            alt=""
-            class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-45"
-          />
-          <div
-            class="absolute inset-0"
-            style="background: linear-gradient(90deg, #0b0e18 0%, #0b0e18 26%, rgba(11, 14, 24, 0.72) 58%, rgba(11, 14, 24, 0.25) 100%);"
-          ></div>
-          <div
-            class="absolute inset-0"
-            style="background: linear-gradient(0deg, #0b0e18 0%, rgba(11, 14, 24, 0.45) 40%, transparent 100%);"
-          ></div>
-        </div>
-      {/if}
-
-      <div class="relative z-10 flex flex-col md:flex-row gap-6">
-        <!-- Interactive 3D Tilt Poster -->
-        <div
-          use:tilt
-          class="w-36 md:w-44 aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+    <MediaDetailHero
+      title={season.name || `Season ${season.season_number}`}
+      posterPath={season.poster_path}
+      backdropPath={season.backdrop_path}
+      compactPoster={true}
+      posterFallback={`S${season.season_number}`}
+    >
+      <svelte:fragment slot="breadcrumb">
+        <a
+          href="/tv/{season.tmdb_id}"
+          class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
         >
-          {#if season.poster_path}
-            <img
-              src="https://image.tmdb.org/t/p/w300{season.poster_path}"
-              alt={season.name}
-              class="w-full h-full object-cover select-none"
+          ← {season.show_name}
+        </a>
+      </svelte:fragment>
+
+      <svelte:fragment slot="meta-top">
+        <p class="text-xs font-mono text-slate-400 mt-1">
+          {#if season.air_date}Premiered {season.air_date} · {/if}
+          {season.episodes?.length ?? 0} Episodes
+        </p>
+      </svelte:fragment>
+
+      <svelte:fragment slot="progress">
+        {#if season.episodes && season.episodes.length > 0}
+          <div class="max-w-md glass-inset p-3">
+            <ProgressBar
+              current={watchedEpisodeCount}
+              total={season.episodes.length}
+              status={isAllWatched ? 'completed' : 'watching'}
+              showText={true}
             />
-          {:else}
-            <div class="w-full h-full flex items-center justify-center text-xs font-mono text-slate-500">
-              S{season.season_number}
-            </div>
-          {/if}
-        </div>
-
-        <div class="flex-1 min-w-0 space-y-4">
-          <div>
-            <a
-              href="/tv/{season.tmdb_id}"
-              class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
-            >
-              ← {season.show_name}
-            </a>
-            <h1 class="text-2xl md:text-3xl font-extrabold text-white mt-1 tracking-tight">
-              {season.name || `Season ${season.season_number}`}
-            </h1>
-            <p class="text-xs font-mono text-slate-400 mt-1">
-              {#if season.air_date}Premiered {season.air_date} · {/if}
-              {season.episodes?.length ?? 0} Episodes
-            </p>
           </div>
+        {/if}
+      </svelte:fragment>
 
-          <!-- Season Progress Bar -->
-          {#if season.episodes && season.episodes.length > 0}
-            <div class="max-w-md glass-inset p-3">
-              <ProgressBar
-                current={watchedEpisodeCount}
-                total={season.episodes.length}
-                status={isAllWatched ? 'completed' : 'watching'}
-                showText={true}
-              />
-            </div>
-          {/if}
+      <svelte:fragment slot="actions">
+        <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={markingSeason}
+            on:click={markSeasonWatched}
+            class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
+          >
+            {#if markingSeason}
+              <span class="animate-spin text-xs">⟳</span>
+              <span>Marking...</span>
+            {:else if isAllWatched}
+              <span class="text-emerald-400 font-bold">✓</span>
+              <span>Season Watched (+ Rewatch All)</span>
+            {:else}
+              <span class="font-bold">✓</span>
+              <span>Mark Season as Watched ({season.episodes ? season.episodes.length - watchedEpisodeCount : 0} left)</span>
+            {/if}
+          </button>
 
-          <!-- Inset Tracker Control Bar -->
-          <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
+          {#if watchedEpisodeCount > 0}
             <button
               type="button"
-              disabled={markingSeason}
-              on:click={markSeasonWatched}
-              class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
+              disabled={unwatchingSeason}
+              on:click={unwatchSeason}
+              class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
             >
-              {#if markingSeason}
-                <span class="animate-spin text-xs">⟳</span>
-                <span>Marking...</span>
-              {:else if isAllWatched}
-                <span class="text-emerald-400 font-bold">✓</span>
-                <span>Season Watched (+ Rewatch All)</span>
-              {:else}
-                <span class="font-bold">✓</span>
-                <span>Mark Season as Watched ({season.episodes ? season.episodes.length - watchedEpisodeCount : 0} left)</span>
-              {/if}
+              {unwatchingSeason ? 'Unwatching...' : 'Unwatch Season'}
             </button>
+          {/if}
 
-            {#if watchedEpisodeCount > 0}
-              <button
-                type="button"
-                disabled={unwatchingSeason}
-                on:click={unwatchSeason}
-                class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-              >
-                {unwatchingSeason ? 'Unwatching...' : 'Unwatch Season'}
-              </button>
-            {/if}
+          <RatingInput
+            mediaId={season.media_id}
+            seasonNumber={season.season_number}
+            rating={seasonRating}
+            label="Season Rating"
+            on:change={() => season && loadTracking(season.media_id)}
+          />
 
-            <RatingInput
-              mediaId={season.media_id}
-              seasonNumber={season.season_number}
-              rating={seasonRating}
-              label="Season Rating"
-              on:change={() => season && loadTracking(season.media_id)}
-            />
-
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(`${season.show_name} season ${season.season_number} reddit`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Search Reddit discussions"
-              aria-label="Search Reddit discussions"
-              class="glass-control !w-9 !px-0 hover:!border-orange-400/50 sm:ml-auto"
-            >
-              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
-            </a>
-          </div>
+          <a
+            href={`https://www.google.com/search?q=${encodeURIComponent(`${season.show_name} season ${season.season_number} reddit`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Search Reddit discussions"
+            aria-label="Search Reddit discussions"
+            class="glass-control !w-9 !px-0 hover:!border-orange-400/50 sm:ml-auto"
+          >
+            <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
+          </a>
         </div>
-      </div>
-    </div>
+      </svelte:fragment>
+    </MediaDetailHero>
 
     <!-- Episode Score Heatmap -->
     {#if season.episodes && season.episodes.length > 0}

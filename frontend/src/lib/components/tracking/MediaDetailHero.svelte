@@ -14,9 +14,11 @@
   export let genres: string[] = [];
   export let directorsOrCreators: Array<{ id?: number | null; name: string }> = [];
   export let directorsOrCreatorsLabel = 'Directed by:';
+  export let compactPoster = false;
+  export let posterFallback = 'No Poster';
 
   $: backdropUrl = tmdbImageUrl(backdropPath, 'original');
-  $: posterUrl = tmdbImageUrl(posterPath, 'w500');
+  $: posterUrl = tmdbImageUrl(posterPath, compactPoster ? 'w300' : 'w500');
 </script>
 
 <div class="glass-card relative z-20 overflow-visible p-6 md:p-7">
@@ -38,11 +40,11 @@
     </div>
   {/if}
 
-  <div class="relative z-10 flex flex-col md:flex-row gap-7">
+  <div class="relative z-10 flex flex-col md:flex-row {compactPoster ? 'gap-6' : 'gap-7'}">
     <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
     <div
       use:tilt
-      class="w-48 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+      class="{compactPoster ? 'w-36 md:w-44' : 'w-48 md:w-[230px]'} aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
     >
       {#if posterUrl}
         <img
@@ -51,17 +53,20 @@
           class="w-full h-full object-cover select-none"
         />
       {:else}
-        <div class="w-full h-full flex items-center justify-center text-xs text-slate-500">
-          No Poster
+        <div class="w-full h-full flex items-center justify-center text-xs font-mono text-slate-500">
+          {posterFallback}
         </div>
       {/if}
     </div>
 
-    <div class="flex-1 min-w-0 space-y-5">
+    <div class="flex-1 min-w-0 {compactPoster ? 'space-y-4' : 'space-y-5'}">
       <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+        <slot name="breadcrumb" />
+
+        <div class="flex items-center gap-2.5 flex-wrap {$$slots.breadcrumb ? 'mt-1' : ''}">
+          <h1 class="{compactPoster ? 'text-2xl md:text-3xl' : 'text-3xl md:text-4xl'} font-extrabold text-white tracking-tight">
             {title}
+            <slot name="title-inline" />
           </h1>
           {#if isAdult}
             <span class="px-2 py-0.5 rounded-[6px] bg-rose-600/80 border border-white/20 text-xs font-bold text-white shadow-sm">

@@ -4,6 +4,8 @@
   import { tilt } from '$lib/actions/tilt';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { formatIsoDateLong, computeAge } from '$lib/utils/dates';
+  import { tmdbImageUrl } from '$lib/utils/media';
 
   const PAGE_SIZE = 12;
 
@@ -44,32 +46,6 @@
       person = data;
     }
     loading = false;
-  }
-
-  function formatDate(d: string | null | undefined): string | null {
-    if (!d) return null;
-    try {
-      const dt = new Date(d + 'T00:00:00');
-      return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    } catch {
-      return d;
-    }
-  }
-
-  function computeAge(birthday: string | null | undefined, deathday?: string | null): number | null {
-    if (!birthday) return null;
-    try {
-      const birth = new Date(birthday + 'T00:00:00');
-      const end = deathday ? new Date(deathday + 'T00:00:00') : new Date();
-      let age = end.getFullYear() - birth.getFullYear();
-      const m = end.getMonth() - birth.getMonth();
-      if (m < 0 || (m === 0 && end.getDate() < birth.getDate())) {
-        age--;
-      }
-      return age >= 0 ? age : null;
-    } catch {
-      return null;
-    }
   }
 
   function handleFilterChange(nextFilter: 'all' | 'movie' | 'tv') {
@@ -153,7 +129,7 @@
         >
           {#if person.profile_path}
             <img
-              src="https://image.tmdb.org/t/p/w500{person.profile_path}"
+              src={tmdbImageUrl(person.profile_path, 'w500')}
               alt={person.name}
               class="w-full h-full object-cover select-none"
             />
@@ -182,7 +158,7 @@
               {#if person.birthday}
                 <span class="meta-chip">
                   <span class="text-slate-400">Born:</span>
-                  <span>{formatDate(person.birthday)}</span>
+                  <span>{formatIsoDateLong(person.birthday)}</span>
                   {#if age != null && !person.deathday}
                     <span class="font-mono text-slate-400">({age}y)</span>
                   {/if}
@@ -191,7 +167,7 @@
               {#if person.deathday}
                 <span class="meta-chip">
                   <span class="text-slate-400">Died:</span>
-                  <span>{formatDate(person.deathday)}</span>
+                  <span>{formatIsoDateLong(person.deathday)}</span>
                   {#if age != null}
                     <span class="font-mono text-slate-400">(aged {age})</span>
                   {/if}

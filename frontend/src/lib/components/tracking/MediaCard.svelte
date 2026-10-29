@@ -1,7 +1,13 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ProgressBar from './ProgressBar.svelte';
+  import {
+    tmdbImageUrl,
+    mediaHref,
+    LIBRARY_STATUS_DOT,
+    formatLibraryStatus
+  } from '$lib/utils/media';
+  import { epCode } from '$lib/utils/episodes';
 
   export let mediaId: string | null = null;
   export let kind: 'movie' | 'tv' | 'anime';
@@ -23,16 +29,13 @@
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
   export let airingStatus: string | null = null;
-  export let showAddButton = false;
-  export let addingToLibrary = false;
-
-  const dispatch = createEventDispatcher<{ add: void }>();
-  const todayIso = new Date().toISOString().slice(0, 10);
 
   /** Optional full release date (YYYY-MM-DD) for precise same-year unreleased detection. */
   export let releaseDate: string | null = null;
   /** Explicit server-provided flag; when null the card derives it from the other props. */
   export let isUnreleasedOverride: boolean | null = null;
+
+  const todayIso = new Date().toISOString().slice(0, 10);
   const currentYear = new Date().getFullYear();
 
   $: isUnreleased =
@@ -44,58 +47,8 @@
         (releaseDate != null && releaseDate !== '' && releaseDate > todayIso) ||
         (releaseDate == null && releaseYear != null && releaseYear > currentYear);
 
-  function computeHref(
-    k: 'movie' | 'tv' | 'anime',
-    tmdb: number | null,
-    anilist: number | null,
-    tc: string | null
-  ): string {
-    if (k === 'anime') {
-      return anilist ? `/anime/${anilist}` : '#';
-    }
-    if (k === 'movie') {
-      if (tmdb) return `/movies/${tmdb}`;
-      if (tc) return `/movies/${tc}`;
-      return '#';
-    }
-    if (k === 'tv') {
-      if (tmdb) return `/tv/${tmdb}`;
-      if (tc) return `/tv/${tc}`;
-      return '#';
-    }
-    return '#';
-  }
-
-  $: href = computeHref(kind, tmdbId, anilistId, tconst);
-
-  $: posterUrl =
-    posterPath
-      ? posterPath.startsWith('http')
-        ? posterPath
-        : `https://image.tmdb.org/t/p/w500${posterPath}`
-      : null;
-
-  const STATUS_DOT: Record<string, string> = {
-    plan_to_watch: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]',
-    watching: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
-    completed: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
-    dropped: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
-  };
-
-  function formatStatus(s: string): string {
-    switch (s) {
-      case 'watching':
-        return 'Watching';
-      case 'completed':
-        return 'Completed';
-      case 'plan_to_watch':
-        return 'Plan to Watch';
-      case 'dropped':
-        return 'Dropped';
-      default:
-        return s.replace(/_/g, ' ');
-    }
-  }
+  $: href = mediaHref({ kind, tmdb_id: tmdbId, anilist_id: anilistId, tconst });
+  $: posterUrl = tmdbImageUrl(posterPath, 'w500');
 </script>
 
 <a
@@ -123,29 +76,14 @@
     <!-- Gradient Vignette -->
     <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
 
-    <!-- Status Badge or In-Card Add to Library Button (Top Left) -->
+    <!-- Status Badge (Top Left) -->
     {#if status}
       <span
         class="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-100 bg-black/65 backdrop-blur-md border border-white/15 shadow-lg"
       >
-        <span class="w-1.5 h-1.5 rounded-full {STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-        <span>{formatStatus(status)}</span>
+        <span class="w-1.5 h-1.5 rounded-full {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
+        <span>{formatLibraryStatus(status)}</span>
       </span>
-    {:else if showAddButton}
-      <button
-        type="button"
-        disabled={addingToLibrary}
-        on:click|preventDefault|stopPropagation={() => dispatch('add')}
-        class="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-black/65 hover:bg-indigo-600/90 text-slate-100 hover:text-white backdrop-blur-md border border-white/15 hover:border-indigo-400/50 shadow-lg transition-all disabled:opacity-50"
-        title="Add to Library (Plan to Watch)"
-      >
-        {#if addingToLibrary}
-          <span>Adding...</span>
-        {:else}
-          <span class="text-indigo-300 group-hover:text-white font-bold leading-none">+</span>
-          <span>Library</span>
-        {/if}
-      </button>
     {/if}
 
     <!-- Rank or Adult Badge (Top Right) -->
@@ -202,9 +140,7 @@
             </span>
           {/if}
           {#if anilistScore == null && malScore == null}
-            <span class="text-slate-500 text-[10px] font-medium">
-              {isUnreleased ? 'Unreleased' : 'Unrated'}
-            </span>
+            <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
           {/if}
         </div>
       {:else if tmdbRating != null || imdbRating != null}
@@ -223,14 +159,12 @@
           {/if}
         </div>
       {:else}
-        <span class="text-slate-500 text-[10px] font-medium">
-          {isUnreleased ? 'Unreleased' : 'Unrated'}
-        </span>
+        <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
       {/if}
 
       {#if nextEpisode}
         <span class="text-indigo-300 font-mono text-[10px] font-semibold">
-          Next: {nextEpisode.season_number != null ? `S${nextEpisode.season_number}E${nextEpisode.episode_number}` : `Ep ${nextEpisode.episode_number}`}
+          Next: {epCode(nextEpisode.season_number, nextEpisode.episode_number)}
         </span>
       {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
         <span class="text-slate-400 font-mono text-[10px]">

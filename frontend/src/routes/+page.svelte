@@ -12,6 +12,7 @@
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { formatTimeAgo } from '$lib/utils/dates';
+  import { epCode } from '$lib/utils/episodes';
 
   type LibraryItem = LibraryPageResponse['items'][number];
 
@@ -278,13 +279,9 @@
               <div class="flex items-center gap-3 min-w-0">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] inline-block shrink-0"></span>
                 <span class="text-slate-100 font-semibold truncate">{ev.title}</span>
-                {#if ev.season_number != null && ev.episode_number != null}
+                {#if epCode(ev.season_number, ev.episode_number)}
                   <span class="text-indigo-400 font-mono text-[11px] shrink-0">
-                    S{ev.season_number}E{ev.episode_number}
-                  </span>
-                {:else if ev.episode_number != null}
-                  <span class="text-indigo-400 font-mono text-[11px] shrink-0">
-                    Ep {ev.episode_number}
+                    {epCode(ev.season_number, ev.episode_number)}
                   </span>
                 {/if}
               </div>

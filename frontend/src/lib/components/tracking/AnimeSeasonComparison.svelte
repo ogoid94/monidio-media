@@ -1,11 +1,13 @@
 <script lang="ts">
   import {
     api,
-    type AnimeTmdbComparisonResponse,
-    type EpisodeRangeSpan
+    type AnimeTmdbComparisonResponse
   } from '$lib/api';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { tmdbImageUrl } from '$lib/utils/media';
+  import { formatShortDate } from '$lib/utils/dates';
+  import { formatEpisodeSpans } from '$lib/utils/episodes';
 
   export let anilistId: number;
   export let focalTitle: string = 'Season 1';
@@ -101,44 +103,12 @@
     };
   }
 
-  function formatPosterUrl(path: string | null | undefined): string | null {
-    if (!path) return null;
-    return path.startsWith('http') ? path : `https://image.tmdb.org/t/p/w200${path}`;
-  }
-
-  function formatUpdatedDate(iso: string | null | undefined): string | null {
-    if (!iso) return null;
-    try {
-      return new Date(iso).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric'
-      });
-    } catch {
-      return null;
-    }
-  }
-
-  function formatEpisodeSpans(spans?: EpisodeRangeSpan[] | null, prefix = 'Episodes'): string {
-    if (!spans || spans.length === 0) return 'Unmapped';
-    const body = spans
-      .map((s) =>
-        s.end === null || s.end === undefined
-          ? `${s.start}+`
-          : s.start === s.end
-            ? `${s.start}`
-            : `${s.start}–${s.end}`
-      )
-      .join(', ');
-    return prefix ? `${prefix} ${body}` : body;
-  }
-
   $: mainSeasons = comparison?.main_seasons ?? [];
   $: specialsSeason = comparison?.specials_season ?? null;
   $: otherRelated = comparison?.other_related_entries ?? [];
   $: visibleRelated = showAllRelated ? otherRelated : otherRelated.slice(0, 6);
   $: hiddenRelatedCount = Math.max(0, otherRelated.length - 6);
-  $: updatedDateLabel = formatUpdatedDate(comparison?.dataset_status?.last_updated_at);
+  $: updatedDateLabel = formatShortDate(comparison?.dataset_status?.last_updated_at);
 </script>
 
 <div class="glass-card p-5 md:p-6 space-y-6">
@@ -230,7 +200,7 @@
       {#if mainSeasons.length > 0}
         <div class="space-y-3">
           {#each mainSeasons as season (season.season_number)}
-            {@const posterUrl = formatPosterUrl(season.poster_path ?? showMetadata?.poster_path)}
+            {@const posterUrl = tmdbImageUrl(season.poster_path ?? showMetadata?.poster_path)}
             {@const isExpanded = Boolean(expandedSeasons[season.season_number])}
             {@const hasFocalPart = (season.parts ?? []).some((p) => p.is_focal)}
 
@@ -559,7 +529,7 @@
 
       <!-- Specials & OVAs (Season 0) Collapsible Drawer -->
       {#if specialsSeason && (specialsSeason.total_episodes > 0 || (specialsSeason.parts ?? []).length > 0)}
-        {@const s0Poster = formatPosterUrl(specialsSeason.poster_path ?? showMetadata?.poster_path)}
+        {@const s0Poster = tmdbImageUrl(specialsSeason.poster_path ?? showMetadata?.poster_path)}
         <div class="glass-inset !border-purple-400/30 !bg-purple-500/[0.06] overflow-hidden transition-all">
           <button
             type="button"

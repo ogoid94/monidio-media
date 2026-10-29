@@ -18,6 +18,9 @@
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
+  import { formatEpisodeSpans, episodeInSpans } from '$lib/utils/episodes';
+  import { isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
+  import { tmdbImageUrl } from '$lib/utils/media';
 
   let anime: AnimeDetailResponse | null = null;
   let comparison: AnimeTmdbComparisonResponse | null = null;
@@ -43,51 +46,6 @@
   $: if (anilistId && !isNaN(seasonNumber) && loadKey !== lastLoadedKey) {
     lastLoadedKey = loadKey;
     loadAnimeSeason(anilistId, seasonNumber, preferredTmdbId);
-  }
-
-  function isReleased(airDate: string | null | undefined): boolean {
-    if (!airDate) return true;
-    return airDate <= todayStr;
-  }
-
-  function getDaysUntil(airDate: string | null | undefined): number | null {
-    if (!airDate) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const target = new Date(airDate.slice(0, 10) + 'T00:00:00');
-    if (isNaN(target.getTime())) return null;
-    const diff = target.getTime() - today.getTime();
-    const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-    return days >= 0 ? days : null;
-  }
-
-  function formatPosterUrl(path: string | null | undefined): string | null {
-    if (!path) return null;
-    return path.startsWith('http') ? path : `https://image.tmdb.org/t/p/w300${path}`;
-  }
-
-  function formatBackdropUrl(path: string | null | undefined): string | null {
-    if (!path) return null;
-    return path.startsWith('http') ? path : `https://image.tmdb.org/t/p/original${path}`;
-  }
-
-  function formatEpisodeSpans(spans?: EpisodeRangeSpan[] | null, prefix = 'Episodes'): string {
-    if (!spans || spans.length === 0) return 'Unmapped';
-    const body = spans
-      .map((s) =>
-        s.end === null || s.end === undefined
-          ? `${s.start}+`
-          : s.start === s.end
-            ? `${s.start}`
-            : `${s.start}–${s.end}`
-      )
-      .join(', ');
-    return prefix ? `${prefix} ${body}` : body;
-  }
-
-  function episodeInSpans(epNum: number, spans?: EpisodeRangeSpan[] | null): boolean {
-    if (!spans || spans.length === 0) return false;
-    return spans.some((s) => epNum >= s.start && (s.end == null || epNum <= s.end));
   }
 
   function getShortPartTitle(part: ComparisonSeasonPartItem | null | undefined): string {
@@ -328,15 +286,17 @@
       ? specialsSeason.name
       : anime?.display_title ?? `Season ${seasonNumber}`;
 
-  $: seasonPosterUrl = formatPosterUrl(
+  $: seasonPosterUrl = tmdbImageUrl(
     mainSeason?.poster_path ??
       specialsSeason?.poster_path ??
       comparison?.show_metadata?.poster_path ??
-      anime?.cover_image
+      anime?.cover_image,
+    'w300'
   );
 
-  $: seasonBackdropUrl = formatBackdropUrl(
-    comparison?.show_metadata?.backdrop_path ?? anime?.banner_image
+  $: seasonBackdropUrl = tmdbImageUrl(
+    comparison?.show_metadata?.backdrop_path ?? anime?.banner_image,
+    'original'
   );
 
   $: activeEntryPart = activePart ?? (seasonParts.length === 1 ? seasonParts[0] : null);
@@ -419,7 +379,7 @@
     trackableEpisodes.length > 0 && watchedEpisodeCount === trackableEpisodes.length;
 
   $: firstUnreleasedEpNum =
-    displayedEpisodes.find((ep) => !isReleased(ep.air_date))?.episode_number ?? null;
+    displayedEpisodes.find((ep) => !isAirDateReleased(ep.air_date, true))?.episode_number ?? null;
 
   async function logMappedEpisodeWatch(ref: MappedEpisodeRef) {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
@@ -467,7 +427,7 @@
     if (trackableEpisodes.length === 0) return;
     markingSeason = true;
     try {
-      const releasedTrackable = trackableEpisodes.filter((ep) => isReleased(ep.air_date));
+      const releasedTrackable = trackableEpisodes.filter((ep) => isAirDateReleased(ep.air_date, true));
       const unwatched = releasedTrackable.filter((ep) => !isEpisodeWatched(ep));
       const targetEps = unwatched.length > 0 ? unwatched : releasedTrackable;
 
@@ -825,9 +785,9 @@
           {#each displayedEpisodes as ep (ep.episode_number)}
             {@const refs = getFilteredRefsForEpisode(ep)}
             {@const isWatched = isEpisodeWatched(ep)}
-            {@const released = isReleased(ep.air_date)}
+            {@const released = isAirDateReleased(ep.air_date, true)}
             {@const isFirstUnreleased = ep.episode_number === firstUnreleasedEpNum}
-            {@const daysLeft = isFirstUnreleased ? getDaysUntil(ep.air_date) : null}
+            {@const daysLeft = isFirstUnreleased ? getDaysUntilAirDate(ep.air_date) : null}
 
             <div
               id={`episode-${ep.episode_number}`}

@@ -1,18 +1,24 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
-  import { PRIMARY_NAV_ITEMS, ADMIN_NAV_ITEM, FOOTER_NAV_ITEMS } from './NavLinks';
+  import {
+    PRIMARY_NAV_ITEMS,
+    ADMIN_NAV_ITEM,
+    FOOTER_NAV_ITEMS,
+    isPathActive,
+    filterNavByAccess
+  } from './NavLinks';
   import Icon from './Icons.svelte';
 
   let isDrawerOpen = false;
 
   const mobileTabs = PRIMARY_NAV_ITEMS.filter((i) => i.mobilePrimary);
-  const secondaryTabs = PRIMARY_NAV_ITEMS.filter((i) => !i.mobilePrimary);
-
-  function isPathActive(path: string, currentPath: string): boolean {
-    if (path === '/') return currentPath === '/';
-    return currentPath === path || currentPath.startsWith(path + '/');
-  }
+  $: secondaryTabs = filterNavByAccess(
+    PRIMARY_NAV_ITEMS.filter((i) => !i.mobilePrimary),
+    $isAdmin
+  );
+  $: adminItems = filterNavByAccess([ADMIN_NAV_ITEM], $isAdmin);
+  $: footerItems = filterNavByAccess(FOOTER_NAV_ITEMS, $isAdmin);
 
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
@@ -126,25 +132,25 @@
           </a>
         {/each}
 
-        {#if $isAdmin}
-          {@const active = isPathActive(ADMIN_NAV_ITEM.path, $page.url.pathname)}
+        {#each adminItems as item (item.path)}
+          {@const active = isPathActive(item.path, $page.url.pathname)}
           <a
-            href={ADMIN_NAV_ITEM.path}
+            href={item.path}
             on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
             class="flex items-center gap-2.5 h-11 px-3 rounded-[12px] text-xs font-medium border transition-colors {active
               ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
               : 'bg-amber-500/[0.05] border-amber-400/15 text-amber-200/90 hover:bg-amber-500/10'}"
           >
-            <Icon name={ADMIN_NAV_ITEM.icon} className="w-4 h-4 text-amber-400" />
-            <span>Admin</span>
+            <Icon name={item.icon} className="w-4 h-4 text-amber-400" />
+            <span>{item.label}</span>
           </a>
-        {/if}
+        {/each}
       </div>
 
       <!-- Footer links -->
       <div class="pt-3 flex gap-2 border-t border-white/[0.08]">
-        {#each FOOTER_NAV_ITEMS as item (item.path)}
+        {#each footerItems as item (item.path)}
           <a href={item.path} on:click={closeDrawer} class="glass-control flex-1">
             <Icon name={item.icon} className="w-4 h-4 text-slate-400" />
             {item.label}

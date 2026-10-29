@@ -7,9 +7,6 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --ambient-primary: rgba(79, 70, 229, 0.14);
-    --ambient-secondary: rgba(56, 189, 248, 0.1);
-    --ambient-tertiary: rgba(139, 92, 246, 0.08);
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto,
       'Helvetica Neue', Arial, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,

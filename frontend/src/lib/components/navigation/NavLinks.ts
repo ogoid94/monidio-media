@@ -45,3 +45,12 @@ export const FOOTER_NAV_ITEMS: NavItem[] = [
   { path: '/settings', label: 'Settings', icon: 'settings' },
   { path: '/about', label: 'About', icon: 'about' }
 ];
+
+export function isPathActive(path: string, currentPath: string): boolean {
+  if (path === '/') return currentPath === '/';
+  return currentPath === path || currentPath.startsWith(path + '/');
+}
+
+export function filterNavByAccess(items: NavItem[], admin: boolean): NavItem[] {
+  return items.filter((item) => !item.adminOnly || admin);
+}

@@ -2,17 +2,21 @@
   import { page } from '$app/stores';
   import { isAdmin } from '$lib/stores/auth';
   import { sidebarCollapsed, toggleSidebar } from '$lib/stores/ui';
-  import { PRIMARY_NAV_ITEMS, ADMIN_NAV_ITEM, FOOTER_NAV_ITEMS } from './NavLinks';
+  import {
+    PRIMARY_NAV_ITEMS,
+    ADMIN_NAV_ITEM,
+    FOOTER_NAV_ITEMS,
+    isPathActive,
+    filterNavByAccess
+  } from './NavLinks';
   import DockLink from './DockLink.svelte';
   import Icon from './Icons.svelte';
 
-  const catalogItems = PRIMARY_NAV_ITEMS.filter((i) => i.group === 'catalog');
-  const trackingItems = PRIMARY_NAV_ITEMS.filter((i) => i.group !== 'catalog');
-
-  function isPathActive(path: string, currentPath: string): boolean {
-    if (path === '/') return currentPath === '/';
-    return currentPath === path || currentPath.startsWith(path + '/');
-  }
+  $: visiblePrimary = filterNavByAccess(PRIMARY_NAV_ITEMS, $isAdmin);
+  $: catalogItems = visiblePrimary.filter((i) => i.group === 'catalog');
+  $: trackingItems = visiblePrimary.filter((i) => i.group !== 'catalog');
+  $: adminItems = filterNavByAccess([ADMIN_NAV_ITEM], $isAdmin);
+  $: footerItems = filterNavByAccess(FOOTER_NAV_ITEMS, $isAdmin);
 
   $: collapsed = $sidebarCollapsed;
   $: pathname = $page.url.pathname;
@@ -39,12 +43,12 @@
 
     <div class="h-px bg-white/[0.08] my-1.5 mx-2 shrink-0" aria-hidden="true"></div>
 
-    {#if $isAdmin}
+    {#each adminItems as item (item.path)}
       <DockLink
-        item={ADMIN_NAV_ITEM}
+        {item}
         {collapsed}
         tone="admin"
-        active={isPathActive(ADMIN_NAV_ITEM.path, pathname)}
+        active={isPathActive(item.path, pathname)}
       >
         <span
           slot="trailing"
@@ -53,13 +57,12 @@
           Admin
         </span>
       </DockLink>
-    {/if}
+    {/each}
 
-    {#each FOOTER_NAV_ITEMS as item (item.path)}
+    {#each footerItems as item (item.path)}
       <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
     {/each}
 
-    <!-- Expand / collapse -->
     <button
       type="button"
       on:click={toggleSidebar}

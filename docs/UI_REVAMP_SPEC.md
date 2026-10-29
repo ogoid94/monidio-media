@@ -37,8 +37,8 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
    `+server.ts`).
 5. **Component Props Preservation**: Shared components in `src/lib/components/tracking/`
    (`MediaCard`, `StatusPicker`, `RatingInput`, `ListPicker`, `FollowToggle`,
-   `FavouriteButton`, `NotesEditor`, `ProgressBar`, `FilterPanel`, `RangeSlider`,
-   `EpisodeGrid`, `EpisodeScoreHeatmap`, `AnimeSeasonComparison`, `ScreenSectionView`) must
+   `NotesEditor`, `ProgressBar`, `FilterPanel`, `RangeSlider`,
+   `EpisodeScoreHeatmap`, `AnimeSeasonComparison`, `ScreenSectionView`) must
    keep their existing exported props and dispatched events (new optional props allowed).
 
 ## 2. Global Design System & CSS Tokens (`frontend/src/app.css`)
@@ -161,7 +161,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   rated → `DELETE /api/v1/ratings/{media_id}`.
 - Keyboard: stars are buttons with `aria-label="Rate N out of 10"`; Escape closes.
 
-### 5.3 `ListPicker.svelte`, `FollowToggle.svelte`, `FavouriteButton.svelte`
+### 5.3 `ListPicker.svelte` & `FollowToggle.svelte`
 
 - Triggers `.glass-control`, active `.glass-control-active`; ListPicker menu
   `.glass-popover w-60 p-2 mt-2 z-50`.

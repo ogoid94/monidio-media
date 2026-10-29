@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import calendar
-import re
 import uuid
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,20 +18,13 @@ from app.calendar.schemas import (
     CalendarResponse,
     CalendarViewLiteral,
 )
+from app.catalog.anibridge import parse_scope
+from app.core.datetime_utils import DEFAULT_TIMEZONE, resolve_user_tz
 from app.screen.service import get_tmdb_show_seasons_for_comparison
 
-DEFAULT_TIMEZONE = "Europe/Zurich"
 MAX_WINDOW_DAYS = 93
-_SEASON_RE = re.compile(r"^s(\d+)$", re.IGNORECASE)
-
-
-def resolve_user_zoneinfo(tz_name: str | None) -> tuple[ZoneInfo, str]:
-    """Return a valid (ZoneInfo, canonical_name), falling back to Europe/Zurich."""
-    cleaned = (tz_name or "").strip() or DEFAULT_TIMEZONE
-    try:
-        return ZoneInfo(cleaned), cleaned
-    except (ZoneInfoNotFoundError, KeyError, ValueError):
-        return ZoneInfo(DEFAULT_TIMEZONE), DEFAULT_TIMEZONE
+resolve_user_zoneinfo = resolve_user_tz
+_scope_to_season_number = parse_scope
 
 
 def compute_calendar_bounds(
@@ -95,13 +87,6 @@ def _as_date(val: Any) -> date | None:
 def _as_uuid(val: Any) -> uuid.UUID:
     """Coerce a value to a UUID object."""
     return val if isinstance(val, uuid.UUID) else uuid.UUID(str(val))
-
-
-def _scope_to_season_number(scope: str | None) -> int | None:
-    if not scope:
-        return None
-    m = _SEASON_RE.match(scope.strip())
-    return int(m.group(1)) if m else None
 
 
 def _expand_target_segments(
@@ -239,22 +224,30 @@ async def _load_tmdb_episodes_for_anime(
 
     # 2. For any TMDB show not stored in `episodes`, resolve via screen comparison service
     missing_tids = [tid for tid in sorted_ids if tid not in tmdb_ids_with_stored]
-    for tid in missing_tids:
-        bundle = await get_tmdb_show_seasons_for_comparison(
-            session,
-            tid,
-            tmdb_client=tmdb_client,
-        )
-        if not bundle:
-            continue
-        for s_data in bundle.get("seasons", []):
-            s_num = int(s_data["season_number"])
-            for ep_data in s_data.get("episodes", []):
-                air_dt = _as_date(ep_data.get("air_date"))
-                if air_dt is None:
-                    continue
-                e_num = int(ep_data["episode_number"])
-                ep_lookup[(tid, s_num, e_num)] = (air_dt, ep_data.get("name"))
+    if missing_tids:
+        sem = asyncio.Semaphore(5)
+
+        async def _fetch_bundle(tid: int) -> tuple[int, dict[str, Any] | None]:
+            async with sem:
+                b = await get_tmdb_show_seasons_for_comparison(
+                    session,
+                    tid,
+                    tmdb_client=tmdb_client,
+                )
+                return tid, b
+
+        results = await asyncio.gather(*(_fetch_bundle(tid) for tid in missing_tids))
+        for tid, bundle in results:
+            if not bundle:
+                continue
+            for s_data in bundle.get("seasons", []):
+                s_num = int(s_data["season_number"])
+                for ep_data in s_data.get("episodes", []):
+                    air_dt = _as_date(ep_data.get("air_date"))
+                    if air_dt is None:
+                        continue
+                    e_num = int(ep_data["episode_number"])
+                    ep_lookup[(tid, s_num, e_num)] = (air_dt, ep_data.get("name"))
 
     return ep_lookup
 

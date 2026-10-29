@@ -344,7 +344,9 @@ async def get_lists(
     session: AsyncSession = Depends(get_db_session),
 ) -> list[ListSummaryResponse]:
     """Return all lists owned by the current user (Favourites first)."""
-    return await list_user_lists(session, current_user.id)
+    res = await list_user_lists(session, current_user.id)
+    await session.commit()
+    return res
 
 
 @router.post(

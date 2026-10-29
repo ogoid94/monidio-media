@@ -8,11 +8,11 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.datetime_utils import ensure_utc, resolve_user_tz
 from app.stats.schemas import (
     BreakdownItem,
     HeatmapDayItem,
@@ -33,17 +33,7 @@ from app.stats.schemas import (
     YearlyRecapStats,
 )
 
-DEFAULT_TIMEZONE = "Europe/Zurich"
 SECTIONS: tuple[StatsSectionLiteral, ...] = ("movie", "tv", "anime")
-
-
-def _resolve_timezone(tz_name: str | None) -> tuple[ZoneInfo, str]:
-    """Return a valid (ZoneInfo, canonical_name), falling back to Europe/Zurich."""
-    cleaned = (tz_name or "").strip() or DEFAULT_TIMEZONE
-    try:
-        return ZoneInfo(cleaned), cleaned
-    except (ZoneInfoNotFoundError, KeyError, ValueError):
-        return ZoneInfo(DEFAULT_TIMEZONE), DEFAULT_TIMEZONE
 
 
 def _round_hours(minutes: int) -> float:
@@ -268,7 +258,7 @@ async def get_user_stats(
         if tz_row is not None and tz_row[0]:
             user_timezone = str(tz_row[0])
 
-    user_tz, canonical_tz = _resolve_timezone(user_timezone)
+    user_tz, canonical_tz = resolve_user_tz(user_timezone)
     today_local = current_utc.astimezone(user_tz).date()
     current_iso_year, current_iso_week, _ = today_local.isocalendar()
     current_week_key = f"{current_iso_year:04d}-W{current_iso_week:02d}"
@@ -330,8 +320,7 @@ async def get_user_stats(
                         WHEN m.kind = 'anime' AND ae.country_of_origin IS NOT NULL
                             THEN ARRAY[ae.country_of_origin]::text[]
                         ELSE NULL
-                    END AS countries,
-                    COALESCE(mv.credits, sh.credits) AS credits
+                    END AS countries
                 FROM watch_events we
                 JOIN media m ON m.id = we.media_id
                 LEFT JOIN movies mv ON mv.media_id = m.id
@@ -434,6 +423,9 @@ async def get_user_stats(
     actor_acc: dict[str, _PersonAccumulator] = defaultdict(_PersonAccumulator)
     director_acc: dict[str, _PersonAccumulator] = defaultdict(_PersonAccumulator)
 
+    # Track screen media stats for batched credits breakdown
+    screen_media_stats: dict[uuid.UUID, list[int]] = defaultdict(lambda: [0, 0])
+
     # Cache parsed credits per media_id to avoid re-parsing for multi-episode shows
     parsed_credits_cache: dict[
         str,
@@ -458,11 +450,8 @@ async def get_user_stats(
 
         watched_at: datetime | None = row["watched_at"]
         if watched_at is not None:
-            w_utc = (
-                watched_at.replace(tzinfo=UTC)
-                if watched_at.tzinfo is None
-                else watched_at.astimezone(UTC)
-            )
+            w_utc = ensure_utc(watched_at)
+            assert w_utc is not None
             local_dt = w_utc.astimezone(user_tz)
             local_date = local_dt.date()
             iso_yr, iso_wk, _ = local_date.isocalendar()
@@ -536,16 +525,37 @@ async def get_user_stats(
                 if user_title_rating is not None:
                     b.ratings[mid_str] = user_title_rating
 
-        # Actors & Directors (Movies / TV)
-        if sec in ("movie", "tv") and row["credits"]:
-            if mid_str not in parsed_credits_cache:
-                parsed_credits_cache[mid_str] = _extract_credits_people_with_ids(row["credits"])
-            actors, directors = parsed_credits_cache[mid_str]
+        # Collect screen media stats for batched credits breakdown
+        if sec in ("movie", "tv"):
+            mid_uuid = row["media_id"]
+            if isinstance(mid_uuid, str):
+                mid_uuid = uuid.UUID(mid_uuid)
+            screen_media_stats[mid_uuid][0] += 1
+            screen_media_stats[mid_uuid][1] += dur
+
+    if screen_media_stats:
+        credits_rows = (
+            await session.execute(
+                text(
+                    """
+                    SELECT media_id, credits FROM movies WHERE media_id = ANY(:mids)
+                    UNION ALL
+                    SELECT media_id, credits FROM shows WHERE media_id = ANY(:mids)
+                    """
+                ),
+                {"mids": list(screen_media_stats.keys())},
+            )
+        ).mappings().all()
+        for c_row in credits_rows:
+            mid_str = str(c_row["media_id"])
+            actors, directors = _extract_credits_people_with_ids(c_row["credits"])
+            parsed_credits_cache[mid_str] = (actors, directors)
+            ev_cnt, mins = screen_media_stats[c_row["media_id"]]
             for actor_name, actor_profile, actor_pid in actors:
                 pa = actor_acc[actor_name]
                 pa.titles.add(mid_str)
-                pa.event_count += 1
-                pa.minutes += dur
+                pa.event_count += ev_cnt
+                pa.minutes += mins
                 if pa.profile_path is None and actor_profile is not None:
                     pa.profile_path = actor_profile
                 if pa.person_id is None and actor_pid is not None:
@@ -553,8 +563,8 @@ async def get_user_stats(
             for dir_name, dir_profile, dir_pid in directors:
                 pd = director_acc[dir_name]
                 pd.titles.add(mid_str)
-                pd.event_count += 1
-                pd.minutes += dur
+                pd.event_count += ev_cnt
+                pd.minutes += mins
                 if pd.profile_path is None and dir_profile is not None:
                     pd.profile_path = dir_profile
                 if pd.person_id is None and dir_pid is not None:
@@ -877,11 +887,8 @@ async def get_user_stats(
         watched_at = row["watched_at"]
         if watched_at is None:
             continue
-        w_utc = (
-            watched_at.replace(tzinfo=UTC)
-            if watched_at.tzinfo is None
-            else watched_at.astimezone(UTC)
-        )
+        w_utc = ensure_utc(watched_at)
+        assert w_utc is not None
         local_dt = w_utc.astimezone(user_tz)
         if local_dt.year != target_year:
             continue

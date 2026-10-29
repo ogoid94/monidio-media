@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import RedirectResponse
 
 from app.core.db import get_db_session
+from app.core.errors import ValidationError
 from app.screen.client import TmdbNotFoundError
 from app.screen.schemas import (
     MovieDetailResponse,
@@ -48,6 +49,7 @@ async def list_movies(
         default=None, ge=0.0, le=10.0, description="Min IMDb rating"
     ),
     min_imdb_votes: int | None = Query(default=None, ge=0, description="Min IMDb vote count"),
+    title_type: str | None = Query(default=None, description="IMDb title type filter"),
     hide_unreleased: bool = Query(default=False, description="Hide unreleased titles"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
@@ -58,8 +60,9 @@ async def list_movies(
     session: AsyncSession = Depends(get_db_session),
 ) -> ScreenPageResponse:
     """Return a server-assembled page of up to 20 non-anime Movies with IMDb ratings."""
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
     try:
-        return await assemble_live_page(
+        page = await assemble_live_page(
             session,
             "movie",
             query=q,
@@ -73,6 +76,8 @@ async def list_movies(
             min_votes=min_votes,
             min_imdb_rating=min_imdb_rating,
             min_imdb_votes=min_imdb_votes,
+            title_type=title_type,
+            show_adult=show_adult,
             hide_unreleased=hide_unreleased,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
@@ -80,6 +85,10 @@ async def list_movies(
             exclude_statuses=exclude_status,
             user_id=current_user.id,
         )
+        await session.commit()
+        return page
+    except ValidationError:
+        raise
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -107,6 +116,7 @@ async def get_movie_entry(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Movie not found or excluded by anime segregation policy.",
         )
+    await session.commit()
     return movie
 
 
@@ -126,6 +136,7 @@ async def list_tv_shows(
         default=None, ge=0.0, le=10.0, description="Min IMDb rating"
     ),
     min_imdb_votes: int | None = Query(default=None, ge=0, description="Min IMDb vote count"),
+    title_type: str | None = Query(default=None, description="IMDb title type filter"),
     hide_unreleased: bool = Query(default=False, description="Hide unreleased titles"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
@@ -136,8 +147,9 @@ async def list_tv_shows(
     session: AsyncSession = Depends(get_db_session),
 ) -> ScreenPageResponse:
     """Return a server-assembled page of up to 20 non-anime TV Shows with IMDb ratings."""
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
     try:
-        return await assemble_live_page(
+        page = await assemble_live_page(
             session,
             "tv",
             query=q,
@@ -151,6 +163,8 @@ async def list_tv_shows(
             min_votes=min_votes,
             min_imdb_rating=min_imdb_rating,
             min_imdb_votes=min_imdb_votes,
+            title_type=title_type,
+            show_adult=show_adult,
             hide_unreleased=hide_unreleased,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
@@ -158,6 +172,10 @@ async def list_tv_shows(
             exclude_statuses=exclude_status,
             user_id=current_user.id,
         )
+        await session.commit()
+        return page
+    except ValidationError:
+        raise
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -196,6 +214,7 @@ async def get_tv_show_entry(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="TV show not found or excluded by anime segregation policy.",
         )
+    await session.commit()
     return show
 
 
@@ -254,4 +273,5 @@ async def get_tv_season_entry(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="TV season not found or show excluded by anime segregation policy.",
         )
+    await session.commit()
     return season

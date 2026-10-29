@@ -18,10 +18,21 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.catalog.anibridge import (
+    AniBridgeMapping,
+)
+from app.catalog.anibridge import (
+    get_anibridge_anilist_id_for_tmdb as get_anibridge_anilist_id_for_tmdb,
+)
+from app.catalog.anibridge import (
+    get_anibridge_mapped_show_ids as get_anibridge_mapped_show_ids,
+)
 from app.catalog.exceptions import AnimeSegregationError
 from app.catalog.service import (
     get_or_create as catalog_get_or_create,
 )
+from app.core.errors import ValidationError
+from app.core.pagination import decode_cursor
 from app.screen.client import (
     AFTER_CREDITS_KEYWORD_ID,
     ANIMATION_GENRE_ID,
@@ -63,6 +74,10 @@ from app.screen.schemas import (
     SeasonSummaryItem,
     ShowDetailResponse,
 )
+from app.tracking.queries import (
+    fetch_excluded_screen_ids,
+    fetch_user_library_status_maps,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +87,8 @@ LIVE_PAGE_DEADLINE_SECONDS = 3.0
 MAX_EXTERNAL_CONCURRENCY = 8
 TMDB_EXTERNAL_TTL_DAYS = 30
 TALK_SHOW_GENRE_ID = 10767
+MOVIE_TITLE_TYPES: set[str] = {"movie", "tvMovie", "short", "tvSpecial"}
+TV_TITLE_TYPES: set[str] = {"tvSeries", "tvMiniSeries"}
 
 
 def extract_youtube_trailer_url(raw_details: dict[str, Any]) -> str | None:
@@ -163,10 +180,7 @@ def encode_imdb_cursor(
 def decode_imdb_cursor(cursor: str) -> tuple[str, str, Any, str]:
     """Decode keyset cursor into (sort_field, sort_dir, sort_val, tconst)."""
     try:
-        raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
-        data = json.loads(raw.decode("utf-8"))
-        if not isinstance(data, dict) or "id" not in data:
-            raise ValueError("Missing cursor id")
+        data = decode_cursor(cursor, required_keys=("id",), error_status_code=400)
         return (
             str(data.get("s", "wr")),
             str(data.get("d", "desc")),
@@ -174,7 +188,7 @@ def decode_imdb_cursor(cursor: str) -> tuple[str, str, Any, str]:
             str(data["id"]),
         )
     except Exception as exc:
-        raise ValueError(f"Invalid IMDb pagination cursor: {cursor}") from exc
+        raise ValidationError(f"Invalid IMDb pagination cursor: {cursor}", status_code=400) from exc
 
 
 def _coerce_imdb_cursor_value(sort_field: str, raw_val: Any) -> Any:
@@ -322,22 +336,6 @@ def is_an_seg_2_fallback_anime(item: dict[str, Any]) -> bool:
     )
 
 
-anibridge_mappings_table = sa.table(
-    "anibridge_mappings",
-    sa.column("id", sa.UUID),
-    sa.column("source_provider", sa.String),
-    sa.column("source_id", sa.Integer),
-    sa.column("source_scope", sa.String),
-    sa.column("target_provider", sa.String),
-    sa.column("target_id", sa.Integer),
-    sa.column("target_scope", sa.String),
-)
-
-anime_entries_table = sa.table(
-    "anime_entries",
-    sa.column("anilist_id", sa.Integer),
-)
-
 TMDB_TO_IMDB_GENRE_MAP: dict[str, list[str]] = {
     "Action & Adventure": ["Action", "Adventure"],
     "Sci-Fi & Fantasy": ["Sci-Fi", "Fantasy"],
@@ -352,110 +350,6 @@ def map_tmdb_genre_to_imdb(g: str) -> list[str]:
     """Map composite or differently-named TMDB genres to atomic IMDb genres."""
     clean = g.strip()
     return TMDB_TO_IMDB_GENRE_MAP.get(clean, [clean])
-
-
-async def get_anibridge_mapped_show_ids(
-    session: AsyncSession,
-    tmdb_ids: Sequence[int],
-) -> set[int]:
-    """Return subset of tmdb_ids present in anibridge_mappings."""
-    if not tmdb_ids:
-        return set()
-    try:
-        tids_list = list(
-            dict.fromkeys(
-                int(t)
-                for t in tmdb_ids
-                if isinstance(t, (int, str)) and str(t).isdigit()
-            )
-        )
-        if not tids_list:
-            return set()
-        stmt = (
-            select(
-                sa.case(
-                    (
-                        anibridge_mappings_table.c.source_provider == "tmdb_show",
-                        anibridge_mappings_table.c.source_id,
-                    ),
-                    else_=anibridge_mappings_table.c.target_id,
-                )
-            )
-            .where(
-                sa.or_(
-                    sa.and_(
-                        anibridge_mappings_table.c.source_provider == "tmdb_show",
-                        anibridge_mappings_table.c.source_id.in_(tids_list),
-                    ),
-                    sa.and_(
-                        anibridge_mappings_table.c.target_provider == "tmdb_show",
-                        anibridge_mappings_table.c.target_id.in_(tids_list),
-                    ),
-                )
-            )
-            .distinct()
-        )
-        res = await session.execute(stmt)
-        return {int(row[0]) for row in res.all() if row[0] is not None}
-    except Exception as exc:
-        logger.debug("Failed querying anibridge_mappings for shows: %s", exc)
-        return set()
-
-
-async def get_anibridge_anilist_id_for_tmdb(
-    session: AsyncSession,
-    tmdb_id: int,
-) -> int | None:
-    """Return AniList ID for a TMDB show mapped in anibridge_mappings, preferring 's1' scope."""
-    try:
-        scope_col = sa.case(
-            (
-                anibridge_mappings_table.c.source_provider == "tmdb_show",
-                anibridge_mappings_table.c.source_scope,
-            ),
-            else_=anibridge_mappings_table.c.target_scope,
-        )
-        anilist_id_col = sa.case(
-            (
-                anibridge_mappings_table.c.source_provider == "tmdb_show",
-                anibridge_mappings_table.c.target_id,
-            ),
-            else_=anibridge_mappings_table.c.source_id,
-        )
-        stmt = (
-            select(anilist_id_col.label("anilist_id"))
-            .select_from(
-                anibridge_mappings_table.join(
-                    anime_entries_table,
-                    anime_entries_table.c.anilist_id == anilist_id_col,
-                )
-            )
-            .where(
-                sa.or_(
-                    sa.and_(
-                        anibridge_mappings_table.c.source_provider == "tmdb_show",
-                        anibridge_mappings_table.c.source_id == tmdb_id,
-                    ),
-                    sa.and_(
-                        anibridge_mappings_table.c.target_provider == "tmdb_show",
-                        anibridge_mappings_table.c.target_id == tmdb_id,
-                    ),
-                )
-            )
-            .order_by(
-                sa.case(
-                    (scope_col == "s1", 0),
-                    else_=1,
-                ),
-                anibridge_mappings_table.c.id,
-            )
-            .limit(1)
-        )
-        row = (await session.execute(stmt)).first()
-        return int(row[0]) if row and row[0] is not None else None
-    except Exception as exc:
-        logger.debug("Failed checking anibridge anilist mapping for tmdb_id=%s: %s", tmdb_id, exc)
-        return None
 
 
 def filter_anime(
@@ -556,7 +450,7 @@ async def _upsert_tmdb_external(
             )
         )
         await session.execute(pg_stmt)
-        await session.commit()
+        await session.flush()
         return TmdbExternal(
             kind=kind,
             tmdb_id=tmdb_id,
@@ -574,7 +468,7 @@ async def _upsert_tmdb_external(
         existing.imdb_id = imdb_id
         existing.has_anime_keyword = has_anime_keyword
         existing.checked_at = now
-        await session.commit()
+        await session.flush()
         return existing
 
     obj = TmdbExternal(
@@ -585,7 +479,7 @@ async def _upsert_tmdb_external(
         checked_at=now,
     )
     session.add(obj)
-    await session.commit()
+    await session.flush()
     return obj
 
 
@@ -594,7 +488,7 @@ async def _batch_upsert_tmdb_externals(
     kind: Literal["movie", "tv"],
     items: list[tuple[int, str | None, bool]],
 ) -> None:
-    """Batch-upsert newly resolved external IDs and commit once per page."""
+    """Batch-upsert newly resolved external IDs and flush changes."""
     if not items:
         return
     now = datetime.now(UTC)
@@ -624,7 +518,7 @@ async def _batch_upsert_tmdb_externals(
             )
         )
         await session.execute(pg_stmt)
-        await session.commit()
+        await session.flush()
     else:
         for tmdb_id, imdb_id, has_anime_kw in items:
             existing = (
@@ -649,7 +543,7 @@ async def _batch_upsert_tmdb_externals(
                         checked_at=now,
                     )
                 )
-        await session.commit()
+        await session.flush()
 
 
 def _clean_imdb_id(val: Any) -> str | None:
@@ -1068,9 +962,17 @@ async def assemble_live_page(
     user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
     deadline_seconds: float = LIVE_PAGE_DEADLINE_SECONDS,
+    title_type: str | None = None,
+    show_adult: bool = False,
 ) -> ScreenPageResponse:
     """Assemble a full page of up to 20 non-anime items on the server (ARCHITECTURE §6)."""
     start_monotonic = time.monotonic()
+    if title_type:
+        if kind == "movie" and title_type not in MOVIE_TITLE_TYPES:
+            raise ValidationError("Invalid title_type for section", status_code=422)
+        if kind == "tv" and title_type not in TV_TITLE_TYPES:
+            raise ValidationError("Invalid title_type for section", status_code=422)
+
     # If filtering or sorting by IMDb metrics in Discover mode, query local IMDb dataset
     use_imdb_discovery = (
         mode == "discover"
@@ -1091,38 +993,10 @@ async def assemble_live_page(
 
     excluded_tmdb_ids: set[int] = set()
     excluded_imdb_ids: set[str] = set()
-    _media_t = sa.table(
-        "media",
-        sa.column("id", sa.UUID),
-        sa.column("kind", sa.String),
-        sa.column("tmdb_id", sa.Integer),
-        sa.column("imdb_id", sa.String),
-    )
-    _lib_t = sa.table(
-        "library_entries",
-        sa.column("user_id", sa.UUID),
-        sa.column("media_id", sa.UUID),
-        sa.column("status", sa.String),
-    )
     if user_id and exclude_statuses:
-        stmt_ex = (
-            select(_media_t.c.tmdb_id, _media_t.c.imdb_id)
-            .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
-            .where(
-                _lib_t.c.user_id == user_id,
-                _media_t.c.kind == kind,
-                _lib_t.c.status.in_(list(exclude_statuses)),
-            )
+        excluded_tmdb_ids, excluded_imdb_ids = await fetch_excluded_screen_ids(
+            session, user_id, kind, exclude_statuses
         )
-        try:
-            res_ex = await session.execute(stmt_ex)
-            for r in res_ex.all():
-                if r[0] is not None:
-                    excluded_tmdb_ids.add(int(r[0]))
-                if r[1] is not None:
-                    excluded_imdb_ids.add(str(r[1]))
-        except Exception as exc:
-            logger.debug("Failed to query excluded library statuses: %s", exc)
 
     def remaining_time() -> float:
         return deadline_seconds - (time.monotonic() - start_monotonic)
@@ -1134,9 +1008,11 @@ async def assemble_live_page(
     next_cursor: str | None = None
     if use_imdb_discovery:
         try:
-            stmt_imdb = select(ImdbTitle).where(
-                ImdbTitle.section == kind, ImdbTitle.is_adult.is_(False)
-            )
+            stmt_imdb = select(ImdbTitle).where(ImdbTitle.section == kind)
+            if not show_adult:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.is_adult.is_(False))
+            if title_type:
+                stmt_imdb = stmt_imdb.where(ImdbTitle.title_type == title_type)
             if query and query.strip():
                 pat = f"%{query.strip()}%"
                 stmt_imdb = stmt_imdb.where(
@@ -1222,15 +1098,15 @@ async def assemble_live_page(
             if kind == "tv":
                 ab_case = sa.case(
                     (
-                        anibridge_mappings_table.c.source_provider == "tmdb_show",
-                        anibridge_mappings_table.c.source_id,
+                        AniBridgeMapping.source_provider == "tmdb_show",
+                        AniBridgeMapping.source_id,
                     ),
-                    else_=anibridge_mappings_table.c.target_id,
+                    else_=AniBridgeMapping.target_id,
                 )
                 ab_conds = [
                     sa.or_(
-                        anibridge_mappings_table.c.source_provider == "tmdb_show",
-                        anibridge_mappings_table.c.target_provider == "tmdb_show",
+                        AniBridgeMapping.source_provider == "tmdb_show",
+                        AniBridgeMapping.target_provider == "tmdb_show",
                     )
                 ]
                 if force_show_tmdb_ids:
@@ -1422,31 +1298,17 @@ async def assemble_live_page(
                 if user_id and imdb_cards:
                     valid_tids = [c.tmdb_id for c in imdb_cards if c.tmdb_id]
                     valid_iids = [c.imdb_id for c in imdb_cards if c.imdb_id]
-                    or_clauses = []
-                    if valid_tids:
-                        or_clauses.append(_media_t.c.tmdb_id.in_(valid_tids))
-                    if valid_iids:
-                        or_clauses.append(_media_t.c.imdb_id.in_(valid_iids))
-                    if or_clauses:
-                        stmt_lib = (
-                            select(_media_t.c.tmdb_id, _media_t.c.imdb_id, _lib_t.c.status)
-                            .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
-                            .where(
-                                _lib_t.c.user_id == user_id,
-                                _media_t.c.kind == kind,
-                                sa.or_(*or_clauses),
-                            )
-                        )
+                    if valid_tids or valid_iids:
                         try:
-                            lib_res = await session.execute(stmt_lib)
-                            tmdb_status_map: dict[int, str] = {}
-                            imdb_status_map: dict[str, str] = {}
-                            for lib_r in lib_res.all():
-                                st = str(lib_r[2])
-                                if lib_r[0] is not None:
-                                    tmdb_status_map[int(lib_r[0])] = st
-                                if lib_r[1] is not None:
-                                    imdb_status_map[str(lib_r[1])] = st
+                            status_res = await fetch_user_library_status_maps(
+                                session,
+                                user_id,
+                                tmdb_ids=valid_tids,
+                                imdb_ids=valid_iids,
+                                tmdb_kind=kind,
+                            )
+                            tmdb_status_map = status_res.get("by_tmdb_id", {})
+                            imdb_status_map = status_res.get("by_imdb_id", {})
                             for c in imdb_cards:
                                 card_status: str | None = None
                                 if c.tmdb_id and c.tmdb_id in tmdb_status_map:
@@ -1793,30 +1655,11 @@ async def assemble_live_page(
 
     if user_id and cards:
         tmdb_ids = [c.tmdb_id for c in cards]
-        _media_t = sa.table(
-            "media",
-            sa.column("id", sa.UUID),
-            sa.column("kind", sa.String),
-            sa.column("tmdb_id", sa.Integer),
-        )
-        _lib_t = sa.table(
-            "library_entries",
-            sa.column("user_id", sa.UUID),
-            sa.column("media_id", sa.UUID),
-            sa.column("status", sa.String),
-        )
-        stmt = (
-            select(_media_t.c.tmdb_id, _lib_t.c.status)
-            .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
-            .where(
-                _lib_t.c.user_id == user_id,
-                _media_t.c.kind == kind,
-                _media_t.c.tmdb_id.in_(tmdb_ids),
-            )
-        )
         try:
-            lib_res = await session.execute(stmt)
-            status_map = {row[0]: str(row[1]) for row in lib_res.all()}
+            status_res = await fetch_user_library_status_maps(
+                session, user_id, tmdb_ids=tmdb_ids, tmdb_kind=kind
+            )
+            status_map = status_res.get("by_tmdb_id", {})
             for c in cards:
                 if c.tmdb_id in status_map:
                     c.in_library = True
@@ -2071,7 +1914,7 @@ async def ensure_stored(
             imdb_id=imdb_id,
             has_anime_keyword=has_anime_kw,
         )
-        await session.commit()
+        await session.flush()
         return media_id
 
     # TV Show
@@ -2234,7 +2077,7 @@ async def ensure_stored(
         imdb_id=imdb_id,
         has_anime_keyword=has_anime_kw,
     )
-    await session.commit()
+    await session.flush()
     return media_id
 
 
@@ -2346,6 +2189,8 @@ async def run_tmdb_refresh_library(
                     force_refresh=True,
                     now=current_time,
                 )
+                if hasattr(session, "commit"):
+                    await session.commit()
                 movies_refreshed += 1
         except Exception as exc:
             logger.warning("Failed to refresh movie tmdb_id=%s: %s", tmdb_id, exc)
@@ -2362,6 +2207,8 @@ async def run_tmdb_refresh_library(
                     force_refresh=True,
                     now=current_time,
                 )
+                if hasattr(session, "commit"):
+                    await session.commit()
                 shows_refreshed += 1
         except Exception as exc:
             logger.warning("Failed to refresh show tmdb_id=%s: %s", tmdb_id, exc)
@@ -2414,37 +2261,10 @@ async def _get_user_screen_library_status_map(
     """Return {tmdb_id: library_status} for tracked titles of the given kind."""
     if not user_id or not tmdb_ids:
         return {}
-    _media_t = sa.table(
-        "media",
-        sa.column("id", sa.UUID),
-        sa.column("kind", sa.String),
-        sa.column("tmdb_id", sa.Integer),
+    res = await fetch_user_library_status_maps(
+        session, user_id, tmdb_ids=tmdb_ids, tmdb_kind=kind
     )
-    _lib_t = sa.table(
-        "library_entries",
-        sa.column("user_id", sa.UUID),
-        sa.column("media_id", sa.UUID),
-        sa.column("status", sa.String),
-    )
-    stmt = (
-        select(_media_t.c.tmdb_id, _lib_t.c.status)
-        .join(_lib_t, _lib_t.c.media_id == _media_t.c.id)
-        .where(
-            _lib_t.c.user_id == user_id,
-            _media_t.c.kind == kind,
-            _media_t.c.tmdb_id.in_(list(tmdb_ids)),
-        )
-    )
-    try:
-        res = await session.execute(stmt)
-        return {
-            int(row[0]): str(row[1])
-            for row in res.all()
-            if isinstance(row, (tuple, list)) and len(row) >= 2 and row[0] is not None
-        }
-    except Exception as exc:
-        logger.debug("Failed to query screen library status map: %s", exc)
-        return {}
+    return cast(dict[int, str], res.get("by_tmdb_id") or {})
 
 
 async def _extract_and_enrich_similar_items(
@@ -2713,7 +2533,7 @@ async def get_movie_detail(
         release_year=rel_year,
         imdb_id=imdb_id,
     )
-    await session.commit()
+    await session.flush()
 
     similar_cards = await _extract_and_enrich_similar_items(
         session,
@@ -2896,7 +2716,7 @@ async def get_show_detail(
         release_year=rel_year,
         imdb_id=imdb_id,
     )
-    await session.commit()
+    await session.flush()
 
     similar_cards = (
         await _extract_and_enrich_similar_items(

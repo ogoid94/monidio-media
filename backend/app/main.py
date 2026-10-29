@@ -21,8 +21,10 @@ from app.anime.router import router as anime_router
 from app.calendar import calendar_router
 from app.core.config import get_settings
 from app.core.db import assert_db_at_head, check_db_revision, engine
+from app.core.errors import register_exception_handlers
 from app.discovery import discovery_router
 from app.imports.router import router as imports_router
+from app.screen.client import TmdbApiClient
 from app.screen.router import router as screen_router
 from app.stats import stats_router
 from app.tracking.router import router as tracking_router
@@ -82,7 +84,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     if settings.env != "test":
         await assert_db_at_head(engine)
-    yield
+    try:
+        yield
+    finally:
+        await TmdbApiClient.close_shared_client()
 
 
 settings = get_settings()
@@ -97,6 +102,8 @@ app = FastAPI(
     redoc_url=None if is_prod else "/redoc",
     openapi_url=None if is_prod else "/openapi.json",
 )
+
+register_exception_handlers(app)
 
 if settings.env == "development":
     app.add_middleware(

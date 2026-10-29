@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -14,7 +15,9 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.anime.service import resolve_anime_by_mal_id
+from app.catalog.anibridge import get_anibridge_mapped_show_ids
 from app.catalog.exceptions import AnimeSegregationError
+from app.core.datetime_utils import ensure_utc as _ensure_utc
 from app.core.db import async_session_maker
 from app.core.jobs.models import Job
 from app.core.jobs.types import JobStatus
@@ -49,14 +52,6 @@ logger = logging.getLogger(__name__)
 _LOCAL_IMPORT_LOCKS: dict[uuid.UUID, asyncio.Lock] = {}
 
 ONE_HOUR = timedelta(hours=1)
-
-
-def _ensure_utc(dt: datetime | None) -> datetime | None:
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC)
 
 
 async def _acquire_user_import_lock(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -264,13 +259,17 @@ async def _reconcile_library_entry(
     counts: ImportCounts,
     report: ImportReport,
     now: datetime,
+    entries_cache: dict[uuid.UUID, LibraryEntry] | None = None,
 ) -> bool:
     """Create or reconcile library entry status and notes per DATA_MODEL §8."""
-    stmt = select(LibraryEntry).where(
-        LibraryEntry.user_id == user_id,
-        LibraryEntry.media_id == media_id,
-    )
-    entry = (await session.execute(stmt)).scalar_one_or_none()
+    if entries_cache is not None:
+        entry = entries_cache.get(media_id)
+    else:
+        stmt = select(LibraryEntry).where(
+            LibraryEntry.user_id == user_id,
+            LibraryEntry.media_id == media_id,
+        )
+        entry = (await session.execute(stmt)).scalar_one_or_none()
     eff_status_ts = _ensure_utc(status_ts) or now
     eff_notes_ts = _ensure_utc(notes_ts) or now
 
@@ -289,6 +288,8 @@ async def _reconcile_library_entry(
         )
         session.add(entry)
         await session.flush()
+        if entries_cache is not None:
+            entries_cache[media_id] = entry
         counts.imported += 1
         report.imported.append(
             ImportDecisionEntry(
@@ -366,15 +367,20 @@ async def _reconcile_rating(
     counts: ImportCounts,
     report: ImportReport,
     now: datetime,
+    ratings_cache: dict[tuple[uuid.UUID, int | None, int | None], Rating] | None = None,
 ) -> bool:
     """Create or update a rating per DATA_MODEL §8."""
-    stmt = select(Rating).where(
-        Rating.user_id == user_id,
-        Rating.media_id == media_id,
-        Rating.season_number.is_not_distinct_from(season_number),
-        Rating.episode_number.is_not_distinct_from(episode_number),
-    )
-    existing = (await session.execute(stmt)).scalar_one_or_none()
+    ratings_key = (media_id, season_number, episode_number)
+    if ratings_cache is not None:
+        existing = ratings_cache.get(ratings_key)
+    else:
+        stmt = select(Rating).where(
+            Rating.user_id == user_id,
+            Rating.media_id == media_id,
+            Rating.season_number.is_not_distinct_from(season_number),
+            Rating.episode_number.is_not_distinct_from(episode_number),
+        )
+        existing = (await session.execute(stmt)).scalar_one_or_none()
     eff_rated_at = _ensure_utc(rated_at) or now
 
     pos_label = (
@@ -401,6 +407,8 @@ async def _reconcile_rating(
         )
         session.add(new_r)
         await session.flush()
+        if ratings_cache is not None:
+            ratings_cache[ratings_key] = new_r
         counts.imported += 1
         report.imported.append(
             ImportDecisionEntry(
@@ -497,6 +505,34 @@ async def reconcile_mal_export(
     counts = ImportCounts()
     report = ImportReport()
 
+    events_cache: dict[tuple[uuid.UUID, int | None, int | None], list[WatchEvent]] = {}
+    existing_user_events = (
+        await session.execute(select(WatchEvent).where(WatchEvent.user_id == user_id))
+    ).scalars().all()
+    for ev_row in existing_user_events:
+        events_cache.setdefault(
+            (ev_row.media_id, ev_row.season_number, ev_row.episode_number), []
+        ).append(ev_row)
+
+    entries_by_media: dict[uuid.UUID, LibraryEntry] = {}
+    existing_entries = (
+        await session.execute(select(LibraryEntry).where(LibraryEntry.user_id == user_id))
+    ).scalars().all()
+    for entry in existing_entries:
+        entries_by_media[entry.media_id] = entry
+
+    ratings_by_key: dict[tuple[uuid.UUID, int | None, int | None], Rating] = {}
+    existing_ratings = (
+        await session.execute(select(Rating).where(Rating.user_id == user_id))
+    ).scalars().all()
+    for rating_row in existing_ratings:
+        r_key = (
+            rating_row.media_id,
+            rating_row.season_number,
+            rating_row.episode_number,
+        )
+        ratings_by_key[r_key] = rating_row
+
     for item in parsed.items:
         matches = await resolve_anime_by_mal_id(session, item.mal_id)
         if not matches:
@@ -574,6 +610,7 @@ async def reconcile_mal_export(
             counts=counts,
             report=report,
             now=now,
+            entries_cache=entries_by_media,
         )
 
         # 2. Reconcile title-level Rating (if my_score in 1..10)
@@ -592,6 +629,7 @@ async def reconcile_mal_export(
                 counts=counts,
                 report=report,
                 now=now,
+                ratings_cache=ratings_by_key,
             )
 
         # 3. Reconcile WatchEvents for episodes 1..n (last dated with finish_date)
@@ -612,6 +650,7 @@ async def reconcile_mal_export(
                     counts=counts,
                     report=report,
                     now=now,
+                    events_cache=events_cache,
                 )
 
         # 4. Extra completed passes from my_times_watched (undated, play_index 2..k+1)
@@ -632,6 +671,7 @@ async def reconcile_mal_export(
                         counts=counts,
                         report=report,
                         now=now,
+                        events_cache=events_cache,
                     )
 
     await _update_last_import_at(session, user_id, "mal", now)
@@ -651,6 +691,7 @@ async def reconcile_trakt_export(
 
     # Cache resolved TraktMediaRef -> media_id (or "anime" / "unmatched")
     resolved_cache: dict[tuple[str, int | None, str | None, int | None], uuid.UUID | str] = {}
+    unmatched_reasons: dict[tuple[str, int | None, str | None, int | None], str] = {}
     anime_titles_seen: set[str] = set()
 
     shared_http: httpx.AsyncClient | None = None
@@ -688,6 +729,7 @@ async def reconcile_trakt_export(
 
         if tmdb_id is None:
             resolved_cache[key] = "unmatched"
+            unmatched_reasons[key] = "Could not resolve TMDB ID for Trakt item"
             counts.unmatched += 1
             report.unmatched.append(
                 ImportDecisionEntry(
@@ -725,6 +767,7 @@ async def reconcile_trakt_export(
         except Exception as exc:
             await session.rollback()
             resolved_cache[key] = "unmatched"
+            unmatched_reasons[key] = f"Failed to fetch TMDB details: {exc}"
             counts.unmatched += 1
             report.unmatched.append(
                 ImportDecisionEntry(
@@ -766,19 +809,10 @@ async def reconcile_trakt_export(
             if tv_tids:
                 tv_overrides = await get_overrides_map(session, "tv")
                 try:
-                    async with session.begin_nested():
-                        ab_rows = (
-                            await session.execute(
-                                text(
-                                    "SELECT DISTINCT target_id FROM anibridge_mappings "
-                                    "WHERE target_provider = 'tmdb_show' AND target_id = ANY(:tids)"
-                                ),
-                                {"tids": tv_tids},
-                            )
-                        ).scalars().all()
+                    ab_mapped_ids = await get_anibridge_mapped_show_ids(session, tv_tids)
                     ab_anime_tids = {
                         int(tid)
-                        for tid in ab_rows
+                        for tid in ab_mapped_ids
                         if tv_overrides.get(int(tid)) != "force_show"
                     }
                     for key, ref in unique_refs.items():
@@ -868,11 +902,12 @@ async def reconcile_trakt_export(
             return None
         if cached == "unmatched" or cached is None:
             counts.unmatched += 1
+            reason = unmatched_reasons.get(key, "Could not resolve TMDB ID for Trakt item")
             report.unmatched.append(
                 ImportDecisionEntry(
                     title=ref.title,
                     external_id=ref.tmdb_id or ref.imdb_id or ref.tvdb_id,
-                    reason="Could not resolve TMDB ID for Trakt item",
+                    reason=reason,
                 )
             )
             return None
@@ -909,6 +944,36 @@ async def reconcile_trakt_export(
         events_cache.setdefault(
             (ev_row.media_id, ev_row.season_number, ev_row.episode_number), []
         ).append(ev_row)
+
+    entries_by_media: dict[uuid.UUID, LibraryEntry] = {}
+    existing_entries = (
+        await session.execute(select(LibraryEntry).where(LibraryEntry.user_id == user_id))
+    ).scalars().all()
+    for entry in existing_entries:
+        entries_by_media[entry.media_id] = entry
+
+    ratings_by_key: dict[tuple[uuid.UUID, int | None, int | None], Rating] = {}
+    existing_ratings = (
+        await session.execute(select(Rating).where(Rating.user_id == user_id))
+    ).scalars().all()
+    for rating_row in existing_ratings:
+        r_key = (
+            rating_row.media_id,
+            rating_row.season_number,
+            rating_row.episode_number,
+        )
+        ratings_by_key[r_key] = rating_row
+
+    existing_list_items = (
+        await session.execute(
+            select(ListItem.list_id, ListItem.media_id)
+            .join(List, List.id == ListItem.list_id)
+            .where(List.user_id == user_id)
+        )
+    ).all()
+    existing_items_by_list: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    for lid, mid in existing_list_items:
+        existing_items_by_list[lid].add(mid)
 
     # 1. Reconcile history watch events
     for w in parsed.watches:
@@ -998,6 +1063,7 @@ async def reconcile_trakt_export(
             counts=counts,
             report=report,
             now=now,
+            entries_cache=entries_by_media,
         )
 
     for mid, (s_title, latest_ts) in touched_shows.items():
@@ -1034,22 +1100,23 @@ async def reconcile_trakt_export(
             counts=counts,
             report=report,
             now=now,
+            entries_cache=entries_by_media,
         )
 
     # 4. Reconcile ratings (movies, shows, seasons, episodes)
-    for r in parsed.ratings:
-        media_id = await _lookup_resolved_media(r.media)
+    for rating_item in parsed.ratings:
+        media_id = await _lookup_resolved_media(rating_item.media)
         if media_id is None:
             continue
-        default_status = "completed" if r.media.kind == "movie" else "watching"
+        default_status = "completed" if rating_item.media.kind == "movie" else "watching"
         if media_id not in touched_movies and media_id not in touched_shows:
             await _reconcile_library_entry(
                 session,
                 user_id=user_id,
                 media_id=media_id,
-                title=r.media.title,
+                title=rating_item.media.title,
                 status=None,
-                status_ts=r.rated_at,
+                status_ts=rating_item.rated_at,
                 notes=None,
                 notes_ts=None,
                 default_status_if_created=default_status,
@@ -1057,22 +1124,24 @@ async def reconcile_trakt_export(
                 counts=counts,
                 report=report,
                 now=now,
+                entries_cache=entries_by_media,
             )
 
         await _reconcile_rating(
             session,
             user_id=user_id,
             media_id=media_id,
-            title=r.media.title,
-            season_number=r.season_number,
-            episode_number=r.episode_number,
-            rating_val=r.rating,
-            rated_at=r.rated_at,
+            title=rating_item.media.title,
+            season_number=rating_item.season_number,
+            episode_number=rating_item.episode_number,
+            rating_val=rating_item.rating,
+            rated_at=rating_item.rated_at,
             source="trakt",
             last_import_at=last_import_at,
             counts=counts,
             report=report,
             now=now,
+            ratings_cache=ratings_by_key,
         )
 
     # 5. Reconcile watchlist -> status 'plan_to_watch'
@@ -1106,6 +1175,7 @@ async def reconcile_trakt_export(
             counts=counts,
             report=report,
             now=now,
+            entries_cache=entries_by_media,
         )
 
     # 6. Reconcile custom lists
@@ -1132,15 +1202,7 @@ async def reconcile_trakt_export(
             media_id = await _lookup_resolved_media(list_item.media)
             if media_id is None:
                 continue
-            existing_li = (
-                await session.execute(
-                    select(ListItem).where(
-                        ListItem.list_id == lst.id,
-                        ListItem.media_id == media_id,
-                    )
-                )
-            ).scalar_one_or_none()
-            if existing_li is None:
+            if media_id not in existing_items_by_list[lst.id]:
                 session.add(
                     ListItem(
                         list_id=lst.id,
@@ -1150,6 +1212,7 @@ async def reconcile_trakt_export(
                     )
                 )
                 await session.flush()
+                existing_items_by_list[lst.id].add(media_id)
                 counts.imported += 1
                 report.imported.append(
                     ImportDecisionEntry(

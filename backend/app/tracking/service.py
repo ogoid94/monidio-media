@@ -431,6 +431,35 @@ async def _hydrate_library_entries(
     return hydrated
 
 
+async def _get_aired_anime_episode_count(
+    session: AsyncSession,
+    media_id: uuid.UUID,
+) -> int | None:
+    """Return the number of aired episodes for an anime media_id."""
+    row = (
+        await session.execute(
+            text(
+                """
+                SELECT episodes, next_airing_episode, status
+                FROM anime_entries
+                WHERE media_id = :mid
+                """
+            ),
+            {"mid": media_id},
+        )
+    ).mappings().first()
+    if not row:
+        return None
+    status = str(row.get("status") or "").upper()
+    next_ep = row.get("next_airing_episode")
+    if status == "RELEASING" and next_ep is not None:
+        return max(0, int(next_ep) - 1)
+    episodes = row.get("episodes")
+    if episodes is not None:
+        return int(episodes)
+    return None
+
+
 async def _mark_all_regular_episodes_watched(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -473,9 +502,8 @@ async def _mark_all_regular_episodes_watched(
             await session.flush()
 
     elif media.kind == "anime":
-        anime_meta = await get_anime_summaries_by_media_ids(session, [media.id])
-        total_eps = anime_meta.get(media.id, {}).get("episodes")
-        if not isinstance(total_eps, int) or total_eps <= 0:
+        aired_eps = await _get_aired_anime_episode_count(session, media.id)
+        if not aired_eps or aired_eps <= 0:
             return
         existing_anime_rows = (
             await session.execute(
@@ -488,7 +516,7 @@ async def _mark_all_regular_episodes_watched(
             )
         ).all()
         watched_eps = {int(e) for (e,) in existing_anime_rows if e is not None}
-        missing_eps = [ep for ep in range(1, total_eps + 1) if ep not in watched_eps]
+        missing_eps = [ep for ep in range(1, aired_eps + 1) if ep not in watched_eps]
         for idx, ep_num in enumerate(missing_eps):
             session.add(
                 WatchEvent(
@@ -539,9 +567,8 @@ async def _sync_completion_and_follow_after_watch(
             await session.flush()
 
     elif media.kind == "anime":
-        anime_meta = await get_anime_summaries_by_media_ids(session, [media.id])
-        total_eps = anime_meta.get(media.id, {}).get("episodes")
-        if not isinstance(total_eps, int) or total_eps <= 0:
+        aired_eps = await _get_aired_anime_episode_count(session, media.id)
+        if not aired_eps or aired_eps <= 0:
             return
         watched_anime_rows = (
             await session.execute(
@@ -554,7 +581,7 @@ async def _sync_completion_and_follow_after_watch(
             )
         ).all()
         watched_eps = {int(e) for (e,) in watched_anime_rows if e is not None}
-        if set(range(1, total_eps + 1)).issubset(watched_eps):
+        if set(range(1, aired_eps + 1)).issubset(watched_eps):
             entry.status = "completed"
             entry.status_updated_at = now
             entry.is_followed = True
@@ -668,7 +695,6 @@ async def list_library_entries(
     cursor: str | None = None,
 ) -> LibraryPageResponse:
     """Keyset-paginated library entries ordered by (updated_at DESC, id DESC)."""
-    await reconcile_followed_completed_entries(session)
     stmt = (
         select(LibraryEntry)
         .join(Media, Media.id == LibraryEntry.media_id)
@@ -968,24 +994,8 @@ async def record_full_title_watch(
         ).all()
         positions = [(int(s), int(e)) for s, e in ep_rows]
     elif media.kind == "anime":
-        row = (
-            await session.execute(
-                text(
-                    """
-                    SELECT episodes, next_airing_episode, status
-                    FROM anime_entries
-                    WHERE media_id = :mid
-                    """
-                ),
-                {"mid": media_id},
-            )
-        ).mappings().first()
-        if row:
-            total_eps = int(row["episodes"]) if row["episodes"] else 0
-            if row["status"] == "RELEASING" and row["next_airing_episode"]:
-                aired_eps = max(0, int(row["next_airing_episode"]) - 1)
-            else:
-                aired_eps = total_eps
+        aired_eps = await _get_aired_anime_episode_count(session, media_id)
+        if aired_eps and aired_eps > 0:
             positions = [(None, ep_num) for ep_num in range(1, aired_eps + 1)]
     else:
         await record_watch_event(

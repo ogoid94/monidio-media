@@ -579,11 +579,14 @@ async def run_imdb_refresh(
     *,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     http_client: httpx.AsyncClient | None = None,
+    started_by: uuid.UUID | None = None,
 ) -> dict[str, int]:
     """Execute the imdb_refresh bulk job safely and idempotently."""
     settings = get_settings()
     payload = payload or {}
     factory = session_factory or async_session_maker
+    if not started_by and payload.get("started_by"):
+        started_by = uuid.UUID(str(payload["started_by"]))
 
     raw_downloads = (
         payload.get("downloads_dir")
@@ -604,7 +607,9 @@ async def run_imdb_refresh(
     await asyncio.to_thread(_clean_imdb_downloads, downloads_dir)
 
     async with factory() as session:
-        run_record = await start_ingestion_run(session, source="imdb")
+        run_record = await start_ingestion_run(
+            session, source="imdb", started_by=started_by
+        )
         run_id = run_record.id
         await session.commit()
 

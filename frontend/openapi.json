@@ -8312,6 +8312,16 @@
               ],
               "title": "Hide Unmapped"
             }
+          },
+          {
+            "in": "query",
+            "name": "hide_unreleased",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Hide Unreleased",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -8442,6 +8452,16 @@
                 }
               ],
               "title": "Hide Unmapped"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hide_unreleased",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Hide Unreleased",
+              "type": "boolean"
             }
           }
         ],
@@ -9745,6 +9765,24 @@
             }
           },
           {
+            "description": "IMDb title type filter",
+            "in": "query",
+            "name": "title_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IMDb title type filter",
+              "title": "Title Type"
+            }
+          },
+          {
             "description": "Hide unreleased titles",
             "in": "query",
             "name": "hide_unreleased",
@@ -10312,6 +10350,24 @@
               ],
               "description": "Min IMDb vote count",
               "title": "Min Imdb Votes"
+            }
+          },
+          {
+            "description": "IMDb title type filter",
+            "in": "query",
+            "name": "title_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IMDb title type filter",
+              "title": "Title Type"
             }
           },
           {

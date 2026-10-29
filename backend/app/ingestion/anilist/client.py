@@ -5,15 +5,17 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 import httpx
 
+from app.core.datetime_utils import ANIME_SEASONS, current_anime_season
+
 logger = logging.getLogger(__name__)
 
 ANILIST_GRAPHQL_URL = "https://graphql.anilist.co"
-SEASONS: tuple[str, ...] = ("WINTER", "SPRING", "SUMMER", "FALL")
+SEASONS: tuple[str, ...] = ANIME_SEASONS
 NON_SEASONAL_FORMATS: list[str] = ["MOVIE", "OVA", "ONA", "SPECIAL", "TV_SHORT"]
 MAX_CONSECUTIVE_FAILURES = 5
 PAGE_SIZE = 50
@@ -128,15 +130,8 @@ query (
 
 def current_season_and_year(now: datetime | None = None) -> tuple[int, str]:
     """Return (year, season) for the given UTC datetime."""
-    dt = now or datetime.now(UTC)
-    month = dt.month
-    if month in (1, 2, 3):
-        return dt.year, "WINTER"
-    if month in (4, 5, 6):
-        return dt.year, "SPRING"
-    if month in (7, 8, 9):
-        return dt.year, "SUMMER"
-    return dt.year, "FALL"
+    season, year = current_anime_season(now)
+    return year, season
 
 
 def season_to_index(year: int, season: str) -> int:

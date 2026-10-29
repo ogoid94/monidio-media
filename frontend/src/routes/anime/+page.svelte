@@ -222,11 +222,6 @@
       nextCursor = null;
     }
 
-    const effectiveExclude = [...hiddenStatuses];
-    if (hideUnreleased && !effectiveExclude.includes('NOT_YET_RELEASED')) {
-      effectiveExclude.push('NOT_YET_RELEASED');
-    }
-
     const { data, error: apiErr } = await api.GET('/api/v1/anime', {
       params: {
         query: {
@@ -239,7 +234,8 @@
           status: status || undefined,
           genre: selectedGenres.length > 0 ? selectedGenres : undefined,
           excluded_genre: excludedGenres.length > 0 ? excludedGenres : undefined,
-          exclude_status: effectiveExclude.length > 0 ? effectiveExclude : undefined,
+          exclude_status: hiddenStatuses.length > 0 ? hiddenStatuses : undefined,
+          hide_unreleased: hideUnreleased ? true : undefined,
           studio: studio.trim() || undefined,
           min_score: minScore ? Number(minScore) : undefined,
           sort,

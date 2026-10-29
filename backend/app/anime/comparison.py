@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import uuid
 from collections import defaultdict
@@ -12,7 +13,7 @@ import sqlalchemy as sa
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.anime.models import AniBridgeDatasetMeta, AniBridgeMapping, AnimeRelation
+from app.anime.models import AnimeRelation
 from app.anime.schemas import (
     AnimeComparisonEntryItem,
     AnimeFranchiseCollection,
@@ -32,9 +33,15 @@ from app.anime.schemas import (
     TmdbSeasonComparisonItem,
     TmdbShowComparisonItem,
 )
-from app.catalog.service import get_or_create
+from app.catalog.anibridge import (
+    AniBridgeDatasetMeta,
+    AniBridgeMapping,
+    expand_range_episodes,
+    map_episode_across_ranges,
+    parse_scope,
+)
 from app.screen.service import get_tmdb_show_seasons_for_comparison
-from app.tracking.models import LibraryEntry, WatchEvent
+from app.tracking.queries import fetch_user_anime_progress_maps
 
 __all__ = [
     "build_anime_tmdb_comparison",
@@ -161,10 +168,7 @@ _ingestion_runs_table = sa.table(
 
 
 def _scope_to_season_number(scope: str | None) -> int | None:
-    if not scope:
-        return None
-    m = _SEASON_RE.match(scope.strip())
-    return int(m.group(1)) if m else None
+    return parse_scope(scope)
 
 
 def compress_episodes_to_spans(
@@ -200,24 +204,11 @@ def expand_segments(
 
     Returns (episodes, is_open_ended, was_unbounded).
     """
-    episodes: list[int] = []
-    is_open = False
-    was_unbounded = False
-    for seg in segments:
-        start = int(seg["start"])
-        raw_end = seg.get("end")
-        if raw_end is None:
-            is_open = True
-            if max_bound is not None and max_bound >= start:
-                end = max_bound
-            else:
-                was_unbounded = True
-                end = start + fallback_open_length - 1
-        else:
-            end = int(raw_end)
-        if end >= start:
-            episodes.extend(range(start, end + 1))
-    return episodes, is_open, was_unbounded
+    return expand_range_episodes(
+        segments,
+        max_bound=max_bound,
+        fallback_open_length=fallback_open_length,
+    )
 
 
 def translate_edge_episode_pairs(
@@ -230,62 +221,14 @@ def translate_edge_episode_pairs(
     target_max_ep: int | None = None,
 ) -> tuple[list[tuple[int, int]], bool]:
     """Compute (source_episode, target_episode) pairs for a directional mapping edge."""
-    is_open = source_end is None or any(s.get("end") is None for s in target_segments)
-    tgt_eps, _, _ = expand_segments(target_segments, max_bound=target_max_ep)
-
-    if source_end is not None:
-        src_eps = list(range(source_start, source_end + 1))
-    else:
-        if source_max_ep is not None and source_max_ep >= source_start:
-            src_eps = list(range(source_start, source_max_ep + 1))
-        elif tgt_eps:
-            if ratio is not None and ratio > 1:
-                inferred_len = len(tgt_eps) * ratio
-            elif ratio is not None and ratio < -1:
-                inferred_len = max(1, len(tgt_eps) // abs(ratio))
-            else:
-                inferred_len = len(tgt_eps)
-            src_eps = list(range(source_start, source_start + inferred_len))
-        else:
-            src_eps = [source_start]
-
-    if not src_eps or not tgt_eps:
-        return [], is_open
-
-    pairs: list[tuple[int, int]] = []
-    if ratio is None or ratio in (1, -1):
-        for idx, s_ep in enumerate(src_eps):
-            if idx < len(tgt_eps):
-                pairs.append((s_ep, tgt_eps[idx]))
-        return pairs, is_open
-
-    if ratio > 1:
-        if len(src_eps) >= len(tgt_eps) * ratio:
-            for idx, s_ep in enumerate(src_eps):
-                t_idx = idx // ratio
-                if t_idx < len(tgt_eps):
-                    pairs.append((s_ep, tgt_eps[t_idx]))
-        else:
-            for idx, s_ep in enumerate(src_eps):
-                for offset in range(ratio):
-                    t_idx = idx * ratio + offset
-                    if t_idx < len(tgt_eps):
-                        pairs.append((s_ep, tgt_eps[t_idx]))
-        return pairs, is_open
-
-    step = abs(ratio)
-    if len(tgt_eps) >= len(src_eps) * step:
-        for idx, s_ep in enumerate(src_eps):
-            for offset in range(step):
-                t_idx = idx * step + offset
-                if t_idx < len(tgt_eps):
-                    pairs.append((s_ep, tgt_eps[t_idx]))
-    else:
-        for idx, s_ep in enumerate(src_eps):
-            t_idx = idx // step
-            if t_idx < len(tgt_eps):
-                pairs.append((s_ep, tgt_eps[t_idx]))
-    return pairs, is_open
+    return map_episode_across_ranges(
+        source_start=source_start,
+        source_end=source_end,
+        target_segments=target_segments,
+        ratio=ratio,
+        source_max_ep=source_max_ep,
+        target_max_ep=target_max_ep,
+    )
 
 
 def format_ratio_label(
@@ -732,40 +675,12 @@ async def build_anime_tmdb_comparison(
                 raw_mid if isinstance(raw_mid, uuid.UUID) else uuid.UUID(str(raw_mid))
             )
         else:
-            try:
-                media_obj = await get_or_create(session, kind="anime", anilist_id=aid)
-                resolved_media_ids[aid] = media_obj.id
-            except Exception:
-                resolved_media_ids[aid] = None
+            resolved_media_ids[aid] = None
 
-    watched_by_media: dict[uuid.UUID, set[int]] = defaultdict(set)
-    status_by_media: dict[uuid.UUID, str] = {}
     all_media_ids = [mid for mid in resolved_media_ids.values() if mid is not None]
-
-    if user_id is not None and all_media_ids:
-        we_rows = (
-            await session.execute(
-                select(WatchEvent.media_id, WatchEvent.episode_number).where(
-                    WatchEvent.user_id == user_id,
-                    WatchEvent.media_id.in_(all_media_ids),
-                    WatchEvent.episode_number.is_not(None),
-                )
-            )
-        ).all()
-        for mid, ep_num in we_rows:
-            if ep_num is not None:
-                watched_by_media[mid].add(int(ep_num))
-
-        le_rows = (
-            await session.execute(
-                select(LibraryEntry.media_id, LibraryEntry.status).where(
-                    LibraryEntry.user_id == user_id,
-                    LibraryEntry.media_id.in_(all_media_ids),
-                )
-            )
-        ).all()
-        for mid, st in le_rows:
-            status_by_media[mid] = str(st)
+    watched_by_media, status_by_media = await fetch_user_anime_progress_maps(
+        session, user_id, all_media_ids
+    )
 
     def _calc_part_watched(
         p_mid: uuid.UUID | None, spans: list[EpisodeRangeSpan]
@@ -783,14 +698,22 @@ async def build_anime_tmdb_comparison(
         return len(w_set)
 
     tmdb_bundles: dict[int, dict[str, Any]] = {}
-    for tid in active_tmdb_ids:
-        bundle = await get_tmdb_show_seasons_for_comparison(
-            session,
-            tid,
-            tmdb_client=tmdb_client,
-        )
-        if bundle is not None:
-            tmdb_bundles[tid] = bundle
+    if active_tmdb_ids:
+        bundle_sem = asyncio.Semaphore(5)
+
+        async def _fetch_bundle(t_id: int) -> tuple[int, dict[str, Any] | None]:
+            async with bundle_sem:
+                b = await get_tmdb_show_seasons_for_comparison(
+                    session,
+                    t_id,
+                    tmdb_client=tmdb_client,
+                )
+                return t_id, b
+
+        bundle_results = await asyncio.gather(*(_fetch_bundle(t) for t in active_tmdb_ids))
+        for tid, bundle in bundle_results:
+            if bundle is not None:
+                tmdb_bundles[tid] = bundle
 
     season_ep_counts: dict[tuple[int, int], int] = {}
     for tid, b in tmdb_bundles.items():

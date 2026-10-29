@@ -29,6 +29,7 @@ async def get_anime_trending(
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
     hide_unmapped: bool | None = Query(default=None),
+    hide_unreleased: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> AnimeCatalogResponse:
@@ -46,6 +47,7 @@ async def get_anime_trending(
             cursor=cursor,
             user_id=current_user.id,
             hide_unmapped=hide_unmapped,
+            hide_unreleased=hide_unreleased,
             user_preferences=user_prefs,
         )
     except ValueError as exc:
@@ -76,6 +78,7 @@ async def get_anime_catalog(
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
     hide_unmapped: bool | None = Query(default=None),
+    hide_unreleased: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> AnimeCatalogResponse:
@@ -106,6 +109,7 @@ async def get_anime_catalog(
             cursor=cursor,
             user_id=current_user.id,
             hide_unmapped=hide_unmapped,
+            hide_unreleased=hide_unreleased,
             user_preferences=user_prefs,
         )
     except ValueError as exc:

@@ -80,7 +80,7 @@ source_modules = ["app.core"]
 forbidden_modules = [
     "app.users", "app.catalog", "app.ingestion", "app.screen", "app.anime",
     "app.tracking", "app.imports", "app.discovery", "app.calendar", "app.stats",
-    "app.admin", "app.main", "app.worker", "app.db_models",
+    "app.admin", "app.main", "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
@@ -93,42 +93,49 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "ingestion imports only core and catalog.service"
+name = "ingestion imports only core and catalog"
 type = "forbidden"
 source_modules = ["app.ingestion"]
 forbidden_modules = [
     "app.users", "app.screen", "app.anime", "app.tracking", "app.imports",
     "app.discovery", "app.calendar", "app.stats", "app.admin",
-    "app.catalog.models", "app.catalog.router", "app.catalog.schemas",
+    "app.catalog.models", "app.catalog.schemas",
 ]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "screen never imports anime"
+name = "tracking.queries is a read-only leaf"
 type = "forbidden"
-source_modules = ["app.screen"]
-forbidden_modules = ["app.anime"]
+source_modules = ["app.tracking.queries"]
+forbidden_modules = [
+    "app.screen", "app.anime", "app.discovery", "app.calendar", "app.stats",
+    "app.imports", "app.admin", "app.ingestion", "app.tracking.service",
+    "app.tracking.router",
+]
 
 [[tool.importlinter.contracts]]
-name = "anime imports screen only via screen.service"
+name = "screen never imports anime or tracking.service"
+type = "forbidden"
+source_modules = ["app.screen"]
+forbidden_modules = [
+    "app.anime", "app.tracking.service", "app.tracking.router",
+    "app.imports", "app.calendar", "app.stats", "app.admin",
+]
+
+[[tool.importlinter.contracts]]
+name = "anime imports screen only via screen.service and tracking only via tracking.queries"
 type = "forbidden"
 source_modules = ["app.anime"]
 forbidden_modules = [
-    "app.screen.router",
-    "app.screen.models",
-    "app.screen.client",
+    "app.screen.router", "app.screen.models", "app.screen.client",
+    "app.tracking.service", "app.tracking.router",
+    "app.imports", "app.calendar", "app.stats", "app.admin",
 ]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "users never imports tracking"
+name = "users never imports tracking or admin"
 type = "forbidden"
 source_modules = ["app.users"]
-forbidden_modules = ["app.tracking"]
-
-[[tool.importlinter.contracts]]
-name = "users never imports admin"
-type = "forbidden"
-source_modules = ["app.users"]
-forbidden_modules = ["app.admin"]
+forbidden_modules = ["app.tracking", "app.admin"]
 

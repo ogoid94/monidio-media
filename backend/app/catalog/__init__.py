@@ -1,5 +1,11 @@
 """Media catalog package exposing models, schemas, exceptions, and service functions."""
 
+from app.catalog.anibridge import (
+    AniBridgeDatasetMeta,
+    AniBridgeMapping,
+    get_anibridge_anilist_id_for_tmdb,
+    get_anibridge_mapped_show_ids,
+)
 from app.catalog.exceptions import (
     CatalogError,
     InvalidMediaKindError,
@@ -20,6 +26,8 @@ from app.catalog.service import (
 )
 
 __all__ = [
+    "AniBridgeDatasetMeta",
+    "AniBridgeMapping",
     "AnimeUpsertItem",
     "CatalogError",
     "InvalidMediaKindError",
@@ -28,6 +36,8 @@ __all__ = [
     "MediaKind",
     "MediaNotFoundError",
     "bulk_upsert_anime",
+    "get_anibridge_anilist_id_for_tmdb",
+    "get_anibridge_mapped_show_ids",
     "get_media_by_external_id",
     "get_media_by_id",
     "get_media_by_ids",

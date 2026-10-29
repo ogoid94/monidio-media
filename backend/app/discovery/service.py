@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.anibridge import get_anibridge_mapped_show_ids
 from app.discovery.schemas import (
     ImdbPosterItem,
     ImdbSectionLiteral,
@@ -27,9 +28,10 @@ from app.screen.models import (
     ImdbTmdbMap,
     Movie,
     Show,
+    TmdbExternal,
 )
 from app.screen.service import (
-    get_anibridge_mapped_show_ids,
+    get_overrides_map,
     is_an_seg_2_fallback_anime,
     resolve_tmdb_external,
 )
@@ -38,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 NEGATIVE_CACHE_TTL_DAYS = 30
 MAX_POSTER_BATCH = 50
-FIND_CONCURRENCY_LIMIT = 8
+FIND_CONCURRENCY_LIMIT = 5
 
 
 def _is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
@@ -246,6 +248,7 @@ async def resolve_imdb_posters(
 
     find_results = dict(await asyncio.gather(*(_fetch_find(tc) for tc, _ in to_fetch)))
 
+    valid_candidates: list[tuple[str, ImdbSectionLiteral, dict[str, Any], int]] = []
     for tc, sec in to_fetch:
         find_data = find_results.get(tc)
         if find_data is None:
@@ -279,7 +282,34 @@ async def resolve_imdb_posters(
             )
             continue
 
-        tmdb_id = int(first["id"])
+        valid_candidates.append((tc, sec, first, int(first["id"])))
+
+    candidate_tmdb_ids = [tmdb_id for _, _, _, tmdb_id in valid_candidates]
+    tv_tmdb_ids = [tmdb_id for _, sec, _, tmdb_id in valid_candidates if sec == "tv"]
+
+    ab_mapped_ids: set[int] = set()
+    if tv_tmdb_ids:
+        ab_mapped_ids = await get_anibridge_mapped_show_ids(session, tv_tmdb_ids)
+
+    movie_overrides = await get_overrides_map(session, "movie")
+    tv_overrides = await get_overrides_map(session, "tv")
+
+    cached_externals: dict[tuple[str, int], tuple[str | None, bool]] = {}
+    if candidate_tmdb_ids:
+        ext_rows = (
+            await session.execute(
+                select(TmdbExternal).where(
+                    TmdbExternal.tmdb_id.in_(candidate_tmdb_ids)
+                )
+            )
+        ).scalars().all()
+        cutoff = current_time - timedelta(days=NEGATIVE_CACHE_TTL_DAYS)
+        for r in ext_rows:
+            checked_ts = r.checked_at if r.checked_at.tzinfo else r.checked_at.replace(tzinfo=UTC)
+            if checked_ts >= cutoff and r.has_anime_keyword is not None:
+                cached_externals[(r.kind, r.tmdb_id)] = (r.imdb_id, bool(r.has_anime_keyword))
+
+    for tc, sec, first, tmdb_id in valid_candidates:
         poster_path = (
             str(first["poster_path"])
             if isinstance(first.get("poster_path"), str)
@@ -290,22 +320,32 @@ async def resolve_imdb_posters(
             if first.get("vote_average") is not None
             else stored_scores.get(tmdb_id)
         )
-        has_anime_kw = False
-        try:
-            _, has_anime_kw = await resolve_tmdb_external(
-                session,
-                sec,
-                tmdb_id,
-                tmdb_client=client,
-            )
-        except Exception as exc:
-            logger.debug("Failed checking external anime keywords for %s: %s", tmdb_id, exc)
 
-        is_anime = bool(has_anime_kw or is_an_seg_2_fallback_anime(first))
-        if sec == "tv":
-            mapped_show_ids = await get_anibridge_mapped_show_ids(session, [tmdb_id])
-            if tmdb_id in mapped_show_ids:
-                is_anime = True
+        has_anime_kw = False
+        if (sec, tmdb_id) in cached_externals:
+            _, has_anime_kw = cached_externals[(sec, tmdb_id)]
+        else:
+            try:
+                _, has_anime_kw = await resolve_tmdb_external(
+                    session,
+                    sec,
+                    tmdb_id,
+                    tmdb_client=client,
+                )
+            except Exception as exc:
+                logger.debug("Failed checking external anime keywords for %s: %s", tmdb_id, exc)
+
+        ov_action = tv_overrides.get(tmdb_id) if sec == "tv" else movie_overrides.get(tmdb_id)
+        if ov_action == "force_show":
+            is_anime = False
+        elif ov_action == "force_hide":
+            is_anime = True
+        else:
+            is_anime = bool(
+                has_anime_kw
+                or is_an_seg_2_fallback_anime(first)
+                or (sec == "tv" and tmdb_id in ab_mapped_ids)
+            )
 
         upserted = await _upsert_imdb_tmdb_map(
             session,

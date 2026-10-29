@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from decimal import Decimal
 from typing import Any, cast
@@ -191,6 +192,31 @@ async def get_tmdb_show_seasons_for_comparison(
         else []
     )
 
+    valid_season_numbers = [
+        int(s["season_number"])
+        for s in raw_seasons
+        if (
+            isinstance(s, dict)
+            and s.get("season_number") is not None
+            and int(s["season_number"]) >= 0
+        )
+    ]
+
+    season_details_map: dict[int, dict[str, Any] | None] = {}
+    if valid_season_numbers and hasattr(client, "fetch_season_details"):
+        sem = asyncio.Semaphore(5)
+
+        async def _fetch_one_season(num: int) -> tuple[int, dict[str, Any] | None]:
+            async with sem:
+                try:
+                    detail = await client.fetch_season_details(tmdb_id, num)
+                    return num, detail
+                except Exception:
+                    return num, None
+
+        results = await asyncio.gather(*(_fetch_one_season(num) for num in valid_season_numbers))
+        season_details_map = dict(results)
+
     seasons_out: list[dict[str, Any]] = []
     for s_summary in raw_seasons:
         if not isinstance(s_summary, dict) or s_summary.get("season_number") is None:
@@ -219,18 +245,8 @@ async def get_tmdb_show_seasons_for_comparison(
             else None
         )
 
-        # Fetch season episode list from TMDB client if available
-        s_detail: dict[str, Any] | None = None
-        if hasattr(client, "fetch_season_details"):
-            try:
-                s_detail = await client.fetch_season_details(tmdb_id, s_num)
-            except Exception:
-                s_detail = None
-        elif hasattr(client, "get_tv_season_details"):
-            try:
-                s_detail = await client.get_tv_season_details(tmdb_id, s_num)
-            except Exception:
-                s_detail = None
+        # Retrieve pre-fetched season episode list from TMDB client
+        s_detail = season_details_map.get(s_num)
 
         raw_eps: list[Any] = []
         if isinstance(s_detail, dict) and isinstance(s_detail.get("episodes"), list):

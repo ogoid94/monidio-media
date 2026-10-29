@@ -101,7 +101,6 @@ mediatracker/
       anime/             # anime catalog queries
       tracking/          # library, watch events, ratings, lists (incl. Favourites), follow
       imports/           # trakt, mal parsers + reconciler
-      discovery/         # trending, discover
       calendar/
       stats/
       admin/

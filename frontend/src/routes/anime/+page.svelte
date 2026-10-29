@@ -8,6 +8,8 @@
     type LibraryEntryResponse
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
+  import TriStateGenreFilter from '$lib/components/tracking/TriStateGenreFilter.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
@@ -414,91 +416,20 @@
   {/if}
 
   {#if mode === 'library'}
-    <!-- Library Status Tabs -->
-    <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
-      {#each [
-        { id: '', label: 'All' },
-        { id: 'watching', label: 'Watching' },
-        { id: 'completed', label: 'Completed' },
-        { id: 'plan_to_watch', label: 'Plan to Watch' },
-        { id: 'dropped', label: 'Dropped' }
-      ] as tab}
-        <button
-          type="button"
-          on:click={() => handleLibraryStatusChange(tab.id as any)}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {libraryStatus === tab.id
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          {tab.label}
-        </button>
-      {/each}
-    </div>
-
-    <!-- Library Content -->
-    {#if loading && libraryItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
-        {#each Array(10) as _}
-          <div class="aspect-[2/3] glass-card"></div>
-        {/each}
-      </div>
-    {:else if error}
-      <div class="glass-card p-6 text-center">
-        <p class="text-sm text-rose-400">{error}</p>
-        <button
-          type="button"
-          on:click={() => fetchLibrary(true)}
-          class="mt-3 glass-control"
-        >
-          Try Again
-        </button>
-      </div>
-    {:else if libraryItems.length === 0}
-      <div class="glass-card p-12 text-center text-slate-400">
-        <p class="text-sm font-medium">No anime found in this library category.</p>
-        <button
-          type="button"
-          on:click={() => handleModeChange('trending')}
-          class="mt-4 btn-primary-action"
-        >
-          Browse Seasonal Trending
-        </button>
-      </div>
-    {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
-        {#each libraryItems as item (item.media_id)}
-          <MediaCard
-            mediaId={item.media_id}
-            kind="anime"
-            title={item.title}
-            releaseYear={item.release_year ?? null}
-            posterPath={item.poster_path ?? null}
-            anilistId={item.anilist_id}
-            rating={item.title_rating ?? null}
-            tmdbRating={(item as any).tmdb_vote_average ?? null}
-            imdbRating={(item as any).imdb_rating ?? null}
-            status={item.status}
-            episodesWatched={item.episodes_watched}
-            totalEpisodes={item.total_episodes}
-            nextEpisode={item.next_episode}
-          />
-        {/each}
-      </div>
-
-      {#if nextCursor}
-        <div class="flex justify-center pt-4">
-          <button
-            type="button"
-            on:click={() => fetchLibrary(false)}
-            disabled={loadingMore}
-            class="glass-control px-5 disabled:opacity-50"
-          >
-            {loadingMore ? 'Loading...' : 'Load More'}
-          </button>
-        </div>
-      {/if}
-    {/if}
-
+    <LibraryGridView
+      items={libraryItems}
+      status={libraryStatus}
+      {loading}
+      {loadingMore}
+      {error}
+      {nextCursor}
+      emptyMessage="No anime found in this library category."
+      emptyActionLabel="Browse Seasonal Trending"
+      on:statusChange={(e) => handleLibraryStatusChange(e.detail)}
+      on:retry={() => fetchLibrary(true)}
+      on:loadMore={() => fetchLibrary(false)}
+      on:emptyAction={() => handleModeChange('trending')}
+    />
   {:else if mode === 'trending'}
     <!-- Trending Season Subheading -->
     {#if trendingSeason && trendingYear}
@@ -666,30 +597,7 @@
           </div>
 
           <!-- Tri-State Genre Pills -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <span class="bento-label">Genres (Include / Exclude)</span>
-              <span class="text-[10px] text-slate-400">Click to include (+), click again to exclude (−)</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              {#each ANIME_GENRES as g}
-                {@const isIncluded = selectedGenres.includes(g)}
-                {@const isExcluded = excludedGenres.includes(g)}
-                <button
-                  type="button"
-                  on:click={() => toggleGenre(g)}
-                  class="{isIncluded
-                    ? 'meta-chip bg-indigo-600/30 text-indigo-200 border-indigo-500/50 font-semibold shadow-sm'
-                    : isExcluded
-                      ? 'meta-chip bg-rose-600/30 text-rose-200 border-rose-500/50 font-semibold shadow-sm'
-                      : 'meta-chip'}"
-                  title={isIncluded ? 'Click to exclude' : isExcluded ? 'Click to clear' : 'Click to include'}
-                >
-                  {#if isIncluded}+ {g}{:else if isExcluded}− {g}{:else}{g}{/if}
-                </button>
-              {/each}
-            </div>
-          </div>
+          <TriStateGenreFilter genres={ANIME_GENRES} bind:selectedGenres bind:excludedGenres />
 
           <!-- Dropdowns & Secondary Fields Grid -->
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">

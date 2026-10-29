@@ -1,0 +1,239 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
+  import { api } from '$lib/api';
+  import {
+    tmdbImageUrl,
+    LIBRARY_STATUS_DOT,
+    formatLibraryStatus
+  } from '$lib/utils/media';
+  import Icon from './Icons.svelte';
+
+  let searchContainerEl: HTMLElement | null = null;
+  let searchInput: HTMLInputElement | null = null;
+  let searchQuery = '';
+  let isSearchFocused = false;
+  let isSearching = false;
+  let shortcutLabel = '⌘K';
+  let searchResults: Array<{
+    id: string | number;
+    kind: 'movie' | 'tv' | 'anime';
+    title: string;
+    year: number | null;
+    poster: string | null;
+    score: number | null;
+    status: string | null;
+    url: string;
+  }> = [];
+
+  let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  onMount(() => {
+    const platform = navigator.platform || navigator.userAgent;
+    if (!/Mac|iPhone|iPad|iPod/i.test(platform)) shortcutLabel = 'Ctrl K';
+  });
+
+  let lastPathname = $page.url.pathname;
+  $: if ($page.url.pathname !== lastPathname) {
+    lastPathname = $page.url.pathname;
+    if (!$page.url.pathname.startsWith('/search')) {
+      searchQuery = '';
+      searchResults = [];
+    }
+    isSearchFocused = false;
+  }
+
+  async function executeSearch() {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      searchResults = [];
+      isSearching = false;
+      return;
+    }
+
+    isSearching = true;
+
+    try {
+      const [movRes, tvRes, aniRes] = await Promise.all([
+        api.GET('/api/v1/movies', { params: { query: { mode: 'search', q } } }),
+        api.GET('/api/v1/tv', { params: { query: { mode: 'search', q } } }),
+        api.GET('/api/v1/anime', { params: { query: { q, limit: 4 } } })
+      ]);
+
+      const movies = (movRes.data?.items || []).slice(0, 3).map((m) => ({
+        id: m.tmdb_id,
+        kind: 'movie' as const,
+        title: m.title,
+        year: m.release_year ?? null,
+        poster: tmdbImageUrl(m.poster_path, 'w200'),
+        score: m.tmdb_vote_average ?? null,
+        status: m.library_status ?? null,
+        url: `/movies/${m.tmdb_id}`
+      }));
+
+      const shows = (tvRes.data?.items || []).slice(0, 3).map((s) => ({
+        id: s.tmdb_id,
+        kind: 'tv' as const,
+        title: s.title,
+        year: s.release_year ?? null,
+        poster: tmdbImageUrl(s.poster_path, 'w200'),
+        score: s.tmdb_vote_average ?? null,
+        status: s.library_status ?? null,
+        url: `/tv/${s.tmdb_id}`
+      }));
+
+      const anime = (aniRes.data?.items || []).slice(0, 3).map((a) => ({
+        id: a.anilist_id,
+        kind: 'anime' as const,
+        title: a.display_title,
+        year: a.season_year ?? null,
+        poster: a.cover_image ?? null,
+        score: a.mal_score ?? (a.anilist_average_score ? a.anilist_average_score / 10 : null),
+        status: a.library_status ?? null,
+        url: `/anime/${a.anilist_id}`
+      }));
+
+      searchResults = [...movies, ...shows, ...anime].slice(0, 8);
+    } catch {
+      searchResults = [];
+    } finally {
+      isSearching = false;
+    }
+  }
+
+  function handleSearchInput() {
+    if (searchTimeout) clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      executeSearch();
+    }, 250);
+  }
+
+  function submitSearch() {
+    const q = searchQuery.trim();
+    if (!q) return;
+    isSearchFocused = false;
+    searchInput?.blur();
+    goto(`/search?q=${encodeURIComponent(q)}`);
+  }
+
+  function closeSearch() {
+    isSearchFocused = false;
+    searchInput?.blur();
+  }
+
+  function handleWindowPointerDown(e: PointerEvent) {
+    if (isSearchFocused && searchContainerEl && !searchContainerEl.contains(e.target as Node)) {
+      closeSearch();
+    }
+  }
+
+  function handleGlobalKeydown(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (!searchInput || searchInput.offsetParent === null) return;
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    }
+  }
+</script>
+
+<svelte:window on:keydown={handleGlobalKeydown} on:pointerdown={handleWindowPointerDown} />
+
+<div bind:this={searchContainerEl} class="relative flex-1 max-w-xl hidden sm:block">
+  <div
+    class="relative z-50 flex items-center w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
+  >
+    <Icon name="search" className="w-4 h-4 text-indigo-400 shrink-0" />
+    <label for="global-search" class="sr-only">Search movies, TV shows, anime</label>
+    <input
+      id="global-search"
+      type="text"
+      autocomplete="off"
+      bind:this={searchInput}
+      bind:value={searchQuery}
+      on:input={handleSearchInput}
+      on:focus={() => (isSearchFocused = true)}
+      on:keydown={(e) => {
+        if (e.key === 'Enter') submitSearch();
+        if (e.key === 'Escape') closeSearch();
+      }}
+      placeholder="Search movies, TV shows, anime..."
+      class="flex-1 min-w-0 bg-transparent border-none text-xs text-slate-100 placeholder-slate-500 px-3 focus:outline-none"
+    />
+    <kbd
+      class="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 bg-white/[0.06] border border-white/10 rounded-[5px] shrink-0"
+    >
+      {isSearchFocused ? 'ESC' : shortcutLabel}
+    </kbd>
+  </div>
+
+  {#if isSearchFocused && searchQuery.trim().length >= 2}
+    <div class="glass-popover absolute left-0 right-0 top-full mt-2 !rounded-[14px] overflow-hidden z-50">
+      <div class="px-3.5 py-2 border-b border-white/[0.07] flex items-center justify-between">
+        <span class="bento-label !text-[10px]">Results</span>
+        {#if isSearching}
+          <span class="text-[10px] font-mono text-indigo-300 animate-pulse">Searching…</span>
+        {/if}
+      </div>
+
+      <div class="max-h-80 overflow-y-auto p-1.5">
+        {#if searchResults.length === 0 && !isSearching}
+          <div class="p-4 text-center text-xs text-slate-400">
+            No results found for "{searchQuery}".
+          </div>
+        {:else}
+          {#each searchResults as item (item.kind + ':' + item.id)}
+            <a
+              href={item.url}
+              on:click={() => {
+                isSearchFocused = false;
+                searchQuery = '';
+                searchResults = [];
+              }}
+              class="group flex items-center gap-3 p-2 rounded-[10px] hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none transition-colors"
+            >
+              <div class="w-8 h-11 rounded-[6px] overflow-hidden shrink-0 bg-[#080a12] border border-white/10">
+                {#if item.poster}
+                  <img src={item.poster} alt="" class="w-full h-full object-cover" loading="lazy" />
+                {:else}
+                  <div class="w-full h-full flex items-center justify-center">
+                    <Icon name={item.kind === 'movie' ? 'movies' : item.kind} className="w-3.5 h-3.5 text-slate-600" />
+                  </div>
+                {/if}
+              </div>
+              <div class="flex-1 min-w-0">
+                <h4 class="text-xs font-semibold text-slate-100 group-hover:text-indigo-300 truncate">
+                  {item.title}
+                </h4>
+                <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                  {#if item.score != null}
+                    <span class="font-mono font-semibold text-amber-400">★ {item.score.toFixed(1)}</span>
+                  {/if}
+                  {#if item.status}
+                    <span class="inline-flex items-center gap-1.5 capitalize text-slate-300">
+                      <span class="w-1.5 h-1.5 rounded-full {LIBRARY_STATUS_DOT[item.status] ?? 'bg-slate-400'}"></span>
+                      {formatLibraryStatus(item.status)}
+                    </span>
+                  {/if}
+                </div>
+              </div>
+              <span class="text-[11px] font-mono text-slate-400 shrink-0">
+                {item.year ?? 'TBA'} · {item.kind.toUpperCase()}
+              </span>
+            </a>
+          {/each}
+        {/if}
+      </div>
+
+      <button
+        type="button"
+        on:mousedown|preventDefault={submitSearch}
+        class="w-full h-10 bg-black/20 hover:bg-white/[0.05] text-xs font-semibold text-indigo-300 hover:text-indigo-200 border-t border-white/[0.07] transition-colors flex items-center justify-center gap-1.5"
+      >
+        <span>View all results for "{searchQuery}"</span>
+        <span aria-hidden="true">&rarr;</span>
+      </button>
+    </div>
+  {/if}
+</div>

@@ -3,7 +3,7 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, type LibraryEntryResponse } from '$lib/api';
-  import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   let kindFilter: '' | 'anime' | 'movie' | 'tv' = '';
@@ -69,15 +69,6 @@
     }
   }
 
-  $: filteredItems = items.filter((item) => {
-    if (followedOnly && !item.is_followed) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      return (item.title ?? '').toLowerCase().includes(q);
-    }
-    return true;
-  });
-
   onMount(() => {
     const urlKind = $page.url.searchParams.get('kind');
     if (urlKind === 'anime' || urlKind === 'movie' || urlKind === 'tv') {
@@ -109,7 +100,6 @@
       </p>
     </div>
 
-    <!-- Section Switcher -->
     <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto">
       {#each [
         { id: '', label: 'All' },
@@ -134,33 +124,25 @@
     </div>
   </div>
 
-  <!-- Status Tabs & Quick Search -->
-  <div class="glass-card p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-    <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
-      {#each [
-        { label: 'All Statuses', value: '' },
-        { label: 'Watching', value: 'watching' },
-        { label: 'Completed', value: 'completed' },
-        { label: 'Plan to Watch', value: 'plan_to_watch' },
-        { label: 'Dropped', value: 'dropped' }
-      ] as opt (opt.value)}
-        <button
-          type="button"
-          on:click={() => {
-            statusFilter = opt.value as any;
-            syncUrl();
-            fetchLibrary(true);
-          }}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {statusFilter === opt.value
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          {opt.label}
-        </button>
-      {/each}
-    </div>
-
-    <div class="flex flex-wrap items-center gap-3">
+  <LibraryGridView
+    {items}
+    status={statusFilter}
+    {loading}
+    {loadingMore}
+    {error}
+    {nextCursor}
+    allStatusesLabel="All Statuses"
+    emptyMessage="No matching titles in your library."
+    emptySubMessage="Explore Anime, Movies, or TV Shows to add titles to your library."
+    on:statusChange={(e) => {
+      statusFilter = e.detail;
+      syncUrl();
+      fetchLibrary(true);
+    }}
+    on:retry={() => fetchLibrary(true)}
+    on:loadMore={() => fetchLibrary(false)}
+  >
+    <div slot="toolbar" class="flex flex-wrap items-center gap-3">
       <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
         <input
           type="checkbox"
@@ -185,61 +167,5 @@
         </span>
       </div>
     </div>
-  </div>
-
-  <!-- Library Grid -->
-  {#if loading && items.length === 0}
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
-      {#each Array(10) as _}
-        <div class="aspect-[2/3] glass-card"></div>
-      {/each}
-    </div>
-  {:else if error}
-    <div class="glass-card p-6 text-center">
-      <p class="text-sm text-rose-400">{error}</p>
-      <button type="button" on:click={() => fetchLibrary(true)} class="mt-3 glass-control">
-        Try Again
-      </button>
-    </div>
-  {:else if filteredItems.length === 0}
-    <div class="glass-card p-12 text-center text-slate-400 space-y-2">
-      <p class="text-sm font-medium text-white">No matching titles in your library.</p>
-      <p class="text-xs text-slate-400">
-        Explore Anime, Movies, or TV Shows to add titles to your library.
-      </p>
-    </div>
-  {:else}
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
-      {#each filteredItems as item (item.media_id)}
-        <MediaCard
-          mediaId={item.media_id}
-          kind={item.kind}
-          title={item.title ?? 'Untitled'}
-          releaseYear={item.release_year ?? null}
-          posterPath={item.poster_path ?? null}
-          tmdbId={item.tmdb_id ?? null}
-          anilistId={item.anilist_id ?? null}
-          status={item.status}
-          rating={item.title_rating ?? null}
-          isAdult={item.is_adult ?? false}
-          episodesWatched={item.episodes_watched}
-          totalEpisodes={item.total_episodes ?? null}
-          nextEpisode={item.next_episode ?? null}
-        />
-      {/each}
-    </div>
-
-    {#if nextCursor}
-      <div class="flex justify-center pt-4">
-        <button
-          type="button"
-          on:click={() => fetchLibrary(false)}
-          disabled={loadingMore}
-          class="glass-control px-5 disabled:opacity-50"
-        >
-          {loadingMore ? 'Loading...' : 'Load More'}
-        </button>
-      </div>
-    {/if}
-  {/if}
+  </LibraryGridView>
 </section>

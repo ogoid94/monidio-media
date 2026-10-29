@@ -8,6 +8,9 @@
     type LibraryEntryResponse
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
+  import TriStateGenreFilter from '$lib/components/tracking/TriStateGenreFilter.svelte';
+  import RatingVotesPresetFilter from '$lib/components/tracking/RatingVotesPresetFilter.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -142,7 +145,6 @@
       sortBy,
       sortDir,
       items,
-      tmdbItems: items,
       cursor: nextCursor
     });
   }
@@ -515,93 +517,24 @@
 
   <!-- View Mode Content -->
   {#if mode === 'library'}
-    <!-- Library Status Tabs -->
-    <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
-      {#each [
-        { id: '', label: 'All' },
-        { id: 'watching', label: 'Watching' },
-        { id: 'completed', label: 'Completed' },
-        { id: 'plan_to_watch', label: 'Plan to Watch' },
-        { id: 'dropped', label: 'Dropped' }
-      ] as tab}
-        <button
-          type="button"
-          on:click={() => {
-            libraryStatus = tab.id as any;
-            syncUrl();
-            fetchLibrary(true);
-          }}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {libraryStatus === tab.id
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          {tab.label}
-        </button>
-      {/each}
-    </div>
-
-    <!-- Library Grid -->
-    {#if loading && libraryItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
-        {#each Array(10) as _}
-          <div class="aspect-[2/3] glass-card"></div>
-        {/each}
-      </div>
-    {:else if error}
-      <div class="glass-card p-6 text-center">
-        <p class="text-sm text-rose-400">{error}</p>
-        <button type="button" on:click={() => fetchLibrary(true)} class="mt-3 glass-control">
-          Try Again
-        </button>
-      </div>
-    {:else if libraryItems.length === 0}
-      <div class="glass-card p-12 text-center text-slate-400">
-        <p class="text-sm font-medium">No {sectionTitle.toLowerCase()} found in this library category.</p>
-        <button
-          type="button"
-          on:click={() => handleModeChange('discover')}
-          class="mt-4 btn-primary-action"
-        >
-          Discover {sectionTitle}
-        </button>
-      </div>
-    {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
-        {#each libraryItems as item (item.media_id)}
-          <MediaCard
-            mediaId={item.media_id}
-            kind={section}
-            title={item.title}
-            releaseYear={item.release_year ?? null}
-            posterPath={item.poster_path ?? null}
-            tmdbId={item.tmdb_id}
-            anilistId={item.anilist_id}
-            rating={item.title_rating ?? null}
-            tmdbRating={(item as any).tmdb_vote_average ?? null}
-            imdbRating={(item as any).imdb_rating ?? null}
-            status={item.status}
-            isAdult={item.is_adult}
-            episodesWatched={item.episodes_watched}
-            totalEpisodes={item.total_episodes}
-            nextEpisode={item.next_episode}
-          />
-        {/each}
-      </div>
-
-      {#if nextCursor}
-        <div class="flex justify-center pt-4">
-          <button
-            type="button"
-            on:click={() => fetchLibrary(false)}
-            disabled={loadingMore}
-            class="glass-control px-5 disabled:opacity-50"
-          >
-            {loadingMore ? 'Loading...' : 'Load More'}
-          </button>
-        </div>
-      {/if}
-    {/if}
-
+    <LibraryGridView
+      items={libraryItems}
+      status={libraryStatus}
+      {loading}
+      {loadingMore}
+      {error}
+      {nextCursor}
+      emptyMessage="No {sectionTitle.toLowerCase()} found in this library category."
+      emptyActionLabel="Discover {sectionTitle}"
+      on:statusChange={(e) => {
+        libraryStatus = e.detail;
+        syncUrl();
+        fetchLibrary(true);
+      }}
+      on:retry={() => fetchLibrary(true)}
+      on:loadMore={() => fetchLibrary(false)}
+      on:emptyAction={() => handleModeChange('discover')}
+    />
   {:else}
     <!-- Trending / Discover Modes -->
     {#if mode === 'discover' && !searchQuery.trim()}
@@ -613,30 +546,7 @@
       >
         <div class="space-y-4">
           <!-- Tri-State Genre Pills -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <span class="bento-label">Genres (Include / Exclude)</span>
-              <span class="text-[10px] text-slate-400">Click to include (+), click again to exclude (−)</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              {#each availableGenres as g}
-                {@const isIncluded = selectedGenres.includes(g)}
-                {@const isExcluded = excludedGenres.includes(g)}
-                <button
-                  type="button"
-                  on:click={() => toggleGenre(g)}
-                  class="{isIncluded
-                    ? 'meta-chip bg-indigo-600/30 text-indigo-200 border-indigo-500/50 font-semibold shadow-sm'
-                    : isExcluded
-                      ? 'meta-chip bg-rose-600/30 text-rose-200 border-rose-500/50 font-semibold shadow-sm'
-                      : 'meta-chip'}"
-                  title={isIncluded ? 'Click to exclude' : isExcluded ? 'Click to clear' : 'Click to include'}
-                >
-                  {#if isIncluded}+ {g}{:else if isExcluded}− {g}{:else}{g}{/if}
-                </button>
-              {/each}
-            </div>
-          </div>
+          <TriStateGenreFilter genres={availableGenres} bind:selectedGenres bind:excludedGenres />
 
           <!-- Dual Sliders: Year Span & Runtime -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 pb-2">
@@ -659,176 +569,14 @@
           </div>
 
           <!-- Rating Source Filter Header & Toggle -->
-          <div class="pt-2">
-            <div class="flex items-center justify-between mb-2">
-              <span class="bento-label">Rating Source</span>
-              <div class="flex items-center rounded-lg bg-black/40 p-0.5 border border-white/10">
-                <button
-                  type="button"
-                  on:click={() => switchRatingSource('imdb')}
-                  class="flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs font-semibold transition-all {ratingSource === 'imdb'
-                    ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'}"
-                >
-                  <Icon name="imdb" className="w-5 h-3 object-left" />
-                  <span>IMDb</span>
-                </button>
-                <button
-                  type="button"
-                  on:click={() => switchRatingSource('tmdb')}
-                  class="flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs font-semibold transition-all {ratingSource === 'tmdb'
-                    ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'}"
-                >
-                  <Icon name="tmdb" className="w-5 h-3 object-left" />
-                  <span>TMDB</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Conditional Rating & Votes Clickable Preset Bars -->
-            {#if ratingSource === 'imdb'}
-              <!-- IMDb Presets -->
-              <div class="space-y-3 p-3.5 rounded-[14px] bg-amber-500/[0.03] border border-amber-500/15">
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-6 h-3 object-left" />
-                      <span>IMDb Minimum Rating</span>
-                    </span>
-                    {#if minImdbRating}
-                      <span class="text-[11px] font-mono text-amber-400 font-bold">{minImdbRating}★+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '5', label: '5+' },
-                      { val: '6', label: '6+' },
-                      { val: '6.5', label: '6.5+' },
-                      { val: '7', label: '7+' },
-                      { val: '7.5', label: '7.5+' },
-                      { val: '8', label: '8+' },
-                      { val: '8.5', label: '8.5+' }
-                    ] as r}
-                      {@const active = minImdbRating === r.val}
-                      <button
-                        type="button"
-                        on:click={() => { minImdbRating = active && r.val ? '' : r.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {r.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-amber-300/90">IMDb Minimum Votes</span>
-                    {#if minImdbVotes}
-                      <span class="text-[11px] font-mono text-amber-400 font-bold">{Number(minImdbVotes).toLocaleString()}+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '100', label: '100+' },
-                      { val: '500', label: '500+' },
-                      { val: '1000', label: '1k+' },
-                      { val: '5000', label: '5k+' },
-                      { val: '10000', label: '10k+' },
-                      { val: '25000', label: '25k+' },
-                      { val: '50000', label: '50k+' },
-                      { val: '100000', label: '100k+' }
-                    ] as v}
-                      {@const active = minImdbVotes === v.val}
-                      <button
-                        type="button"
-                        on:click={() => { minImdbVotes = active && v.val ? '' : v.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {v.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-              </div>
-            {:else}
-              <!-- TMDB Presets -->
-              <div class="space-y-3 p-3.5 rounded-[14px] bg-cyan-500/[0.03] border border-cyan-500/15">
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-6 h-3 object-left" />
-                      <span>TMDB Minimum Rating</span>
-                    </span>
-                    {#if minTmdbRating}
-                      <span class="text-[11px] font-mono text-cyan-400 font-bold">{minTmdbRating}★+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '5', label: '5+' },
-                      { val: '6', label: '6+' },
-                      { val: '6.5', label: '6.5+' },
-                      { val: '7', label: '7+' },
-                      { val: '7.5', label: '7.5+' },
-                      { val: '8', label: '8+' },
-                      { val: '8.5', label: '8.5+' }
-                    ] as r}
-                      {@const active = minTmdbRating === r.val}
-                      <button
-                        type="button"
-                        on:click={() => { minTmdbRating = active && r.val ? '' : r.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {r.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-cyan-300/90">TMDB Minimum Votes</span>
-                    {#if minTmdbVotes}
-                      <span class="text-[11px] font-mono text-cyan-400 font-bold">{Number(minTmdbVotes).toLocaleString()}+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '100', label: '100+' },
-                      { val: '500', label: '500+' },
-                      { val: '1000', label: '1k+' },
-                      { val: '5000', label: '5k+' },
-                      { val: '10000', label: '10k+' },
-                      { val: '25000', label: '25k+' }
-                    ] as v}
-                      {@const active = minTmdbVotes === v.val}
-                      <button
-                        type="button"
-                        on:click={() => { minTmdbVotes = active && v.val ? '' : v.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {v.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-              </div>
-            {/if}
-          </div>
+          <RatingVotesPresetFilter
+            {ratingSource}
+            bind:minImdbRating
+            bind:minImdbVotes
+            bind:minTmdbRating
+            bind:minTmdbVotes
+            on:sourceChange={(e) => switchRatingSource(e.detail)}
+          />
 
           <!-- Sort Controls -->
           <div class="pt-2">

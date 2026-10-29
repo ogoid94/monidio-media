@@ -9,8 +9,9 @@
     type WatchEventResponse
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
-  import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { formatTimeAgo } from '$lib/utils/dates';
 
   type LibraryItem = LibraryPageResponse['items'][number];
 
@@ -65,17 +66,6 @@
     } finally {
       busyWatchMediaId = null;
     }
-  }
-
-  function formatTimeAgo(dateStr: string | null | undefined): string {
-    if (!dateStr) return '';
-    const diffMs = Date.now() - new Date(dateStr).getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    if (diffHours < 1) return 'Just now';
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays === 1) return 'Yesterday';
-    return `${diffDays}d ago`;
   }
 </script>
 
@@ -137,80 +127,12 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {#each watchingItems as item (item.media_id)}
-          <div class="glass-card-interactive p-4 flex flex-col justify-between gap-3.5 group">
-            <div class="flex items-start gap-3">
-              {#if item.poster_path}
-                <img
-                  src={item.poster_path.startsWith('http') ? item.poster_path : `https://image.tmdb.org/t/p/w200${item.poster_path}`}
-                  alt={item.title ?? ''}
-                  class="w-16 h-24 rounded-[12px] object-cover border border-white/10 flex-shrink-0 shadow-md"
-                />
-              {:else}
-                <div class="w-16 h-24 rounded-[12px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 flex-shrink-0">
-                  No Pic
-                </div>
-              {/if}
-
-              <div class="min-w-0 flex-1 space-y-1">
-                <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-400">
-                  {item.kind === 'tv' ? 'TV Series' : item.kind === 'anime' ? 'Anime' : 'Movie'}
-                </span>
-                <a
-                  href={item.kind === 'anime' && item.anilist_id
-                    ? `/anime/${item.anilist_id}`
-                    : item.kind === 'movie' && item.tmdb_id
-                      ? `/movies/${item.tmdb_id}`
-                      : item.kind === 'tv' && item.tmdb_id
-                        ? `/tv/${item.tmdb_id}`
-                        : '#'}
-                  class="block text-xs font-bold text-white hover:text-indigo-300 truncate transition-colors"
-                >
-                  {item.title}
-                </a>
-
-                {#if item.next_episode}
-                  <p class="text-xs text-slate-300 font-medium">
-                    Up next: <span class="text-indigo-400 font-mono font-bold">
-                      {item.next_episode.season_number != null
-                        ? `S${item.next_episode.season_number}E${item.next_episode.episode_number}`
-                        : `Ep ${item.next_episode.episode_number}`}
-                    </span>
-                  </p>
-                {/if}
-
-                {#if item.total_episodes}
-                  <div class="pt-1.5">
-                    <ProgressBar
-                      current={item.episodes_watched ?? 0}
-                      total={item.total_episodes}
-                      compact={true}
-                    />
-                  </div>
-                {/if}
-              </div>
-            </div>
-
-            {#if item.next_episode}
-              <button
-                type="button"
-                disabled={busyWatchMediaId === item.media_id}
-                on:click={() => handleQuickWatchNext(item)}
-                class="btn-primary-action w-full disabled:opacity-50"
-              >
-                {#if busyWatchMediaId === item.media_id}
-                  <span class="animate-spin text-xs">⟳</span>
-                  <span>Saving...</span>
-                {:else}
-                  <span>✓</span>
-                  <span>
-                    Mark {item.next_episode.season_number != null
-                      ? `S${item.next_episode.season_number}E${item.next_episode.episode_number}`
-                      : `Ep ${item.next_episode.episode_number}`} Watched
-                  </span>
-                {/if}
-              </button>
-            {/if}
-          </div>
+          <ContinueWatchingCard
+            {item}
+            busy={busyWatchMediaId === item.media_id}
+            showDetailsFallback={true}
+            on:markNext={(e) => handleQuickWatchNext(e.detail)}
+          />
         {/each}
       </div>
     </div>

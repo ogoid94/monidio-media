@@ -3,7 +3,7 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, type LibraryEntryResponse } from '$lib/api';
-  import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
@@ -89,28 +89,6 @@
     } finally {
       busyMediaId = null;
     }
-  }
-
-  function hrefForItem(item: LibraryEntryResponse): string {
-    if (item.kind === 'anime' && item.anilist_id) return `/anime/${item.anilist_id}`;
-    if (item.kind === 'movie' && item.tmdb_id) return `/movies/${item.tmdb_id}`;
-    if (item.kind === 'tv' && item.tmdb_id) return `/tv/${item.tmdb_id}`;
-    return '/';
-  }
-
-  function hrefForNextEpisode(item: LibraryEntryResponse): string {
-    if (item.kind === 'tv' && item.tmdb_id && item.next_episode?.season_number != null) {
-      return `/tv/${item.tmdb_id}/season/${item.next_episode.season_number}`;
-    }
-    if (item.kind === 'anime' && item.anilist_id) {
-      return `/anime/${item.anilist_id}/season/1`;
-    }
-    return hrefForItem(item);
-  }
-
-  function formatPoster(p: string | null | undefined): string | null {
-    if (!p) return null;
-    return p.startsWith('http') ? p : `https://image.tmdb.org/t/p/w200${p}`;
   }
 
   onMount(() => {
@@ -209,92 +187,12 @@
   {:else}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {#each items as item (item.media_id)}
-        <div class="glass-card-interactive p-4 flex flex-col justify-between gap-3.5 group">
-          <div class="flex items-start gap-3.5">
-            {#if formatPoster(item.poster_path)}
-              <a href={hrefForItem(item)} class="shrink-0">
-                <img
-                  src={formatPoster(item.poster_path)}
-                  alt={item.title ?? ''}
-                  class="w-16 h-24 rounded-[12px] object-cover border border-white/10 shadow-md"
-                  loading="lazy"
-                />
-              </a>
-            {:else}
-              <div class="w-16 h-24 rounded-[12px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                No Pic
-              </div>
-            {/if}
-
-            <div class="min-w-0 flex-1 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-400">
-                  {item.kind === 'tv' ? 'TV Series' : item.kind === 'anime' ? 'Anime' : 'Movie'}
-                </span>
-                {#if item.release_year}
-                  <span class="text-[10px] font-mono text-slate-500">{item.release_year}</span>
-                {/if}
-              </div>
-
-              <a
-                href={hrefForItem(item)}
-                class="block text-sm font-bold text-white hover:text-indigo-300 truncate transition-colors"
-                title={item.title}
-              >
-                {item.title}
-              </a>
-
-              {#if item.next_episode}
-                <a
-                  href={hrefForNextEpisode(item)}
-                  class="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-indigo-300 font-medium transition-colors"
-                >
-                  <span>Up next:</span>
-                  <span class="text-indigo-400 font-mono font-bold">
-                    {item.next_episode.season_number != null
-                      ? `S${item.next_episode.season_number}E${item.next_episode.episode_number}`
-                      : `Ep ${item.next_episode.episode_number}`}
-                  </span>
-                </a>
-              {/if}
-
-              {#if item.total_episodes}
-                <div class="pt-1">
-                  <ProgressBar
-                    current={item.episodes_watched ?? 0}
-                    total={item.total_episodes}
-                    compact={true}
-                  />
-                </div>
-              {/if}
-            </div>
-          </div>
-
-          {#if item.next_episode}
-            <button
-              type="button"
-              disabled={busyMediaId === item.media_id}
-              on:click={() => markNextEpisodeWatched(item)}
-              class="btn-primary-action w-full disabled:opacity-50"
-            >
-              {#if busyMediaId === item.media_id}
-                <span class="animate-spin text-xs">⟳</span>
-                <span>Saving...</span>
-              {:else}
-                <span>✓</span>
-                <span>
-                  Mark {item.next_episode.season_number != null
-                    ? `S${item.next_episode.season_number}E${item.next_episode.episode_number}`
-                    : `Ep ${item.next_episode.episode_number}`} Watched
-                </span>
-              {/if}
-            </button>
-          {:else}
-            <a href={hrefForItem(item)} class="glass-control w-full">
-              View Details
-            </a>
-          {/if}
-        </div>
+        <ContinueWatchingCard
+          {item}
+          busy={busyMediaId === item.media_id}
+          showDetailsFallback={true}
+          on:markNext={(e) => markNextEpisodeWatched(e.detail)}
+        />
       {/each}
     </div>
 

@@ -5,7 +5,7 @@ Validates:
 2. Partial unique index uq_lists_user_favourites rejection of duplicate favourites (Challenge 3)
 3. Case-insensitive email identity across permutations (U-1 / U-4)
 4. cf_sub rotation tracking without ID mutation (Challenge 5)
-5. Data versioning increments on settings updates and immutability on list ops (AC-8)
+5. Settings partial updates and empty-payload preservation
 6. Disabled account enforcement with HTTP 403 (Challenge 8)
 7. Admin role derivation strictly from ADMIN_EMAILS with case-insensitivity (U-5 / AC-6)
 """
@@ -137,7 +137,6 @@ async def test_challenge_1_and_2_cold_start_atomicity_and_defaults(
     assert user.cf_sub == "cf-sub-unique-123"
     assert user.display_name == "Challenger"
     assert user.is_disabled is False
-    assert user.data_version == 1
     assert user.created_at is not None
     assert user.last_seen_at is not None
 
@@ -145,8 +144,6 @@ async def test_challenge_1_and_2_cold_start_atomicity_and_defaults(
     assert user.settings is not None
     assert user.settings.user_id == user.id
     assert user.settings.timezone == "Europe/Zurich"
-    assert user.settings.theme == "system"
-    assert user.settings.default_page == "/anime"
     assert user.settings.show_adult is False
     assert user.settings.preferences == UserPreferences().model_dump()
 
@@ -295,68 +292,66 @@ async def test_challenge_5_cf_sub_rotation_without_id_change(
 
 
 # ---------------------------------------------------------------------------
-# Challenge 6 & 7: Data Versioning Increments and Boundaries
+# Challenge 6 & 7: Settings Partial Updates & List Creation
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_challenge_6_user_settings_update_increments_data_version(
+async def test_challenge_6_user_settings_partial_updates(
     adv_session: AdversarialTestSession,
 ) -> None:
-    """PATCH settings updates increment users.data_version by 1 per modification."""
+    """PATCH settings updates apply partial fields without overwriting omitted fields."""
     user = await get_or_create_user(
         adv_session,
         email="versioner@example.com",
         cf_sub="sub-ver",
     )
-    assert user.data_version == 1
 
-    # Modification 1: change theme
+    # Modification 1: change show_adult
     await update_user_settings(
         adv_session,
         user=user,
-        update_data=UserSettingsUpdate(theme="dark"),
+        update_data=UserSettingsUpdate(show_adult=True),
     )
-    assert user.data_version == 2
+    assert user.settings.show_adult is True
+    assert user.settings.timezone == "Europe/Zurich"
 
-    # Modification 2: change timezone and default_page
+    # Modification 2: change timezone while preserving show_adult
     await update_user_settings(
         adv_session,
         user=user,
-        update_data=UserSettingsUpdate(timezone="UTC", default_page="/movies"),
+        update_data=UserSettingsUpdate(timezone="UTC"),
     )
-    assert user.data_version == 3
+    assert user.settings.timezone == "UTC"
+    assert user.settings.show_adult is True
 
-    # Modification 3: empty update does NOT increment data_version
+    # Modification 3: empty update preserves existing fields
     await update_user_settings(
         adv_session,
         user=user,
         update_data=UserSettingsUpdate(),
     )
-    assert user.data_version == 3
+    assert user.settings.timezone == "UTC"
+    assert user.settings.show_adult is True
 
 
 @pytest.mark.asyncio
-async def test_challenge_7_list_operations_do_not_increment_data_version(
+async def test_challenge_7_list_operations_preserve_favourites(
     adv_session: AdversarialTestSession,
 ) -> None:
-    """List creation or queries must NOT increment user.data_version."""
+    """Custom list creation coexists cleanly with built-in Favourites."""
     user = await get_or_create_user(
         adv_session,
         email="listmaker@example.com",
         cf_sub="sub-lm",
     )
-    assert user.data_version == 1
 
-    # Query built-in favourites list
     fav = await get_user_favourites_list(adv_session, user.id)
     assert fav is not None
-    assert user.data_version == 1
 
-    # Create new custom list
     custom = UserList(user_id=user.id, name="Watch Later Anime", kind="custom")
     adv_session.add(custom)
     await adv_session.commit()
 
-    assert user.data_version == 1
+    assert len([lst for lst in adv_session.lists if lst.user_id == user.id]) == 2
 
 
 # ---------------------------------------------------------------------------

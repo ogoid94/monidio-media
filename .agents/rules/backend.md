@@ -33,7 +33,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
   `Cf-Access-Jwt-Assertion` header (no cookie), verify signature, aud, iss, exp.
 - Identify users by email; store/update `cf_sub` from the JWT `sub`. Auto-create user + Favourites.
 - `is_admin` = email in `ADMIN_EMAILS`; never stored.
-- DEV_AUTH_EMAIL only when ENV != production.
+- `DEV_AUTH_EMAIL` and `X-Dev-Auth-Email` only when `ENV != production`.
 - Every query filtered by user_id; admin routes check is_admin.
 
 ## API
@@ -53,8 +53,6 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 
 - All in-memory caches in core/cache.py: `cachetools.TTLCache` with the TTL and `maxsize`
   from ARCHITECTURE §6. Never use an unbounded dict as a cache. Count hits/misses.
-- Writes to library entries, watch events, or ratings — in the app or
-  the worker — increment `users.data_version` in the same transaction. List writes don't.
 
 ## Jobs
 

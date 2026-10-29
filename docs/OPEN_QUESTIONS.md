@@ -6,11 +6,17 @@ None open.
 
 ## Decisions log
 
+### 2026-10-29 — schema & architecture cleanup
+
+| ID | Topic | Decision |
+|---|---|---|---|
+| R65 | Schema & contract cleanup | Forward migration `0011_schema_cleanup` drops unused columns `users.data_version`, `media.data_version`, `user_settings.theme`, and `user_settings.default_page` (superseding R5, R39, R55, and the unused-column retention note in R64), updates `ix_list_items_list_position` to `(list_id, position, media_id)`, and adds missing lookup/trigram indexes (`ix_shows_tvdb_id`, `ix_imdb_tmdb_map_tmdb_lookup`, `ix_anime_entries_title_native_trgm`, `ix_imdb_titles_original_title_trgm`) for zero ORM/Alembic drift. `backup.sh` excludes transient `jobs` rows (`--exclude-table-data=jobs`); `app` explicitly runs `--workers 1`; `X-Dev-Auth-Email` is documented alongside `DEV_AUTH_EMAIL` for non-production auth bypass; Unified Discover retains `TMDB_TO_IMDB_GENRE_MAP` (removing `TMDB↔IMDb genre mapping` from PRD §12). Superseded routes `GET /api/v1/imdb/{section}/discover`, `POST /api/v1/imdb/{tconst}/library`, and `POST/DELETE /api/v1/favourites` are retired (while keeping `GET /api/v1/imdb/posters`). |
+
 ### 2026-10-22 — UI revamp
 
 | ID | Topic | Decision |
 |---|---|---|
-| R64 | Spatial glass UI revamp | Frontend restyled per `docs/UI_REVAMP_SPEC.md` (4 phases, frontend only, no API changes). App is **dark-only**: Settings theme picker removed and `user_settings.theme` no longer applied by the frontend (column kept, unused). **System fonts only** (no web-font downloads or bundled fonts). Tilt effect respects `prefers-reduced-motion`; rating popover is keyboard operable |
+| R64 | Spatial glass UI revamp | Frontend restyled per `docs/UI_REVAMP_SPEC.md` (4 phases, frontend only, no API changes). App is **dark-only**: Settings theme picker removed and `user_settings.theme` no longer applied by the frontend (column subsequently dropped in R65). **System fonts only** (no web-font downloads or bundled fonts). Tilt effect respects `prefers-reduced-motion`; rating popover is keyboard operable |
 
 ### 2026-10-12 — code-review decisions pass
 

@@ -12,7 +12,7 @@ Status: approved 2026-10-22 (R64). Implemented phase by phase on `feat/ui-revamp
 Decisions taken when adopting this spec (R64):
 
 - **Dark-only.** The theme picker is removed from Settings and the frontend no longer applies
-  `user_settings.theme`. The DB column stays (unused) to avoid a migration.
+  `user_settings.theme` (column subsequently dropped in `0011_schema_cleanup`, R65).
 - **System fonts only.** No web-font downloads or bundled font files. The `Inter` /
   `JetBrains Mono` names stay first in the font stacks so a locally installed copy is used.
 - **Accessibility.** The tilt action is disabled under `prefers-reduced-motion: reduce`; the

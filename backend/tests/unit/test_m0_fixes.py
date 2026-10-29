@@ -5,13 +5,13 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 from fastapi import FastAPI
 
 from app.core.jobs import JobStatus
-from app.users.service import bump_user_data_version, get_or_create_user
+from app.users.service import get_or_create_user
 from app.worker import execute_job, run_job_lifecycle
 from tests.unit.test_jobs import InMemoryJobSession
 from tests.unit.test_users import InMemorySession
@@ -111,22 +111,6 @@ async def test_throttle_last_seen_at_writes(mock_session: InMemorySession) -> No
         cf_sub="sub-new",
     )
     assert user4.last_seen_at > stale_time
-
-
-@pytest.mark.asyncio
-async def test_bump_user_data_version_does_not_commit(mock_session: InMemorySession) -> None:
-    """bump_user_data_version increments data_version without committing the session."""
-    user = await get_or_create_user(
-        mock_session,
-        email="bump@example.com",
-        cf_sub="sub-bump",
-    )
-    commit_mock = AsyncMock()
-    mock_session.commit = commit_mock  # type: ignore[method-assign]
-
-    new_v = await bump_user_data_version(mock_session, user.id)
-    assert new_v == 2
-    commit_mock.assert_not_called()
 
 
 def test_openapi_disabled_in_production() -> None:

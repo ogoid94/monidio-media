@@ -148,7 +148,6 @@ def cha1_session() -> Cha1MockSession:
         id=admin_id,
         email="superadmin@example.com",
         cf_sub="admin-sub-123",
-        data_version=1,
     )
     admin_settings = UserSettings(user_id=admin_id)
     admin_user.settings = admin_settings
@@ -161,7 +160,6 @@ def cha1_session() -> Cha1MockSession:
         id=regular_id,
         email="regular@example.com",
         cf_sub="regular-sub-456",
-        data_version=1,
     )
     reg_settings = UserSettings(user_id=regular_id)
     regular_user.settings = reg_settings
@@ -416,7 +414,6 @@ async def test_admin_guards_case_insensitivity_and_whitespace(
         id=user_id,
         email="mixedcase@example.com",
         cf_sub="mixed-sub",
-        data_version=1,
     )
     cha1_session.users[user_id] = user
     cha1_session.users_by_email[user.email] = user

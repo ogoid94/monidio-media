@@ -622,7 +622,7 @@ export interface paths {
         head?: never;
         /**
          * Update My Settings
-         * @description Update settings for the currently authenticated user and increment data_version.
+         * @description Update settings for the currently authenticated user.
          */
         patch: operations["update_my_settings_api_v1_me_settings_patch"];
         trace?: never;
@@ -3693,11 +3693,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /**
-             * Data Version
-             * @default 1
-             */
-            data_version: number;
             /** Display Name */
             display_name?: string | null;
             /** Email */
@@ -3731,11 +3726,6 @@ export interface components {
          * @description Serialized representation of user settings and preferences.
          */
         UserSettingsResponse: {
-            /**
-             * Default Page
-             * @default /anime
-             */
-            default_page: string;
             /** Preferences */
             preferences?: {
                 [key: string]: unknown;
@@ -3745,11 +3735,6 @@ export interface components {
              * @default false
              */
             show_adult: boolean;
-            /**
-             * Theme
-             * @default system
-             */
-            theme: string;
             /**
              * Timezone
              * @default Europe/Zurich
@@ -3761,16 +3746,12 @@ export interface components {
          * @description Payload for PATCH /api/v1/me/settings.
          */
         UserSettingsUpdate: {
-            /** Default Page */
-            default_page?: string | null;
             /** Preferences */
             preferences?: {
                 [key: string]: unknown;
             } | null;
             /** Show Adult */
             show_adult?: boolean | null;
-            /** Theme */
-            theme?: ("system" | "dark" | "light") | null;
             /** Timezone */
             timezone?: string | null;
         };

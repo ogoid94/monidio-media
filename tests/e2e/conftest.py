@@ -308,13 +308,6 @@ class E2EInMemorySession:
         params = compiled.params
         stmt_str = str(stmt).lower()
 
-        if "update users" in stmt_str:
-            target_id = params.get("id_1")
-            for u in self.users.values():
-                if target_id is None or u.id == target_id:
-                    u.data_version += 1
-                    return E2EInMemoryResult(u.data_version)
-
         if "media" in stmt_str:
             anilist_key = next((k for k in params if "anilist_id" in k), None)
             if anilist_key:

@@ -104,7 +104,6 @@ class MediaResponse(BaseModel):
     imdb_id: str | None = None
     anilist_id: int | None = None
     mal_id: int | None = None
-    data_version: int = 1
     created_at: datetime | None = None
 
 

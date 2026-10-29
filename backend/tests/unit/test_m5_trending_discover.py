@@ -311,11 +311,6 @@ class InMemoryM5Session:
             return InMemoryResult()
 
         if isinstance(stmt, Update):
-            compiled = stmt.compile()
-            p = compiled.params
-            uid = next((v for k, v in p.items() if "id" in k or "user_id" in k), None)
-            if uid and uid in self.db.users:
-                self.db.users[uid].data_version += 1
             return InMemoryResult()
 
         sql_str = str(stmt)

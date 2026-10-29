@@ -243,7 +243,6 @@ def mock_session() -> MockAdminSession:
         id=admin_id,
         email="admin@example.com",
         cf_sub="admin-sub",
-        data_version=1,
     )
     admin_settings = UserSettings(user_id=admin_id)
     admin_user.settings = admin_settings
@@ -256,7 +255,6 @@ def mock_session() -> MockAdminSession:
         id=normal_id,
         email="normal@example.com",
         cf_sub="normal-sub",
-        data_version=1,
     )
     normal_settings = UserSettings(user_id=normal_id)
     normal_user.settings = normal_settings

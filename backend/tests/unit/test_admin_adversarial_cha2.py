@@ -274,7 +274,6 @@ def adv_session() -> AdversarialAdminSession:
         id=admin_id,
         email="admin@example.com",
         cf_sub="admin-sub",
-        data_version=1,
     )
     admin_settings = UserSettings(user_id=admin_id)
     admin_user.settings = admin_settings
@@ -287,7 +286,6 @@ def adv_session() -> AdversarialAdminSession:
         id=normal_id,
         email="regular@example.com",
         cf_sub="regular-sub",
-        data_version=1,
     )
     normal_settings = UserSettings(user_id=normal_id)
     normal_user.settings = normal_settings

@@ -73,6 +73,13 @@ class Show(Base):
     """Stored TV show details (populated only when tracked in library/list/rating/history)."""
 
     __tablename__ = "shows"
+    __table_args__ = (
+        Index(
+            "ix_shows_tvdb_id",
+            "tvdb_id",
+            postgresql_where=text("tvdb_id IS NOT NULL"),
+        ),
+    )
 
     media_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -220,6 +227,58 @@ class ImdbTitle(Base):
     """IMDb catalog title row with precomputed weighted rating (wr)."""
 
     __tablename__ = "imdb_titles"
+    __table_args__ = (
+        CheckConstraint("section IN ('movie', 'tv')", name="ck_imdb_titles_section"),
+        Index(
+            "ix_imdb_titles_section_start_year",
+            "section",
+            "start_year",
+            "tconst",
+        ),
+        Index(
+            "ix_imdb_titles_section_wr_desc",
+            "section",
+            text("wr DESC NULLS LAST"),
+            "tconst",
+        ),
+        Index(
+            "ix_imdb_titles_section_votes_desc",
+            "section",
+            text("votes DESC NULLS LAST"),
+            "tconst",
+        ),
+        Index(
+            "ix_imdb_titles_section_rating_desc",
+            "section",
+            text("rating DESC NULLS LAST"),
+            "tconst",
+        ),
+        Index(
+            "ix_imdb_titles_section_runtime_desc",
+            "section",
+            text("runtime_min DESC NULLS LAST"),
+            "tconst",
+        ),
+        Index(
+            "ix_imdb_titles_section_title_asc",
+            "section",
+            "primary_title",
+            "tconst",
+        ),
+        Index("ix_imdb_titles_genres_gin", "genres", postgresql_using="gin"),
+        Index(
+            "ix_imdb_titles_primary_title_trgm",
+            "primary_title",
+            postgresql_using="gin",
+            postgresql_ops={"primary_title": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_imdb_titles_original_title_trgm",
+            "original_title",
+            postgresql_using="gin",
+            postgresql_ops={"original_title": "gin_trgm_ops"},
+        ),
+    )
 
     tconst: Mapped[str] = mapped_column(
         String,
@@ -248,6 +307,9 @@ class ImdbEpisode(Base):
     """IMDb episode mapping linking parent show tconst + (season, episode) to episode tconst."""
 
     __tablename__ = "imdb_episodes"
+    __table_args__ = (
+        Index("ix_imdb_episodes_parent_season_ep", "parent_tconst", "season", "episode"),
+    )
 
     tconst: Mapped[str] = mapped_column(String, primary_key=True)
     parent_tconst: Mapped[str] = mapped_column(String, nullable=False)
@@ -259,6 +321,18 @@ class ImdbTmdbMap(Base):
     """Cached TMDB /find mapping for IMDb Discover results."""
 
     __tablename__ = "imdb_tmdb_map"
+    __table_args__ = (
+        CheckConstraint(
+            "tmdb_kind IS NULL OR tmdb_kind IN ('movie', 'tv')",
+            name="ck_imdb_tmdb_map_kind",
+        ),
+        Index(
+            "ix_imdb_tmdb_map_tmdb_lookup",
+            "tmdb_kind",
+            "tmdb_id",
+            postgresql_where=text("tmdb_id IS NOT NULL"),
+        ),
+    )
 
     tconst: Mapped[str] = mapped_column(String, primary_key=True)
     tmdb_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

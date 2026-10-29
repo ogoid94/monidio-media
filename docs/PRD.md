@@ -19,7 +19,7 @@ filtering. Personal project, runs on a home mini PC.
 | U-5 | Admins are the emails listed in `ADMIN_EMAILS`. Admin can disable or delete users (delete removes all their data; if Access still allows the email, a new empty user is created on next login). The delete confirmation dialog warns that deletion is permanent and cannot be undone. Who may log in is managed in the Access policy. |
 | U-6 | All user data is private. |
 | U-7 | Users never influence each other's trending lists. |
-| U-8 | Dev only: `DEV_AUTH_EMAIL` bypass, refused when `ENV=production`. |
+| U-8 | Dev only: `DEV_AUTH_EMAIL` env var or `X-Dev-Auth-Email` header bypass, refused when `ENV=production`. |
 
 ## 3. Structure
 
@@ -140,7 +140,7 @@ Stats count every stored watch event (no de-duplication in stats).
 | NF-1 | Docker Compose on an i5 / 16 GB shared mini PC: app + worker + Postgres + backup under ~2.6 GB RAM (limits set); all in-memory caches size-bounded. |
 | NF-2 | Responsive web UI; online only. |
 | NF-3 | p95 < 300 ms for local data. |
-| NF-4 | Every request authenticated via CF Access JWT; app port not published on the host. |
+| NF-4 | Every request authenticated via CF Access JWT; `app` publishes port `8000:8000` on the host for local access/tunnel (`R60`), while `db`, `worker`, and `backup` publish no host ports. |
 | NF-5 | About page: TMDB attribution and _"Information courtesy of IMDb (https://www.imdb.com). Used with permission."_ The app is never made public (IMDb licence). |
 | NF-6 | Nightly `pg_dump` of user data (catalog tables schema-only), 14 days kept, on a local volume; every attempt recorded in the database. Restore tested from M0. Off-site copy is out of scope. |
 | NF-9 | Schema migrations run once, in a dedicated step, before the app and worker start. |
@@ -153,4 +153,4 @@ Social, notifications, LLMs/embeddings, recommendations, streaming availability,
 push-back sync, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,
-HTML scraping, TMDB `/changes`-based refresh, TMDB↔IMDb genre mapping, adult TMDB results.
+HTML scraping, TMDB `/changes`-based refresh, adult TMDB results.

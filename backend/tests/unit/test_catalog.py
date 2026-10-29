@@ -4,7 +4,7 @@ Covers:
 - Pydantic v2 schemas and validation constraints
 - Domain exceptions hierarchy
 - catalog.service.get_or_create (resolution, enrichment, constraints, savepoint race recovery)
-- catalog.service.bulk_upsert_anime (polymorphism, deduplication, batching, data_version)
+- catalog.service.bulk_upsert_anime (polymorphism, deduplication, batching, idempotency)
 - Auxiliary CRUD functions (get_media_by_id, get_media_by_ids, update_media, delete_media)
 - Database model metadata constraint checks
 - Architectural AST boundary compliance
@@ -346,7 +346,6 @@ def test_media_response_serialization() -> None:
         release_year=2006,
         anilist_id=1535,
         mal_id=1535,
-        data_version=1,
         created_at=now,
     )
     resp = MediaResponse.model_validate(media)
@@ -354,7 +353,6 @@ def test_media_response_serialization() -> None:
     assert resp.kind == "anime"
     assert resp.title == "Death Note"
     assert resp.anilist_id == 1535
-    assert resp.data_version == 1
     assert resp.created_at == now
 
     # Also works without created_at populated
@@ -413,7 +411,6 @@ async def test_get_or_create_new_anime(
     assert media.title == "Cowboy Bebop"
     assert media.release_year == 1998
     assert media.mal_id == 1
-    assert media.data_version == 1
     assert catalog_session.committed is False  # Flushes, does not commit
 
 
@@ -435,7 +432,6 @@ async def test_get_or_create_new_movie(
     assert media.anilist_id is None
     assert media.title == "Fight Club"
     assert media.imdb_id == "tt0137523"
-    assert media.data_version == 1
 
 
 @pytest.mark.asyncio
@@ -487,7 +483,6 @@ async def test_get_or_create_enrichment_title_and_year(
     media1 = await get_or_create(catalog_session, kind="anime", anilist_id=20)
     assert media1.title is None
     assert media1.release_year is None
-    assert media1.data_version == 1
 
     # Second call enriches missing metadata
     media2 = await get_or_create(
@@ -500,7 +495,6 @@ async def test_get_or_create_enrichment_title_and_year(
     assert media2.id == media1.id
     assert media2.title == "Naruto"
     assert media2.release_year == 2002
-    assert media2.data_version == 2
 
 
 @pytest.mark.asyncio
@@ -514,7 +508,6 @@ async def test_get_or_create_enrichment_imdb_and_mal(
         catalog_session, kind="movie", tmdb_id=100, imdb_id="tt0000100"
     )
     assert enriched.imdb_id == "tt0000100"
-    assert enriched.data_version == 2
 
 
 @pytest.mark.asyncio
@@ -524,14 +517,13 @@ async def test_get_or_create_enrichment_non_destructive(
     media = await get_or_create(
         catalog_session, kind="anime", anilist_id=30, title="Initial Title"
     )
-    assert media.data_version == 1
+    assert media.title == "Initial Title"
 
-    # Subsequent call with None does not overwrite title and does not increment data_version
+    # Subsequent call with None does not overwrite title
     same_media = await get_or_create(
         catalog_session, kind="anime", anilist_id=30, title=None
     )
     assert same_media.title == "Initial Title"
-    assert same_media.data_version == 1
 
 
 @pytest.mark.asyncio
@@ -663,7 +655,6 @@ async def test_get_or_create_race_condition_savepoint_recovery(
         kind="anime",
         anilist_id=88,
         title="Concurrent Winner",
-        data_version=1,
     )
     catalog_session.simulate_race_condition = True
     catalog_session.preexisting_race_media = winner_media
@@ -743,7 +734,7 @@ async def test_bulk_upsert_anime_all_new_rows(
     assert len(mapping) == 20
     assert len(catalog_session.media) == 20
     for i in range(1, 21):
-        assert catalog_session.anime_by_anilist[i].data_version == 1
+        assert catalog_session.anime_by_anilist[i].title == f"Anime {i}"
 
 
 @pytest.mark.asyncio
@@ -765,7 +756,7 @@ async def test_bulk_upsert_anime_partial_existing(
 
 
 @pytest.mark.asyncio
-async def test_bulk_upsert_anime_data_version_bump_on_change(
+async def test_bulk_upsert_anime_updates_title_on_change(
     catalog_session: InMemoryCatalogSession,
 ) -> None:
     # Initial insert
@@ -773,31 +764,30 @@ async def test_bulk_upsert_anime_data_version_bump_on_change(
         catalog_session, [AnimeUpsertItem(anilist_id=301, title="Old Title")]
     )
     m = catalog_session.anime_by_anilist[301]
-    assert m.data_version == 1
+    assert m.title == "Old Title"
 
     # Update title
     await bulk_upsert_anime(
         catalog_session, [AnimeUpsertItem(anilist_id=301, title="New Title")]
     )
     assert m.title == "New Title"
-    assert m.data_version == 2
 
 
 @pytest.mark.asyncio
-async def test_bulk_upsert_anime_no_data_version_bump_on_noop(
+async def test_bulk_upsert_anime_idempotent_on_noop(
     catalog_session: InMemoryCatalogSession,
 ) -> None:
-    await bulk_upsert_anime(
+    first = await bulk_upsert_anime(
         catalog_session, [AnimeUpsertItem(anilist_id=302, title="Same Title")]
     )
     m = catalog_session.anime_by_anilist[302]
-    assert m.data_version == 1
 
     # Re-upsert with same title and None other fields
-    await bulk_upsert_anime(
+    second = await bulk_upsert_anime(
         catalog_session, [AnimeUpsertItem(anilist_id=302, title="Same Title")]
     )
-    assert m.data_version == 1
+    assert second[302] == first[302]
+    assert m.title == "Same Title"
 
 
 @pytest.mark.asyncio
@@ -882,7 +872,6 @@ async def test_update_media_success(
     media = await get_or_create(
         catalog_session, kind="movie", tmdb_id=600, title="Initial"
     )
-    assert media.data_version == 1
 
     updated = await update_media(
         catalog_session,
@@ -891,7 +880,6 @@ async def test_update_media_success(
     )
     assert updated.title == "Updated Title"
     assert updated.imdb_id == "tt0000600"
-    assert updated.data_version == 2
 
 
 @pytest.mark.asyncio

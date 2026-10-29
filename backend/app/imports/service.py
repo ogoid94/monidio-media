@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from sqlalchemy import select, text, update
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.anime.service import resolve_anime_by_mal_id
@@ -41,7 +41,7 @@ from app.screen.service import (
     get_stored_aired_episode_positions,
 )
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
-from app.users.models import List, User, UserSettings
+from app.users.models import List, UserSettings
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +125,7 @@ async def _reconcile_watch_event(
 ) -> bool:
     """Reconcile a single imported watch event according to DATA_MODEL §8.
 
-    Returns True if user data was inserted or updated (so caller bumps data_version).
+    Returns True if user data was inserted or updated.
     """
     imp_dt = _ensure_utc(watched_at)
     cache_key = (media_id, season_number, episode_number)
@@ -496,7 +496,6 @@ async def reconcile_mal_export(
 
     counts = ImportCounts()
     report = ImportReport()
-    user_data_changed = False
 
     for item in parsed.items:
         matches = await resolve_anime_by_mal_id(session, item.mal_id)
@@ -561,7 +560,7 @@ async def reconcile_mal_export(
         status_ts = item.finish_date if item.status == "completed" else None
 
         # 1. Reconcile LibraryEntry (status + notes)
-        lib_changed = await _reconcile_library_entry(
+        await _reconcile_library_entry(
             session,
             user_id=user_id,
             media_id=media_id,
@@ -576,11 +575,10 @@ async def reconcile_mal_export(
             report=report,
             now=now,
         )
-        user_data_changed = user_data_changed or lib_changed
 
         # 2. Reconcile title-level Rating (if my_score in 1..10)
         if item.score is not None:
-            rating_changed = await _reconcile_rating(
+            await _reconcile_rating(
                 session,
                 user_id=user_id,
                 media_id=media_id,
@@ -595,14 +593,13 @@ async def reconcile_mal_export(
                 report=report,
                 now=now,
             )
-            user_data_changed = user_data_changed or rating_changed
 
         # 3. Reconcile WatchEvents for episodes 1..n (last dated with finish_date)
         ep_count = item.watched_episodes
         if ep_count > 0:
             for ep_num in range(1, ep_count + 1):
                 ep_date = item.finish_date if ep_num == ep_count else None
-                ev_changed = await _reconcile_watch_event(
+                await _reconcile_watch_event(
                     session,
                     user_id=user_id,
                     media_id=media_id,
@@ -616,14 +613,13 @@ async def reconcile_mal_export(
                     report=report,
                     now=now,
                 )
-                user_data_changed = user_data_changed or ev_changed
 
         # 4. Extra completed passes from my_times_watched (undated, play_index 2..k+1)
         if item.times_watched > 0:
             pass_eps = ep_count or int(match.get("episodes") or 1)
             for pass_idx in range(2, item.times_watched + 2):
                 for ep_num in range(1, pass_eps + 1):
-                    ev_changed = await _reconcile_watch_event(
+                    await _reconcile_watch_event(
                         session,
                         user_id=user_id,
                         media_id=media_id,
@@ -637,14 +633,6 @@ async def reconcile_mal_export(
                         report=report,
                         now=now,
                     )
-                    user_data_changed = user_data_changed or ev_changed
-
-    if user_data_changed:
-        await session.execute(
-            update(User)
-            .where(User.id == user_id)
-            .values(data_version=User.data_version + 1)
-        )
 
     await _update_last_import_at(session, user_id, "mal", now)
     return counts, report
@@ -894,7 +882,6 @@ async def reconcile_trakt_export(
     await _acquire_user_import_lock(session, user_id)
     now = datetime.now(UTC)
     last_import_at = await _get_last_import_at(session, user_id, "trakt")
-    user_data_changed = False
 
     # Track touched movies and shows to derive library status after events
     touched_movies: dict[uuid.UUID, tuple[str, datetime | None]] = {}
@@ -928,7 +915,7 @@ async def reconcile_trakt_export(
         media_id = await _lookup_resolved_media(w.media)
         if media_id is None:
             continue
-        ev_changed = await _reconcile_watch_event(
+        await _reconcile_watch_event(
             session,
             user_id=user_id,
             media_id=media_id,
@@ -943,7 +930,6 @@ async def reconcile_trakt_export(
             now=now,
             events_cache=events_cache,
         )
-        user_data_changed = user_data_changed or ev_changed
         if w.media.kind == "movie":
             _record_touch(touched_movies, media_id, w.media.title, w.watched_at)
         else:
@@ -958,7 +944,7 @@ async def reconcile_trakt_export(
         if ws.media.kind == "movie":
             has_any = bool(events_cache.get((media_id, None, None)))
             if not has_any:
-                ev_changed = await _reconcile_watch_event(
+                await _reconcile_watch_event(
                     session,
                     user_id=user_id,
                     media_id=media_id,
@@ -973,13 +959,12 @@ async def reconcile_trakt_export(
                     now=now,
                     events_cache=events_cache,
                 )
-                user_data_changed = user_data_changed or ev_changed
             _record_touch(touched_movies, media_id, ws.media.title, ws.last_watched_at)
         else:
             for s_num, e_num, ep_dt in ws.episodes:
                 has_ep = bool(events_cache.get((media_id, s_num, e_num)))
                 if not has_ep:
-                    ev_changed = await _reconcile_watch_event(
+                    await _reconcile_watch_event(
                         session,
                         user_id=user_id,
                         media_id=media_id,
@@ -994,13 +979,12 @@ async def reconcile_trakt_export(
                         now=now,
                         events_cache=events_cache,
                     )
-                    user_data_changed = user_data_changed or ev_changed
             _record_touch(touched_shows, media_id, ws.media.title, ws.last_watched_at)
     await session.flush()
 
     # 3. Derive status for watched Movies (Completed) and TV shows
     for mid, (m_title, latest_ts) in touched_movies.items():
-        lib_changed = await _reconcile_library_entry(
+        await _reconcile_library_entry(
             session,
             user_id=user_id,
             media_id=mid,
@@ -1015,7 +999,6 @@ async def reconcile_trakt_export(
             report=report,
             now=now,
         )
-        user_data_changed = user_data_changed or lib_changed
 
     for mid, (s_title, latest_ts) in touched_shows.items():
         aired_positions = await get_stored_aired_episode_positions(session, mid)
@@ -1037,7 +1020,7 @@ async def reconcile_trakt_export(
             if aired_positions and aired_positions.issubset(watched_positions)
             else "watching"
         )
-        lib_changed = await _reconcile_library_entry(
+        await _reconcile_library_entry(
             session,
             user_id=user_id,
             media_id=mid,
@@ -1052,7 +1035,6 @@ async def reconcile_trakt_export(
             report=report,
             now=now,
         )
-        user_data_changed = user_data_changed or lib_changed
 
     # 4. Reconcile ratings (movies, shows, seasons, episodes)
     for r in parsed.ratings:
@@ -1061,7 +1043,7 @@ async def reconcile_trakt_export(
             continue
         default_status = "completed" if r.media.kind == "movie" else "watching"
         if media_id not in touched_movies and media_id not in touched_shows:
-            lib_changed = await _reconcile_library_entry(
+            await _reconcile_library_entry(
                 session,
                 user_id=user_id,
                 media_id=media_id,
@@ -1076,9 +1058,8 @@ async def reconcile_trakt_export(
                 report=report,
                 now=now,
             )
-            user_data_changed = user_data_changed or lib_changed
 
-        rating_changed = await _reconcile_rating(
+        await _reconcile_rating(
             session,
             user_id=user_id,
             media_id=media_id,
@@ -1093,7 +1074,6 @@ async def reconcile_trakt_export(
             report=report,
             now=now,
         )
-        user_data_changed = user_data_changed or rating_changed
 
     # 5. Reconcile watchlist -> status 'plan_to_watch'
     for wl in parsed.watchlist:
@@ -1112,7 +1092,7 @@ async def reconcile_trakt_export(
                 )
             )
             continue
-        lib_changed = await _reconcile_library_entry(
+        await _reconcile_library_entry(
             session,
             user_id=user_id,
             media_id=media_id,
@@ -1127,9 +1107,8 @@ async def reconcile_trakt_export(
             report=report,
             now=now,
         )
-        user_data_changed = user_data_changed or lib_changed
 
-    # 6. Reconcile custom lists (does NOT bump users.data_version per R39/R55)
+    # 6. Reconcile custom lists
     for cl in parsed.lists:
         lst_stmt = select(List).where(
             List.user_id == user_id,
@@ -1196,13 +1175,6 @@ async def reconcile_trakt_export(
             f"({', '.join(report.anime_skipped_titles[:10])}). "
             "Anime is tracked separately — please use a MyAnimeList (MAL) XML export "
             "to import your anime history."
-        )
-
-    if user_data_changed:
-        await session.execute(
-            update(User)
-            .where(User.id == user_id)
-            .values(data_version=User.data_version + 1)
         )
 
     await _update_last_import_at(session, user_id, "trakt", now)

@@ -45,12 +45,12 @@ flowchart LR
 | Service | Mem limit | Volumes |
 |---|---|---|
 | `migrate` (same image, cmd `alembic upgrade head`, `restart: "no"`) | 256 MB | — |
-| `app` | 512 MB | `uploads` |
+| `app` (cmd `uvicorn app.main:app --workers 1`) | 512 MB | `uploads` |
 | `worker` (cmd `python -m app.worker`) | 1 GB | `uploads`, `downloads` (temp: Kaggle + IMDb files; `KAGGLEHUB_CACHE` points here) |
 | `db` (`postgres:16`, `shared_buffers=256MB`, `maintenance_work_mem=256MB`) | 1 GB | `pgdata` |
 | `backup` (`postgres:16` image, shell loop) | 64 MB | `backups` |
 
-`app` publishes no host port.
+`app` publishes host port `8000:8000` (R60); `db`, `worker` and `backup` publish no host ports. `app` runs a single Uvicorn worker (`--workers 1`) so in-process `TTLCache` instances and cache stats stay coherent.
 
 **Start order:** `db` (healthcheck `pg_isready`) → `migrate` runs once and exits →
 `app`, `worker` and `backup` start with
@@ -60,15 +60,15 @@ the DB revision equals the code's Alembic head and exit with an error otherwise.
 
 Secrets/config in `.env`: `TMDB_API_KEY`, `DATABASE_URL`,
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
-`IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev only),
+`IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev/test only, alongside `X-Dev-Auth-Email` header; refused when `ENV=production`),
 optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required).
 
 ### Backup
 
 Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
-`--exclude-table-data` for rebuildable catalog tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
+`--exclude-table-data` for rebuildable catalog and transient tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
 `anime_relations`, `anime_recommendations`, `mal_stats`, `imdb_*`,
-`imdb_tmdb_map`, `tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `jobs`). Files older than 14 days are deleted. Restore =
+`tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `jobs`). Files older than 14 days are deleted. Restore =
 `pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, AniBridge (`anibridge_sync`), and TMDB library refresh (`tmdb_refresh_library`).
 
 **Status reporting:** the backup script records every attempt in the `backup_runs` table

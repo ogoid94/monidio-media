@@ -160,37 +160,3 @@ async def test_combo_admin_trigger_and_lane_capacity(
         headers=admin_auth_headers,
     )
     assert res_admin.status_code in (200, 201, 202)
-
-
-# ---------------------------------------------------------------------------
-# C-5: Data Version Mutation Chain
-# ---------------------------------------------------------------------------
-def test_combo_data_version_mutation_chain() -> None:
-    """Verifies data_version bump rules across successive user actions."""
-    current_data_version = 0
-
-    def record_mutation(action: str) -> None:
-        nonlocal current_data_version
-        if action in [
-            "add_library_entry",
-            "log_watch_event",
-            "rate_title",
-            "dismiss_recommendation",
-            "update_preferences",
-        ]:
-            current_data_version += 1
-        elif action in ["create_list", "add_to_list", "rename_list"]:
-            # List writes DO NOT bump data_version (DATA_MODEL §1)
-            pass
-
-    record_mutation("add_library_entry")
-    assert current_data_version == 1
-
-    record_mutation("log_watch_event")
-    assert current_data_version == 2
-
-    record_mutation("create_list")
-    assert current_data_version == 2  # Unchanged!
-
-    record_mutation("rate_title")
-    assert current_data_version == 3

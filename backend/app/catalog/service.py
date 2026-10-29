@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import and_, case, or_, select
+from sqlalchemy import case, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -83,7 +83,7 @@ async def get_or_create(
     - Enforces provider ID exclusivity (anime requires anilist_id, forbids tmdb_id;
       movie/tv requires tmdb_id, forbids anilist_id).
     - Resolves by primary natural key first, then secondary indexed external ID.
-    - Non-destructively enriches missing attributes on existing records and increments data_version.
+    - Non-destructively enriches missing attributes on existing records.
     - Atomically inserts missing media using session.begin_nested() savepoint.
     - Recovers from concurrent insertion races by re-querying the winning row.
     - Flushes to populate UUID without committing outer caller transactions.
@@ -163,7 +163,6 @@ async def get_or_create(
             modified = True
 
         if modified:
-            media.data_version += 1
             await session.flush()
         return media
 
@@ -187,7 +186,6 @@ async def get_or_create(
         imdb_id=imdb_id,
         anilist_id=anilist_id,
         mal_id=mal_id,
-        data_version=1,
     )
 
     try:
@@ -223,7 +221,6 @@ async def bulk_upsert_anime(
     - Accepts integers, dicts, or AnimeUpsertItem instances.
     - Deduplicates items in memory to prevent PostgreSQL 21000 errors.
     - Chunks inserts into batches of `chunk_size` (default 1,000).
-    - Preserves/increments media.data_version conditionally only when attributes change.
     - Uses native PostgreSQL ON CONFLICT DO UPDATE when available, with portable ORM fallback.
     - Flushes changes without committing calling transaction.
     """
@@ -287,27 +284,11 @@ async def _bulk_upsert_postgres(
             "title": item.title,
             "release_year": item.release_year,
             "mal_id": item.mal_id,
-            "data_version": 1,
         }
         for item in items
     ]
 
     insert_stmt = pg_insert(Media).values(values)
-
-    has_changed = or_(
-        and_(
-            insert_stmt.excluded.title.is_not(None),
-            insert_stmt.excluded.title != Media.title,
-        ),
-        and_(
-            insert_stmt.excluded.release_year.is_not(None),
-            insert_stmt.excluded.release_year != Media.release_year,
-        ),
-        and_(
-            insert_stmt.excluded.mal_id.is_not(None),
-            insert_stmt.excluded.mal_id != Media.mal_id,
-        ),
-    )
 
     upsert_stmt = insert_stmt.on_conflict_do_update(
         index_elements=[Media.anilist_id],
@@ -326,10 +307,6 @@ async def _bulk_upsert_postgres(
             "mal_id": case(
                 (insert_stmt.excluded.mal_id.is_not(None), insert_stmt.excluded.mal_id),
                 else_=Media.mal_id,
-            ),
-            "data_version": case(
-                (has_changed, Media.data_version + 1),
-                else_=Media.data_version,
             ),
         },
     ).returning(Media.anilist_id, Media.id)
@@ -356,18 +333,12 @@ async def _bulk_upsert_portable(
     for item in items:
         if item.anilist_id in existing_media:
             m = existing_media[item.anilist_id]
-            modified = False
             if item.title is not None and m.title != item.title:
                 m.title = item.title
-                modified = True
             if item.release_year is not None and m.release_year != item.release_year:
                 m.release_year = item.release_year
-                modified = True
             if item.mal_id is not None and m.mal_id != item.mal_id:
                 m.mal_id = item.mal_id
-                modified = True
-            if modified:
-                m.data_version += 1
             mapping[item.anilist_id] = m.id
         else:
             new_id = uuid.uuid4()
@@ -378,7 +349,6 @@ async def _bulk_upsert_portable(
                 title=item.title,
                 release_year=item.release_year,
                 mal_id=item.mal_id,
-                data_version=1,
             )
             session.add(new_m)
             existing_media[item.anilist_id] = new_m
@@ -470,7 +440,6 @@ async def update_media(
             modified = True
 
     if modified:
-        media.data_version += 1
         await session.flush()
 
     return media

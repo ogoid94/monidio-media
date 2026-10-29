@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import and_, delete, func, or_, select, text, update
+from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
@@ -50,7 +50,7 @@ from app.tracking.schemas import (
     WatchEventUnwatchRequest,
     WatchEventUpdateRequest,
 )
-from app.users.models import List, User
+from app.users.models import List
 
 
 # ---------------------------------------------------------------------------
@@ -205,7 +205,7 @@ async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Internal Helpers: Media Storage, Auto-Library, and data_version
+# Internal Helpers: Media Storage and Auto-Library
 # ---------------------------------------------------------------------------
 async def _resolve_and_ensure_stored(
     session: AsyncSession,
@@ -229,18 +229,6 @@ async def _resolve_and_ensure_stored(
                 media.tmdb_id,
             )
     return media
-
-
-async def _increment_user_data_version(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-) -> None:
-    """Increment users.data_version in the current transaction (R5, R39)."""
-    await session.execute(
-        update(User)
-        .where(User.id == user_id)
-        .values(data_version=User.data_version + 1)
-    )
 
 
 async def _ensure_auto_library_entry(
@@ -579,7 +567,7 @@ async def upsert_library_entry(
     user_id: uuid.UUID,
     req: LibraryEntryUpsertRequest,
 ) -> LibraryEntryResponse:
-    """Create or update a library entry and increment users.data_version."""
+    """Create or update a library entry."""
     now = datetime.now(UTC)
     media = await _resolve_and_ensure_stored(session, req.media_id)
 
@@ -646,7 +634,6 @@ async def upsert_library_entry(
     if marking_completed:
         await _mark_all_regular_episodes_watched(session, user_id, media, now)
 
-    await _increment_user_data_version(session, user_id)
     await session.flush()
     return (await _hydrate_library_entries(session, user_id, [entry]))[0]
 
@@ -656,7 +643,7 @@ async def delete_library_entry(
     user_id: uuid.UUID,
     media_id: uuid.UUID,
 ) -> None:
-    """Remove a library entry owned by user_id and increment users.data_version."""
+    """Remove a library entry owned by user_id."""
     stmt = select(LibraryEntry).where(
         LibraryEntry.user_id == user_id,
         LibraryEntry.media_id == media_id,
@@ -666,7 +653,6 @@ async def delete_library_entry(
         raise TrackingNotFoundError(f"Library entry for media {media_id} not found.")
 
     await session.delete(entry)
-    await _increment_user_data_version(session, user_id)
     await session.flush()
 
 
@@ -751,7 +737,7 @@ async def record_watch_event(
     user_id: uuid.UUID,
     req: WatchEventCreateRequest,
 ) -> WatchEventResponse:
-    """Record a watch event, auto-create library entry if missing, and bump data_version."""
+    """Record a watch event and auto-create library entry if missing."""
     now = datetime.now(UTC)
     media = await _resolve_and_ensure_stored(session, req.media_id)
     if await is_media_unreleased(session, media):
@@ -813,7 +799,6 @@ async def record_watch_event(
     await session.flush()
 
     await _sync_completion_and_follow_after_watch(session, user_id, media, entry, now)
-    await _increment_user_data_version(session, user_id)
     await session.flush()
 
     meta_map = await _fetch_media_metadata_map(session, [media.id])
@@ -883,7 +868,6 @@ async def bulk_record_watch_events(
         await _sync_completion_and_follow_after_watch(session, user_id, media, entry, now)
 
     if count > 0:
-        await _increment_user_data_version(session, user_id)
         await session.flush()
 
     return count
@@ -949,11 +933,6 @@ async def unwatch_media_positions(
                 entry.status = "watching"
                 entry.status_updated_at = datetime.now(UTC)
 
-        await session.execute(
-            update(User)
-            .where(User.id == user_id)
-            .values(data_version=User.data_version + 1)
-        )
         await session.flush()
 
     return removed
@@ -1134,14 +1113,7 @@ async def reconcile_followed_completed_entries(session: AsyncSession) -> int:
 
     tv_users = (await session.execute(tv_stmt, {"now": now, "today": today})).scalars().all()
     anime_users = (await session.execute(anime_stmt, {"now": now})).scalars().all()
-    affected_users = set(tv_users) | set(anime_users)
-
-    if affected_users:
-        await session.execute(
-            update(User)
-            .where(User.id.in_(affected_users))
-            .values(data_version=User.data_version + 1)
-        )
+    if tv_users or anime_users:
         await session.flush()
 
     return len(tv_users) + len(anime_users)
@@ -1163,7 +1135,6 @@ async def update_watch_event_date(
         raise TrackingNotFoundError(f"Watch event {event_id} not found.")
 
     event.watched_at = req.watched_at
-    await _increment_user_data_version(session, user_id)
     await session.flush()
 
     meta_map = await _fetch_media_metadata_map(session, [event.media_id])
@@ -1191,7 +1162,7 @@ async def delete_watch_event(
     user_id: uuid.UUID,
     event_id: uuid.UUID,
 ) -> None:
-    """Delete a watch event owned by user_id and bump users.data_version."""
+    """Delete a watch event owned by user_id."""
     stmt = select(WatchEvent).where(
         WatchEvent.id == event_id,
         WatchEvent.user_id == user_id,
@@ -1201,7 +1172,6 @@ async def delete_watch_event(
         raise TrackingNotFoundError(f"Watch event {event_id} not found.")
 
     await session.delete(event)
-    await _increment_user_data_version(session, user_id)
     await session.flush()
 
 
@@ -1290,7 +1260,7 @@ async def upsert_rating(
     user_id: uuid.UUID,
     req: RatingUpsertRequest,
 ) -> RatingResponse:
-    """Create or update a 1..10 rating, auto-create library entry, and bump data_version."""
+    """Create or update a 1..10 rating and auto-create library entry."""
     now = datetime.now(UTC)
     media = await _resolve_and_ensure_stored(session, req.media_id)
 
@@ -1329,7 +1299,6 @@ async def upsert_rating(
         existing.rated_at = now
         existing.updated_at = now
 
-    await _increment_user_data_version(session, user_id)
     await session.flush()
     return RatingResponse.model_validate(existing)
 
@@ -1342,7 +1311,7 @@ async def delete_rating(
     season_number: int | None = None,
     episode_number: int | None = None,
 ) -> None:
-    """Delete a rating at the specified position and increment users.data_version."""
+    """Delete a rating at the specified position."""
     stmt = select(Rating).where(
         Rating.user_id == user_id,
         Rating.media_id == media_id,
@@ -1354,12 +1323,11 @@ async def delete_rating(
         raise TrackingNotFoundError("Rating not found.")
 
     await session.delete(existing)
-    await _increment_user_data_version(session, user_id)
     await session.flush()
 
 
 # ---------------------------------------------------------------------------
-# Lists & Favourites Operations (Do NOT increment users.data_version — R39)
+# Lists & Favourites Operations
 # ---------------------------------------------------------------------------
 async def get_or_create_favourites_list(
     session: AsyncSession,
@@ -1422,7 +1390,7 @@ async def create_custom_list(
     user_id: uuid.UUID,
     req: ListCreateRequest,
 ) -> ListSummaryResponse:
-    """Create a custom list for user_id (does NOT increment users.data_version)."""
+    """Create a custom list for user_id."""
     now = datetime.now(UTC)
     lst = List(
         user_id=user_id,
@@ -1510,7 +1478,7 @@ async def add_item_to_list(
     list_id: uuid.UUID,
     req: ListItemAddRequest,
 ) -> ListItemResponse:
-    """Add a media item to a list (idempotent) without incrementing users.data_version."""
+    """Add a media item to a list (idempotent)."""
     lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
     lst = (await session.execute(lst_stmt)).scalar_one_or_none()
     if lst is None:
@@ -1570,7 +1538,7 @@ async def remove_item_from_list(
     list_id: uuid.UUID,
     media_id: uuid.UUID,
 ) -> None:
-    """Remove a media item from a user list without incrementing users.data_version."""
+    """Remove a media item from a user list."""
     lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
     lst = (await session.execute(lst_stmt)).scalar_one_or_none()
     if lst is None:

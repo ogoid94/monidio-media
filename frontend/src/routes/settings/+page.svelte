@@ -5,7 +5,6 @@
   import { clearDiscoverState } from '$lib/stores/discoverState';
 
   let timezone = 'Europe/Zurich';
-  let defaultPage = '/anime';
   let showAdult = false;
   let hideUnmappedAnime = false;
   let saving = false;
@@ -23,7 +22,6 @@
 
   $: if ($currentUser?.settings && !saving) {
     timezone = $currentUser.settings.timezone ?? 'Europe/Zurich';
-    defaultPage = $currentUser.settings.default_page ?? '/anime';
     showAdult = Boolean($currentUser.settings.show_adult);
     const prefs = $currentUser.settings.preferences as Record<string, unknown> | undefined;
     const animePrefs = (prefs?.anime as Record<string, unknown> | undefined) ?? undefined;
@@ -45,7 +43,6 @@
     const { error } = await api.PATCH('/api/v1/me/settings', {
       body: {
         timezone,
-        default_page: defaultPage,
         show_adult: showAdult,
         preferences: {
           ...existingPrefs,
@@ -165,19 +162,6 @@
         bind:value={timezone}
         class="glass-input w-full"
       />
-    </div>
-
-    <div>
-      <label for="default-page" class="block text-xs font-medium text-slate-300 mb-1.5">Default Page</label>
-      <select
-        id="default-page"
-        bind:value={defaultPage}
-        class="glass-input w-full"
-      >
-        <option value="/anime">Anime</option>
-        <option value="/movies">Movies</option>
-        <option value="/tv">TV Shows</option>
-      </select>
     </div>
 
     <div class="flex items-start gap-3 pt-2">

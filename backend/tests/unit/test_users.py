@@ -24,7 +24,6 @@ from app.users.schemas import (
     UserSettingsUpdate,
 )
 from app.users.service import (
-    bump_user_data_version,
     get_or_create_user,
     get_user_favourites_list,
     update_user_settings,
@@ -127,12 +126,6 @@ class InMemorySession:
         params = compiled.params
 
         stmt_str = str(stmt).lower()
-        if "update users" in stmt_str:
-            target_id = params.get("id_1")
-            for u in self.users.values():
-                if target_id is None or u.id == target_id:
-                    u.data_version += 1
-                    return InMemoryResult(u.data_version)
 
         # 1. Query by email
         email_key = next((k for k in params if "email" in k), None)
@@ -198,11 +191,8 @@ async def test_auto_provisioning_cold_start(mock_session: InMemorySession) -> No
     assert user.cf_sub == "alice-sub-001"
     assert user.display_name == "Alice"
     assert user.is_disabled is False
-    assert user.data_version == 1
     assert user.settings is not None
     assert user.settings.timezone == "Europe/Zurich"
-    assert user.settings.theme == "system"
-    assert user.settings.default_page == "/anime"
     assert user.settings.show_adult is False
     assert user.settings.preferences == UserPreferences().model_dump()
 
@@ -277,7 +267,6 @@ async def test_auto_provisioning_concurrent_race_recovery(mock_session: InMemory
         email="race@example.com",
         cf_sub="race-sub",
         is_disabled=False,
-        data_version=1,
     )
     mock_session.preexisting_race_user = preexisting
     mock_session.simulate_race_condition = True
@@ -292,51 +281,30 @@ async def test_auto_provisioning_concurrent_race_recovery(mock_session: InMemory
 
 
 # ---------------------------------------------------------------------------
-# Settings & Data Versioning Tests
+# Settings Update Tests
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_update_user_settings_increments_data_version(mock_session: InMemorySession) -> None:
-    """Updating user settings increments users.data_version in the same transaction."""
+async def test_update_user_settings_persists_fields(mock_session: InMemorySession) -> None:
+    """Updating user settings persists timezone, show_adult, and preferences."""
     user = await get_or_create_user(
         mock_session,
         email="carol@example.com",
         cf_sub="carol-sub",
     )
-    assert user.data_version == 1
 
     updated = await update_user_settings(
         mock_session,
         user=user,
         update_data=UserSettingsUpdate(
-            theme="dark",
-            default_page="/movies",
             show_adult=True,
             timezone="America/New_York",
             preferences={"anime": {"liked_genres": ["Action"]}},
         ),
     )
 
-    assert updated.theme == "dark"
-    assert updated.default_page == "/movies"
     assert updated.show_adult is True
     assert updated.timezone == "America/New_York"
     assert updated.preferences["anime"]["liked_genres"] == ["Action"]
-    assert user.data_version == 2
-
-
-@pytest.mark.asyncio
-async def test_atomic_bump_user_data_version(mock_session: InMemorySession) -> None:
-    """bump_user_data_version increments data_version."""
-    user = await get_or_create_user(
-        mock_session,
-        email="dave@example.com",
-        cf_sub="dave-sub",
-    )
-    assert user.data_version == 1
-
-    new_version = await bump_user_data_version(mock_session, user.id)
-    assert new_version == 2
-    assert user.data_version == 2
 
 
 # ---------------------------------------------------------------------------
@@ -528,9 +496,8 @@ async def test_api_get_my_profile_normal_user(
     assert data["email"] == "standard@example.com"
     assert data["cf_sub"] == "std-sub"
     assert data["is_admin"] is False
-    assert data["data_version"] == 1
     assert data["settings"]["timezone"] == "Europe/Zurich"
-    assert data["settings"]["theme"] == "system"
+    assert data["settings"]["show_adult"] is False
 
 
 @pytest.mark.asyncio
@@ -555,7 +522,7 @@ async def test_api_patch_my_settings(
     api_client: httpx.AsyncClient,
     mock_session: InMemorySession,
 ) -> None:
-    """PATCH /api/v1/me/settings updates settings and increments data_version."""
+    """PATCH /api/v1/me/settings updates settings and persists changes."""
     app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(
         email="editor@example.com", sub="editor-sub"
     )
@@ -563,23 +530,22 @@ async def test_api_patch_my_settings(
     # 1. First get profile to ensure created
     get_res = await api_client.get("/api/v1/me")
     assert get_res.status_code == status.HTTP_200_OK
-    assert get_res.json()["data_version"] == 1
 
     # 2. Patch settings
     patch_res = await api_client.patch(
         "/api/v1/me/settings",
-        json={"theme": "dark", "default_page": "/movies", "show_adult": True},
+        json={"timezone": "America/New_York", "show_adult": True},
     )
     assert patch_res.status_code == status.HTTP_200_OK
     settings_data = patch_res.json()
-    assert settings_data["theme"] == "dark"
-    assert settings_data["default_page"] == "/movies"
+    assert settings_data["timezone"] == "America/New_York"
     assert settings_data["show_adult"] is True
 
-    # 3. Verify data_version incremented to 2
+    # 3. Verify GET /api/v1/me reflects updated settings
     get_res2 = await api_client.get("/api/v1/me")
     assert get_res2.status_code == status.HTTP_200_OK
-    assert get_res2.json()["data_version"] == 2
+    assert get_res2.json()["settings"]["timezone"] == "America/New_York"
+    assert get_res2.json()["settings"]["show_adult"] is True
 
 
 @pytest.mark.asyncio

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -53,8 +53,6 @@ class UserSettingsResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     timezone: str = "Europe/Zurich"
-    theme: str = "system"
-    default_page: str = "/anime"
     show_adult: bool = False
     preferences: dict[str, Any] = Field(default_factory=dict)
 
@@ -65,8 +63,6 @@ class UserSettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timezone: str | None = None
-    theme: Literal["system", "dark", "light"] | None = None
-    default_page: str | None = None
     show_adult: bool | None = None
     preferences: dict[str, Any] | None = None
 
@@ -83,7 +79,6 @@ class UserResponse(BaseModel):
     is_disabled: bool = False
     is_admin: bool = False
     logout_url: str = "/cdn-cgi/access/logout"
-    data_version: int = 1
     created_at: datetime
     last_seen_at: datetime | None = None
     settings: UserSettingsResponse
@@ -115,7 +110,6 @@ class UserResponse(BaseModel):
             is_disabled=user.is_disabled,
             is_admin=is_admin,
             logout_url=logout_url or "/cdn-cgi/access/logout",
-            data_version=user.data_version,
             created_at=created_at,
             last_seen_at=user.last_seen_at,
             settings=settings_resp,

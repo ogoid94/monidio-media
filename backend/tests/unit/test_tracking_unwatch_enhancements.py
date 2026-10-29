@@ -346,19 +346,6 @@ class MockTrackingSession:
                 )
             return _MockResult(rows=matching)
 
-        # 10. User data_version update
-        if "UPDATE users" in sql:
-            uid = self._extract_param(combined_params, "id") or self._extract_param(
-                combined_params, "user"
-            )
-            if isinstance(uid, (list, set)):
-                for u in uid:
-                    if u in self.users:
-                        self.users[u].data_version += 1
-            elif isinstance(uid, uuid.UUID) and uid in self.users:
-                self.users[uid].data_version += 1
-            return _MockResult()
-
         # 10. LibraryEntry update (bulk reconcile)
         if "UPDATE library_entries" in sql:
             for entry in self.library_entries.values():
@@ -459,7 +446,7 @@ async def test_is_media_unreleased_anime() -> None:
 async def test_upsert_library_entry_unreleased_and_movie_autofollow() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    session.users[user_id] = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = User(id=user_id, email="u@example.com")
 
     today = datetime.now(UTC).date()
     mid = uuid.uuid4()
@@ -496,7 +483,7 @@ async def test_upsert_library_entry_unreleased_and_movie_autofollow() -> None:
 async def test_watch_event_blocks_unreleased() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    session.users[user_id] = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = User(id=user_id, email="u@example.com")
 
     today = datetime.now(UTC).date()
     mid = uuid.uuid4()
@@ -516,7 +503,7 @@ async def test_watch_event_blocks_unreleased() -> None:
 async def test_unwatch_whole_title_deletes_entry_without_notes_preserves_ratings() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    session.users[user_id] = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = User(id=user_id, email="u@example.com")
 
     mid = uuid.uuid4()
     media = Media(id=mid, kind="movie", tmdb_id=12345, title="Watched Movie")
@@ -572,15 +559,13 @@ async def test_unwatch_whole_title_deletes_entry_without_notes_preserves_ratings
     # Ratings must remain strictly intact
     assert len(session.ratings) == 1
     assert session.ratings[0].rating == 9
-    # User data_version incremented
-    assert session.users[user_id].data_version == 2
 
 
 @pytest.mark.asyncio
 async def test_unwatch_whole_title_preserves_notes_as_plan_to_watch() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    session.users[user_id] = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = User(id=user_id, email="u@example.com")
 
     mid = uuid.uuid4()
     media = Media(id=mid, kind="movie", tmdb_id=12345, title="Watched Movie with Notes")
@@ -630,7 +615,7 @@ async def test_unwatch_whole_title_preserves_notes_as_plan_to_watch() -> None:
 async def test_reconcile_followed_completed_entries_transitions_to_watching() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    session.users[user_id] = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = User(id=user_id, email="u@example.com")
 
     mid = uuid.uuid4()
     media = Media(id=mid, kind="tv", tmdb_id=9876, title="Ongoing TV Show")
@@ -685,14 +670,13 @@ async def test_reconcile_followed_completed_entries_transitions_to_watching() ->
     reconciled_count = await reconcile_followed_completed_entries(session)  # type: ignore[arg-type]
     assert reconciled_count == 1
     assert session.library_entries[(user_id, mid)].status == "watching"
-    assert session.users[user_id].data_version == 2
 
 
 @pytest.mark.asyncio
 async def test_record_full_title_watch_tv_and_rewatch() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    session.users[user_id] = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = User(id=user_id, email="u@example.com")
 
     mid = uuid.uuid4()
     media = Media(id=mid, kind="tv", tmdb_id=1122, title="Multi-Ep TV")
@@ -738,7 +722,7 @@ async def test_record_full_title_watch_tv_and_rewatch() -> None:
 async def test_record_full_title_watch_unreleased_blocks() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    session.users[user_id] = User(id=user_id, email="u@example.com", data_version=1)
+    session.users[user_id] = User(id=user_id, email="u@example.com")
 
     today = datetime.now(UTC).date()
     mid = uuid.uuid4()
@@ -758,7 +742,7 @@ async def test_put_library_entry_router_raises_422_on_unreleased_invalid_status(
 
     session = MockTrackingSession()
     user_id = uuid.uuid4()
-    user = User(id=user_id, email="u@example.com", data_version=1)
+    user = User(id=user_id, email="u@example.com")
     session.users[user_id] = user
 
     today = datetime.now(UTC).date()

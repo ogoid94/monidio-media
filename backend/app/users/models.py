@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
-    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -50,12 +49,6 @@ class User(Base):
         server_default=text("false"),
         nullable=False,
         default=False,
-    )
-    data_version: Mapped[int] = mapped_column(
-        BigInteger,
-        server_default=text("1"),
-        nullable=False,
-        default=1,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -108,18 +101,6 @@ class UserSettings(Base):
         server_default=text("'{}'::jsonb"),
         nullable=False,
         default=dict,
-    )
-    theme: Mapped[str] = mapped_column(
-        String,
-        server_default=text("'system'"),
-        nullable=False,
-        default="system",
-    )
-    default_page: Mapped[str] = mapped_column(
-        String,
-        server_default=text("'/anime'"),
-        nullable=False,
-        default="/anime",
     )
 
     user: Mapped["User"] = relationship(

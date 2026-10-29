@@ -10,11 +10,9 @@ Covers:
    - Movies -> status='completed'
    - TV / Anime -> status='watching'
 3. Rewatch play_index progression & editable watch dates (PRD T-5, T-6).
-4. users.data_version increments on library, watch_event, and rating writes,
-   and does NOT increment on list/list_item writes (R39).
-5. Built-in Favourites list immutability (cannot be renamed or deleted, PRD T-8).
-6. Adult tracked titles remain visible when show_adult=False (PRD AD-4).
-7. Failure test (ROADMAP M3): User A cannot read, modify, or delete User B's
+4. Built-in Favourites list immutability (cannot be renamed or deleted, PRD T-8).
+5. Adult tracked titles remain visible when show_adult=False (PRD AD-4).
+6. Failure test (ROADMAP M3): User A cannot read, modify, or delete User B's
    data across all tracking endpoints.
 """
 
@@ -148,10 +146,9 @@ def test_tracking_cursor_roundtrip() -> None:
 # 3. In-Memory Multi-User Isolation & Invariant Harness (ROADMAP M3 Failure Test)
 # ---------------------------------------------------------------------------
 class InMemoryTrackingStore:
-    """Deterministic multi-user store verifying user isolation, auto-library, and data_version."""
+    """Deterministic multi-user store verifying user isolation and auto-library creation."""
 
     def __init__(self) -> None:
-        self.user_versions: dict[uuid.UUID, int] = {}
         self.media: dict[uuid.UUID, Media] = {}
         self.library: dict[tuple[uuid.UUID, uuid.UUID], LibraryEntry] = {}
         self.events: dict[uuid.UUID, WatchEvent] = {}
@@ -163,7 +160,6 @@ class InMemoryTrackingStore:
 
     def create_user(self) -> tuple[uuid.UUID, uuid.UUID]:
         uid = uuid.uuid4()
-        self.user_versions[uid] = 1
         fav_id = uuid.uuid4()
         self.lists[fav_id] = {
             "id": fav_id,
@@ -188,7 +184,6 @@ class InMemoryTrackingStore:
             tmdb_id=tmdb_id,
             anilist_id=anilist_id,
             title=title,
-            data_version=1,
         )
         self.media[mid] = m
         return m
@@ -253,7 +248,6 @@ class InMemoryTrackingStore:
             created_at=now,
         )
         self.events[ev.id] = ev
-        self.user_versions[user_id] += 1
         return ev
 
     def update_watch_date(
@@ -266,7 +260,6 @@ class InMemoryTrackingStore:
         if ev is None or ev.user_id != user_id:
             raise TrackingNotFoundError("Watch event not found.")
         ev.watched_at = req.watched_at
-        self.user_versions[user_id] += 1
         return ev
 
     def delete_watch(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
@@ -274,7 +267,6 @@ class InMemoryTrackingStore:
         if ev is None or ev.user_id != user_id:
             raise TrackingNotFoundError("Watch event not found.")
         del self.events[event_id]
-        self.user_versions[user_id] += 1
 
     def upsert_rating(
         self, user_id: uuid.UUID, req: RatingUpsertRequest
@@ -309,7 +301,6 @@ class InMemoryTrackingStore:
             updated_at=now,
         )
         self.ratings[key] = r
-        self.user_versions[user_id] += 1
         return r
 
     def add_to_list(
@@ -325,7 +316,6 @@ class InMemoryTrackingStore:
             added_at=datetime.now(UTC),
         )
         self.list_items[(list_id, req.media_id)] = item
-        # R39: List writes must NOT increment users.data_version!
         return item
 
     def modify_list(
@@ -340,38 +330,33 @@ class InMemoryTrackingStore:
             lst["name"] = req.name
 
 
-def test_auto_library_entry_and_data_version_invariants() -> None:
-    """First watch/rating creates library entry and bumps data_version; list writes do not."""
+def test_auto_library_entry_and_list_invariants() -> None:
+    """First watch/rating creates library entry; built-in Favourites is immutable."""
     store = InMemoryTrackingStore()
     user_a, fav_a = store.create_user()
     movie = store.add_media("movie", tmdb_id=550, title="Fight Club")
     anime = store.add_media("anime", anilist_id=1, title="Cowboy Bebop")
 
-    assert store.user_versions[user_a] == 1
-
-    # 1. Watch event on untracked movie -> creates 'completed' library entry + bumps data_version
+    # 1. Watch event on untracked movie -> creates 'completed' library entry
     ev1 = store.log_watch(user_a, WatchEventCreateRequest(media_id=movie.id, unknown_date=True))
     assert ev1.play_index == 1
     assert store.library[(user_a, movie.id)].status == "completed"
-    assert store.user_versions[user_a] == 2
 
     # 2. Second watch event on same movie (undated rewatch increments play_index to 2)
     ev2 = store.log_watch(user_a, WatchEventCreateRequest(media_id=movie.id, unknown_date=True))
     assert ev2.play_index == 2
-    assert store.user_versions[user_a] == 3
 
-    # 3. Episode rating on untracked anime -> creates 'watching' library entry + bumps data_version
+    # 3. Episode rating on untracked anime -> creates 'watching' library entry
     r1 = store.upsert_rating(
         user_a,
         RatingUpsertRequest(media_id=anime.id, episode_number=1, rating=9),
     )
     assert r1.rating == 9
     assert store.library[(user_a, anime.id)].status == "watching"
-    assert store.user_versions[user_a] == 4
 
-    # 4. Adding to Favourites / List does NOT increment users.data_version (R39)
-    store.add_to_list(user_a, fav_a, ListItemAddRequest(media_id=movie.id))
-    assert store.user_versions[user_a] == 4
+    # 4. Adding to Favourites / List succeeds
+    item = store.add_to_list(user_a, fav_a, ListItemAddRequest(media_id=movie.id))
+    assert item.media_id == movie.id
 
     # 5. Built-in Favourites cannot be renamed or deleted (PRD T-8)
     with pytest.raises(ImmutableListError):
@@ -411,9 +396,9 @@ def test_cross_user_isolation_failure_test() -> None:
     with pytest.raises(TrackingNotFoundError):
         store.modify_list(user_a, fav_b, ListUpdateRequest(name="Hacked"))
 
-    # Verify User B's watch event and version remain untouched
+    # Verify User B's watch event and list items remain untouched
     assert ev_b.id in store.events
-    assert store.user_versions[user_a] == 1
+    assert (fav_b, tv_show.id) not in store.list_items
 
 
 def test_follow_or_notes_on_unwatched_movie_defaults_to_plan_to_watch() -> None:

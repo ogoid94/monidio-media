@@ -9,7 +9,6 @@ Empirically challenges:
 2. Resolution Precedence & Non-Destructive Enrichment Invariants (F-CAT-02):
    - Primary natural key precedence over secondary external IDs
    - Existing values are NEVER overwritten by None or differing values
-   - Conditional data_version bump only when fields are genuinely enriched
 3. Ambiguous Secondary Keys (F-CAT-02, DATA_MODEL.md §4):
    - Resolving by shared mal_id raises MediaConstraintViolationError
    - Unambiguous primary anilist_id resolves cleanly despite shared mal_id
@@ -19,7 +18,7 @@ Empirically challenges:
    - Winning entity correctly returned for both anime and movie
 5. Bulk Anime Upsert Stress & Deduplication (F-CAT-03):
    - Polymorphic payload normalization, deduplication, chunking
-   - Idempotency and conditional data_version bumping
+   - Idempotency and attribute enrichment on re-upsert
 6. Model Constraints & Schema Metadata Parity (F-CAT-01):
    - Verification of CheckConstraints, UniqueConstraints, and partial indexes
 """
@@ -428,7 +427,6 @@ class TestChallenge2ResolutionPrecedenceAndEnrichment:
             release_year=2015,
             mal_id=None,
         )
-        assert orig.data_version == 1
 
         # Attempt to overwrite with differing title and year, while providing missing mal_id
         enriched = await get_or_create(
@@ -444,7 +442,6 @@ class TestChallenge2ResolutionPrecedenceAndEnrichment:
         assert enriched.title == "Canonical Anime Title"  # Preserved!
         assert enriched.release_year == 2015  # Preserved!
         assert enriched.mal_id == 8888  # Enriched!
-        assert enriched.data_version == 2  # Bumped because mal_id was enriched
 
         # Attempt to pass None values - must not overwrite existing
         enriched_none = await get_or_create(
@@ -458,13 +455,12 @@ class TestChallenge2ResolutionPrecedenceAndEnrichment:
         assert enriched_none.title == "Canonical Anime Title"
         assert enriched_none.release_year == 2015
         assert enriched_none.mal_id == 8888
-        assert enriched_none.data_version == 2  # Unchanged!
 
     @pytest.mark.asyncio
-    async def test_data_version_immutability_on_noop_lookups(
+    async def test_identity_immutability_on_noop_lookups(
         self, adv_session: AdversarialCatalogSession
     ) -> None:
-        """data_version is NOT bumped when no attributes change."""
+        """Repeated lookups return the exact same Media identity without duplicating rows."""
         media = await get_or_create(
             adv_session,
             kind="movie",
@@ -473,7 +469,6 @@ class TestChallenge2ResolutionPrecedenceAndEnrichment:
             release_year=2020,
             imdb_id="tt7777777",
         )
-        assert media.data_version == 1
 
         # Perform 5 consecutive no-op lookups
         for _ in range(5):
@@ -485,25 +480,26 @@ class TestChallenge2ResolutionPrecedenceAndEnrichment:
                 release_year=2020,
                 imdb_id="tt7777777",
             )
-            assert curr.data_version == 1
+            assert curr.id == media.id
 
     @pytest.mark.asyncio
-    async def test_movie_imdb_enrichment_bumps_version_once(
+    async def test_movie_imdb_enrichment_preserves_identity(
         self, adv_session: AdversarialCatalogSession
     ) -> None:
-        """Enriching imdb_id on existing movie increments data_version exactly once."""
+        """Enriching imdb_id on existing movie populates imdb_id idempotently."""
         m = await get_or_create(adv_session, kind="movie", tmdb_id=1212)
         assert m.imdb_id is None
-        assert m.data_version == 1
+        orig_id = m.id
 
         # Enrich imdb_id
         m = await get_or_create(adv_session, kind="movie", tmdb_id=1212, imdb_id="tt1212121")
+        assert m.id == orig_id
         assert m.imdb_id == "tt1212121"
-        assert m.data_version == 2
 
         # Repeat same call - no change
         m = await get_or_create(adv_session, kind="movie", tmdb_id=1212, imdb_id="tt1212121")
-        assert m.data_version == 2
+        assert m.id == orig_id
+        assert m.imdb_id == "tt1212121"
 
 
 # ===========================================================================
@@ -571,7 +567,6 @@ class TestChallenge4SavepointRaceRecovery:
             kind="anime",
             anilist_id=5555,
             title="Winning Concurrent Process",
-            data_version=1,
         )
         adv_session.simulate_race_condition = True
         adv_session.preexisting_race_media = winner
@@ -599,7 +594,6 @@ class TestChallenge4SavepointRaceRecovery:
             kind="movie",
             tmdb_id=8888,
             title="Winning Movie Concurrent",
-            data_version=1,
         )
         adv_session.simulate_race_condition = True
         adv_session.preexisting_race_media = winner
@@ -664,20 +658,20 @@ class TestChallenge5BulkUpsertAnimeStress:
         assert all(isinstance(uid, uuid.UUID) for uid in mapping.values())
 
     @pytest.mark.asyncio
-    async def test_bulk_upsert_data_version_bumping_invariants(
+    async def test_bulk_upsert_idempotency_and_update_invariants(
         self, adv_session: AdversarialCatalogSession
     ) -> None:
-        """data_version bumps when attributes change and remains untouched on no-op."""
+        """bulk_upsert_anime preserves media_id across no-op and title updates."""
         # Initial insert
         items = [AnimeUpsertItem(anilist_id=601, title="Initial", release_year=2010, mal_id=6001)]
         mapping1 = await bulk_upsert_anime(adv_session, items)
         m = adv_session.anime_by_anilist[601]
-        assert m.data_version == 1
+        assert m.title == "Initial"
 
         # No-op re-upsert
         mapping2 = await bulk_upsert_anime(adv_session, items)
         assert mapping2[601] == mapping1[601]
-        assert m.data_version == 1
+        assert m.title == "Initial"
 
         # Update title
         updated_items = [
@@ -686,7 +680,6 @@ class TestChallenge5BulkUpsertAnimeStress:
         mapping3 = await bulk_upsert_anime(adv_session, updated_items)
         assert mapping3[601] == mapping1[601]
         assert m.title == "Updated Title"
-        assert m.data_version == 2
 
 
 # ===========================================================================

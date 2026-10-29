@@ -263,8 +263,8 @@ def test_adversarial_backup_script_invariants() -> None:
     # Invariant: Must use custom format (-Fc)
     assert "-Fc" in sh_content, "pg_dump must use custom archive format (-Fc)"
 
-    # Invariant: Must exclude table DATA for rebuildable catalog tables, NOT table schema
-    catalog_tables = ["movies", "shows", "anime_entries"]
+    # Invariant: Must exclude table DATA for rebuildable/transient tables, NOT table schema
+    catalog_tables = ["movies", "shows", "anime_entries", "jobs"]
     for tbl in catalog_tables:
         assert f"--exclude-table-data={tbl}" in sh_content, (
             f"backup.sh must use --exclude-table-data={tbl} (not --exclude-table) to preserve DDL"
@@ -282,7 +282,6 @@ def test_adversarial_backup_script_invariants() -> None:
         "library_entries",
         "watch_events",
         "media",
-        "jobs",
         "backup_runs",
     ]
     for tbl in preserved_tables:

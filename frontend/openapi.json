@@ -7451,11 +7451,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "data_version": {
-            "default": 1,
-            "title": "Data Version",
-            "type": "integer"
-          },
           "display_name": {
             "anyOf": [
               {
@@ -7519,11 +7514,6 @@
       "UserSettingsResponse": {
         "description": "Serialized representation of user settings and preferences.",
         "properties": {
-          "default_page": {
-            "default": "/anime",
-            "title": "Default Page",
-            "type": "string"
-          },
           "preferences": {
             "additionalProperties": true,
             "title": "Preferences",
@@ -7533,11 +7523,6 @@
             "default": false,
             "title": "Show Adult",
             "type": "boolean"
-          },
-          "theme": {
-            "default": "system",
-            "title": "Theme",
-            "type": "string"
           },
           "timezone": {
             "default": "Europe/Zurich",
@@ -7552,17 +7537,6 @@
         "additionalProperties": false,
         "description": "Payload for PATCH /api/v1/me/settings.",
         "properties": {
-          "default_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Page"
-          },
           "preferences": {
             "anyOf": [
               {
@@ -7585,22 +7559,6 @@
               }
             ],
             "title": "Show Adult"
-          },
-          "theme": {
-            "anyOf": [
-              {
-                "enum": [
-                  "system",
-                  "dark",
-                  "light"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Theme"
           },
           "timezone": {
             "anyOf": [
@@ -10527,7 +10485,7 @@
     },
     "/api/v1/me/settings": {
       "patch": {
-        "description": "Update settings for the currently authenticated user and increment data_version.",
+        "description": "Update settings for the currently authenticated user.",
         "operationId": "update_my_settings_api_v1_me_settings_patch",
         "requestBody": {
           "content": {

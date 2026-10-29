@@ -8,7 +8,7 @@ Validates Acceptance Checks AC-1 through AC-16 covering R1..R8 requirements:
 - AC-5: Missing header, invalid token, or cookie-only 401 rejection
 - AC-6: Admin permissions derived strictly from ADMIN_EMAILS
 - AC-7: DEV_AUTH_EMAIL bypass rejected when ENV=production
-- AC-8: users.data_version increments on mutations
+- AC-8: User & UserSettings schema contracts (R65)
 - AC-9: Background job system lane concurrency and lease tokens
 - AC-10: APScheduler worker enqueue-only
 - AC-11: Enqueue deduplication and 409 Conflict
@@ -46,7 +46,7 @@ def test_ac1_docker_compose_orchestration(compose_file_content: str | None) -> N
     - Dependencies: migrate depends on db (condition: service_healthy)
     - app, worker, backup depend on migrate (condition: service_completed_successfully)
     - Total cgroup memory limits under ~2.6 GB peak
-    - app port is NOT published on the host in production compose
+    - app publishes host port 8000:8000 (R60); db/worker/backup publish no host ports
     """
     if compose_file_content is None:
         pytest.skip("compose.yaml not found at root (milestone in progress)")
@@ -63,14 +63,11 @@ def test_ac1_docker_compose_orchestration(compose_file_content: str | None) -> N
         "service_completed_successfully" in compose_file_content
     ), "app/worker/backup must wait for migrate with service_completed_successfully"
 
-    # 3. Security: app port not published on host
-    # Searching for published ports on app service
+    # 3. Port exposure: app exposes 8000:8000 (R60), internal services expose none
     app_section = re.search(r"app:.*?(?=\n\s{2}\w+:|\Z)", compose_file_content, re.DOTALL)
     if app_section:
         section_text = app_section.group(0)
-        assert (
-            "ports:" not in section_text
-        ), "app service must not publish host ports in production compose (PRD NF-4)"
+        assert "8000:8000" in section_text, "app service must publish 8000:8000 per R60"
 
 
 # ---------------------------------------------------------------------------
@@ -217,19 +214,16 @@ async def test_ac7_dev_auth_bypass_guard(
 
 
 # ---------------------------------------------------------------------------
-# AC-8: User Data Versioning
+# AC-8: User & UserSettings Schema Contracts (R65)
 # ---------------------------------------------------------------------------
-def test_ac8_user_data_version_increment() -> None:
-    """AC-8: users.data_version increments on relevant user data mutations.
-
-    Rule:
-    - Library entries, watch events, ratings, dismissals, preferences: increment data_version.
-    - Lists and list items: DO NOT increment data_version.
-    """
-    # Contract validation: verify model or schema fields
+def test_ac8_user_and_settings_schema_contracts() -> None:
+    """AC-8: User and UserSettings expose canonical post-R65 attributes."""
     try:
-        from app.users.models import User  # type: ignore[import-not-found]
-        assert hasattr(User, "data_version")
+        from app.users.models import User, UserSettings  # type: ignore[import-not-found]
+        assert hasattr(User, "email")
+        assert hasattr(UserSettings, "timezone")
+        assert hasattr(UserSettings, "show_adult")
+        assert not hasattr(User, "data_version")
     except (ImportError, ModuleNotFoundError):
         pytest.skip("app.users.models not yet implemented")
 

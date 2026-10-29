@@ -119,8 +119,7 @@ the limits and storage rules in ARCHITECTURE §11; the input file is deleted whe
 reaches `done` or `failed`.
 
 Titles are resolved to a `media_id` via `catalog.service.get_or_create()`, and Movies/TV are
-stored via `screen.service.ensure_stored()`. Writes to library entries, watch events and
-ratings increment `users.data_version`; list writes don't.
+stored via `screen.service.ensure_stored()`.
 Watch-event de-duplication follows DATA_MODEL §8 (±1 h, any source). Reconciliation
 transactions take the per-user advisory lock (DATA_MODEL §8, Concurrency), so two imports for
 the same user never run their duplicate checks at the same time.

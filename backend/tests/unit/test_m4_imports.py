@@ -299,9 +299,6 @@ class InMemoryImportsSession:
                         if "attempts" in p:
                             j.attempts = p["attempts"]
                 return InMemoryResult([], rowcount=1)
-            uid = next((v for k, v in p.items() if "id" in k or "user_id" in k), None)
-            if uid and uid in self.db.users:
-                self.db.users[uid].data_version += 1
             return InMemoryResult()
 
         sql_str = str(stmt)
@@ -316,11 +313,7 @@ class InMemoryImportsSession:
                 return InMemoryResult([u] if u else [])
             uid_val = next((v for k, v in p.items() if "id" in k), None)
             if uid_val and uid_val in self.db.users:
-                if "data_version" in sql_str:
-                    return InMemoryResult([self.db.users[uid_val].data_version])
                 return InMemoryResult([self.db.users[uid_val]])
-            if "data_version" in sql_str:
-                return InMemoryResult([u.data_version for u in self.db.users.values()])
             return InMemoryResult(list(self.db.users.values()))
 
         # 2. user_settings
@@ -1112,14 +1105,8 @@ async def test_mal_import_idempotency_on_hold_adult_ambiguous_and_date_fill(
             )
         ).scalars().all()
         assert len(frieren_events) == 6
-        v_after_run1 = (
-            await session.execute(
-                select(User.data_version).where(User.id == user_id)
-            )
-        ).scalar_one()
 
-    # FT: Re-upload exact same file a second time -> changes nothing
-    # (imported=0, updated=0, data_version unchanged)
+    # FT: Re-upload exact same file a second time -> changes nothing (imported=0, updated=0)
     file_v1_repeat = tmp_path / "mal_v1_repeat.xml"
     file_v1_repeat.write_text(xml_v1, encoding="utf-8")
     async with db_session_maker() as session:
@@ -1147,14 +1134,6 @@ async def test_mal_import_idempotency_on_hold_adult_ambiguous_and_date_fill(
     )
     assert counts2["imported"] == 0
     assert counts2["updated"] == 0
-
-    async with db_session_maker() as session:
-        v_after_run2 = (
-            await session.execute(
-                select(User.data_version).where(User.id == user_id)
-            )
-        ).scalar_one()
-        assert v_after_run2 == v_after_run1
 
     # Now upload v3 where Frieren episode 3 has a known finish date ->
     # fills date of previously undated ep 3 (play_index=1)

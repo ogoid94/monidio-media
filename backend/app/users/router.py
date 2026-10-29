@@ -37,7 +37,7 @@ async def update_my_settings(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> UserSettingsResponse:
-    """Update settings for the currently authenticated user and increment data_version."""
+    """Update settings for the currently authenticated user."""
     updated_settings = await update_user_settings(
         session,
         user=current_user,

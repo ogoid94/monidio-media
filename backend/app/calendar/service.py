@@ -18,7 +18,7 @@ from app.calendar.schemas import (
     CalendarResponse,
     CalendarViewLiteral,
 )
-from app.catalog.anibridge import parse_scope
+from app.catalog.anibridge import map_episode_across_ranges, parse_scope
 from app.core.datetime_utils import DEFAULT_TIMEZONE, resolve_user_tz
 from app.screen.service import get_tmdb_show_seasons_for_comparison
 
@@ -89,29 +89,6 @@ def _as_uuid(val: Any) -> uuid.UUID:
     return val if isinstance(val, uuid.UUID) else uuid.UUID(str(val))
 
 
-def _expand_target_segments(
-    segments: list[dict[str, Any]],
-    *,
-    max_bound: int | None = None,
-    fallback_open_length: int = 24,
-) -> list[int]:
-    episodes: list[int] = []
-    for seg in segments:
-        start = int(seg["start"])
-        raw_end = seg.get("end")
-        if raw_end is None:
-            end = (
-                max_bound
-                if max_bound is not None and max_bound >= start
-                else start + fallback_open_length - 1
-            )
-        else:
-            end = int(raw_end)
-        if end >= start:
-            episodes.extend(range(start, end + 1))
-    return episodes
-
-
 def _translate_edge_pairs(
     *,
     source_start: int,
@@ -121,59 +98,16 @@ def _translate_edge_pairs(
     source_max_ep: int | None = None,
     target_max_ep: int | None = None,
 ) -> list[tuple[int, int]]:
-    """Translate an AniBridge edge into (source_ep, target_ep) pairs."""
-    tgt_eps = _expand_target_segments(target_segments, max_bound=target_max_ep)
-    if source_end is not None:
-        src_eps = list(range(source_start, source_end + 1))
-    elif source_max_ep is not None and source_max_ep >= source_start:
-        src_eps = list(range(source_start, source_max_ep + 1))
-    elif tgt_eps:
-        if ratio is not None and ratio > 1:
-            inferred_len = len(tgt_eps) * ratio
-        elif ratio is not None and ratio < -1:
-            inferred_len = max(1, len(tgt_eps) // abs(ratio))
-        else:
-            inferred_len = len(tgt_eps)
-        src_eps = list(range(source_start, source_start + inferred_len))
-    else:
-        src_eps = [source_start]
-
-    if not src_eps or not tgt_eps:
-        return []
-
-    pairs: list[tuple[int, int]] = []
-    if ratio is None or ratio in (1, -1):
-        for idx, s_ep in enumerate(src_eps):
-            if idx < len(tgt_eps):
-                pairs.append((s_ep, tgt_eps[idx]))
-        return pairs
-
-    if ratio > 1:
-        if len(src_eps) >= len(tgt_eps) * ratio:
-            for idx, s_ep in enumerate(src_eps):
-                t_idx = idx // ratio
-                if t_idx < len(tgt_eps):
-                    pairs.append((s_ep, tgt_eps[t_idx]))
-        else:
-            for idx, s_ep in enumerate(src_eps):
-                for offset in range(ratio):
-                    t_idx = idx * ratio + offset
-                    if t_idx < len(tgt_eps):
-                        pairs.append((s_ep, tgt_eps[t_idx]))
-        return pairs
-
-    step = abs(ratio)
-    if len(tgt_eps) >= len(src_eps) * step:
-        for idx, s_ep in enumerate(src_eps):
-            for offset in range(step):
-                t_idx = idx * step + offset
-                if t_idx < len(tgt_eps):
-                    pairs.append((s_ep, tgt_eps[t_idx]))
-    else:
-        for idx, s_ep in enumerate(src_eps):
-            t_idx = idx // step
-            if t_idx < len(tgt_eps):
-                pairs.append((s_ep, tgt_eps[t_idx]))
+    """Translate an AniBridge edge into (source_ep, target_ep) pairs via shared catalog math."""
+    pairs, _ = map_episode_across_ranges(
+        source_start=source_start,
+        source_end=source_end,
+        target_segments=target_segments,
+        ratio=ratio,
+        source_max_ep=source_max_ep,
+        target_max_ep=target_max_ep,
+        fallback_open_length=24,
+    )
     return pairs
 
 

@@ -34,6 +34,7 @@ from app.stats.schemas import (
 )
 
 SECTIONS: tuple[StatsSectionLiteral, ...] = ("movie", "tv", "anime")
+_resolve_timezone = resolve_user_tz
 
 
 def _round_hours(minutes: int) -> float:

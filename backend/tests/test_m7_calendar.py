@@ -702,7 +702,7 @@ async def test_tmdb_refresh_library_daily_and_stale_selection() -> None:
 
         async def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> Any:
             s_str = str(stmt).lower()
-            if "select distinct media_id" in s_str:
+            if "select distinct" in s_str and "is_followed" in s_str:
                 return _MockTestResult([(followed_movie_id,), (followed_show_id,)])
             if "from movies" in s_str:
                 return _MockTestResult(

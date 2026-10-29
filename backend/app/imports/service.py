@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import uuid
 from collections import defaultdict
@@ -14,7 +15,7 @@ import httpx
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.anime.service import resolve_anime_by_mal_id
+from app.anime.service import resolve_anime_by_mal_id, resolve_anime_by_mal_ids
 from app.catalog.anibridge import get_anibridge_mapped_show_ids
 from app.catalog.exceptions import AnimeSegregationError
 from app.core.datetime_utils import ensure_utc as _ensure_utc
@@ -533,8 +534,19 @@ async def reconcile_mal_export(
         )
         ratings_by_key[r_key] = rating_row
 
+    mal_matches_by_id: dict[int, list[dict[str, Any]]] = {}
+    if parsed.items:
+        with contextlib.suppress(Exception):
+            mal_matches_by_id = await resolve_anime_by_mal_ids(
+                session, [it.mal_id for it in parsed.items]
+            )
+
     for item in parsed.items:
-        matches = await resolve_anime_by_mal_id(session, item.mal_id)
+        matches = (
+            mal_matches_by_id[item.mal_id]
+            if item.mal_id in mal_matches_by_id
+            else await resolve_anime_by_mal_id(session, item.mal_id)
+        )
         if not matches:
             counts.unmatched += 1
             report.unmatched.append(

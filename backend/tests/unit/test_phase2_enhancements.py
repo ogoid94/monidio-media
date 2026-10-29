@@ -130,10 +130,19 @@ async def test_list_anime_excluded_genre() -> None:
 
     executed_statements.clear()
 
-    # 2. list_anime should NOT add anibridge_mappings to catalog query
+    # 2. list_anime with user_preferences hide_unmapped_anime=True should filter unmapped
     await list_anime(
         mock_session,
         user_preferences={"hide_unmapped_anime": True},
+    )
+    assert any("anibridge_mappings" in s for s in executed_statements)
+
+    executed_statements.clear()
+
+    # 3. list_anime should NOT add anibridge_mappings when hide_unmapped_anime is False
+    await list_anime(
+        mock_session,
+        user_preferences={"hide_unmapped_anime": False},
     )
     assert not any("anibridge_mappings" in s for s in executed_statements)
 
@@ -329,6 +338,7 @@ async def test_assemble_live_page_dual_scores_and_unreleased() -> None:
         page = await assemble_live_page(
             mock_session,
             "movie",
+            mode="trending",
             hide_unreleased=True,
             min_imdb_rating=7.0,
             min_imdb_votes=500,

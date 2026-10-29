@@ -269,6 +269,9 @@ async def list_anime(
     if hide_unreleased:
         stmt = stmt.where(anime_view.c.status.is_distinct_from("NOT_YET_RELEASED"))
 
+    if _resolve_hide_unmapped(hide_unmapped, user_preferences):
+        stmt = stmt.where(_anibridge_mapped_exists_clause())
+
     if genre:
         genres_list = [genre] if isinstance(genre, str) else list(genre)
         for g in genres_list:
@@ -828,3 +831,56 @@ async def resolve_anime_by_mal_id(
                     }
                 )
     return results
+
+
+async def resolve_anime_by_mal_ids(
+    session: AsyncSession,
+    mal_ids: Sequence[int],
+) -> dict[int, list[dict[str, Any]]]:
+    """Batch-resolve multiple mal_ids in a single query for MAL XML import."""
+    clean_ids = sorted({int(mid) for mid in mal_ids if int(mid) > 0})
+    if not clean_ids:
+        return {}
+    stmt = (
+        select(
+            anime_view.c.media_id,
+            anime_view.c.anilist_id,
+            anime_view.c.mal_id,
+            anime_view.c.display_title,
+            anime_view.c.episodes,
+            anime_view.c.is_adult,
+        )
+        .where(anime_view.c.mal_id.in_(clean_ids))
+        .order_by(anime_view.c.anilist_id.asc())
+    )
+    rows = (await session.execute(stmt)).all()
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for r in rows:
+        row_any: Any = r
+        if hasattr(row_any, "_mapping"):
+            m = row_any._mapping
+            mid_val = int(m["mal_id"])
+            grouped.setdefault(mid_val, []).append(
+                {
+                    "media_id": m["media_id"],
+                    "anilist_id": int(m["anilist_id"]),
+                    "mal_id": mid_val,
+                    "title": str(m.get("display_title") or f"Anime #{m['anilist_id']}"),
+                    "episodes": m.get("episodes"),
+                    "is_adult": bool(m.get("is_adult", False)),
+                }
+            )
+        elif isinstance(row_any, (tuple, list)) and len(row_any) >= 6:
+            mid_val = int(row_any[2])
+            grouped.setdefault(mid_val, []).append(
+                {
+                    "media_id": row_any[0],
+                    "anilist_id": int(row_any[1]),
+                    "mal_id": mid_val,
+                    "title": str(row_any[3] or f"Anime #{row_any[1]}"),
+                    "episodes": row_any[4],
+                    "is_adult": bool(row_any[5]),
+                }
+            )
+    return grouped
+

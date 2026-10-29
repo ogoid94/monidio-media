@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -13,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
 from app.catalog.service import Media, get_media_by_id, get_media_by_ids
+from app.core.pagination import decode_cursor, encode_cursor
 from app.screen.models import Episode, Movie, Show
 from app.screen.service import (
     ensure_stored,
@@ -57,15 +56,12 @@ from app.users.models import List
 # Keyset Pagination Cursor Helpers
 # ---------------------------------------------------------------------------
 def encode_tracking_cursor(sort_val: str | int | None, unique_id: str) -> str:
-    payload = {"v": sort_val, "id": unique_id}
-    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-    return base64.urlsafe_b64encode(raw).decode("ascii")
+    return encode_cursor({"v": sort_val, "id": unique_id})
 
 
 def decode_tracking_cursor(cursor: str) -> tuple[Any, str]:
     try:
-        raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
-        data = json.loads(raw.decode("utf-8"))
+        data = decode_cursor(cursor, required_keys=("id",))
         return data.get("v"), str(data["id"])
     except Exception as exc:
         raise ValueError(f"Invalid pagination cursor: {cursor}") from exc
@@ -84,14 +80,8 @@ def validate_position(
     """Validate (season_number, episode_number) according to DATA_MODEL §6.
 
     - movie: season_number IS NULL and episode_number IS NULL.
-    - anime:
-      - season_number may be NULL (native AniList episode / title level / movie) or >= 0
-        (TMDB-season-coordinated episode or season rating).
-      - rating: (NULL, NULL) entry rating, (NULL, m) AniList episode rating,
-        (n, NULL) season rating, or (n, m) TMDB-coordinated episode rating.
-      - watch_event: (NULL, NULL) for standalone anime movie, (NULL, m) for
-        AniList episode, or (n, m) for unmapped TMDB season/special episode.
-        (n, NULL) is forbidden on watch_event.
+    - anime: season_number must be None. episode_number may be None (title level / movie)
+      or >= 1 (native AniList episode).
     - tv:
       - rating: (NULL, NULL) show rating, (n, NULL) season rating, or (n, m) episode rating.
         (NULL, m) is forbidden on TV.
@@ -105,14 +95,12 @@ def validate_position(
         return
 
     if kind == "anime":
-        if season_number is not None and season_number < 0:
-            raise InvalidPositionError("Anime season_number must be >= 0.")
+        if season_number is not None:
+            raise InvalidPositionError(
+                "Anime positions do not accept season_number (must be None)."
+            )
         if episode_number is not None and episode_number < 1:
             raise InvalidPositionError("Anime episode_number must be >= 1.")
-        if target_type == "watch_event" and season_number is not None and episode_number is None:
-            raise InvalidPositionError(
-                "Anime watch events with a season_number require episode_number >= 1."
-            )
         return
 
     if kind == "tv":
@@ -451,13 +439,14 @@ async def _get_aired_anime_episode_count(
     if not row:
         return None
     status = str(row.get("status") or "").upper()
+    if status == "NOT_YET_RELEASED":
+        return 0
+    episodes = int(row["episodes"]) if row.get("episodes") is not None else None
     next_ep = row.get("next_airing_episode")
     if status == "RELEASING" and next_ep is not None:
-        return max(0, int(next_ep) - 1)
-    episodes = row.get("episodes")
-    if episodes is not None:
-        return int(episodes)
-    return None
+        aired = max(0, int(next_ep) - 1)
+        return min(aired, episodes) if (episodes is not None and episodes > 0) else aired
+    return episodes
 
 
 async def _mark_all_regular_episodes_watched(
@@ -867,10 +856,9 @@ async def bulk_record_watch_events(
         else:
             media, entry = touched_media[item.media_id]
 
-        effective_season = None if media.kind == "anime" else item.season_number
         validate_position(
             media.kind,
-            effective_season,
+            item.season_number,
             item.episode_number,
             target_type="watch_event",
         )
@@ -878,7 +866,7 @@ async def bulk_record_watch_events(
         event = WatchEvent(
             user_id=user_id,
             media_id=media.id,
-            season_number=effective_season,
+            season_number=item.season_number,
             episode_number=item.episode_number,
             watched_at=now + timedelta(milliseconds=idx),
             play_index=1,

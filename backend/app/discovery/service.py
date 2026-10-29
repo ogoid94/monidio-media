@@ -206,6 +206,9 @@ async def resolve_imdb_posters(
         except Exception as exc:
             logger.debug("Failed querying stored scores for cached imdb posters: %s", exc)
 
+    movie_overrides = await get_overrides_map(session, "movie")
+    tv_overrides = await get_overrides_map(session, "tv")
+
     out: dict[str, ImdbPosterItem] = {}
     to_fetch: list[tuple[str, ImdbSectionLiteral]] = []
 
@@ -216,12 +219,20 @@ async def resolve_imdb_posters(
             if cached.tmdb_id is not None and cached.tmdb_kind != sec:
                 out[tc] = ImdbPosterItem(tconst=tc)
             else:
+                ov_map = tv_overrides if sec == "tv" else movie_overrides
+                ov_action = ov_map.get(cached.tmdb_id) if cached.tmdb_id is not None else None
+                if ov_action == "force_show":
+                    effective_is_anime = False
+                elif ov_action == "force_hide":
+                    effective_is_anime = True
+                else:
+                    effective_is_anime = bool(cached.is_anime)
                 out[tc] = ImdbPosterItem(
                     tconst=cached.tconst,
                     tmdb_id=cached.tmdb_id,
                     tmdb_kind=cached.tmdb_kind,
                     poster_path=cached.poster_path,
-                    is_anime=bool(cached.is_anime),
+                    is_anime=effective_is_anime,
                     tmdb_vote_average=(
                         float(cached.tmdb_vote_average)
                         if cached.tmdb_vote_average is not None
@@ -290,9 +301,6 @@ async def resolve_imdb_posters(
     ab_mapped_ids: set[int] = set()
     if tv_tmdb_ids:
         ab_mapped_ids = await get_anibridge_mapped_show_ids(session, tv_tmdb_ids)
-
-    movie_overrides = await get_overrides_map(session, "movie")
-    tv_overrides = await get_overrides_map(session, "tv")
 
     cached_externals: dict[tuple[str, int], tuple[str | None, bool]] = {}
     if candidate_tmdb_ids:

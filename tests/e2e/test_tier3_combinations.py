@@ -97,37 +97,29 @@ async def test_combo_concurrent_job_enqueue_deduplication(
 # C-3: Cascade Deletion across Entire User Data Hierarchy
 # ---------------------------------------------------------------------------
 def test_combo_full_cascade_deletion() -> None:
-    """Verifies architectural cascade contract across all user-owned tables.
+    """C-3: Inspect real SQLAlchemy Base.metadata FKs for ON DELETE CASCADE to users.id."""
+    from app.core.db import Base
+    from app.imports import models as _imports_models  # noqa: F401
+    from app.tracking import models as _tracking_models  # noqa: F401
+    from app.users import models as _users_models  # noqa: F401
 
-    Contract (DATA_MODEL §1, §6):
-    - When users row is deleted:
-      - user_settings (ON DELETE CASCADE)
-      - lists (ON DELETE CASCADE)
-      - library_entries (ON DELETE CASCADE)
-      - watch_events (ON DELETE CASCADE)
-      - ratings (ON DELETE CASCADE)
-      - rec_dismissals (ON DELETE CASCADE)
-    - media rows MUST NOT be deleted (shared catalog identity).
-    """
     user_owned_tables = [
         "user_settings",
         "lists",
         "library_entries",
         "watch_events",
         "ratings",
-        "rec_dismissals",
+        "import_runs",
+        "user_source_sync",
     ]
-    catalog_shared_tables = ["media"]
+    for table_name in user_owned_tables:
+        table = Base.metadata.tables[table_name]
+        fks = [fk for fk in table.foreign_keys if fk.column.table.name == "users"]
+        assert fks, f"{table_name} must reference users.id"
+        assert all(fk.ondelete == "CASCADE" for fk in fks)
 
-    for table in user_owned_tables:
-        assert table not in catalog_shared_tables
-        assert "user" in table or table in (
-            "lists",
-            "library_entries",
-            "watch_events",
-            "ratings",
-            "rec_dismissals",
-        )
+    media_table = Base.metadata.tables["media"]
+    assert not any(fk.column.table.name == "users" for fk in media_table.foreign_keys)
 
 
 # ---------------------------------------------------------------------------

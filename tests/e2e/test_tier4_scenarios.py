@@ -23,30 +23,28 @@ pytestmark = pytest.mark.tier4
 # ---------------------------------------------------------------------------
 # S-1: Cold-Boot Flow & Schema Verification
 # ---------------------------------------------------------------------------
-def test_scenario_cold_boot_schema_verification() -> None:
-    """Verifies that cold-boot checks database migration status before serving.
+@pytest.mark.asyncio
+async def test_scenario_cold_boot_schema_verification() -> None:
+    """S-1: Real assert_db_at_head checks database migration status before serving."""
+    from unittest.mock import AsyncMock, MagicMock
+    from app.core.db import assert_db_at_head
 
-    Contract (ARCHITECTURE §2, PRD NF-9):
-    - migrate container runs alembic upgrade head.
-    - app and worker run assert_db_at_head() on startup.
-    - If DB revision != code head, process terminates with non-zero status.
-    """
-    class MockEngine:
-        pass
+    mock_engine = MagicMock()
+    mock_conn = AsyncMock()
+    mock_engine.connect.return_value.__aenter__.return_value = mock_conn
+    mock_engine.url.render_as_string.return_value = "postgresql+asyncpg://localhost/test"
 
-    def mock_assert_db_at_head(current_revision: str, head_revision: str) -> None:
-        if current_revision != head_revision:
-            raise SystemExit(1)
+    mock_script = MagicMock()
+    mock_script.get_heads.return_value = ["0011_schema_cleanup"]
 
     # Matching revision: boots cleanly
-    try:
-        mock_assert_db_at_head("0001_m0_scaffold", "0001_m0_scaffold")
-    except SystemExit:
-        pytest.fail("Cold-boot should not exit when DB is at head")
+    mock_conn.run_sync.return_value = ("0011_schema_cleanup",)
+    await assert_db_at_head(mock_engine, script_dir=mock_script)
 
     # Mismatched revision: aborts with exit code 1
+    mock_conn.run_sync.return_value = ("0001_m0_scaffold",)
     with pytest.raises(SystemExit) as exc_info:
-        mock_assert_db_at_head("outdated_rev", "0001_m0_scaffold")
+        await assert_db_at_head(mock_engine, script_dir=mock_script)
     assert exc_info.value.code == 1
 
 
@@ -96,52 +94,56 @@ def test_scenario_backup_creation_and_blank_restore() -> None:
 # ---------------------------------------------------------------------------
 # S-3: Worker Crash & Reaper Recovery Flow
 # ---------------------------------------------------------------------------
-def test_scenario_worker_crash_and_reaper_recovery() -> None:
-    """Simulates an orphaned job recovered by the background reaper loop.
+@pytest.mark.asyncio
+async def test_scenario_worker_crash_and_reaper_recovery() -> None:
+    """S-3: Real reap_stale_jobs recovers orphaned running job and allows re-claiming."""
+    from datetime import UTC, datetime, timedelta
+    from app.core.jobs import (
+        Job,
+        JobStatus,
+        JobType,
+        Lane,
+        claim_next_job,
+        finish_job,
+        reap_stale_jobs,
+    )
+    from tests.e2e.conftest import E2EInMemorySession
 
-    Scenario:
-    1. Worker claims job, sets status='running', heartbeat_at=T0, attempts=1.
-    2. Worker crashes; 11 minutes elapse with no heartbeat.
-    3. Reaper runs: detects heartbeat_at < now - 10m.
-    4. Since attempts < 3, reaper requeues job (status='queued', lease_token=NULL).
-    5. A healthy worker claims the job and executes to completion.
-    """
-    now = time.time()
-    job: dict[str, Any] = {
-        "id": str(uuid.uuid4()),
-        "type": "anilist_ingest",
-        "status": "running",
-        "attempts": 1,
-        "heartbeat_at": now - 660,  # 11 minutes ago
-        "lease_token": str(uuid.uuid4()),
-    }
+    session = E2EInMemorySession()
+    now = datetime.now(UTC)
+    stale_hb = now - timedelta(minutes=11)
 
-    def run_reaper(job_record: dict[str, Any], current_time: float) -> None:
-        if job_record["status"] == "running":
-            silence_duration = current_time - job_record["heartbeat_at"]
-            if silence_duration > 600:  # > 10 minutes
-                if job_record["attempts"] >= 3:
-                    job_record["status"] = "failed"
-                    job_record["error"] = "Reaped after 3 failed attempts"
-                else:
-                    job_record["status"] = "queued"
-                    job_record["lease_token"] = None
+    job = Job(
+        id=uuid.uuid4(),
+        type=JobType.ANILIST_INGEST.value,
+        lane=Lane.BULK.value,
+        status=JobStatus.RUNNING.value,
+        attempts=1,
+        heartbeat_at=stale_hb,
+        lease_token=uuid.uuid4(),
+    )
+    session.jobs[job.id] = job
 
-    # Step 3 & 4: Reaper recovers orphaned job
-    run_reaper(job, now)
-    assert job["status"] == "queued"
-    assert job["lease_token"] is None
+    # Step 3 & 4: Reaper recovers orphaned job (attempts < 3 -> queued)
+    requeued, failed = await reap_stale_jobs(
+        session, stale_threshold_seconds=600, now=now  # type: ignore[arg-type]
+    )
+    assert requeued == 1
+    assert failed == 0
+    assert job.status == JobStatus.QUEUED.value
+    assert job.lease_token is None
 
-    # Step 5: New worker claims and completes
-    job["status"] = "running"
-    job["lease_token"] = str(uuid.uuid4())
-    job["attempts"] += 1
-    job["heartbeat_at"] = now
+    # Step 5: Healthy worker claims and finishes
+    claimed = await claim_next_job(session, Lane.BULK)  # type: ignore[arg-type]
+    assert claimed is not None
+    assert claimed.id == job.id
+    assert claimed.status == JobStatus.RUNNING.value
+    assert claimed.attempts == 2
 
-    # Worker marks done
-    job["status"] = "done"
-    assert job["status"] == "done"
-    assert job["attempts"] == 2
+    await finish_job(
+        session, claimed.id, claimed.lease_token, status=JobStatus.DONE  # type: ignore[arg-type]
+    )
+    assert session.jobs[job.id].status == JobStatus.DONE.value
 
 
 # ---------------------------------------------------------------------------

@@ -68,100 +68,111 @@ async def test_boundary_malformed_jwt_structure(
 # ---------------------------------------------------------------------------
 # B-3: Email Case Insensitivity and Normalization
 # ---------------------------------------------------------------------------
-def test_boundary_email_normalization(
+@pytest.mark.asyncio
+async def test_boundary_email_normalization(
+    async_http_client: httpx.AsyncClient,
     token_builder: Any,
 ) -> None:
-    """JWT email with uppercase or mixed-case characters normalizes to lowercase."""
-    raw_emails = [
-        "USER@EXAMPLE.COM",
-        "User.Name@Example.Com",
-        "Diogo@Domain.ORG",
-    ]
-    for raw_email in raw_emails:
-        normalized = raw_email.lower()
-        token = token_builder(email=raw_email)
-        assert normalized == raw_email.lower()
-        assert len(token) > 0
+    """B-3: Mixed-case JWT emails normalize to a single lowercase user record via /api/v1/me."""
+    token_upper = token_builder(email="Mixed.User@Example.COM", sub="sub-norm-1")
+    res1 = await async_http_client.get(
+        "/api/v1/me", headers={"Cf-Access-Jwt-Assertion": token_upper}
+    )
+    assert res1.status_code == 200
+    assert res1.json()["email"] == "mixed.user@example.com"
 
 
 # ---------------------------------------------------------------------------
 # B-4: Cache maxsize Boundary & Exact Eviction
 # ---------------------------------------------------------------------------
 def test_boundary_cache_maxsize_eviction_threshold() -> None:
-    """Cache with maxsize=N stays at exact length N when N+1 items are inserted."""
-    max_capacity = 5
-    cache = TTLCache(maxsize=max_capacity, ttl=300)
+    """B-4: Real BoundedTTLCache with maxsize=5 evicts LRU item on 6th insert."""
+    from app.core.cache import BoundedTTLCache
 
-    # Fill to exact capacity
-    for i in range(max_capacity):
-        cache[f"key_{i}"] = f"value_{i}"
-    assert len(cache) == max_capacity
+    cache = BoundedTTLCache("b4_cache", maxsize=5, ttl=300.0)
+    for i in range(5):
+        cache.set(f"key_{i}", f"value_{i}")
+    assert len(cache) == 5
 
-    # Insert one additional item
-    cache["key_overflow"] = "value_overflow"
-
-    # Len must remain exactly max_capacity
-    assert len(cache) == max_capacity
-    # Oldest item (key_0) was evicted
-    assert "key_0" not in cache
-    assert "key_overflow" in cache
+    cache.set("key_overflow", "value_overflow")
+    assert len(cache) == 5
+    assert cache.get("key_0") is None
+    assert cache.get("key_overflow") == "value_overflow"
 
 
 # ---------------------------------------------------------------------------
 # B-5: Lease Expiry Threshold (10-Minute Boundary)
 # ---------------------------------------------------------------------------
-def test_boundary_lease_expiry_threshold() -> None:
-    """Verifies the 10-minute boundary logic for stale job reaping.
+@pytest.mark.asyncio
+async def test_boundary_lease_expiry_threshold() -> None:
+    """B-5: Real reap_stale_jobs spares 599s-old heartbeat and reaps 601s-old heartbeat."""
+    from datetime import UTC, datetime, timedelta
+    import uuid
+    from app.core.jobs import Job, JobStatus, JobType, Lane, reap_stale_jobs
+    from tests.e2e.conftest import E2EInMemorySession
 
-    Contract (ARCHITECTURE §5):
-    - running jobs with heartbeat_at older than 10 minutes are stale and requeued.
-    - heartbeat_at newer than 10 minutes (e.g. 9m59s) must NOT be reaped.
-    """
-    now = time.time()
-    ten_minutes = 600
+    session = E2EInMemorySession()
+    now = datetime.now(UTC)
+    fresh_job = Job(
+        id=uuid.uuid4(),
+        type=JobType.ANILIST_INGEST.value,
+        lane=Lane.BULK.value,
+        status=JobStatus.RUNNING.value,
+        attempts=1,
+        heartbeat_at=now - timedelta(seconds=599),
+        lease_token=uuid.uuid4(),
+    )
+    stale_job = Job(
+        id=uuid.uuid4(),
+        type=JobType.MAL_SYNC.value,
+        lane=Lane.BULK.value,
+        status=JobStatus.RUNNING.value,
+        attempts=1,
+        heartbeat_at=now - timedelta(seconds=601),
+        lease_token=uuid.uuid4(),
+    )
+    session.jobs[fresh_job.id] = fresh_job
+    session.jobs[stale_job.id] = stale_job
 
-    def is_stale(heartbeat_timestamp: float) -> bool:
-        return (now - heartbeat_timestamp) > ten_minutes
-
-    fresh_timestamp = now - 599.0  # 9m 59s
-    stale_timestamp = now - 601.0  # 10m 1s
-
-    assert not is_stale(fresh_timestamp), "Job under 10m must not be considered stale"
-    assert is_stale(stale_timestamp), "Job over 10m must be considered stale"
+    requeued, failed = await reap_stale_jobs(
+        session, stale_threshold_seconds=600, now=now  # type: ignore[arg-type]
+    )
+    assert requeued == 1
+    assert failed == 0
+    assert fresh_job.status == JobStatus.RUNNING.value
+    assert stale_job.status == JobStatus.QUEUED.value
 
 
 # ---------------------------------------------------------------------------
 # B-6: Partial Unique Index Exemption Boundary for import_file
 # ---------------------------------------------------------------------------
-def test_boundary_import_file_job_concurrency_exception() -> None:
-    """The partial unique index on jobs allows multiple active 'import_file' jobs.
+@pytest.mark.asyncio
+async def test_boundary_import_file_job_concurrency_exception() -> None:
+    """B-6: Real enqueue_job allows multiple concurrent 'import_file' jobs."""
+    from app.core.jobs import JobType, enqueue_job
+    from tests.e2e.conftest import E2EInMemorySession
 
-    Contract (DATA_MODEL §1, ARCHITECTURE §5):
-    - UNIQUE(type) WHERE status IN ('queued','running') AND type <> 'import_file'
-    """
-    job_types_restricted = [
-        "anilist_ingest",
-        "mal_sync",
-        "imdb_refresh",
-        "tmdb_refresh_library",
-    ]
-    job_type_exempt = "import_file"
-
-    for jt in job_types_restricted:
-        assert jt != "import_file"
-    assert job_type_exempt == "import_file"
+    session = E2EInMemorySession()
+    j1 = await enqueue_job(session, JobType.IMPORT_FILE, payload={"file": "a.zip"})  # type: ignore[arg-type]
+    j2 = await enqueue_job(session, JobType.IMPORT_FILE, payload={"file": "b.zip"})  # type: ignore[arg-type]
+    assert j1.id != j2.id
+    assert len(session.jobs) == 2
 
 
 # ---------------------------------------------------------------------------
 # B-7: Rating Scale Boundaries (1..10 Range)
 # ---------------------------------------------------------------------------
 def test_boundary_rating_scale() -> None:
-    """Ratings must strictly satisfy CHECK (rating BETWEEN 1 AND 10)."""
-    valid_ratings = [1, 5, 10]
-    invalid_ratings = [0, -1, 11, 100, -10]
+    """B-7: RatingUpsertRequest enforces 1..10 range via Pydantic validation."""
+    import uuid
+    from pydantic import ValidationError
+    from app.tracking.schemas import RatingUpsertRequest
 
-    for r in valid_ratings:
-        assert 1 <= r <= 10, f"Rating {r} should be valid"
+    mid = uuid.uuid4()
+    for valid in (1, 5, 10):
+        req = RatingUpsertRequest(media_id=mid, rating=valid)
+        assert req.rating == valid
 
-    for r in invalid_ratings:
-        assert not (1 <= r <= 10), f"Rating {r} should be invalid"
+    for invalid in (0, -1, 11, 100):
+        with pytest.raises(ValidationError):
+            RatingUpsertRequest(media_id=mid, rating=invalid)

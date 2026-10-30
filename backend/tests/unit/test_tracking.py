@@ -1,24 +1,4 @@
-"""Unit tests for tracking unwatch enhancements, unreleased guards, and auto-transitions.
-
-Covers:
-1. is_media_unreleased for Movie, TV, and Anime.
-2. upsert_library_entry:
-   - Restricting unreleased media to 'plan_to_watch' only.
-   - Movie auto-follow (True iff unreleased + plan_to_watch, False otherwise).
-3. record_watch_event & bulk_record_watch_events blocking unreleased media.
-4. unwatch_media_positions:
-   - Whole title unwatch deleting all watch events and removing LibraryEntry if notes is empty.
-   - Whole title unwatch keeping LibraryEntry as 'plan_to_watch' when notes exist.
-   - Whole title unwatch keeping ratings completely intact.
-   - Partial unwatch downgrading 'completed' to 'watching'.
-5. record_full_title_watch:
-   - Logging passes across unwatched aired episodes.
-   - Logging full rewatch pass if all aired episodes are already watched.
-   - Rejecting unreleased titles.
-6. reconcile_followed_completed_entries:
-   - Transitioning followed completed shows/anime to 'watching' when new episodes air.
-   - Leaving unfollowed completed shows intact.
-"""
+"""Consolidated domain and integration test suite for Tracking, Library, Ratings, and Watches."""
 
 from __future__ import annotations
 
@@ -26,12 +6,17 @@ import contextlib
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.models import Media
 from app.screen.models import Episode, Movie, Show
-from app.tracking.exceptions import InvalidPositionError
+from app.tracking.exceptions import (
+    InvalidPositionError,
+)
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.tracking.schemas import (
     LibraryEntryUpsertRequest,
@@ -39,15 +24,121 @@ from app.tracking.schemas import (
     WatchEventUnwatchRequest,
 )
 from app.tracking.service import (
+    decode_tracking_cursor,
+    encode_tracking_cursor,
     is_media_unreleased,
+    list_library_entries,
     reconcile_followed_completed_entries,
     record_full_title_watch,
     record_watch_event,
     unwatch_media_positions,
     upsert_library_entry,
+    validate_position,
 )
 from app.users.models import User
 
+# ===========================================================================
+# Section 1: Position Validation & Keyset Cursor Roundtrip
+# ===========================================================================
+
+# ---------------------------------------------------------------------------
+# 1. Position Validation Tests (DATA_MODEL §6 & PRD T-4)
+# ---------------------------------------------------------------------------
+def test_validate_position_movies() -> None:
+    """Movies forbid season_number and episode_number on both watch events and ratings."""
+    validate_position("movie", None, None, target_type="watch_event")
+    validate_position("movie", None, None, target_type="rating")
+
+    for s, e in [(1, None), (None, 1), (1, 1)]:
+        with pytest.raises(InvalidPositionError, match="Movies do not accept"):
+            validate_position("movie", s, e, target_type="watch_event")
+        with pytest.raises(InvalidPositionError, match="Movies do not accept"):
+            validate_position("movie", s, e, target_type="rating")
+
+
+def test_validate_position_anime() -> None:
+    """Anime allows (None, None) for entry rating and standalone movie watch,
+    and (None, m>=1) for native AniList episodes. Season numbers are never accepted.
+    """
+    # Ratings: entry, native episode
+    validate_position("anime", None, None, target_type="rating")
+    validate_position("anime", None, 1, target_type="rating")
+
+    # Watch events: standalone movie, native episode
+    validate_position("anime", None, None, target_type="watch_event")
+    validate_position("anime", None, 12, target_type="watch_event")
+
+    # Invalid positions: anime positions do not accept season_number
+    with pytest.raises(InvalidPositionError, match="must be None"):
+        validate_position("anime", 1, None, target_type="rating")
+
+    with pytest.raises(InvalidPositionError, match="must be None"):
+        validate_position("anime", 0, None, target_type="rating")
+
+    with pytest.raises(InvalidPositionError, match="must be None"):
+        validate_position("anime", 1, 1, target_type="rating")
+
+    with pytest.raises(InvalidPositionError, match="must be None"):
+        validate_position("anime", 1, 1, target_type="watch_event")
+
+    with pytest.raises(InvalidPositionError, match="must be None"):
+        validate_position("anime", 0, 2, target_type="watch_event")
+
+    with pytest.raises(InvalidPositionError, match="must be >= 1"):
+        validate_position("anime", None, 0, target_type="rating")
+
+    with pytest.raises(InvalidPositionError, match="must be >= 1"):
+        validate_position("anime", None, 0, target_type="watch_event")
+
+
+def test_validate_position_tv_show_season_episode() -> None:
+    """TV ratings support show (None, None), season (n, None), and episode (n, m)."""
+    # Ratings: show, season, and episode
+    validate_position("tv", None, None, target_type="rating")
+    validate_position("tv", 1, None, target_type="rating")
+    validate_position("tv", 0, None, target_type="rating")  # Season 0 specials
+    validate_position("tv", 1, 1, target_type="rating")
+
+    # Watch events: require both season and episode
+    validate_position("tv", 1, 1, target_type="watch_event")
+    validate_position("tv", 0, 2, target_type="watch_event")
+
+    # Invalid TV positions
+    with pytest.raises(InvalidPositionError, match="require season_number alongside"):
+        validate_position("tv", None, 1, target_type="rating")
+
+    with pytest.raises(InvalidPositionError, match="require both season_number and episode_number"):
+        validate_position("tv", 1, None, target_type="watch_event")
+
+    with pytest.raises(InvalidPositionError, match="require both season_number and episode_number"):
+        validate_position("tv", None, None, target_type="watch_event")
+
+
+# ---------------------------------------------------------------------------
+# 2. Keyset Cursor Encoding / Decoding
+# ---------------------------------------------------------------------------
+def test_tracking_cursor_roundtrip() -> None:
+    uid = str(uuid.uuid4())
+    now_iso = datetime.now(UTC).isoformat()
+    c1 = encode_tracking_cursor(now_iso, uid)
+    v1, id1 = decode_tracking_cursor(c1)
+    assert v1 == now_iso
+    assert id1 == uid
+
+    # Null sort value (undated watch events)
+    c2 = encode_tracking_cursor(None, uid)
+    v2, id2 = decode_tracking_cursor(c2)
+    assert v2 is None
+    assert id2 == uid
+
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        decode_tracking_cursor("not-valid-base64!!!")
+
+
+
+# ===========================================================================
+# Section 2: Unwatch Enhancements & Auto-Transitions
+# ===========================================================================
 
 class _MockMappingRow(dict[str, Any]):
     """Dict-like row simulating SQLAlchemy RowMapping."""
@@ -759,4 +850,121 @@ async def test_put_library_entry_router_raises_422_on_unreleased_invalid_status(
         )
     assert exc_info.value.status_code == 422
 
+
+
+
+# ===========================================================================
+# Section: Real Database Multi-User Isolation & Invariants (T-1..T-14)
+# ===========================================================================
+
+@pytest.mark.asyncio
+async def test_db_watch_and_rating_auto_create_library_entry(
+    db_session: AsyncSession,
+    sample_user: User,
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    """Watch event on Movie auto-creates LibraryEntry with 'completed', TV with 'watching'."""
+    movie = sample_catalog_media["movie"]
+    tv = sample_catalog_media["tv"]
+
+    # 1. Movie watch -> auto library entry with 'completed'
+    ev_movie = await record_watch_event(
+        db_session,
+        user_id=sample_user.id,
+        req=WatchEventCreateRequest(
+            media_id=movie.id,
+            season_number=None,
+            episode_number=None,
+        ),
+    )
+    assert ev_movie.id is not None
+
+    entry_movie = (
+        await db_session.execute(
+            select(LibraryEntry).where(
+                LibraryEntry.user_id == sample_user.id,
+                LibraryEntry.media_id == movie.id,
+            )
+        )
+    ).scalar_one()
+    assert entry_movie.status == "completed"
+
+    # 2. TV episode watch -> auto library entry with 'watching'
+    ev_tv = await record_watch_event(
+        db_session,
+        user_id=sample_user.id,
+        req=WatchEventCreateRequest(
+            media_id=tv.id,
+            season_number=1,
+            episode_number=1,
+        ),
+    )
+    assert ev_tv.id is not None
+
+    entry_tv = (
+        await db_session.execute(
+            select(LibraryEntry).where(
+                LibraryEntry.user_id == sample_user.id,
+                LibraryEntry.media_id == tv.id,
+            )
+        )
+    ).scalar_one()
+    assert entry_tv.status == "watching"
+
+
+@pytest.mark.asyncio
+async def test_db_cross_user_isolation(
+    db_session: AsyncSession,
+    sample_user: User,
+    second_user: User,
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    """User B cannot see or alter User A's library data."""
+    movie = sample_catalog_media["movie"]
+
+    # User A creates library entry
+    await upsert_library_entry(
+        db_session,
+        user_id=sample_user.id,
+        req=LibraryEntryUpsertRequest(media_id=movie.id, status="completed"),
+    )
+
+    # User B queries library -> empty
+    user_b_library = await list_library_entries(db_session, user_id=second_user.id)
+    assert len(user_b_library.items) == 0
+
+    # User A queries library -> 1 item
+    user_a_library = await list_library_entries(db_session, user_id=sample_user.id)
+    assert len(user_a_library.items) == 1
+    assert user_a_library.items[0].media_id == movie.id
+
+
+@pytest.mark.asyncio
+async def test_regression_4_library_list_executes_zero_updates() -> None:
+    """4. list_library_entries issues read-only queries with zero UPDATEs."""
+    mock_session = AsyncMock(spec=AsyncSession)
+    executed_statements: list[str] = []
+
+    async def fake_execute(stmt: Any, *args: Any, **kwargs: Any) -> Any:
+        sql = str(stmt).strip().upper()
+        executed_statements.append(sql)
+        mock_res = MagicMock()
+        mock_res.scalars.return_value.all.return_value = []
+        return mock_res
+
+    mock_session.execute = fake_execute
+    user_id = uuid.uuid4()
+    await list_library_entries(mock_session, user_id=user_id)
+
+    for stmt in executed_statements:
+        assert not stmt.startswith("UPDATE"), f"Found forbidden UPDATE statement: {stmt}"
+
+
+def test_regression_6_anime_position_validation() -> None:
+    """6. validate_position rejects season_number on anime items."""
+    with pytest.raises(InvalidPositionError):
+        validate_position("anime", 1, 5, target_type="watch_event")
+
+    validate_position("anime", None, 5, target_type="watch_event")
+    validate_position("tv", 1, 5, target_type="watch_event")
 

@@ -1,77 +1,21 @@
-"""Tests for Milestone 8 (Stats & Yearly Recap, PRD §9, DATA_MODEL §7)."""
+"""Tests for Stats & Yearly Recap (PRD §9, DATA_MODEL §7)."""
 
 from __future__ import annotations
 
-import asyncio
 import uuid
-from collections.abc import AsyncGenerator
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from pathlib import Path
 
+import httpx
 import pytest
-from alembic.config import Config
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from alembic import command
 from app.anime.models import AnimeEntry, MalStat
 from app.catalog.service import get_or_create
-from app.core.db import get_db_session
-from app.main import app
 from app.screen.models import Episode, ImdbEpisode, ImdbRating, Movie, Show
 from app.stats.service import get_user_stats
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.users.service import get_or_create_user
-
-pytestmark = pytest.mark.docker
-
-
-@pytest.fixture(scope="module")
-async def stats_session_maker() -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
-    """Spin up an isolated PostgreSQL 16 testcontainer migrated to head for M8 stats tests."""
-    from testcontainers.postgres import PostgresContainer
-
-    backend_root = Path(__file__).resolve().parent.parent
-    with PostgresContainer("postgres:16") as postgres:
-        async_url = postgres.get_connection_url(driver="asyncpg")
-        cfg = Config(str(backend_root / "alembic.ini"))
-        cfg.set_main_option("script_location", str(backend_root / "alembic"))
-        cfg.set_main_option("sqlalchemy.url", async_url)
-        await asyncio.to_thread(command.upgrade, cfg, "head")
-
-        engine = create_async_engine(async_url)
-        maker = async_sessionmaker(engine, expire_on_commit=False)
-        yield maker
-        await engine.dispose()
-
-
-@pytest.fixture
-async def db_session(
-    stats_session_maker: async_sessionmaker[AsyncSession],
-) -> AsyncGenerator[AsyncSession, None]:
-    """Provide an isolated async database session for M8 tests."""
-    async with stats_session_maker() as session:
-        yield session
-
-
-@pytest.fixture
-async def async_client(
-    stats_session_maker: async_sessionmaker[AsyncSession],
-) -> AsyncGenerator[AsyncClient, None]:
-    """Provide an ASGI client bound to the isolated testcontainer session."""
-
-    async def _override_db() -> AsyncGenerator[AsyncSession, None]:
-        async with stats_session_maker() as session:
-            yield session
-
-    app.dependency_overrides[get_db_session] = _override_db
-    try:
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client
-    finally:
-        app.dependency_overrides.pop(get_db_session, None)
 
 
 async def _seed_user_stats_fixture(session: AsyncSession) -> tuple[str, str]:
@@ -249,52 +193,55 @@ async def _seed_user_stats_fixture(session: AsyncSession) -> tuple[str, str]:
         ]
     )
 
-    # 5. Watch events across consecutive days in 2026 (plus 1 play in 2025)
+    # 5. Watch events:
+    # - Inception: watched 2025-10-15 and rewatched 2026-10-19
+    # - Severance S1E1: watched 2026-10-18
+    # - Severance S1E2: watched 2026-10-20
+    # - Frieren: standalone anime watched 2026-10-20
     session.add_all(
         [
-            # Movie play 1 in 2025 (120m)
             WatchEvent(
                 user_id=user_a.id,
                 media_id=movie_media.id,
-                watched_at=datetime(2025, 6, 15, 20, 0, tzinfo=UTC),
+                watched_at=datetime(2025, 10, 15, 20, 0, tzinfo=UTC),
                 play_index=1,
             ),
-            # Movie rewatch in 2026 (120m) - Day 1 of 3-day streak
             WatchEvent(
                 user_id=user_a.id,
                 media_id=movie_media.id,
-                watched_at=datetime(2026, 10, 18, 20, 0, tzinfo=UTC),
+                watched_at=datetime(2026, 10, 19, 21, 0, tzinfo=UTC),
                 play_index=2,
             ),
-            # TV S1E1 (50m) - Day 2 of 3-day streak
             WatchEvent(
                 user_id=user_a.id,
                 media_id=tv_media.id,
                 season_number=1,
                 episode_number=1,
-                watched_at=datetime(2026, 10, 19, 20, 0, tzinfo=UTC),
+                watched_at=datetime(2026, 10, 18, 20, 0, tzinfo=UTC),
                 play_index=1,
             ),
-            # TV S1E2 (fallback 50m) + Anime Ep 1 (24m) - Day 3 of 3-day streak
             WatchEvent(
                 user_id=user_a.id,
                 media_id=tv_media.id,
                 season_number=1,
                 episode_number=2,
-                watched_at=datetime(2026, 10, 20, 19, 0, tzinfo=UTC),
+                watched_at=datetime(2026, 10, 20, 20, 0, tzinfo=UTC),
                 play_index=1,
             ),
             WatchEvent(
                 user_id=user_a.id,
                 media_id=anime_media.id,
-                episode_number=1,
-                watched_at=datetime(2026, 10, 20, 21, 0, tzinfo=UTC),
+                watched_at=datetime(2026, 10, 20, 21, 30, tzinfo=UTC),
                 play_index=1,
             ),
         ]
     )
 
-    # 6. Ratings (Title ratings + TV episode rating)
+    # 6. Ratings:
+    # - Inception: user=9 (TMDB 8.0, IMDb 8.5)
+    # - Severance Show: user=8 (TMDB 8.4, IMDb 8.7)
+    # - Severance S1E1: user=10 (TMDB 8.6, IMDb 9.2)
+    # - Frieren: user=10 (AniList 9.0, MAL 9.1)
     session.add_all(
         [
             Rating(user_id=user_a.id, media_id=movie_media.id, rating=9),
@@ -398,7 +345,7 @@ async def test_stats_watch_time_breakdowns_and_comparisons(
 
 @pytest.mark.asyncio
 async def test_stats_endpoint_and_user_isolation(
-    async_client: AsyncClient,
+    async_client: httpx.AsyncClient,
     db_session: AsyncSession,
 ) -> None:
     """Ensure User B sees zero data from User A on GET /api/v1/stats."""

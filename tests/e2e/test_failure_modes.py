@@ -208,10 +208,7 @@ async def test_ft7_worker_before_migrate_aborts() -> None:
 async def test_ft8_failing_pg_dump_records_status_failed() -> None:
     """FT-8: get_admin_backup_history surfaces failed BackupRun rows and recent failure warning."""
     from app.admin.service import get_admin_backup_history
-    try:
-        from tests.unit.test_admin_and_backup import MockAdminSession
-    except ImportError:
-        from tests.unit.test_admin import MockAdminSession
+    from tests.unit.test_admin_and_backup import MockAdminSession
 
     session = MockAdminSession()
     now = datetime.now(UTC)

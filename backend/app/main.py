@@ -132,6 +132,11 @@ app.include_router(imports_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 
 
+def create_app() -> FastAPI:
+    """Return the configured FastAPI application instance."""
+    return app
+
+
 def _resolve_spa_static_dir() -> Path | None:
     container_static = Path("/app/static")
     if container_static.is_dir():

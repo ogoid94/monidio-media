@@ -66,8 +66,16 @@ ignore_missing_imports = true
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-testpaths = ["tests"]
-markers = ["docker: needs a running Docker daemon (Postgres testcontainer)"]
+testpaths = ["tests", "../tests/e2e"]
+pythonpath = [".", ".."]
+markers = [
+    "docker: needs a running Docker daemon (Postgres testcontainer)",
+    "tier1: Tier 1 Feature Coverage tests (AC-1..AC-16)",
+    "tier2: Tier 2 Boundary & Corner Case tests",
+    "tier3: Tier 3 Cross-Feature Combination tests",
+    "tier4: Tier 4 Real-World Scenario tests",
+    "failure: Dedicated Failure tests (FT-1..FT-8)",
+]
 filterwarnings = ["ignore::DeprecationWarning:testcontainers.*"]
 
 [tool.importlinter]

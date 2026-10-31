@@ -54,7 +54,9 @@
       if (animeRes.data) trendingAnime = animeRes.data.items;
       if (histRes.data) recentEvents = histRes.data.items;
       if (calRes.data?.days) {
+        const todayStr = calRes.data.today ?? new Date().toISOString().slice(0, 10);
         upcomingReleases = calRes.data.days
+          .filter((d) => d.date >= todayStr)
           .flatMap((d) => d.items ?? [])
           .filter((it): it is CalendarReleaseItemType => it != null)
           .slice(0, 5);
@@ -113,7 +115,7 @@
         <Icon name="calendar" className="w-3.5 h-3.5 text-indigo-400" />
         <span>Release Calendar</span>
       </a>
-      <a href="/movies?tab=library" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
+      <a href="/library" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
         <Icon name="library" className="w-3.5 h-3.5 text-emerald-400" />
         <span>Library</span>
       </a>
@@ -351,7 +353,7 @@
       {:else}
         <div class="space-y-2">
           {#each upcomingReleases as item (item.id)}
-            <CalendarReleaseItem {item} variant="agenda" />
+            <CalendarReleaseItem {item} variant="agenda" showDate={true} />
           {/each}
         </div>
       {/if}

@@ -29,21 +29,36 @@ export function formatShortDate(iso: string | null | undefined): string | null {
 export function getRelativeDayKey(dateStr: string | null | undefined): string {
   if (!dateStr) return 'Unknown Date';
   try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr.slice(0, 10);
-    const today = new Date();
-    const yesterday = new Date();
-    yesterday.setDate(today.getDate() - 1);
+    const iso = dateStr.includes('T') ? dateStr.slice(0, 10) : dateStr;
+    const parts = iso.split('-').map(Number);
+    if (parts.length === 3 && !parts.some(isNaN)) {
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
 
-    if (d.toDateString() === today.toDateString()) return 'Today';
-    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+      const targetMid = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+      const diffDays = Math.round((targetMid.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-    return d.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
-    });
+      if (diffDays === 0) return 'Today';
+      if (diffDays === 1) return 'Tomorrow';
+      if (diffDays === -1) return 'Yesterday';
+
+      return d.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
+      });
+    }
+
+    const fallbackDate = new Date(dateStr);
+    return isNaN(fallbackDate.getTime())
+      ? dateStr.slice(0, 10)
+      : fallbackDate.toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric'
+        });
   } catch {
     return dateStr.slice(0, 10);
   }

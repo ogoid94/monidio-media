@@ -203,25 +203,14 @@ async def get_user_favourites_list(
 
 async def delete_current_user_data(session: AsyncSession, user_id: uuid.UUID) -> None:
     """Delete all user tracking, ratings, watch history, custom lists, and imports."""
-    await session.execute(text("DELETE FROM watch_events WHERE user_id = :uid"), {"uid": user_id})
-    await session.execute(text("DELETE FROM ratings WHERE user_id = :uid"), {"uid": user_id})
-    await session.execute(
-        text("DELETE FROM library_entries WHERE user_id = :uid"),
-        {"uid": user_id},
-    )
-    await session.execute(
-        text(
-            "DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE user_id = :uid)"
-        ),
-        {"uid": user_id},
-    )
-    await session.execute(
-        text("DELETE FROM lists WHERE user_id = :uid AND kind = 'custom'"),
-        {"uid": user_id},
-    )
-    await session.execute(text("DELETE FROM import_runs WHERE user_id = :uid"), {"uid": user_id})
-    await session.execute(
-        text("DELETE FROM user_source_sync WHERE user_id = :uid"),
-        {"uid": user_id},
-    )
+    for stmt in (
+        "DELETE FROM watch_events WHERE user_id = :uid",
+        "DELETE FROM ratings WHERE user_id = :uid",
+        "DELETE FROM library_entries WHERE user_id = :uid",
+        "DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE user_id = :uid)",
+        "DELETE FROM lists WHERE user_id = :uid AND kind = 'custom'",
+        "DELETE FROM import_runs WHERE user_id = :uid",
+        "DELETE FROM user_source_sync WHERE user_id = :uid",
+    ):
+        await session.execute(text(stmt), {"uid": user_id})
     await session.commit()

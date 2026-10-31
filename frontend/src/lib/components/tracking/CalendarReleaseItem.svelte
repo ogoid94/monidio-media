@@ -2,9 +2,11 @@
   import type { CalendarReleaseItem as ReleaseItem } from '$lib/api';
   import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
   import { formatCalendarBadge } from '$lib/utils/calendarGrid';
+  import { getRelativeDayKey } from '$lib/utils/dates';
 
   export let item: ReleaseItem;
   export let variant: 'cell' | 'agenda' | 'row' = 'row';
+  export let showDate: boolean = false;
 
   $: href = mediaHref(item);
   $: posterUrl = variant === 'cell' ? null : tmdbImageUrl(item.poster_path, 'w200');
@@ -15,6 +17,7 @@
       : item.kind === 'tv'
         ? 'text-indigo-400'
         : 'text-emerald-400';
+  $: dateLabel = item.release_date ? getRelativeDayKey(item.release_date) : null;
 </script>
 
 {#if variant === 'cell'}
@@ -72,5 +75,10 @@
         </p>
       {/if}
     </div>
+    {#if showDate && dateLabel}
+      <span class="text-slate-400 text-[11px] font-mono shrink-0">
+        {dateLabel}
+      </span>
+    {/if}
   </a>
 {/if}

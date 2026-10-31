@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 import sqlalchemy as sa
 from sqlalchemy import and_, exists, or_, select
@@ -123,6 +123,44 @@ def decode_cursor(cursor: str, *, is_decimal: bool = False) -> DecodedCursor:
         return DecodedCursor(v, int(data["id"]), data.get("e"))
     except Exception as exc:
         raise ValueError(f"Invalid pagination cursor: {cursor}") from exc
+
+
+def _coerce_anime_cursor_value(sort_field: str, raw_val: Any) -> Any:
+    if raw_val is None:
+        return None
+    if sort_field == "mal_score":
+        return Decimal(str(raw_val))
+    if sort_field in ("popularity", "anilist_score", "mal_members", "season_year"):
+        return int(raw_val)
+    return str(raw_val)
+
+
+def _apply_anime_keyset(
+    stmt: Any,
+    sort_col: Any,
+    id_col: Any,
+    cursor_val: Any,
+    cursor_id: int,
+    *,
+    sort_dir: Literal["asc", "desc"],
+) -> Any:
+    if cursor_val is None:
+        return stmt.where(sa.and_(sort_col.is_(None), id_col > cursor_id))
+    if sort_dir == "desc":
+        return stmt.where(
+            sa.or_(
+                sort_col < cursor_val,
+                sa.and_(sort_col == cursor_val, id_col > cursor_id),
+                sort_col.is_(None),
+            )
+        )
+    return stmt.where(
+        sa.or_(
+            sort_col > cursor_val,
+            sa.and_(sort_col == cursor_val, id_col > cursor_id),
+            sort_col.is_(None),
+        )
+    )
 
 
 def _resolve_hide_unmapped(
@@ -319,35 +357,16 @@ async def list_anime(
     sort_col = sort_col_map[sort]
 
     if cursor:
-        raw_val, c_id, _ = decode_cursor(cursor)
-        if raw_val is not None:
-            if sort == "mal_score":
-                c_val: Any = Decimal(str(raw_val))
-            elif sort in ("popularity", "anilist_score", "mal_members", "season_year"):
-                c_val = int(raw_val)
-            else:
-                c_val = str(raw_val)
-
-            if sort_dir == "desc":
-                stmt = stmt.where(
-                    or_(
-                        sort_col < c_val,
-                        and_(sort_col == c_val, anime_view.c.anilist_id > c_id),
-                        sort_col.is_(None),
-                    )
-                )
-            else:
-                stmt = stmt.where(
-                    or_(
-                        sort_col > c_val,
-                        and_(sort_col == c_val, anime_view.c.anilist_id > c_id),
-                        sort_col.is_(None),
-                    )
-                )
-        else:
-            stmt = stmt.where(
-                and_(sort_col.is_(None), anime_view.c.anilist_id > c_id)
-            )
+        decoded = decode_cursor(cursor)
+        c_val = _coerce_anime_cursor_value(sort, decoded.value)
+        stmt = _apply_anime_keyset(
+            stmt,
+            sort_col,
+            anime_view.c.anilist_id,
+            c_val,
+            decoded.anilist_id,
+            sort_dir=sort_dir,
+        )
 
     order_expr = (
         sort_col.desc().nulls_last()

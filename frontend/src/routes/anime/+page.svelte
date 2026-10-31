@@ -27,12 +27,15 @@
   let trendingYear: number | null = null;
 
   // Discover State
+  const MIN_YEAR = 1985;
+  const MAX_YEAR = 2027;
+
   let discoverItems: AnimeCardItem[] = [];
   let q = '';
   let season = '';
   let seasonYear = '';
-  let yearFrom: number = 1960;
-  let yearTo: number = 2027;
+  let yearFrom: number = MIN_YEAR;
+  let yearTo: number = MAX_YEAR;
   let format = '';
   let status = '';
   let selectedGenres: string[] = [];
@@ -115,7 +118,7 @@
   $: activeDiscoverFiltersCount =
     (season ? 1 : 0) +
     (seasonYear ? 1 : 0) +
-    (yearFrom !== 1960 || yearTo !== 2027 ? 1 : 0) +
+    (yearFrom !== MIN_YEAR || yearTo !== MAX_YEAR ? 1 : 0) +
     (format ? 1 : 0) +
     (status ? 1 : 0) +
     selectedGenres.length +
@@ -195,7 +198,12 @@
     if (apiErr || !data) {
       error = 'Failed to load trending anime.';
     } else {
-      trendingItems = reset ? data.items : [...trendingItems, ...data.items];
+      if (reset) {
+        trendingItems = data.items;
+      } else {
+        const seen = new Set(trendingItems.map((i) => i.anilist_id));
+        trendingItems = [...trendingItems, ...data.items.filter((i) => !seen.has(i.anilist_id))];
+      }
       nextCursor = data.next_cursor ?? null;
       trendingSeason = data.season ?? null;
       trendingYear = data.season_year ?? null;
@@ -219,8 +227,8 @@
           q: q.trim() || undefined,
           season: season || undefined,
           season_year: seasonYear ? Number(seasonYear) : undefined,
-          year_from: yearFrom !== 1960 ? yearFrom : undefined,
-          year_to: yearTo !== 2027 ? yearTo : undefined,
+          year_from: yearFrom !== MIN_YEAR ? yearFrom : undefined,
+          year_to: yearTo !== MAX_YEAR ? yearTo : undefined,
           format: format || undefined,
           status: status || undefined,
           genre: selectedGenres.length > 0 ? selectedGenres : undefined,
@@ -244,7 +252,12 @@
     if (apiErr || !data) {
       error = 'Failed to load anime catalog.';
     } else {
-      discoverItems = reset ? data.items : [...discoverItems, ...data.items];
+      if (reset) {
+        discoverItems = data.items;
+      } else {
+        const seen = new Set(discoverItems.map((i) => i.anilist_id));
+        discoverItems = [...discoverItems, ...data.items.filter((i) => !seen.has(i.anilist_id))];
+      }
       nextCursor = data.next_cursor ?? null;
       persistCurrentState();
     }
@@ -277,8 +290,8 @@
     q = '';
     season = '';
     seasonYear = '';
-    yearFrom = 1960;
-    yearTo = 2027;
+    yearFrom = MIN_YEAR;
+    yearTo = MAX_YEAR;
     format = '';
     status = '';
     selectedGenres = [];
@@ -305,7 +318,7 @@
       q = saved.query || '';
       selectedGenres = saved.selectedGenres || [];
       excludedGenres = saved.excludedGenres || [];
-      if (saved.yearFrom != null) yearFrom = saved.yearFrom;
+      if (saved.yearFrom != null) yearFrom = Math.max(MIN_YEAR, saved.yearFrom);
       if (saved.yearTo != null) yearTo = saved.yearTo;
       hiddenStatuses = saved.hiddenStatuses || [];
       if (saved.minRating != null) minScore = String(saved.minRating);
@@ -557,8 +570,8 @@
                         type="button"
                         on:click={() => {
                           if (isExactYear) {
-                            yearFrom = 1960;
-                            yearTo = 2027;
+                            yearFrom = MIN_YEAR;
+                            yearTo = MAX_YEAR;
                           } else {
                             yearFrom = yr;
                             yearTo = yr;
@@ -576,8 +589,8 @@
 
                 <RangeSlider
                   label="Year Span"
-                  min={1960}
-                  max={2027}
+                  min={MIN_YEAR}
+                  max={MAX_YEAR}
                   bind:valueMin={yearFrom}
                   bind:valueMax={yearTo}
                 />

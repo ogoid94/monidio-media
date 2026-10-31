@@ -21,6 +21,8 @@ export interface DiscoverState {
   query: string;
   selectedGenres: string[];
   excludedGenres?: string[];
+  selectedLanguages?: string[];
+  excludedLanguages?: string[];
   yearFrom: number | null;
   yearTo: number | null;
   runtimeMin: number | null;

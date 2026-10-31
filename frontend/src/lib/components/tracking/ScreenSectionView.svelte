@@ -53,6 +53,19 @@
     'Sci-Fi & Fantasy', 'Soap', 'Talk', 'War & Politics', 'Western'
   ];
 
+  const LANGUAGES = [
+    { label: 'English', code: 'en' },
+    { label: 'Hindi', code: 'hi' },
+    { label: 'Punjabi', code: 'pa' },
+    { label: 'Korean', code: 'ko' },
+    { label: 'Japanese', code: 'ja' },
+    { label: 'Spanish', code: 'es' },
+    { label: 'French', code: 'fr' },
+    { label: 'Tamil', code: 'ta' },
+    { label: 'Telugu', code: 'te' },
+    { label: 'Chinese', code: 'zh' }
+  ];
+
   $: availableGenres = section === 'movie' ? MOVIE_GENRES : TV_GENRES;
 
   const MIN_YEAR = 1970;
@@ -62,6 +75,8 @@
   let items: ScreenCardItem[] = [];
   let selectedGenres: string[] = [];
   let excludedGenres: string[] = [];
+  let selectedLanguages: string[] = [];
+  let excludedLanguages: string[] = [];
   let yearFrom: number = MIN_YEAR;
   let yearTo: number = MAX_YEAR;
   let runtimeMin: number = 0;
@@ -113,6 +128,17 @@
     fetchDiscoverOrTrending(true);
   }
 
+  function toggleLanguage(code: string) {
+    if (selectedLanguages.includes(code)) {
+      selectedLanguages = selectedLanguages.filter((item) => item !== code);
+      excludedLanguages = [...excludedLanguages, code];
+    } else if (excludedLanguages.includes(code)) {
+      excludedLanguages = excludedLanguages.filter((item) => item !== code);
+    } else {
+      selectedLanguages = [...selectedLanguages, code];
+    }
+  }
+
   function persistCurrentState() {
     saveDiscoverState(section, {
       mode,
@@ -120,6 +146,8 @@
       query: searchQuery,
       selectedGenres,
       excludedGenres,
+      selectedLanguages,
+      excludedLanguages,
       yearFrom,
       yearTo,
       runtimeMin,
@@ -152,6 +180,8 @@
   $: activeFiltersCount =
     selectedGenres.length +
     excludedGenres.length +
+    selectedLanguages.length +
+    excludedLanguages.length +
     (yearFrom !== MIN_YEAR || yearTo !== MAX_YEAR ? 1 : 0) +
     (runtimeMin !== 0 || runtimeMax !== 300 ? 1 : 0) +
     (ratingSource === 'imdb'
@@ -230,6 +260,8 @@
     if (effectiveMode === 'discover') {
       if (selectedGenres.length > 0) queryParams.genre = selectedGenres;
       if (excludedGenres.length > 0) queryParams.excluded_genre = excludedGenres;
+      if (selectedLanguages.length > 0) queryParams.language = selectedLanguages;
+      if (excludedLanguages.length > 0) queryParams.excluded_language = excludedLanguages;
       if (yearFrom !== MIN_YEAR) queryParams.year_from = yearFrom;
       if (yearTo !== MAX_YEAR) queryParams.year_to = yearTo;
       if (runtimeMin !== 0) queryParams.runtime_min = runtimeMin;
@@ -325,6 +357,8 @@
   function resetFilters() {
     selectedGenres = [];
     excludedGenres = [];
+    selectedLanguages = [];
+    excludedLanguages = [];
     yearFrom = MIN_YEAR;
     yearTo = MAX_YEAR;
     runtimeMin = 0;
@@ -365,6 +399,8 @@
       searchQuery = saved.query || '';
       selectedGenres = saved.selectedGenres || [];
       excludedGenres = saved.excludedGenres || [];
+      selectedLanguages = saved.selectedLanguages || [];
+      excludedLanguages = saved.excludedLanguages || [];
       yearFrom = Math.max(MIN_YEAR, saved.yearFrom ?? MIN_YEAR);
       yearTo = saved.yearTo ?? MAX_YEAR;
       runtimeMin = saved.runtimeMin ?? 0;
@@ -542,6 +578,32 @@
         <div class="space-y-4">
           <!-- Tri-State Genre Pills -->
           <TriStateGenreFilter genres={availableGenres} bind:selectedGenres bind:excludedGenres />
+
+          <!-- Language Filter (Include / Exclude) -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="bento-label">Original Language (Include / Exclude)</span>
+              <span class="text-[10px] text-slate-400">Click to include (+), click again to exclude (−)</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              {#each LANGUAGES as lang (lang.code)}
+                {@const isIncluded = selectedLanguages.includes(lang.code)}
+                {@const isExcluded = excludedLanguages.includes(lang.code)}
+                <button
+                  type="button"
+                  on:click={() => toggleLanguage(lang.code)}
+                  class="{isIncluded
+                    ? 'meta-chip bg-indigo-600/30 text-indigo-200 border-indigo-500/50 font-semibold shadow-sm'
+                    : isExcluded
+                      ? 'meta-chip bg-rose-600/30 text-rose-200 border-rose-500/50 font-semibold shadow-sm'
+                      : 'meta-chip'}"
+                  title={isIncluded ? 'Click to exclude' : isExcluded ? 'Click to clear' : 'Click to include'}
+                >
+                  {#if isIncluded}+ {lang.label}{:else if isExcluded}− {lang.label}{:else}{lang.label}{/if}
+                </button>
+              {/each}
+            </div>
+          </div>
 
           <!-- Dual Sliders: Year Span & Runtime -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 pb-2">

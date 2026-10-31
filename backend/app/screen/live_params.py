@@ -124,6 +124,7 @@ def _build_tmdb_discover_params(
     *,
     genre: str | Sequence[str] | None = None,
     excluded_genre: str | Sequence[str] | None = None,
+    language: str | Sequence[str] | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
     min_rating: float | None = None,
@@ -136,6 +137,15 @@ def _build_tmdb_discover_params(
     params: dict[str, Any] = {}
     if sort_by and not sort_by.startswith("imdb_"):
         params["sort_by"] = sort_by
+    if language:
+        langs_list = [language] if isinstance(language, str) else list(language)
+        clean_langs = [
+            lang_code.strip().lower()
+            for lang_code in langs_list
+            if lang_code and lang_code.strip()
+        ]
+        if clean_langs:
+            params["with_original_language"] = "|".join(dict.fromkeys(clean_langs))
     genre_map = TMDB_MOVIE_GENRES if kind == "movie" else TMDB_TV_GENRES
     if genre:
         genres_list = [genre] if isinstance(genre, str) else list(genre)

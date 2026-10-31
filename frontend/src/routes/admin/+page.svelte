@@ -39,7 +39,7 @@
       api.GET('/api/v1/admin/jobs/lanes'),
       api.GET('/api/v1/admin/cache'),
       api.GET('/api/v1/admin/backups', { params: { query: { limit: 20 } } }),
-      api.GET('/api/v1/admin/ingestion-runs', { params: { query: { limit: 20 } } }),
+      api.GET('/api/v1/admin/ingestion-runs', { params: { query: { limit: 5 } } }),
       api.GET('/api/v1/admin/overrides')
     ]);
     if (lanesRes.data) lanes = lanesRes.data;
@@ -254,7 +254,7 @@
         <h3 class="text-base font-bold text-white">Catalog Ingestion Runs</h3>
         {#if ingestionRuns.items.length}
           <div class="space-y-2">
-            {#each ingestionRuns.items as run}
+            {#each ingestionRuns.items.slice(0, 5) as run}
               <div class="glass-inset p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div class="space-y-1">
                   <div class="flex items-center gap-2 flex-wrap">

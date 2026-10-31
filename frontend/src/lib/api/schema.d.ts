@@ -524,6 +524,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete My Data
+         * @description Delete all tracking, rating, watch event, and import data for the current user.
+         */
+        delete: operations["delete_my_data_api_v1_me_data_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/settings": {
         parameters: {
             query?: never;
@@ -1478,6 +1498,8 @@ export interface components {
         CollectionMovieItem: {
             /** Backdrop Path */
             backdrop_path?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
             /** Overview */
             overview?: string | null;
             /** Poster Path */
@@ -4689,6 +4711,24 @@ export interface operations {
             };
         };
     };
+    delete_my_data_api_v1_me_data_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     update_my_settings_api_v1_me_settings_patch: {
         parameters: {
             query?: never;
@@ -4732,6 +4772,10 @@ export interface operations {
                 genre?: string[] | null;
                 /** @description TMDB genre name(s) or ID(s) to exclude */
                 excluded_genre?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) */
+                language?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) to exclude */
+                excluded_language?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
@@ -4945,6 +4989,10 @@ export interface operations {
                 genre?: string[] | null;
                 /** @description TMDB genre name(s) or ID(s) to exclude */
                 excluded_genre?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) */
+                language?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) to exclude */
+                excluded_language?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;

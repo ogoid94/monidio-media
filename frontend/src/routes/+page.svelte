@@ -6,13 +6,16 @@
     type LibraryPageResponse,
     type ScreenCardItem,
     type AnimeCardItem,
-    type WatchEventResponse
+    type WatchEventResponse,
+    type CalendarReleaseItem as CalendarReleaseItemType
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
+  import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { formatTimeAgo } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
+  import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
 
   type LibraryItem = LibraryPageResponse['items'][number];
 
@@ -22,18 +25,27 @@
   let trendingShows: ScreenCardItem[] = [];
   let trendingAnime: AnimeCardItem[] = [];
   let recentEvents: WatchEventResponse[] = [];
+  let upcomingReleases: CalendarReleaseItemType[] = [];
 
   let busyWatchMediaId: string | null = null;
+
+  const formattedToday = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric'
+  }).format(new Date());
 
   onMount(async () => {
     loading = true;
     try {
-      const [watchRes, movieRes, tvRes, animeRes, histRes] = await Promise.all([
+      const [watchRes, movieRes, tvRes, animeRes, histRes, calRes] = await Promise.all([
         api.GET('/api/v1/library', { params: { query: { status: 'watching', limit: 8 } } }),
         api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
         api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
         api.GET('/api/v1/anime/trending', { params: { query: { limit: 10 } } }),
-        api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } })
+        api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } }),
+        api.GET('/api/v1/calendar', { params: { query: { view: 'week' } } })
       ]);
 
       if (watchRes.data) watchingItems = watchRes.data.items;
@@ -41,6 +53,12 @@
       if (tvRes.data) trendingShows = tvRes.data.items;
       if (animeRes.data) trendingAnime = animeRes.data.items;
       if (histRes.data) recentEvents = histRes.data.items;
+      if (calRes.data?.days) {
+        upcomingReleases = calRes.data.days
+          .flatMap((d) => d.items ?? [])
+          .filter((it): it is CalendarReleaseItemType => it != null)
+          .slice(0, 5);
+      }
     } catch {
       // Graceful fallback for offline / mock states
     } finally {
@@ -75,39 +93,34 @@
 </svelte:head>
 
 <section class="space-y-10">
-  <!-- Hero Banner -->
-  <div class="glass-card relative overflow-hidden p-6 sm:p-8">
-    <div class="absolute -right-20 -top-20 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -left-20 -bottom-24 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-      <div class="space-y-2.5 max-w-xl">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
-          <span>✨</span>
-          <span>Personal Media Hub</span>
-        </div>
-        <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
+  <!-- Dashboard Header Bar (Item 10) -->
+  <div class="glass-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
           Welcome back{#if $currentUser?.display_name}, <span class="text-indigo-400">{$currentUser.display_name}</span>{/if}
         </h1>
-        <p class="text-sm text-slate-300/90 leading-relaxed">
-          Your self-hosted library tracking Movies, TV Shows, and Anime with live TMDB discovery, offline IMDb catalogs, and AniList & MAL scores.
-        </p>
+        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] inline-block" title="System Online"></span>
       </div>
+      <p class="text-xs text-slate-400 font-medium">
+        {formattedToday}
+      </p>
+    </div>
 
-      <!-- Quick Actions -->
-      <div class="flex flex-wrap items-center gap-2.5">
-        <a href="/movies" class="glass-control">
-          <Icon name="movies" className="w-4 h-4 text-emerald-400" />
-          <span>Explore Movies</span>
-        </a>
-        <a href="/tv" class="glass-control">
-          <Icon name="tv" className="w-4 h-4 text-indigo-400" />
-          <span>Explore TV</span>
-        </a>
-        <a href="/anime" class="glass-control">
-          <Icon name="anime" className="w-4 h-4 text-sky-400" />
-          <span>Anime Catalog</span>
-        </a>
-      </div>
+    <!-- Quick Navigation Pills -->
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="/calendar" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
+        <Icon name="calendar" className="w-3.5 h-3.5 text-indigo-400" />
+        <span>Release Calendar</span>
+      </a>
+      <a href="/movies?tab=library" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
+        <Icon name="library" className="w-3.5 h-3.5 text-emerald-400" />
+        <span>Library</span>
+      </a>
+      <a href="/stats" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
+        <Icon name="stats" className="w-3.5 h-3.5 text-amber-400" />
+        <span>Stats</span>
+      </a>
     </div>
   </div>
 
@@ -254,10 +267,10 @@
     {/if}
   </div>
 
-  <!-- Bottom Section: Recent Activity & Catalog Quick Links -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4 border-t border-white/[0.08]">
-    <!-- Recent Activity Timeline -->
-    <div class="lg:col-span-2 glass-card p-6 space-y-4">
+  <!-- Bottom Section: Recent Activity & Upcoming Releases (Item 10) -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-white/[0.08]">
+    <!-- Recent Activity Timeline (with posters & links) -->
+    <div class="glass-card p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
           <Icon name="history" className="w-4 h-4 text-indigo-400" />
@@ -269,83 +282,79 @@
       </div>
 
       {#if recentEvents.length === 0}
-        <p class="text-xs text-slate-500 py-6 text-center">
+        <p class="text-xs text-slate-500 py-10 text-center">
           No watch history logged yet. Start watching to see your timeline!
         </p>
       {:else}
         <div class="space-y-2.5">
           {#each recentEvents as ev (ev.id)}
-            <div class="glass-inset p-3 flex items-center justify-between gap-3 text-xs">
+            {@const href = mediaHref(ev)}
+            {@const posterUrl = tmdbImageUrl(ev.poster_path, 'w200')}
+            <a
+              {href}
+              class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-indigo-400/40 transition-all group rounded-[12px]"
+            >
               <div class="flex items-center gap-3 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] inline-block shrink-0"></span>
-                <span class="text-slate-100 font-semibold truncate">{ev.title}</span>
-                {#if epCode(ev.season_number, ev.episode_number)}
-                  <span class="text-indigo-400 font-mono text-[11px] shrink-0">
-                    {epCode(ev.season_number, ev.episode_number)}
-                  </span>
+                {#if posterUrl}
+                  <img
+                    src={posterUrl}
+                    alt={ev.title}
+                    class="w-8 h-12 rounded-[6px] object-cover shrink-0 border border-white/10 shadow-sm"
+                    loading="lazy"
+                  />
+                {:else}
+                  <div class="w-8 h-12 rounded-[6px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
+                    No Pic
+                  </div>
                 {/if}
+                <div class="min-w-0 space-y-0.5">
+                  <p class="text-slate-100 font-semibold group-hover:text-indigo-300 transition-colors truncate">
+                    {ev.title}
+                  </p>
+                  {#if epCode(ev.season_number, ev.episode_number)}
+                    <span class="inline-block px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 font-mono text-[10px] font-bold">
+                      {epCode(ev.season_number, ev.episode_number)}
+                    </span>
+                  {/if}
+                </div>
               </div>
               <span class="text-slate-400 text-[11px] font-mono shrink-0">
                 {formatTimeAgo(ev.watched_at)}
               </span>
-            </div>
+            </a>
           {/each}
         </div>
       {/if}
     </div>
 
-    <!-- Quick Navigation Cards -->
-    <div class="space-y-3">
-      <a
-        href="/anime"
-        class="glass-card-interactive p-4 flex items-center gap-4 group"
-      >
-        <div class="w-10 h-10 rounded-[12px] bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center font-bold text-sm group-hover:scale-105 transition-transform shrink-0">
-          AL
-        </div>
-        <div>
-          <h4 class="text-xs font-bold text-white group-hover:text-sky-300 transition-colors">
-            Anime Catalog
-          </h4>
-          <p class="text-[11px] text-slate-400">
-            Seasonal charts, AniList GraphQL sync, and MAL ratings
-          </p>
-        </div>
-      </a>
+    <!-- Upcoming Releases This Week -->
+    <div class="glass-card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <Icon name="calendar" className="w-4 h-4 text-indigo-400" />
+          <span>Upcoming Releases This Week</span>
+        </h3>
+        <a href="/calendar" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
+          View full calendar →
+        </a>
+      </div>
 
-      <a
-        href="/movies"
-        class="glass-card-interactive p-4 flex items-center gap-4 group"
-      >
-        <div class="w-10 h-10 rounded-[12px] bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center font-bold text-sm group-hover:scale-105 transition-transform shrink-0">
-          TM
-        </div>
-        <div>
-          <h4 class="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors">
-            Movies & Discover
-          </h4>
-          <p class="text-[11px] text-slate-400">
-            TMDB live discover and weighted IMDb catalog
+      {#if upcomingReleases.length === 0}
+        <div class="py-10 text-center space-y-1">
+          <p class="text-xs text-slate-400">
+            No upcoming releases scheduled for your followed titles this week.
+          </p>
+          <p class="text-[11px] text-slate-500">
+            Follow shows or anime to track their upcoming air dates automatically.
           </p>
         </div>
-      </a>
-
-      <a
-        href="/tv"
-        class="glass-card-interactive p-4 flex items-center gap-4 group"
-      >
-        <div class="w-10 h-10 rounded-[12px] bg-indigo-500/15 border border-indigo-400/30 text-indigo-400 flex items-center justify-center font-bold text-sm group-hover:scale-105 transition-transform shrink-0">
-          TV
+      {:else}
+        <div class="space-y-2">
+          {#each upcomingReleases as item (item.id)}
+            <CalendarReleaseItem {item} variant="agenda" />
+          {/each}
         </div>
-        <div>
-          <h4 class="text-xs font-bold text-white group-hover:text-indigo-300 transition-colors">
-            TV Shows & Seasons
-          </h4>
-          <p class="text-[11px] text-slate-400">
-            Episode tracking, season heatmaps, and progress
-          </p>
-        </div>
-      </a>
+      {/if}
     </div>
   </div>
 </section>

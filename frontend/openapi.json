@@ -1901,6 +1901,17 @@
             ],
             "title": "Backdrop Path"
           },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
           "overview": {
             "anyOf": [
               {
@@ -9532,6 +9543,21 @@
         ]
       }
     },
+    "/api/v1/me/data": {
+      "delete": {
+        "description": "Delete all tracking, rating, watch event, and import data for the current user.",
+        "operationId": "delete_my_data_api_v1_me_data_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete My Data",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/settings": {
       "patch": {
         "description": "Update settings for the currently authenticated user.",
@@ -9652,6 +9678,48 @@
               ],
               "description": "TMDB genre name(s) or ID(s) to exclude",
               "title": "Excluded Genre"
+            }
+          },
+          {
+            "description": "Original language ISO 639-1 code(s)",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s)",
+              "title": "Language"
+            }
+          },
+          {
+            "description": "Original language ISO 639-1 code(s) to exclude",
+            "in": "query",
+            "name": "excluded_language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s) to exclude",
+              "title": "Excluded Language"
             }
           },
           {
@@ -10240,6 +10308,48 @@
               ],
               "description": "TMDB genre name(s) or ID(s) to exclude",
               "title": "Excluded Genre"
+            }
+          },
+          {
+            "description": "Original language ISO 639-1 code(s)",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s)",
+              "title": "Language"
+            }
+          },
+          {
+            "description": "Original language ISO 639-1 code(s) to exclude",
+            "in": "query",
+            "name": "excluded_language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s) to exclude",
+              "title": "Excluded Language"
             }
           },
           {

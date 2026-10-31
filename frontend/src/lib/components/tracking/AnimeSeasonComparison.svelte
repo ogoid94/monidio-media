@@ -697,13 +697,22 @@
                     />
                   </div>
                 {/if}
-                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-white/[0.07]">
-                  <span>{part.episodes ? `${part.episodes} eps` : (part.start_date ? part.start_date.slice(0, 4) : part.relation_type)}</span>
-                  {#if part.mal_score != null}
-                    <span class="text-amber-400 font-semibold">★ {part.mal_score.toFixed(2)}</span>
-                  {:else if part.anilist_score != null}
-                    <span class="text-sky-300 font-semibold">{part.anilist_score}%</span>
-                  {/if}
+                <div class="flex items-center justify-between gap-1 text-[10px] font-mono text-slate-400 pt-1.5 border-t border-white/[0.07]">
+                  <span class="truncate">{part.episodes ? `${part.episodes} eps` : (part.start_date ? part.start_date.slice(0, 4) : part.relation_type)}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    {#if part.anilist_score != null}
+                      <span class="flex items-center gap-1 text-sky-300 font-semibold" title="AniList Score">
+                        <Icon name="anilist" className="w-3.5 h-3.5 shrink-0" />
+                        <span>{part.anilist_score}%</span>
+                      </span>
+                    {/if}
+                    {#if part.mal_score != null}
+                      <span class="flex items-center gap-1 text-amber-400 font-semibold" title="MAL Score">
+                        <Icon name="mal" className="w-3.5 h-3.5 shrink-0" />
+                        <span>{part.mal_score.toFixed(2)}</span>
+                      </span>
+                    {/if}
+                  </div>
                 </div>
               </div>
             </a>
@@ -749,13 +758,22 @@
                 <p class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] leading-snug group-hover:text-indigo-300 transition-colors">
                   {rel.display_title}
                 </p>
-                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-white/[0.07]">
-                  <span>{rel.episodes ? `${rel.episodes} eps` : rel.relation_type}</span>
-                  {#if rel.mal_score != null}
-                    <span class="text-amber-400 font-semibold">★ {rel.mal_score.toFixed(2)}</span>
-                  {:else if rel.anilist_score != null}
-                    <span class="text-sky-300 font-semibold">{rel.anilist_score}%</span>
-                  {/if}
+                <div class="flex items-center justify-between gap-1 text-[10px] font-mono text-slate-400 pt-1.5 border-t border-white/[0.07]">
+                  <span class="truncate">{rel.episodes ? `${rel.episodes} eps` : rel.relation_type}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    {#if rel.anilist_score != null}
+                      <span class="flex items-center gap-1 text-sky-300 font-semibold" title="AniList Score">
+                        <Icon name="anilist" className="w-3.5 h-3.5 shrink-0" />
+                        <span>{rel.anilist_score}%</span>
+                      </span>
+                    {/if}
+                    {#if rel.mal_score != null}
+                      <span class="flex items-center gap-1 text-amber-400 font-semibold" title="MAL Score">
+                        <Icon name="mal" className="w-3.5 h-3.5 shrink-0" />
+                        <span>{rel.mal_score.toFixed(2)}</span>
+                      </span>
+                    {/if}
+                  </div>
                 </div>
               </div>
             </a>

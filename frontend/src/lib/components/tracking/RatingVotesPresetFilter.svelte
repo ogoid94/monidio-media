@@ -23,17 +23,22 @@
 
   const IMDB_VOTE_PRESETS = [
     { val: '', label: 'Any' },
+    { val: '1000', label: '1k+' },
+    { val: '25000', label: '25k+' },
+    { val: '100000', label: '100k+' },
+    { val: '250000', label: '250k+' },
+    { val: '500000', label: '500k+' }
+  ];
+
+  const TMDB_VOTE_PRESETS = [
+    { val: '', label: 'Any' },
     { val: '100', label: '100+' },
     { val: '500', label: '500+' },
     { val: '1000', label: '1k+' },
     { val: '5000', label: '5k+' },
     { val: '10000', label: '10k+' },
-    { val: '25000', label: '25k+' },
-    { val: '50000', label: '50k+' },
-    { val: '100000', label: '100k+' }
+    { val: '25000', label: '25k+' }
   ];
-
-  const TMDB_VOTE_PRESETS = IMDB_VOTE_PRESETS.slice(0, 7);
 </script>
 
 <div class="pt-2">

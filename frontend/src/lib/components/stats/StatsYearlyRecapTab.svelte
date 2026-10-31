@@ -243,11 +243,11 @@
                   No Poster
                 </div>
               {/if}
-              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/65 backdrop-blur-md border border-white/15 text-[9px] font-bold uppercase text-white">
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#06070b]/85 border border-white/15 text-[9px] font-bold uppercase text-white">
                 {item.kind}
               </span>
               {#if item.user_rating != null}
-                <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/65 backdrop-blur-md border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold">
+                <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#06070b]/85 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold">
                   ★ {item.user_rating}
                 </span>
               {/if}

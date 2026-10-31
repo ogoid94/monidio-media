@@ -671,7 +671,7 @@
                   </div>
                 {/if}
                 <div class="absolute top-1.5 left-1.5 flex flex-col gap-1">
-                  <span class="px-1.5 py-0.5 rounded-[6px] bg-black/65 backdrop-blur-md border border-white/15 text-[9px] font-bold text-slate-100 uppercase">
+                  <span class="px-1.5 py-0.5 rounded-[6px] bg-[#06070b]/85 border border-white/15 text-[9px] font-bold text-slate-100 uppercase">
                     {part.format ?? part.relation_type}
                   </span>
                   {#if part.is_current}
@@ -683,7 +683,7 @@
               </div>
 
               <div class="space-y-1 flex-1 flex flex-col justify-between">
-                <p class="text-xs font-semibold text-slate-100 line-clamp-2 group-hover:text-indigo-300 transition-colors">
+                <p class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] leading-snug group-hover:text-indigo-300 transition-colors">
                   {part.display_title}
                 </p>
                 {#if (part.episodes ?? 0) > 0 && ((part.episodes_watched ?? 0) > 0 || part.library_status === 'completed')}
@@ -740,13 +740,13 @@
                     No Cover
                   </div>
                 {/if}
-                <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[6px] bg-black/65 backdrop-blur-md border border-white/15 text-[9px] font-bold text-slate-100 uppercase">
+                <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[6px] bg-[#06070b]/85 border border-white/15 text-[9px] font-bold text-slate-100 uppercase">
                   {rel.format ?? rel.relation_type}
                 </span>
               </div>
 
               <div class="space-y-1 flex-1 flex flex-col justify-between">
-                <p class="text-xs font-semibold text-slate-100 line-clamp-2 group-hover:text-indigo-300 transition-colors">
+                <p class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] leading-snug group-hover:text-indigo-300 transition-colors">
                   {rel.display_title}
                 </p>
                 <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-white/[0.07]">

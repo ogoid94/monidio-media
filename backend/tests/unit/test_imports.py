@@ -1105,6 +1105,10 @@ async def test_mal_import_idempotency_on_hold_adult_ambiguous_and_date_fill(
             )
         ).scalars().all()
         assert len(frieren_events) == 6
+        frieren_ep1 = next(
+            ev for ev in frieren_events if ev.episode_number == 1 and ev.play_index == 1
+        )
+        assert frieren_ep1.watched_at is not None
 
     # FT: Re-upload exact same file a second time -> changes nothing (imported=0, updated=0)
     file_v1_repeat = tmp_path / "mal_v1_repeat.xml"
@@ -1669,4 +1673,69 @@ async def test_trakt_official_export_filenames_and_prestored_anime_skip(
     # Pre-stored anime movie #9999 must still be skipped in Trakt import
     assert counts["anime_skipped"] == 1
     assert counts["unmatched"] == 0
+
+
+@pytest.mark.asyncio
+async def test_mal_completed_zero_watched_episodes_fallback_to_catalog(
+    db_session_maker: Any,
+    tmp_path: Path,
+) -> None:
+    """Completed anime in MAL with 0 watched episodes falls back to catalog episodes count."""
+    async with db_session_maker() as session:
+        user = await get_or_create_user(session, email="malcompleted@example.com")
+        user_id = user.id
+        media_map = await _seed_anime_catalog(session)
+
+    xml_completed_zero = """<?xml version="1.0" encoding="UTF-8" ?>
+    <myanimelist>
+      <anime>
+        <series_animedb_id>77777</series_animedb_id>
+        <series_title>Adult OVA</series_title>
+        <my_watched_episodes>0</my_watched_episodes>
+        <my_start_date>2026-01-01</my_start_date>
+        <my_finish_date>2026-02-01</my_finish_date>
+        <my_status>Completed</my_status>
+        <my_times_watched>0</my_times_watched>
+      </anime>
+    </myanimelist>
+    """
+    xml_file = tmp_path / "completed_zero.xml"
+    xml_file.write_text(xml_completed_zero, encoding="utf-8")
+
+    async with db_session_maker() as session:
+        run_row = ImportRun(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            source="mal",
+            file_name="completed_zero.xml",
+            status="queued",
+        )
+        session.add(run_row)
+        await session.commit()
+        run_id = run_row.id
+
+    counts = await run_import_file_job(
+        uuid.uuid4(),
+        {
+            "import_run_id": str(run_id),
+            "user_id": str(user_id),
+            "source": "mal",
+            "stored_path": str(xml_file),
+            "file_name": "completed_zero.xml",
+        },
+        session_factory=db_session_maker,
+    )
+
+    # 1 library_entry + 2 watch_events (Adult OVA has 2 episodes in seeded catalog) = 3 imported
+    assert counts["imported"] == 3
+    async with db_session_maker() as session:
+        events = (
+            await session.execute(
+                select(WatchEvent).where(
+                    WatchEvent.user_id == user_id,
+                    WatchEvent.media_id == media_map[102],
+                )
+            )
+        ).scalars().all()
+        assert len(events) == 2
 

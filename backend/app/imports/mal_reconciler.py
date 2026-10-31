@@ -146,8 +146,8 @@ async def reconcile_mal_export(
             continue
 
         # Timestamp for status/rating/notes conflict rule (DATA_MODEL §8:
-        # MAL finish date for Completed; otherwise no timestamp -> use last_import_at rule)
-        status_ts = item.finish_date if item.status == "completed" else None
+        # MAL finish date for Completed; otherwise fallback to start_date or None)
+        status_ts = item.finish_date or item.start_date
 
         # 1. Reconcile LibraryEntry (status + notes)
         await reconcile_library_entry(
@@ -186,11 +186,20 @@ async def reconcile_mal_export(
                 ratings_cache=ratings_by_key,
             )
 
-        # 3. Reconcile WatchEvents for episodes 1..n (last dated with finish_date)
+        # 3. Reconcile WatchEvents for episodes 1..n
+        # (last dated with finish_date, first with start_date)
         ep_count = item.watched_episodes
+        if item.status == "completed" and ep_count == 0 and match.get("episodes"):
+            ep_count = int(match["episodes"])
+
         if ep_count > 0:
             for ep_num in range(1, ep_count + 1):
-                ep_date = item.finish_date if ep_num == ep_count else None
+                if ep_num == ep_count and item.finish_date is not None:
+                    ep_date = item.finish_date
+                elif ep_num == 1 and item.start_date is not None:
+                    ep_date = item.start_date
+                else:
+                    ep_date = None
                 await reconcile_watch_event(
                     session,
                     user_id=user_id,

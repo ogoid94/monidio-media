@@ -26,6 +26,16 @@ logger = logging.getLogger(__name__)
 _LOCAL_IMPORT_LOCKS: dict[uuid.UUID, asyncio.Lock] = {}
 
 ONE_HOUR = timedelta(hours=1)
+MAX_REPORT_ENTRIES = 200
+
+
+def append_report_decision(
+    report_list: list[ImportDecisionEntry],
+    entry: ImportDecisionEntry,
+) -> None:
+    """Append a decision entry if under the MAX_REPORT_ENTRIES limit to prevent JSON bloat."""
+    if len(report_list) < MAX_REPORT_ENTRIES:
+        report_list.append(entry)
 
 
 async def acquire_user_import_lock(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -170,12 +180,13 @@ async def reconcile_watch_event(
         else:
             await session.flush()
         counts.imported += 1
-        report.imported.append(
+        append_report_decision(
+            report.imported,
             ImportDecisionEntry(
                 title=title,
                 field=f"watch_event:{pos_label}",
                 reason="Imported dated watch event",
-            )
+            ),
         )
         return True
 
@@ -183,12 +194,13 @@ async def reconcile_watch_event(
     for ev in existing_events:
         if ev.source == source and ev.play_index == play_index:
             counts.skipped += 1
-            report.skipped.append(
+            append_report_decision(
+                report.skipped,
                 ImportDecisionEntry(
                     title=title,
                     field=f"watch_event:{pos_label}#p{play_index}",
                     reason="Skipped duplicate undated watch event (same play_index)",
-                )
+                ),
             )
             return False
 
@@ -208,12 +220,13 @@ async def reconcile_watch_event(
     else:
         await session.flush()
     counts.imported += 1
-    report.imported.append(
+    append_report_decision(
+        report.imported,
         ImportDecisionEntry(
             title=title,
             field=f"watch_event:{pos_label}#p{play_index}",
             reason="Imported undated watch event",
-        )
+        ),
     )
     return True
 
@@ -289,13 +302,15 @@ async def reconcile_library_entry(
             entry.updated_at = now
             changed = True
             counts.updated += 1
-            report.updated.append(
-                ImportDecisionEntry(title=title, field="status", reason=reason)
+            append_report_decision(
+                report.updated,
+                ImportDecisionEntry(title=title, field="status", reason=reason),
             )
         else:
             counts.skipped += 1
-            report.skipped.append(
-                ImportDecisionEntry(title=title, field="status", reason=reason)
+            append_report_decision(
+                report.skipped,
+                ImportDecisionEntry(title=title, field="status", reason=reason),
             )
 
     if notes is not None:
@@ -312,13 +327,15 @@ async def reconcile_library_entry(
             entry.updated_at = now
             changed = True
             counts.updated += 1
-            report.updated.append(
-                ImportDecisionEntry(title=title, field="notes", reason=reason)
+            append_report_decision(
+                report.updated,
+                ImportDecisionEntry(title=title, field="notes", reason=reason),
             )
         else:
             counts.skipped += 1
-            report.skipped.append(
-                ImportDecisionEntry(title=title, field="notes", reason=reason)
+            append_report_decision(
+                report.skipped,
+                ImportDecisionEntry(title=title, field="notes", reason=reason),
             )
 
     if changed:
@@ -384,12 +401,13 @@ async def reconcile_rating(
         if ratings_cache is not None:
             ratings_cache[ratings_key] = new_r
         counts.imported += 1
-        report.imported.append(
+        append_report_decision(
+            report.imported,
             ImportDecisionEntry(
                 title=title,
                 field=f"rating:{pos_label}",
                 reason=f"Imported rating {rating_val}/10",
-            )
+            ),
         )
         return True
 
@@ -407,22 +425,24 @@ async def reconcile_rating(
         existing.updated_at = now
         await session.flush()
         counts.updated += 1
-        report.updated.append(
+        append_report_decision(
+            report.updated,
             ImportDecisionEntry(
                 title=title,
                 field=f"rating:{pos_label}",
                 reason=reason,
-            )
+            ),
         )
         return True
 
     counts.skipped += 1
-    report.skipped.append(
+    append_report_decision(
+        report.skipped,
         ImportDecisionEntry(
             title=title,
             field=f"rating:{pos_label}",
             reason=reason,
-        )
+        ),
     )
     return False
 

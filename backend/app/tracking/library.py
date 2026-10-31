@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -28,6 +29,8 @@ from app.tracking.schemas import (
     LibraryEntryUpsertRequest,
     LibraryPageResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def ensure_auto_library_entry(
@@ -299,6 +302,48 @@ async def upsert_library_entry(
 
     if marking_completed:
         await mark_all_regular_episodes_watched(session, user_id, media, now)
+
+    # Refresh TV episodes immediately when following (PRD C-1, C-3)
+    if effective_follow and (entry is None or not entry.is_followed or req.is_followed is True):
+        if media.kind == "tv" and media.tmdb_id is not None:
+            try:
+                from app.screen.storage import ensure_stored
+
+                await ensure_stored(session, "tv", media.tmdb_id, force_refresh=True)
+            except Exception as exc:
+                logger.warning("Failed immediate TV refresh for tmdb_id=%s: %s", media.tmdb_id, exc)
+        elif media.kind == "anime" and media.anilist_id is not None:
+            try:
+                from app.catalog.anibridge import AniBridgeMapping
+                from app.screen.storage import ensure_stored
+
+                ab_row = (
+                    await session.execute(
+                        select(AniBridgeMapping.target_id).where(
+                            AniBridgeMapping.source_provider == "anilist",
+                            AniBridgeMapping.source_id == media.anilist_id,
+                            AniBridgeMapping.target_provider == "tmdb",
+                        )
+                    )
+                ).scalars().first()
+                if ab_row is None:
+                    ab_row = (
+                        await session.execute(
+                            select(AniBridgeMapping.source_id).where(
+                                AniBridgeMapping.target_provider == "anilist",
+                                AniBridgeMapping.target_id == media.anilist_id,
+                                AniBridgeMapping.source_provider == "tmdb",
+                            )
+                        )
+                    ).scalars().first()
+                if ab_row is not None:
+                    await ensure_stored(session, "tv", int(ab_row), force_refresh=True)
+            except Exception as exc:
+                logger.warning(
+                    "Failed immediate anime TMDB refresh for anilist_id=%s: %s",
+                    media.anilist_id,
+                    exc,
+                )
 
     await session.flush()
     return (await hydrate_library_entries(session, user_id, [entry]))[0]

@@ -7,9 +7,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.catalog.anibridge import AniBridgeMapping
+from app.catalog.service import Media
 from app.screen.client import TmdbApiClient
 from app.screen.models import Movie, Show
 from app.tracking.queries import fetch_followed_media_ids
@@ -44,6 +46,43 @@ async def run_tmdb_refresh_library(
 
     async with maker() as session:
         followed_media_ids = await fetch_followed_media_ids(session)
+
+        mapped_anime_tmdb_ids: set[int] = set()
+        if followed_media_ids:
+            media_stmt = select(Media.anilist_id).where(
+                Media.id.in_(followed_media_ids),
+                Media.kind == "anime",
+                Media.anilist_id.is_not(None),
+            )
+            followed_aids = [
+                r[0] for r in (await session.execute(media_stmt)).all() if r[0] is not None
+            ]
+            if followed_aids:
+                ab_stmt = select(
+                    AniBridgeMapping.source_id,
+                    AniBridgeMapping.target_id,
+                    AniBridgeMapping.source_provider,
+                    AniBridgeMapping.target_provider,
+                ).where(
+                    or_(
+                        and_(
+                            AniBridgeMapping.source_provider == "anilist",
+                            AniBridgeMapping.source_id.in_(followed_aids),
+                            AniBridgeMapping.target_provider == "tmdb",
+                        ),
+                        and_(
+                            AniBridgeMapping.target_provider == "anilist",
+                            AniBridgeMapping.target_id.in_(followed_aids),
+                            AniBridgeMapping.source_provider == "tmdb",
+                        ),
+                    )
+                )
+                ab_rows = (await session.execute(ab_stmt)).all()
+                for s_id, t_id, s_prov, t_prov in ab_rows:
+                    if s_prov == "anilist" and t_prov == "tmdb":
+                        mapped_anime_tmdb_ids.add(int(t_id))
+                    elif t_prov == "anilist" and s_prov == "tmdb":
+                        mapped_anime_tmdb_ids.add(int(s_id))
 
         movie_rows = (
             await session.execute(
@@ -90,10 +129,16 @@ async def run_tmdb_refresh_library(
         )
         is_daily = (
             s_mid in followed_media_ids
+            or int(s_tmdb_id) in mapped_anime_tmdb_ids
             or (s_status in ("Returning Series", "In Production"))
         )
         if is_daily or fetched_utc < stale_cutoff:
             shows_to_refresh.append(int(s_tmdb_id))
+
+    stored_tmdb_ids = {int(r[1]) for r in show_rows}
+    for m_tid in mapped_anime_tmdb_ids:
+        if m_tid not in stored_tmdb_ids and m_tid not in shows_to_refresh:
+            shows_to_refresh.append(m_tid)
 
     movies_refreshed = 0
     shows_refreshed = 0

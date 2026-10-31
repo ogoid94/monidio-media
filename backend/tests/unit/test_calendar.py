@@ -769,3 +769,75 @@ async def test_tmdb_refresh_library_daily_and_stale_selection() -> None:
     refreshed_show_ids = {tmdb_id for kind, tmdb_id in refreshed_tmdb_calls if kind == "tv"}
     assert refreshed_movie_ids == {101, 102, 103}
     assert refreshed_show_ids == {201, 202, 203}
+
+
+@pytest.mark.asyncio
+async def test_calendar_anime_next_airing_fallback() -> None:
+    """Verify followed anime with next_airing_at emits calendar item when no TMDB rows exist."""
+    user_id = uuid.uuid4()
+    anime_mid = uuid.uuid4()
+    now = datetime(2026, 10, 20, 10, 0, tzinfo=UTC)
+    airing_dt = datetime(2026, 10, 25, 15, 0, tzinfo=UTC)
+
+    class _MockResult:
+        def __init__(self, rows: list[Any]) -> None:
+            self._rows = rows
+
+        def mappings(self) -> _MockResult:
+            return self
+
+        def all(self) -> list[Any]:
+            return self._rows
+
+        def first(self) -> Any:
+            return self._rows[0] if self._rows else None
+
+    class _MockCalendarSession:
+        async def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> Any:
+            s = str(stmt).lower()
+            if "timezone from user_settings" in s:
+                return _MockResult([("UTC",)])
+            if "from movies" in s:
+                return _MockResult([])
+            if "from shows" in s and "episodes" in s:
+                return _MockResult([])
+            if "from shows" in s and "next_episode_air_date" in s:
+                return _MockResult([])
+            if "join anime_view av" in s:
+                return _MockResult(
+                    [
+                        {
+                            "media_id": anime_mid,
+                            "anilist_id": 99999,
+                            "display_title": "Frieren Airing",
+                            "cover_image": "https://example.com/cover.jpg",
+                            "episodes": 28,
+                            "next_airing_at": airing_dt,
+                            "next_airing_episode": 5,
+                            "library_status": "watching",
+                        }
+                    ]
+                )
+            if "from anibridge_mappings" in s:
+                # No mappings exist for this airing anime
+                return _MockResult([])
+            return _MockResult([])
+
+    session = _MockCalendarSession()
+    res = await get_user_calendar(
+        session=session,  # type: ignore[arg-type]
+        user_id=user_id,
+        view="month",
+        reference_date=date(2026, 10, 20),
+        now_utc=now,
+    )
+
+    day_bucket = next((d for d in res.days if d.date == date(2026, 10, 25)), None)
+    assert day_bucket is not None
+    assert len(day_bucket.items) == 1
+    item = day_bucket.items[0]
+    assert item.kind == "anime"
+    assert item.media_id == anime_mid
+    assert item.episode_number == 5
+    assert item.title == "Frieren Airing"
+    assert item.episode_title == "Episode 5"

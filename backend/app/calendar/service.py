@@ -388,6 +388,8 @@ async def get_user_calendar(
                     av.display_title,
                     av.cover_image,
                     av.episodes,
+                    av.next_airing_at,
+                    av.next_airing_episode,
                     le.status AS library_status
                 FROM library_entries le
                 JOIN anime_view av ON av.media_id = le.media_id
@@ -478,6 +480,7 @@ async def get_user_calendar(
                     assertions.add((al_id, al_ep, tm_id, source_season, tm_ep))
                     referenced_tmdb_ids.add(tm_id)
 
+        anime_mids_with_items: set[uuid.UUID] = set()
         if assertions and referenced_tmdb_ids:
             ep_lookup = await _load_tmdb_episodes_for_anime(
                 session,
@@ -499,6 +502,7 @@ async def get_user_calendar(
                 if dedupe_key in seen_anime_ep_dates:
                     continue
                 seen_anime_ep_dates.add(dedupe_key)
+                anime_mids_with_items.add(mid)
 
                 items.append(
                     CalendarReleaseItem(
@@ -516,6 +520,52 @@ async def get_user_calendar(
                         library_status=a_row["library_status"],
                     )
                 )
+
+        # Fallback: emit upcoming episode from anime_entries.next_airing_at
+        # for anime with no dated TMDB rows (PRD C-3)
+        for anime_r in anime_rows:
+            mid = _as_uuid(anime_r["media_id"])
+            if mid in anime_mids_with_items:
+                continue
+            next_at = anime_r.get("next_airing_at")
+            if next_at is not None:
+                if isinstance(next_at, str):
+                    try:
+                        next_at = datetime.fromisoformat(next_at)
+                    except ValueError:
+                        continue
+                if isinstance(next_at, datetime):
+                    next_at_utc = (
+                        next_at.astimezone(UTC)
+                        if next_at.tzinfo
+                        else next_at.replace(tzinfo=UTC)
+                    )
+                    air_dt = next_at_utc.astimezone(user_tz).date()
+                elif isinstance(next_at, date):
+                    air_dt = next_at
+                else:
+                    continue
+
+                if win_start <= air_dt <= win_end:
+                    al_id = int(anime_r["anilist_id"])
+                    next_ep = anime_r.get("next_airing_episode")
+                    ep_label = f"Episode {next_ep}" if next_ep else "Next Episode"
+                    items.append(
+                        CalendarReleaseItem(
+                            id=f"anime:{mid}:airing:{air_dt.isoformat()}",
+                            media_id=mid,
+                            kind="anime",
+                            tmdb_id=None,
+                            anilist_id=al_id,
+                            title=str(anime_r["display_title"]),
+                            poster_path=anime_r["cover_image"],
+                            release_date=air_dt,
+                            season_number=None,
+                            episode_number=int(next_ep) if next_ep is not None else None,
+                            episode_title=ep_label,
+                            library_status=anime_r["library_status"],
+                        )
+                    )
 
     items.sort(
         key=lambda it: (

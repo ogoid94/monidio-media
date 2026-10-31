@@ -19,6 +19,13 @@
 
   $: backdropUrl = tmdbImageUrl(backdropPath, 'original');
   $: posterUrl = tmdbImageUrl(posterPath, compactPoster ? 'w300' : 'w500');
+
+  $: cleanedOverview = overview
+    ? overview
+        .replace(/<br\s*\/?>\s*\r?\n?/gi, '\n')
+        .replace(/\n{2,}/g, '\n\n')
+        .trim()
+    : null;
 </script>
 
 <div class="glass-card relative z-20 overflow-visible p-6 md:p-7">
@@ -113,9 +120,9 @@
         </div>
       {/if}
 
-      {#if overview}
+      {#if cleanedOverview}
         <p class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl whitespace-pre-line">
-          {overview}
+          {cleanedOverview}
         </p>
       {/if}
 

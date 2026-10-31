@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
+import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql.dml import Insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.dml import Delete, Update
@@ -37,6 +38,8 @@ from app.anime.schemas import (
     EpisodeRangeSpan,
 )
 from app.anime.service import (
+    _apply_anime_keyset,
+    _coerce_anime_cursor_value,
     decode_cursor,
     encode_cursor,
     get_anime_detail,
@@ -611,6 +614,15 @@ def test_anilist_cleaner_html_dates_and_json() -> None:
         clean_description("Line 1<br>Line 2<br/><b>Bold &amp; Co.</b>")
         == "Line 1\nLine 2\nBold & Co."
     )
+    # Verify <br> with newlines is collapsed to double newlines and does not produce 4 newlines
+    assert (
+        clean_description("Paragraph 1<br>\n<br>\nParagraph 2")
+        == "Paragraph 1\n\nParagraph 2"
+    )
+    assert (
+        clean_description("Paragraph 1<br><br><br>Paragraph 2")
+        == "Paragraph 1\n\nParagraph 2"
+    )
     # Verify entity-encoded HTML tags are unescaped and stripped so no active markup emerges
     assert clean_description("&lt;script&gt;alert('xss')&lt;/script&gt;") == "alert('xss')"
     assert clean_description("&lt;img src=x onerror=alert(1)&gt;Hello") == "Hello"
@@ -767,6 +779,40 @@ def test_cursor_encoding_and_decoding() -> None:
 
     with pytest.raises(ValueError, match="Invalid pagination cursor"):
         decode_cursor("not-valid-base64-json")
+
+    # Keyset coercion helper
+    assert _coerce_anime_cursor_value("mal_score", "8.50") == Decimal("8.50")
+    assert _coerce_anime_cursor_value("mal_score", 8.5) == Decimal("8.5")
+    assert _coerce_anime_cursor_value("popularity", "1234") == 1234
+    assert _coerce_anime_cursor_value("anilist_score", 85) == 85
+    assert _coerce_anime_cursor_value("mal_members", "50000") == 50000
+    assert _coerce_anime_cursor_value("season_year", "2024") == 2024
+    assert _coerce_anime_cursor_value("title", "Attack on Titan") == "Attack on Titan"
+    assert _coerce_anime_cursor_value("mal_score", None) is None
+
+    # Keyset predicate builder helper
+    col = sa.column("col", sa.Integer)
+    id_col = sa.column("id", sa.Integer)
+    stmt = sa.select(col, id_col)
+
+    # Descending keyset with non-null value
+    stmt_desc = _apply_anime_keyset(stmt, col, id_col, 50, 100, sort_dir="desc")
+    compiled_desc = str(stmt_desc)
+    assert "col < :col_1" in compiled_desc
+    assert "id > :id_1" in compiled_desc
+    assert "col IS NULL" in compiled_desc
+
+    # Ascending keyset with non-null value
+    stmt_asc = _apply_anime_keyset(stmt, col, id_col, 50, 100, sort_dir="asc")
+    compiled_asc = str(stmt_asc)
+    assert "col > :col_1" in compiled_asc
+    assert "id > :id_1" in compiled_asc
+
+    # Null cursor keyset
+    stmt_null = _apply_anime_keyset(stmt, col, id_col, None, 100, sort_dir="desc")
+    compiled_null = str(stmt_null)
+    assert "col IS NULL" in compiled_null
+    assert "id > :id_1" in compiled_null
 
 
 def test_compute_target_seasons() -> None:

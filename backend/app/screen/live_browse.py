@@ -63,6 +63,8 @@ async def assemble_live_page(
     cursor: str | None = None,
     genre: str | Sequence[str] | None = None,
     excluded_genre: str | Sequence[str] | None = None,
+    language: str | Sequence[str] | None = None,
+    excluded_language: str | Sequence[str] | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
     min_rating: float | None = None,
@@ -91,6 +93,8 @@ async def assemble_live_page(
     # If filtering or sorting by IMDb metrics in Discover mode, query local IMDb dataset
     use_imdb_discovery = (
         mode == "discover"
+        and not language
+        and not excluded_language
         and (
             (bool(sort_by and sort_by.startswith("imdb_")))
             or (min_imdb_rating is not None and min_imdb_rating > 0)
@@ -146,11 +150,35 @@ async def assemble_live_page(
     pages_fetched = 0
     next_cursor: str | None = None
 
+    language_set: set[str] | None = (
+        {
+            lang_code.strip().lower()
+            for lang_code in ([language] if isinstance(language, str) else language)
+            if lang_code and lang_code.strip()
+        }
+        if language
+        else None
+    )
+    excluded_language_set: set[str] = (
+        {
+            lang_code.strip().lower()
+            for lang_code in (
+                [excluded_language]
+                if isinstance(excluded_language, str)
+                else excluded_language
+            )
+            if lang_code and lang_code.strip()
+        }
+        if excluded_language
+        else set()
+    )
+
     discover_params = (
         _build_tmdb_discover_params(
             kind,
             genre=genre,
             excluded_genre=excluded_genre,
+            language=language,
             year_from=year_from,
             year_to=year_to,
             min_rating=min_rating,
@@ -218,6 +246,14 @@ async def assemble_live_page(
             if not isinstance(tmdb_id, int):
                 continue
             if tmdb_id in excluded_tmdb_ids or tmdb_id in seen_tmdb_ids:
+                continue
+            orig_lang = str(item.get("original_language") or "").strip().lower()
+            if orig_lang:
+                if orig_lang in excluded_language_set:
+                    continue
+                if language_set is not None and orig_lang not in language_set:
+                    continue
+            elif language_set is not None:
                 continue
             if hide_unreleased and is_raw_item_unreleased(kind, item, today_iso):
                 continue
@@ -288,6 +324,18 @@ async def assemble_live_page(
                     continue
 
                 if tmdb_id in excluded_tmdb_ids or tmdb_id in seen_tmdb_ids:
+                    current_idx = idx_in_page + 1
+                    continue
+
+                orig_lang = str(item.get("original_language") or "").strip().lower()
+                if orig_lang:
+                    if orig_lang in excluded_language_set:
+                        current_idx = idx_in_page + 1
+                        continue
+                    if language_set is not None and orig_lang not in language_set:
+                        current_idx = idx_in_page + 1
+                        continue
+                elif language_set is not None:
                     current_idx = idx_in_page + 1
                     continue
 
@@ -383,6 +431,7 @@ async def assemble_live_page(
                 await asyncio.gather(*http_tasks.values(), return_exceptions=True)
             if newly_resolved:
                 await batch_upsert_tmdb_externals(session, kind, newly_resolved)
+                await session.commit()
 
         if timed_out_in_page or len(kept_raw) >= LIVE_PAGE_SIZE:
             break
@@ -400,22 +449,22 @@ async def assemble_live_page(
     imdb_ids = [imdb_id for _, imdb_id in kept_raw if imdb_id]
     imdb_lookup: dict[str, tuple[float, int]] = {}
     if imdb_ids:
-        rem = remaining_time()
-        if rem > 0:
-            try:
-                imdb_lookup = await asyncio.wait_for(
-                    screen_service.get_imdb_ratings_by_tconsts(session, imdb_ids),
-                    timeout=rem,
-                )
-            except TimeoutError:
-                imdb_lookup = {}
+        try:
+            imdb_lookup = await screen_service.get_imdb_ratings_by_tconsts(session, imdb_ids)
+        except Exception as exc:
+            logger.warning("Failed get_imdb_ratings_by_tconsts: %s", exc)
+            imdb_lookup = {}
 
     unmatched_raw_items = [it for it, iid in kept_raw if not iid or iid not in imdb_lookup]
     title_year_lookup: dict[int, tuple[str, float, int]] = {}
-    if unmatched_raw_items and remaining_time() > 0:
-        title_year_lookup = await match_imdb_ratings_by_title_and_year(
-            session, kind, unmatched_raw_items
-        )
+    if unmatched_raw_items:
+        try:
+            title_year_lookup = await match_imdb_ratings_by_title_and_year(
+                session, kind, unmatched_raw_items
+            )
+        except Exception as exc:
+            logger.warning("Failed match_imdb_ratings_by_title_and_year: %s", exc)
+            title_year_lookup = {}
 
     cards: list[ScreenCardItem] = []
     for item, imdb_id in kept_raw:

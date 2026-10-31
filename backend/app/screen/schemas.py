@@ -75,6 +75,7 @@ class CollectionMovieItem(BaseModel):
     backdrop_path: str | None = None
     overview: str | None = None
     tmdb_vote_average: float | None = None
+    imdb_rating: float | None = None
 
 
 class MovieCollectionItem(BaseModel):

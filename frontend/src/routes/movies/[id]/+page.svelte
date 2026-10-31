@@ -437,11 +437,22 @@
                 <p class="text-xs font-semibold text-slate-100 line-clamp-1 group-hover:text-indigo-300">
                   {part.title}
                 </p>
-                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mt-1">
+                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mt-1 pt-1.5 border-t border-white/[0.07]">
                   <span>{part.release_year ?? 'TBA'}</span>
-                  {#if part.tmdb_vote_average != null}
-                    <span class="text-amber-400 font-semibold">★ {part.tmdb_vote_average.toFixed(1)}</span>
-                  {/if}
+                  <div class="flex items-center gap-2">
+                    {#if part.tmdb_vote_average != null}
+                      <span class="flex items-center gap-1 text-cyan-300 font-semibold" title="TMDB Rating">
+                        <Icon name="tmdb" className="w-5 h-3 shrink-0" />
+                        <span>{part.tmdb_vote_average.toFixed(1)}</span>
+                      </span>
+                    {/if}
+                    {#if part.imdb_rating != null}
+                      <span class="flex items-center gap-1 text-amber-400 font-semibold" title="IMDb Rating">
+                        <Icon name="imdb" className="w-5 h-3 shrink-0" />
+                        <span>{part.imdb_rating.toFixed(1)}</span>
+                      </span>
+                    {/if}
+                  </div>
                 </div>
               </div>
             </a>

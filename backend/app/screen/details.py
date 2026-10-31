@@ -16,6 +16,7 @@ from app.catalog.anibridge import (
 from app.catalog.service import get_or_create as catalog_get_or_create
 from app.screen.client import TmdbApiClient, get_tmdb_client
 from app.screen.imdb_enrichment import (
+    _match_imdb_ratings_by_title_and_year,
     _parse_year,
     get_episode_imdb_ratings,
     get_imdb_ratings_by_tconsts,
@@ -38,6 +39,7 @@ from app.screen.schemas import (
 )
 from app.screen.segregation import (
     _clean_imdb_id,
+    _get_cached_tmdb_externals_map,
     _upsert_tmdb_external,
     extract_credit_stingers,
     extract_keywords_from_details,
@@ -108,6 +110,7 @@ async def get_movie_detail(
         imdb_id=imdb_id,
         has_anime_keyword=has_anime_kw,
     )
+    await session.commit()
 
     imdb_map = await get_imdb_ratings_by_tconsts(session, [imdb_id] if imdb_id else [])
     imdb_info = imdb_map.get(imdb_id) if imdb_id else None
@@ -152,29 +155,74 @@ async def get_movie_detail(
         col_id = int(btc["id"])
         try:
             col_data = await client.fetch_collection(col_id)
-            parts: list[CollectionMovieItem] = []
+            parts_raw: list[dict[str, Any]] = []
             for p in col_data.get("parts") or []:
                 if isinstance(p, dict) and isinstance(p.get("id"), int):
                     p_tid = int(p["id"])
                     p_ov = overrides.get(p_tid)
                     if filter_anime(p, override_action=p_ov, has_anime_keyword=False):
-                        p_date = p.get("release_date") or None
-                        parts.append(
-                            CollectionMovieItem(
-                                tmdb_id=p_tid,
-                                title=str(p.get("title") or "Untitled"),
-                                release_date=p_date,
-                                release_year=_parse_year(p_date),
-                                poster_path=p.get("poster_path"),
-                                backdrop_path=p.get("backdrop_path"),
-                                overview=p.get("overview"),
-                                tmdb_vote_average=(
-                                    float(p["vote_average"])
-                                    if p.get("vote_average") is not None
-                                    else None
-                                ),
-                            )
-                        )
+                        parts_raw.append(p)
+
+            col_candidate_ids = [int(p["id"]) for p in parts_raw]
+            col_ext_map = (
+                await _get_cached_tmdb_externals_map(session, "movie", col_candidate_ids)
+                if col_candidate_ids
+                else {}
+            )
+            col_imdb_ids: list[str] = []
+            part_imdb_id_map: dict[int, str] = {}
+            for p in parts_raw:
+                pid = int(p["id"])
+                if pid in col_ext_map:
+                    cached_imdb, _ = col_ext_map[pid]
+                    if cached_imdb:
+                        col_imdb_ids.append(cached_imdb)
+                        part_imdb_id_map[pid] = cached_imdb
+
+            col_imdb_lookup = (
+                await get_imdb_ratings_by_tconsts(session, col_imdb_ids)
+                if col_imdb_ids
+                else {}
+            )
+            unmatched_parts = [
+                p
+                for p in parts_raw
+                if p["id"] not in part_imdb_id_map
+                or part_imdb_id_map[p["id"]] not in col_imdb_lookup
+            ]
+            col_title_year_lookup = (
+                await _match_imdb_ratings_by_title_and_year(session, "movie", unmatched_parts)
+                if unmatched_parts
+                else {}
+            )
+
+            parts: list[CollectionMovieItem] = []
+            for p in parts_raw:
+                p_tid = int(p["id"])
+                p_date = p.get("release_date") or None
+                part_imdb_score: float | None = None
+                if p_tid in part_imdb_id_map and part_imdb_id_map[p_tid] in col_imdb_lookup:
+                    part_imdb_score = col_imdb_lookup[part_imdb_id_map[p_tid]][0]
+                elif p_tid in col_title_year_lookup:
+                    part_imdb_score = col_title_year_lookup[p_tid][1]
+
+                parts.append(
+                    CollectionMovieItem(
+                        tmdb_id=p_tid,
+                        title=str(p.get("title") or "Untitled"),
+                        release_date=p_date,
+                        release_year=_parse_year(p_date),
+                        poster_path=p.get("poster_path"),
+                        backdrop_path=p.get("backdrop_path"),
+                        overview=p.get("overview"),
+                        tmdb_vote_average=(
+                            float(p["vote_average"])
+                            if p.get("vote_average") is not None
+                            else None
+                        ),
+                        imdb_rating=part_imdb_score,
+                    )
+                )
             parts.sort(key=lambda x: x.release_date or "9999-99-99")
             collection_item = MovieCollectionItem(
                 id=col_id,
@@ -204,7 +252,7 @@ async def get_movie_detail(
         release_year=rel_year,
         imdb_id=imdb_id,
     )
-    await session.flush()
+    await session.commit()
 
     similar_cards = await _extract_and_enrich_similar_items(
         session,
@@ -298,6 +346,7 @@ async def get_show_detail(
         imdb_id=imdb_id,
         has_anime_keyword=has_anime_kw,
     )
+    await session.commit()
 
     imdb_map = await get_imdb_ratings_by_tconsts(session, [imdb_id] if imdb_id else [])
     imdb_info = imdb_map.get(imdb_id) if imdb_id else None
@@ -385,7 +434,7 @@ async def get_show_detail(
         release_year=rel_year,
         imdb_id=imdb_id,
     )
-    await session.flush()
+    await session.commit()
 
     similar_cards = (
         await _extract_and_enrich_similar_items(

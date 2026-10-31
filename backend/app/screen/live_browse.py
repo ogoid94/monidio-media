@@ -140,6 +140,7 @@ async def assemble_live_page(
         return deadline_seconds - (time.monotonic() - start_monotonic)
 
     kept_raw: list[tuple[dict[str, Any], str | None]] = []
+    seen_tmdb_ids: set[int] = set()
     current_page = start_page
     current_idx = start_idx
     pages_fetched = 0
@@ -216,7 +217,7 @@ async def assemble_live_page(
             tmdb_id = item.get("id")
             if not isinstance(tmdb_id, int):
                 continue
-            if tmdb_id in excluded_tmdb_ids:
+            if tmdb_id in excluded_tmdb_ids or tmdb_id in seen_tmdb_ids:
                 continue
             if hide_unreleased and is_raw_item_unreleased(kind, item, today_iso):
                 continue
@@ -286,7 +287,7 @@ async def assemble_live_page(
                     current_idx = idx_in_page + 1
                     continue
 
-                if tmdb_id in excluded_tmdb_ids:
+                if tmdb_id in excluded_tmdb_ids or tmdb_id in seen_tmdb_ids:
                     current_idx = idx_in_page + 1
                     continue
 
@@ -363,6 +364,7 @@ async def assemble_live_page(
                 ):
                     continue
 
+                seen_tmdb_ids.add(tmdb_id)
                 kept_raw.append((item, imdb_id))
                 if len(kept_raw) >= LIVE_PAGE_SIZE:
                     if current_idx < len(results):

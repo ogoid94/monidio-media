@@ -515,6 +515,73 @@ async def test_live_page_assembly_fills_20_across_anime_heavy_pages(
 
 
 @pytest.mark.asyncio
+async def test_assemble_live_page_deduplicates_duplicate_tmdb_ids(
+    m2_session: Any,
+) -> None:
+    """assemble_live_page never packs duplicate tmdb_id items into the same page response."""
+
+    async def mock_trending_handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/3/trending/movie/week":
+            return httpx.Response(
+                200,
+                json={
+                    "page": 1,
+                    "total_pages": 1,
+                    "results": [
+                        {
+                            "id": 100,
+                            "title": "Unique Movie",
+                            "release_date": "2024-05-01",
+                            "genre_ids": [18],
+                            "original_language": "en",
+                        },
+                        {
+                            "id": 100,
+                            "title": "Duplicate Movie",
+                            "release_date": "2024-05-01",
+                            "genre_ids": [18],
+                            "original_language": "en",
+                        },
+                        {
+                            "id": 101,
+                            "title": "Another Movie",
+                            "release_date": "2024-05-01",
+                            "genre_ids": [18],
+                            "original_language": "en",
+                        },
+                    ],
+                },
+            )
+        if path.startswith("/3/movie/"):
+            tid = int(path.split("/")[-1])
+            return httpx.Response(
+                200,
+                json={
+                    "id": tid,
+                    "external_ids": {"imdb_id": f"tt{tid:07d}"},
+                    "keywords": {"keywords": [{"id": 1, "name": "drama"}]},
+                },
+            )
+        return httpx.Response(404)
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_trending_handler))
+    tmdb_client = TmdbApiClient(api_key="test", http_client=http_client)
+
+    page_resp = await assemble_live_page(
+        m2_session,
+        "movie",
+        mode="trending",
+        tmdb_client=tmdb_client,
+    )
+    await http_client.aclose()
+
+    returned_ids = [item.tmdb_id for item in page_resp.items]
+    assert returned_ids.count(100) == 1
+    assert returned_ids == [100, 101]
+
+
+@pytest.mark.asyncio
 async def test_live_page_timeout_returns_partial_and_skips_nothing(
     m2_session: Any,
 ) -> None:

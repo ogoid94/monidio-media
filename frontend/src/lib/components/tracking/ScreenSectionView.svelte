@@ -255,7 +255,13 @@
     if (apiErr || !data) {
       error = `Failed to load ${sectionTitle.toLowerCase()}.`;
     } else {
-      items = reset ? data.items : [...items, ...data.items];
+      if (reset) {
+        items = data.items;
+      } else {
+        const seen = new Set(items.map((i) => `${i.kind}:${i.tmdb_id || i.imdb_id}`));
+        const uniqueNew = data.items.filter((i) => !seen.has(`${i.kind}:${i.tmdb_id || i.imdb_id}`));
+        items = [...items, ...uniqueNew];
+      }
       nextCursor = data.next_cursor ?? null;
       persistCurrentState();
       resolveMissingPosters(data.items);

@@ -17,7 +17,7 @@ Decisions taken when adopting this spec (R64):
   `JetBrains Mono` names stay first in the font stacks so a locally installed copy is used.
 - **Accessibility.** The tilt action is disabled under `prefers-reduced-motion: reduce`; the
   10-star rating popover is keyboard operable and labelled (frontend rules: labels on inputs).
-- Tailwind 3 has no `pl-64` / `pl-68`; use `md:pl-24` (collapsed) and `md:pl-[256px]` (expanded).
+- Tailwind 3 has no `pl-64` / `pl-68`; desktop content padding uses `md:pl-24 lg:pl-28` (collapsed) and `md:pl-[264px] lg:pl-[272px]` (expanded) to clear the shifted floating dock.
 - `CommunityRatings` (listed in `.agents/rules/frontend.md`) follows the same glass styling.
 
 ## 1. Architectural Guardrails & Non-Negotiables
@@ -58,8 +58,8 @@ Every card, control, popover and chip across all routes uses these tokens:
 
 | Class | Use |
 |---|---|
-| `.glass-card` | Outer cards — 20px radius, specular 1px border, 36px blur, `isolation: isolate; transform: translateZ(0)` |
-| `.glass-card-interactive` | Hoverable cards (media cards, continue-watching) |
+| `.glass-card` | Outer cards — 20px radius, specular 1px border, high-opacity dark gradient background (backdrop-filter and translateZ dropped for scroll performance) |
+| `.glass-card-interactive` | Hoverable cards (media cards, continue-watching) — scoped transform, border-color, background-color, and box-shadow transitions |
 | `.glass-dock` | Floating navigation dock / mobile bar — 22px radius |
 | `.glass-popover` | Dropdowns, popovers, tooltips — near-opaque to stop text bleed, 14px radius |
 | `.glass-inset` | Inset wells (tracker bar, segmented switchers) — 14px radius |
@@ -89,18 +89,18 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.1 `frontend/src/routes/+layout.svelte`
 
-- Fixed ambient background (`pointer-events-none fixed inset-0 z-0 overflow-hidden`) with
-  three subtle blurred radial orbs (`indigo-500/[0.07]`, `sky-500/[0.05]`, `purple-500/[0.05]`,
-  `blur-[130px]`).
+- Fixed ambient background (`pointer-events-none fixed inset-0 z-0 overflow-hidden`, `contain: strict`) with
+  three pre-softened radial gradients (`rgba(99, 102, 241, 0.08)`, `rgba(14, 165, 233, 0.06)`, `rgba(168, 85, 247, 0.06)`)
+  for zero runtime blur composite passes.
 - `<Header />` sits outside the padded wrapper so the top header bar spans 100% of the viewport
   width (`w-full sticky top-0 z-40`).
 - Main content wrapper below `<Header />` uses desktop left padding to clear the floating dock:
-  collapsed `md:pl-24`, expanded `md:pl-[256px]`.
+  collapsed `md:pl-24 lg:pl-28`, expanded `md:pl-[264px] lg:pl-[272px]`.
 
 ### 4.2 Spatial Left Navigation Dock (`DesktopNav.svelte`)
 
 - Compact floating dock below the top bar, sized to its content (`h-fit`):
-  `hidden md:flex flex-col fixed left-4 top-[80px] z-30 h-fit max-h-[calc(100vh-96px)] glass-dock p-2`
+  `hidden md:flex flex-col fixed left-6 lg:left-8 top-[80px] z-30 h-fit max-h-[calc(100vh-96px)] glass-dock p-2`
   with width `w-[64px]` (collapsed) / `w-56` (expanded).
 - Groups (separated by `h-px bg-white/[0.08] my-1.5 mx-2` dividers, no section text headers):
   1. **Catalog** — `/`, `/anime`, `/movies`, `/tv`.
@@ -168,10 +168,11 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.4 `MediaCard.svelte`
 
-- `.glass-card-interactive overflow-hidden rounded-[16px] flex flex-col group`.
+- `.glass-card-interactive overflow-hidden rounded-[16px] flex flex-col flex-1 group`.
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
-  `group-hover:scale-[1.04] duration-500`.
-- Overlaid badges: `bg-black/65 backdrop-blur-md border-white/15` pills.
+  `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
+- Overlaid badges: `bg-[#06070b]/85 border-white/15` pills (and `bg-rose-600/90` for 18+).
+- Uniform height: Title `<h3>` has `min-h-[2.75em] leading-snug line-clamp-2`.
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 

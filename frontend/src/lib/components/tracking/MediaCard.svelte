@@ -55,7 +55,7 @@
   {href}
   target={href.startsWith('http') ? '_blank' : undefined}
   rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-  class="glass-card-interactive overflow-hidden !rounded-[16px] flex flex-col group hover:-translate-y-1"
+  class="glass-card-interactive overflow-hidden !rounded-[16px] flex flex-col flex-1 group hover:-translate-y-1"
   data-media-id={mediaId ?? undefined}
 >
   <div class="aspect-[2/3] relative overflow-hidden bg-[#080a12]">
@@ -64,6 +64,7 @@
         src={posterUrl}
         alt={title}
         loading="lazy"
+        decoding="async"
         class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
       />
     {:else}
@@ -79,7 +80,7 @@
     <!-- Status Badge (Top Left) -->
     {#if status}
       <span
-        class="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-100 bg-black/65 backdrop-blur-md border border-white/15 shadow-lg"
+        class="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15 shadow-lg"
       >
         <span class="w-1.5 h-1.5 rounded-full {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
         <span>{formatLibraryStatus(status)}</span>
@@ -89,12 +90,12 @@
     <!-- Rank or Adult Badge (Top Right) -->
     <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
       {#if rank != null}
-        <span class="px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono font-bold text-slate-100 shadow-md">
+        <span class="px-2 py-0.5 rounded-full bg-[#06070b]/85 border border-white/15 text-[11px] font-mono font-bold text-slate-100 shadow-md">
           #{rank}
         </span>
       {/if}
       {#if isAdult}
-        <span class="px-2 py-0.5 rounded-full bg-rose-600/80 backdrop-blur-md border border-white/20 text-[10px] font-bold text-white shadow-md">
+        <span class="px-2 py-0.5 rounded-full bg-rose-600/90 border border-white/20 text-[10px] font-bold text-white shadow-md">
           18+
         </span>
       {/if}
@@ -102,7 +103,7 @@
 
     <!-- In-card Progress Bar (Bottom of poster image) -->
     {#if (kind === 'tv' || kind === 'anime') && totalEpisodes && episodesWatched > 0}
-      <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-black/65 backdrop-blur-md border-t border-white/10">
+      <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-[#06070b]/85 border-t border-white/10">
         <ProgressBar current={episodesWatched} total={totalEpisodes} status={status ?? 'watching'} showText={false} heightClass="h-1" />
       </div>
     {/if}
@@ -110,7 +111,7 @@
 
   <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2">
     <div>
-      <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 group-hover:text-indigo-300 transition-colors leading-snug">
+      <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] group-hover:text-indigo-300 transition-colors leading-snug">
         {title}
       </h3>
       <p class="text-[11px] font-mono text-slate-400 mt-0.5">

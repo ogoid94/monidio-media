@@ -33,23 +33,23 @@
 @layer components {
   /* 1. Outer glass cards (20px radius, 1px specular border) */
   .glass-card {
-    background: linear-gradient(145deg, rgba(20, 23, 35, 0.78) 0%, rgba(11, 13, 21, 0.88) 100%);
-    backdrop-filter: blur(36px) saturate(180%);
-    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    background: linear-gradient(145deg, rgba(20, 23, 35, 0.9) 0%, rgba(11, 13, 21, 0.95) 100%);
     border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow:
       0 20px 45px -15px rgba(0, 0, 0, 0.7),
       inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
       inset 0 0 0 1px rgba(255, 255, 255, 0.02);
-    isolation: isolate;
-    transform: translateZ(0);
   }
 
   /* Grid/poster cards: same look as .glass-card but WITHOUT backdrop-filter, which is
      very expensive when repeated for every card in a scrolling grid. */
   .glass-card-interactive {
-    @apply transition-all duration-200;
+    transition:
+      transform 0.2s ease,
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
     background: linear-gradient(145deg, rgba(20, 23, 35, 0.92) 0%, rgba(11, 13, 21, 0.96) 100%);
     border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.08);

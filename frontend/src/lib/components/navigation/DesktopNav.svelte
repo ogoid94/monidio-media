@@ -23,7 +23,7 @@
 </script>
 
 <aside
-  class="hidden md:flex flex-col fixed left-4 top-[80px] z-30 h-fit max-h-[calc(100vh-96px)] glass-dock p-2 select-none transition-[width] duration-300 ease-out {collapsed
+  class="hidden md:flex flex-col fixed left-6 lg:left-8 top-[80px] z-30 h-fit max-h-[calc(100vh-96px)] glass-dock p-2 select-none transition-[width] duration-300 ease-out {collapsed
     ? 'w-[64px]'
     : 'w-56'}"
   aria-label="Primary navigation"

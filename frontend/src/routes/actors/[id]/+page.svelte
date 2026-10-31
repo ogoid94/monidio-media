@@ -306,7 +306,7 @@
       {:else}
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {#each visibleCredits as credit (`${credit.kind}-${credit.tmdb_id}`)}
-            <div class="flex flex-col space-y-1.5">
+            <div class="flex flex-col h-full space-y-1.5">
               <MediaCard
                 kind={credit.kind === 'tv' ? 'tv' : 'movie'}
                 tmdbId={credit.tmdb_id}
@@ -318,14 +318,12 @@
                 imdbRating={credit.imdb_rating ?? null}
                 status={credit.library_status ?? null}
               />
-              {#if credit.character}
-                <p
-                  class="px-1 text-[11px] text-indigo-300/90 font-medium line-clamp-1"
-                  title={`as ${credit.character}`}
-                >
-                  as {credit.character}
-                </p>
-              {/if}
+              <p
+                class="px-1 text-[11px] text-indigo-300/90 font-medium line-clamp-1 min-h-[1rem]"
+                title={credit.character ? `as ${credit.character}` : undefined}
+              >
+                {credit.character ? `as ${credit.character}` : ''}
+              </p>
             </div>
           {/each}
         </div>

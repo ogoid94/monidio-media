@@ -6,7 +6,7 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -199,3 +199,29 @@ async def get_user_favourites_list(
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def delete_current_user_data(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Delete all user tracking, ratings, watch history, custom lists, and imports."""
+    await session.execute(text("DELETE FROM watch_events WHERE user_id = :uid"), {"uid": user_id})
+    await session.execute(text("DELETE FROM ratings WHERE user_id = :uid"), {"uid": user_id})
+    await session.execute(
+        text("DELETE FROM library_entries WHERE user_id = :uid"),
+        {"uid": user_id},
+    )
+    await session.execute(
+        text(
+            "DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE user_id = :uid)"
+        ),
+        {"uid": user_id},
+    )
+    await session.execute(
+        text("DELETE FROM lists WHERE user_id = :uid AND kind = 'custom'"),
+        {"uid": user_id},
+    )
+    await session.execute(text("DELETE FROM import_runs WHERE user_id = :uid"), {"uid": user_id})
+    await session.execute(
+        text("DELETE FROM user_source_sync WHERE user_id = :uid"),
+        {"uid": user_id},
+    )
+    await session.commit()

@@ -184,30 +184,37 @@ class InMemorySession:
         if isinstance(obj, User) and obj.id in self.settings:
             obj.settings = self.settings[obj.id]
 
-    async def execute(self, stmt: Any) -> InMemoryResult:
-        compiled = stmt.compile()
-        params = compiled.params
+    async def execute(
+        self,
+        stmt: Any,
+        params: dict[str, Any] | None = None,
+    ) -> InMemoryResult:
         stmt_str = str(stmt).lower()
+        if "delete from" in stmt_str:
+            return InMemoryResult(None)
+
+        compiled = stmt.compile()
+        stmt_params = params or compiled.params
 
         if "from users" in stmt_str or "users.email" in stmt_str:
-            email_key = next((k for k in params if "email" in k), None)
+            email_key = next((k for k in stmt_params if "email" in k), None)
             if email_key:
-                email_val = params[email_key]
+                email_val = stmt_params[email_key]
                 user = self.users_by_email.get(email_val)
                 if user is not None and user.id in self.settings:
                     user.settings = self.settings[user.id]
                 return InMemoryResult(user)
 
-            id_key = next((k for k in params if "id" in k), None)
-            if id_key and params[id_key] in self.users:
-                user = self.users[params[id_key]]
+            id_key = next((k for k in stmt_params if "id" in k), None)
+            if id_key and stmt_params[id_key] in self.users:
+                user = self.users[stmt_params[id_key]]
                 if user is not None and user.id in self.settings:
                     user.settings = self.settings[user.id]
                 return InMemoryResult(user)
 
         if "from lists" in stmt_str:
-            target_user_id = params.get("user_id_1") or params.get("user_id")
-            kind_val = params.get("kind_1") or params.get("kind")
+            target_user_id = stmt_params.get("user_id_1") or stmt_params.get("user_id")
+            kind_val = stmt_params.get("kind_1") or stmt_params.get("kind")
             for item in self.lists:
                 if (target_user_id is None or item.user_id == target_user_id) and (
                     kind_val is None or item.kind == kind_val
@@ -714,6 +721,13 @@ async def test_api_me_get_and_patch(
             updated_data = res_patch.json()
             assert updated_data["timezone"] == "UTC"
             assert updated_data["show_adult"] is True
+
+            # 3. DELETE /api/v1/me/data
+            res_delete = await client.delete(
+                "/api/v1/me/data",
+                headers={"Cf-Access-Jwt-Assertion": token},
+            )
+            assert res_delete.status_code == 204
     finally:
         fastapi_app.dependency_overrides.clear()
 

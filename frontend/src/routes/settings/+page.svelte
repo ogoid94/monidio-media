@@ -20,6 +20,39 @@
   let importRuns: ImportRunResponse[] = [];
   let selectedRun: ImportRunResponse | null = null;
 
+  // Danger zone state (Item 5)
+  let showDeleteConfirm = false;
+  let deletingData = false;
+  let deleteError: string | null = null;
+  let deleteSuccess: string | null = null;
+
+  async function handleDeleteAllData() {
+    deletingData = true;
+    deleteError = null;
+    deleteSuccess = null;
+    try {
+      const res = await api.DELETE('/api/v1/me/data');
+      if (res.error) {
+        deleteError = 'Failed to delete user data.';
+      } else {
+        clearDiscoverState('movie');
+        clearDiscoverState('tv');
+        clearDiscoverState('anime');
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.clear();
+        }
+        deleteSuccess =
+          'All your library tracking, ratings, watch history, and imports have been permanently deleted.';
+        showDeleteConfirm = false;
+        await loadImports();
+      }
+    } catch {
+      deleteError = 'An error occurred while deleting data.';
+    } finally {
+      deletingData = false;
+    }
+  }
+
   $: if ($currentUser?.settings && !saving) {
     timezone = $currentUser.settings.timezone ?? 'Europe/Zurich';
     showAdult = Boolean($currentUser.settings.show_adult);
@@ -402,6 +435,73 @@
               {/if}
             </div>
           {/if}
+        </div>
+      </div>
+    {/if}
+  </div>
+
+  <!-- Danger Zone — Delete My Data (Item 5) -->
+  <div class="glass-card p-6 border-rose-500/25 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-bold text-rose-400 flex items-center gap-2">
+          <span>⚠️</span>
+          <span>Danger Zone — Delete My Data</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 max-w-xl leading-relaxed">
+          Permanently delete all your library entries, watch history, ratings, custom lists, and import records.
+          Your user account, settings, and empty built-in Favourites list will be preserved.
+        </p>
+      </div>
+      {#if !showDeleteConfirm}
+        <button
+          type="button"
+          on:click={() => {
+            showDeleteConfirm = true;
+            deleteError = null;
+            deleteSuccess = null;
+          }}
+          class="px-3.5 py-1.5 rounded-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-semibold hover:bg-rose-500/30 transition-colors shrink-0"
+        >
+          Delete All Data
+        </button>
+      {/if}
+    </div>
+
+    {#if deleteSuccess}
+      <div class="p-3 rounded-[10px] bg-emerald-500/15 border border-emerald-400/30 text-xs text-emerald-300">
+        {deleteSuccess}
+      </div>
+    {/if}
+
+    {#if deleteError}
+      <div class="p-3 rounded-[10px] bg-rose-500/15 border border-rose-400/30 text-xs text-rose-300">
+        {deleteError}
+      </div>
+    {/if}
+
+    {#if showDeleteConfirm}
+      <div class="p-4 rounded-[12px] bg-rose-950/40 border border-rose-500/40 space-y-3">
+        <p class="text-xs text-rose-200 font-semibold">
+          Are you absolutely sure? This action cannot be undone. All watched events, ratings, notes, and custom lists will be erased immediately.
+        </p>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={deletingData}
+            on:click={handleDeleteAllData}
+            class="px-4 py-1.5 rounded-[8px] bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs disabled:opacity-50 transition-colors"
+          >
+            {deletingData ? 'Deleting...' : 'Yes, Permanently Delete Everything'}
+          </button>
+          <button
+            type="button"
+            disabled={deletingData}
+            on:click={() => (showDeleteConfirm = false)}
+            class="px-3 py-1.5 rounded-[8px] bg-white/[0.08] hover:bg-white/[0.12] text-slate-300 font-medium text-xs transition-colors"
+          >
+            Cancel
+          </button>
         </div>
       </div>
     {/if}

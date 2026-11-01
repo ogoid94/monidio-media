@@ -29,7 +29,7 @@
   function getCrumbs(path: string): Crumb[] {
     if (path === '/') return [{ label: 'Discover', href: null }];
     const section = SECTIONS.find((s) => path === s.prefix || path.startsWith(s.prefix + '/'));
-    if (!section) return [{ label: 'Media Tracker', href: null }];
+    if (!section) return [{ label: 'Monidio Media', href: null }];
 
     const rest = path.slice(section.prefix.length).split('/').filter(Boolean);
     if (rest.length === 0) return [{ label: section.label, href: null }];
@@ -60,8 +60,8 @@
     <a
       href="/"
       class="w-9 h-9 shrink-0 rounded-[11px] bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/25 border border-white/25 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50"
-      aria-label="Monidio home"
-      title="Monidio home"
+      aria-label="Monidio Media home"
+      title="Monidio Media home"
     >
       <Icon name="anime" className="w-5 h-5 text-white" />
     </a>

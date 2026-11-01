@@ -70,8 +70,19 @@
 
   $: {
     const parts = comparison?.franchise_collection?.parts ?? [];
+    const s1Part =
+      (comparison?.main_seasons ?? []).find((s) => s.season_number === 1)?.parts?.[0] ?? null;
     const rootCandidate =
-      parts.find((p) => (p.format ?? '').toUpperCase() === 'TV') ?? parts[0] ?? null;
+      parts.find((p) => (p.format ?? '').toUpperCase() === 'TV') ??
+      (s1Part
+        ? {
+            anilist_id: s1Part.anilist_id,
+            display_title:
+              s1Part.display_title || comparison?.show_metadata?.name || 'Main Series'
+          }
+        : null) ??
+      parts[0] ??
+      null;
     rootAnimePart =
       rootCandidate && rootCandidate.anilist_id !== anilistId
         ? { anilist_id: rootCandidate.anilist_id, display_title: rootCandidate.display_title }
@@ -157,9 +168,20 @@
   <!-- Header & Dataset Updated Indicator -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
     <div class="space-y-1">
-      <h2 class="text-lg font-bold text-white">
-        {isStandaloneMovie ? 'Franchise & Related Anime' : 'Seasons & Anime Mapping'}
-      </h2>
+      <div class="flex items-center gap-3 flex-wrap">
+        <h2 class="text-lg font-bold text-white">
+          {isStandaloneMovie ? 'Franchise & Related Anime' : 'Seasons & Anime Mapping'}
+        </h2>
+        {#if rootAnimePart}
+          <a
+            href="/anime/{rootAnimePart.anilist_id}"
+            class="glass-control !h-7 !px-2.5 !text-[11px] !border-indigo-400/40 !text-indigo-200"
+          >
+            <Icon name="chevron-left" className="w-3.5 h-3.5" />
+            <span>Main Page: {rootAnimePart.display_title}</span>
+          </a>
+        {/if}
+      </div>
       <p class="text-xs text-slate-400">
         {isStandaloneMovie
           ? 'Related entries, movies, and spin-offs in this franchise.'

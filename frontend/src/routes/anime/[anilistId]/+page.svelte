@@ -23,8 +23,8 @@
   let tracking: MediaTrackingStateResponse | null = null;
   let showMetadata: AnimeTmdbComparisonResponse['show_metadata'] = null;
   let isStandaloneMovie = false;
-  let seasonComparisonRef: AnimeSeasonComparison | null = null;
   let rootAnimePart: { anilist_id: number; display_title: string } | null = null;
+  let seasonComparisonRef: AnimeSeasonComparison | null = null;
   let loading = true;
   let error: string | null = null;
   let loggingWatch = false;
@@ -32,9 +32,25 @@
   let unwatchingAnime = false;
 
   $: todayStr = new Date().toISOString().slice(0, 10);
+  $: currentYear = new Date().getFullYear();
   $: isUnreleased =
     anime?.status === 'NOT_YET_RELEASED' ||
-    Boolean(anime?.start_date && anime.start_date.slice(0, 10) > todayStr);
+    Boolean(anime?.start_date && anime.start_date.length >= 10 && anime.start_date.slice(0, 10) > todayStr) ||
+    Boolean(anime?.start_date && anime.start_date.length === 7 && anime.start_date > todayStr.slice(0, 7)) ||
+    Boolean(anime?.start_date && anime.start_date.length === 4 && Number(anime.start_date) > currentYear) ||
+    Boolean(!anime?.start_date && anime?.season_year != null && anime.season_year > currentYear);
+
+  $: isStillAiring =
+    !isUnreleased &&
+    (anime?.status === 'RELEASING' ||
+      anime?.status === 'HIATUS' ||
+      anime?.next_airing_episode != null ||
+      Boolean(anime?.end_date && anime.end_date.length >= 10 && anime.end_date.slice(0, 10) > todayStr));
+
+  $: airedEpisodeCount =
+    anime?.status === 'RELEASING' && anime?.next_airing_episode != null
+      ? Math.max(0, anime.next_airing_episode - 1)
+      : (anime?.episodes ?? null);
 
   $: anilistId = Number($page.params.anilistId);
   $: if (anilistId) {
@@ -63,11 +79,24 @@
     tracking?.library_entry?.episodes_watched ??
     Object.values(watchedCounts).filter((c) => c > 0).length;
 
+  $: isAllCompleted =
+    !isStillAiring &&
+    episodesWatched > 0 &&
+    anime?.episodes != null &&
+    episodesWatched >= anime.episodes;
+
+  $: isAllAiredWatched =
+    isStillAiring &&
+    airedEpisodeCount != null &&
+    airedEpisodeCount > 0 &&
+    episodesWatched >= airedEpisodeCount;
+
   async function loadDetail(id: number) {
     loading = true;
     error = null;
     showMetadata = null;
     isStandaloneMovie = false;
+    rootAnimePart = null;
     const { data, error: apiErr } = await api.GET('/api/v1/anime/{anilist_id}', {
       params: { path: { anilist_id: id } }
     });
@@ -110,11 +139,6 @@
         }
       });
       await loadTracking(anime.media_id);
-      syncMediaStatusInDiscoverState({
-        mediaId: anime.media_id,
-        anilistId: anime.anilist_id,
-        status: tracking?.library_entry?.status ?? null
-      });
     } finally {
       loggingWatch = false;
     }
@@ -123,31 +147,27 @@
   async function markWholeAnimeWatched() {
     if (!anime) return;
     markingAnime = true;
-    await api.POST('/api/v1/watch-events/pass', {
-      body: { media_id: anime.media_id }
-    });
-    await loadTracking(anime.media_id);
-    syncMediaStatusInDiscoverState({
-      mediaId: anime.media_id,
-      anilistId: anime.anilist_id,
-      status: tracking?.library_entry?.status ?? null
-    });
-    markingAnime = false;
+    try {
+      await api.POST('/api/v1/watch-events/pass', {
+        body: { media_id: anime.media_id }
+      });
+      await loadTracking(anime.media_id);
+    } finally {
+      markingAnime = false;
+    }
   }
 
   async function unwatchWholeAnime() {
     if (!anime) return;
     unwatchingAnime = true;
-    await api.POST('/api/v1/watch-events/unwatch', {
-      body: { media_id: anime.media_id }
-    });
-    await loadTracking(anime.media_id);
-    syncMediaStatusInDiscoverState({
-      mediaId: anime.media_id,
-      anilistId: anime.anilist_id,
-      status: tracking?.library_entry?.status ?? null
-    });
-    unwatchingAnime = false;
+    try {
+      await api.POST('/api/v1/watch-events/unwatch', {
+        body: { media_id: anime.media_id }
+      });
+      await loadTracking(anime.media_id);
+    } finally {
+      unwatchingAnime = false;
+    }
   }
 
   $: effectiveTrailerUrl = showMetadata?.trailer_url || null;
@@ -217,11 +237,11 @@
 
       <!-- Overall Entry Progress Bar -->
       <svelte:fragment slot="progress">
-        {#if !isMovieOrSingleStandalone && tracking?.library_entry && anime.episodes}
+        {#if !isMovieOrSingleStandalone && tracking?.library_entry && (anime.episodes || airedEpisodeCount)}
           <div class="max-w-md glass-inset p-3.5">
             <ProgressBar
               current={episodesWatched}
-              total={anime.episodes}
+              total={anime.episodes ?? airedEpisodeCount}
               status={tracking.library_entry.status ?? 'watching'}
               showText={true}
             />
@@ -286,17 +306,21 @@
             {:else}
               <button
                 type="button"
-                disabled={markingAnime}
+                disabled={markingAnime || isAllAiredWatched}
                 on:click={markWholeAnimeWatched}
-                class={episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes
-                  ? 'glass-control'
-                  : 'btn-primary-action'}
+                class={isAllCompleted || isAllAiredWatched ? 'glass-control' : 'btn-primary-action'}
               >
-                {markingAnime
-                  ? '...'
-                  : episodesWatched > 0 && anime.episodes != null && episodesWatched >= anime.episodes
-                    ? '+ Rewatch All'
-                    : 'Mark All Watched'}
+                {#if markingAnime}
+                  ...
+                {:else if isAllCompleted}
+                  + Rewatch All
+                {:else if isAllAiredWatched}
+                  ✓ Up to Date
+                {:else if isStillAiring}
+                  Mark Aired Watched
+                {:else}
+                  Mark All Watched
+                {/if}
               </button>
               {#if episodesWatched > 0}
                 <button

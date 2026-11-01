@@ -229,3 +229,19 @@ async def fetch_user_anime_progress_maps(
         status_by_media[mid] = str(st)
 
     return watched_by_media, status_by_media
+
+
+async def fetch_followed_anime_anilist_ids(session: AsyncSession) -> set[int]:
+    """Return all distinct anilist_ids currently followed by at least one user."""
+    stmt = (
+        select(Media.anilist_id)
+        .join(LibraryEntry, LibraryEntry.media_id == Media.id)
+        .where(
+            LibraryEntry.is_followed.is_(True),
+            Media.kind == "anime",
+            Media.anilist_id.is_not(None),
+        )
+        .distinct()
+    )
+    rows = (await session.execute(stmt)).all()
+    return {int(r[0]) for r in rows if r and r[0] is not None}

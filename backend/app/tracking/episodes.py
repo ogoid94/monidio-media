@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.service import Media, get_media_by_id
 from app.core.pagination import decode_cursor, encode_cursor
-from app.screen.models import Episode, Movie, Show
+from app.screen.models import Episode, Movie, Season, Show
 from app.screen.service import (
     ensure_stored,
     get_stored_aired_episode_positions,
@@ -278,6 +278,31 @@ async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
         elif isinstance(next_air, date) and next_air > today:
             return True
 
+        season_air_dates = (
+            await session.execute(
+                select(Season.air_date, Season.episode_count).where(
+                    Season.show_media_id == media.id,
+                    Season.season_number > 0,
+                )
+            )
+        ).all()
+        for s_row in season_air_dates:
+            s_air = (
+                s_row[0] if isinstance(s_row, tuple) else getattr(s_row, "air_date", None)
+            )
+            s_cnt = (
+                s_row[1]
+                if isinstance(s_row, tuple) and len(s_row) > 1
+                else getattr(s_row, "episode_count", None)
+            )
+            if isinstance(s_air, datetime):
+                if s_air.date() > today:
+                    return True
+            elif isinstance(s_air, date) and s_air > today:
+                return True
+            if s_air is None and (s_cnt is None or int(s_cnt) > 0):
+                return True
+
         ep_res = (
             await session.execute(
                 select(Episode.air_date).where(
@@ -325,18 +350,18 @@ async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
             ),
             {"mid": media.id},
         )
-        row = _row_to_dict(res)
-        if not row:
+        anime_row = _row_to_dict(res)
+        if not anime_row:
             return False
-        status_upper = str(row.get("status") or "").strip().upper()
+        status_upper = str(anime_row.get("status") or "").strip().upper()
         if status_upper in _ONGOING_ANIME_STATUSES:
             return True
-        if row.get("next_airing_episode") is not None:
+        if anime_row.get("next_airing_episode") is not None:
             return True
-        episodes = row.get("episodes")
+        episodes = anime_row.get("episodes")
         if (episodes is None or int(episodes) <= 0) and status_upper != "FINISHED":
             return True
-        end_date = str(row["end_date"]).strip() if row.get("end_date") else ""
+        end_date = str(anime_row["end_date"]).strip() if anime_row.get("end_date") else ""
         return bool(len(end_date) >= 10 and end_date[:10] > today_iso)
 
     return False

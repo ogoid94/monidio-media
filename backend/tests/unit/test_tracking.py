@@ -177,7 +177,7 @@ class _MockResult:
         return self
 
     def first(self) -> Any:
-        return self._mappings[0] if self._mappings else None
+        return self._mappings[0] if self._mappings else (self._rows[0] if self._rows else None)
 
 
 class MockTrackingSession:

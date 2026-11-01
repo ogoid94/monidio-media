@@ -558,6 +558,6 @@ async def get_stored_aired_episode_positions(
     ).all()
     aired: set[tuple[int, int]] = set()
     for s_num, e_num, air_dt in rows:
-        if air_dt is None or air_dt <= cutoff:
+        if air_dt is not None and air_dt <= cutoff:
             aired.add((int(s_num), int(e_num)))
     return aired

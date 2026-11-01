@@ -11,6 +11,7 @@ from typing import Any, Literal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.service import get_media_by_id
 from app.core.datetime_utils import ensure_utc as _ensure_utc
 from app.imports.models import UserSourceSync
 from app.imports.schemas import (
@@ -18,6 +19,7 @@ from app.imports.schemas import (
     ImportDecisionEntry,
     ImportReport,
 )
+from app.tracking.episodes import is_media_unreleased, is_series_still_airing
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 
 logger = logging.getLogger(__name__)
@@ -260,13 +262,25 @@ async def reconcile_library_entry(
     eff_status_ts = _ensure_utc(status_ts) or now
     eff_notes_ts = _ensure_utc(notes_ts) or now
 
+    media = await get_media_by_id(session, media_id)
+    if media is not None:
+        if await is_media_unreleased(session, media):
+            status = "plan_to_watch"
+            default_status_if_created = "plan_to_watch"
+        elif status == "completed" and media.kind in ("tv", "anime"):
+            if await is_series_still_airing(session, media):
+                status = "watching"
+                if default_status_if_created == "completed":
+                    default_status_if_created = "watching"
+
     if entry is None:
         initial_status = status or default_status_if_created
+        initial_follow = initial_status in ("watching", "completed")
         entry = LibraryEntry(
             user_id=user_id,
             media_id=media_id,
             status=initial_status,
-            is_followed=False,
+            is_followed=initial_follow,
             notes=notes,
             status_updated_at=eff_status_ts,
             notes_updated_at=eff_notes_ts if notes is not None else None,
@@ -339,6 +353,8 @@ async def reconcile_library_entry(
             )
 
     if changed:
+        if entry.status in ("watching", "completed") and not entry.is_followed:
+            entry.is_followed = True
         await session.flush()
     return changed
 

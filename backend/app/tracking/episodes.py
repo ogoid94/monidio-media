@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import func, select, text
@@ -19,6 +21,8 @@ from app.screen.service import (
 )
 from app.tracking.exceptions import InvalidPositionError, TrackingNotFoundError
 from app.tracking.models import WatchEvent
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -101,8 +105,43 @@ def validate_position(
 
 
 # ---------------------------------------------------------------------------
-# Unreleased Media Check
+# Unreleased Media & Airing Series Checks
 # ---------------------------------------------------------------------------
+_UNRELEASED_TV_STATUSES = frozenset({"planned", "in production", "rumored", "pilot"})
+_ONGOING_TV_STATUSES = frozenset(
+    {"returning series", "in production", "planned", "pilot", "rumored"}
+)
+_ONGOING_ANIME_STATUSES = frozenset({"RELEASING", "NOT_YET_RELEASED", "HIATUS"})
+
+
+def _row_to_dict(result: Any) -> dict[str, Any] | None:
+    """Extract a dictionary mapping from a result object safely."""
+    if result is None:
+        return None
+    if hasattr(result, "mappings"):
+        with contextlib.suppress(Exception):
+            m = result.mappings()
+            first_m = m.first() if hasattr(m, "first") else None
+            if first_m is not None:
+                return dict(first_m)
+    if hasattr(result, "first"):
+        with contextlib.suppress(Exception):
+            first_row = result.first()
+            if first_row is not None:
+                if isinstance(first_row, dict):
+                    return first_row
+                if hasattr(first_row, "_mapping"):
+                    return dict(first_row._mapping)
+                if hasattr(first_row, "__dict__"):
+                    return {k: v for k, v in first_row.__dict__.items() if not k.startswith("_")}
+    if hasattr(result, "scalar_one_or_none"):
+        with contextlib.suppress(Exception):
+            s = result.scalar_one_or_none()
+            if s is not None and hasattr(s, "__dict__"):
+                return {k: v for k, v in s.__dict__.items() if not k.startswith("_")}
+    return None
+
+
 async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
     """Return True if the movie, TV show, or anime has not been released/aired yet."""
     today = datetime.now(UTC).date()
@@ -126,6 +165,22 @@ async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
         ).scalar_one_or_none()
         if isinstance(first_air, Show):
             first_air = first_air.first_air_date
+
+        show_status_res = (
+            await session.execute(
+                select(Show.status).where(Show.media_id == media.id)
+            )
+        ).scalar_one_or_none()
+        show_status = (
+            str(
+                show_status_res.status
+                if isinstance(show_status_res, Show)
+                else (show_status_res or "")
+            )
+            .strip()
+            .lower()
+        )
+
         aired_ep_count = (
             await session.execute(
                 select(func.count())
@@ -138,27 +193,151 @@ async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
                 )
             )
         ).scalar_one()
-        if int(aired_ep_count or 0) > 0:
+        aired_val = 0
+        if isinstance(aired_ep_count, (int, float)) or (
+            isinstance(aired_ep_count, str) and aired_ep_count.isdigit()
+        ):
+            aired_val = int(aired_ep_count)
+        elif isinstance(aired_ep_count, (tuple, list)) and aired_ep_count:
+            aired_val = int(aired_ep_count[0]) if isinstance(aired_ep_count[0], (int, float)) else 0
+
+        if aired_val > 0:
             return False
+        if show_status in _UNRELEASED_TV_STATUSES:
+            return True
         return first_air is None or first_air > today
 
     if media.kind == "anime":
-        row = (
-            await session.execute(
-                text(
-                    "SELECT status, start_date FROM anime_entries WHERE media_id = :mid"
-                ),
-                {"mid": media.id},
-            )
-        ).mappings().first()
+        res = await session.execute(
+            text(
+                "SELECT status, start_date, season_year "
+                "FROM anime_entries WHERE media_id = :mid"
+            ),
+            {"mid": media.id},
+        )
+        row = _row_to_dict(res)
         if not row:
             return False
-        if row["status"] == "NOT_YET_RELEASED":
+        status_upper = str(row.get("status") or "").strip().upper()
+        if status_upper in ("NOT_YET_RELEASED", "NOT_YET_AIRED"):
             return True
-        start_date = row["start_date"]
-        return bool(
-            start_date and len(str(start_date)) >= 10 and str(start_date)[:10] > today_iso
+        start_date = str(row["start_date"]).strip() if row.get("start_date") else ""
+        if start_date:
+            if len(start_date) >= 10 and start_date[:10] > today_iso:
+                return True
+            if len(start_date) == 7 and start_date > today_iso[:7]:
+                return True
+            if len(start_date) == 4 and start_date.isdigit() and int(start_date) > today.year:
+                return True
+        elif row.get("season_year") is not None and int(row["season_year"]) > today.year:
+            return True
+        return False
+
+    return False
+
+
+async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
+    """Return True if a TV show or anime is still ongoing/releasing or has unaired episodes."""
+    if await is_media_unreleased(session, media):
+        return True
+
+    today = datetime.now(UTC).date()
+    today_iso = today.isoformat()
+
+    if media.kind == "tv":
+        show_status_res = (
+            await session.execute(
+                select(Show.status).where(Show.media_id == media.id)
+            )
+        ).scalar_one_or_none()
+        show_status = (
+            str(
+                show_status_res.status
+                if isinstance(show_status_res, Show)
+                else (show_status_res or "")
+            )
+            .strip()
+            .lower()
         )
+        if show_status in _ONGOING_TV_STATUSES:
+            return True
+
+        next_air_res = (
+            await session.execute(
+                select(Show.next_episode_air_date).where(Show.media_id == media.id)
+            )
+        ).scalar_one_or_none()
+        next_air = (
+            next_air_res.next_episode_air_date
+            if isinstance(next_air_res, Show)
+            else next_air_res
+        )
+        if isinstance(next_air, datetime):
+            if next_air.date() > today:
+                return True
+        elif isinstance(next_air, date) and next_air > today:
+            return True
+
+        ep_res = (
+            await session.execute(
+                select(Episode.air_date).where(
+                    Episode.show_media_id == media.id,
+                    Episode.season_number > 0,
+                )
+            )
+        ).all()
+        if not ep_res:
+            return True
+        ep_dates: list[date | None] = []
+        for item in ep_res:
+            if isinstance(item, tuple):
+                ep_dates.append(item[-1])
+            elif hasattr(item, "_mapping") and "air_date" in item._mapping:
+                ep_dates.append(item._mapping["air_date"])
+            elif isinstance(item, dict) and "air_date" in item:
+                ep_dates.append(item["air_date"])
+            elif hasattr(item, "air_date"):
+                ep_dates.append(item.air_date)
+            elif isinstance(item, (date, datetime)):
+                ep_dates.append(item.date() if isinstance(item, datetime) else item)
+            else:
+                ep_dates.append(None)
+
+        def _is_future_or_tba(d: Any) -> bool:
+            if d is None:
+                return True
+            if isinstance(d, datetime):
+                return d.date() > today
+            if isinstance(d, date):
+                return d > today
+            return False
+
+        return any(_is_future_or_tba(d) for d in ep_dates)
+
+    if media.kind == "anime":
+        res = await session.execute(
+            text(
+                """
+                SELECT status, episodes, next_airing_episode, end_date
+                FROM anime_entries
+                WHERE media_id = :mid
+                """
+            ),
+            {"mid": media.id},
+        )
+        row = _row_to_dict(res)
+        if not row:
+            return False
+        status_upper = str(row.get("status") or "").strip().upper()
+        if status_upper in _ONGOING_ANIME_STATUSES:
+            return True
+        if row.get("next_airing_episode") is not None:
+            return True
+        episodes = row.get("episodes")
+        if (episodes is None or int(episodes) <= 0) and status_upper != "FINISHED":
+            return True
+        end_date = str(row["end_date"]).strip() if row.get("end_date") else ""
+        return bool(len(end_date) >= 10 and end_date[:10] > today_iso)
 
     return False
 
@@ -187,6 +366,42 @@ async def resolve_and_ensure_stored(
                 media.kind,  # type: ignore[arg-type]
                 media.tmdb_id,
             )
+    elif media.kind == "anime" and media.anilist_id is not None:
+        try:
+            from app.catalog.anibridge import AniBridgeMapping
+
+            ab_tid = (
+                await session.execute(
+                    select(AniBridgeMapping.target_id).where(
+                        AniBridgeMapping.source_provider == "anilist",
+                        AniBridgeMapping.source_id == media.anilist_id,
+                        AniBridgeMapping.target_provider == "tmdb",
+                    )
+                )
+            ).scalars().first()
+            if ab_tid is None:
+                ab_tid = (
+                    await session.execute(
+                        select(AniBridgeMapping.source_id).where(
+                            AniBridgeMapping.target_provider == "anilist",
+                            AniBridgeMapping.target_id == media.anilist_id,
+                            AniBridgeMapping.source_provider == "tmdb",
+                        )
+                    )
+                ).scalars().first()
+            if ab_tid is not None:
+                stored = await session.execute(
+                    select(Show.media_id).where(Show.tmdb_id == int(ab_tid))
+                )
+                if stored.scalar_one_or_none() is None:
+                    await ensure_stored(
+                        session,
+                        "tv",
+                        int(ab_tid),
+                        reject_anime=False,
+                    )
+        except Exception as exc:
+            logger.debug("Optional anime TMDB ensure_stored skipped: %s", exc)
     return media
 
 

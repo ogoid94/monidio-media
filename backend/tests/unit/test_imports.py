@@ -55,8 +55,13 @@ class MockRow:
     def __iter__(self) -> Any:
         return iter(self._values)
 
-    def __getitem__(self, item: int) -> Any:
+    def __getitem__(self, item: Any) -> Any:
+        if isinstance(item, str):
+            return self._mapping[item]
         return self._values[item]
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._mapping.get(key, default)
 
 
 class InMemoryScalars:
@@ -107,6 +112,16 @@ class InMemoryResult:
         return list(self._items)
 
     def fetchone(self) -> Any:
+        return self._items[0] if self._items else None
+
+    def mappings(self) -> InMemoryResult:
+        mapped_items = [
+            it._mapping if isinstance(it, MockRow) else (dict(it) if isinstance(it, dict) else it)
+            for it in self._items
+        ]
+        return InMemoryResult(mapped_items)
+
+    def first(self) -> Any:
         return self._items[0] if self._items else None
 
 
@@ -653,6 +668,15 @@ class InMemoryImportsSession:
                 for ep in self.db.episodes.values()
                 if (mid is None or ep.show_media_id == mid) and ep.season_number > 0
             ]
+            if "count" in sql_str.lower():
+                today = datetime.now(UTC).date()
+                aired_cnt = sum(
+                    1
+                    for ep in eps
+                    if getattr(ep, "air_date", None) is not None
+                    and getattr(ep, "air_date", None) <= today
+                )
+                return InMemoryResult([aired_cnt])
             tuples_ep = [
                 (ep.season_number, ep.episode_number, getattr(ep, "air_date", None))
                 for ep in eps
@@ -696,6 +720,30 @@ class InMemoryImportsSession:
                 if (kind is None or ov.kind == kind)
             ]
             return InMemoryResult(res)
+
+        # 18. anime_entries
+        if "FROM anime_entries" in sql_str:
+            p = stmt.compile().params if hasattr(stmt, "compile") else {}
+            mid = next((v for k, v in p.items() if "mid" in k or "media_id" in k), None)
+            if not mid and params:
+                mid = params.get("mid") or params.get("media_id")
+            matches = [
+                e for e in self.db.anime_entries.values()
+                if mid is None or e.media_id == mid
+            ]
+            rows = []
+            for e in matches:
+                mapping = {
+                    "status": getattr(e, "status", None) or "FINISHED",
+                    "start_date": getattr(e, "start_date", None) or "2020-01-01",
+                    "season_year": getattr(e, "season_year", None) or 2020,
+                    "episodes": getattr(e, "episodes", None),
+                    "format": getattr(e, "format", None),
+                    "next_airing_episode": getattr(e, "next_airing_episode", None),
+                    "end_date": getattr(e, "end_date", None) or "2020-12-31",
+                }
+                rows.append(MockRow(mapping, tuple(mapping.values())))
+            return InMemoryResult(rows)
 
         return InMemoryResult([])
 

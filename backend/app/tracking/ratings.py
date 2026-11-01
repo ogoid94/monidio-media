@@ -8,8 +8,12 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.tracking.episodes import resolve_and_ensure_stored, validate_position
-from app.tracking.exceptions import TrackingNotFoundError
+from app.tracking.episodes import (
+    is_media_unreleased,
+    resolve_and_ensure_stored,
+    validate_position,
+)
+from app.tracking.exceptions import InvalidPositionError, TrackingNotFoundError
 from app.tracking.library import ensure_auto_library_entry
 from app.tracking.models import Rating
 from app.tracking.schemas import RatingResponse, RatingUpsertRequest
@@ -23,6 +27,8 @@ async def upsert_rating(
     """Create or update a 1..10 rating and auto-create library entry."""
     now = datetime.now(UTC)
     media = await resolve_and_ensure_stored(session, req.media_id)
+    if await is_media_unreleased(session, media):
+        raise InvalidPositionError("Cannot rate an unreleased title.")
 
     validate_position(
         media.kind,

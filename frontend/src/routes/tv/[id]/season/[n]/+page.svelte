@@ -50,7 +50,20 @@
     (ep) => (watchedCounts[ep.episode_number] ?? 0) > 0
   ).length ?? 0;
 
-  $: isAllWatched = season?.episodes && season.episodes.length > 0 && watchedEpisodeCount === season.episodes.length;
+  $: releasedEpisodes = (season?.episodes ?? []).filter((ep) =>
+    isAirDateReleased(ep.air_date)
+  );
+  $: unwatchedReleasedCount = releasedEpisodes.filter(
+    (ep) => (watchedCounts[ep.episode_number] ?? 0) === 0
+  ).length;
+  $: hasUnreleasedEpisodes =
+    (season?.episodes?.length ?? 0) > releasedEpisodes.length;
+  $: isAllWatched =
+    Boolean(season?.episodes && season.episodes.length > 0) &&
+    !hasUnreleasedEpisodes &&
+    watchedEpisodeCount >= (season?.episodes?.length ?? 0);
+  $: isAllReleasedWatched =
+    releasedEpisodes.length > 0 && unwatchedReleasedCount === 0;
 
   $: firstUnreleasedEpNum = (season?.episodes ?? []).find(
     (ep) => !isAirDateReleased(ep.air_date)
@@ -255,23 +268,30 @@
 
       <svelte:fragment slot="actions">
         <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={markingSeason}
-            on:click={markSeasonWatched}
-            class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
-          >
-            {#if markingSeason}
-              <span class="animate-spin text-xs">⟳</span>
-              <span>Marking...</span>
-            {:else if isAllWatched}
-              <span class="text-emerald-400 font-bold">✓</span>
-              <span>Season Watched (+ Rewatch All)</span>
-            {:else}
-              <span class="font-bold">✓</span>
-              <span>Mark Season as Watched ({season.episodes ? season.episodes.length - watchedEpisodeCount : 0} left)</span>
-            {/if}
-          </button>
+          {#if releasedEpisodes.length > 0}
+            <button
+              type="button"
+              disabled={markingSeason || (isAllReleasedWatched && hasUnreleasedEpisodes)}
+              on:click={markSeasonWatched}
+              class={isAllReleasedWatched ? 'glass-control' : 'btn-primary-action'}
+            >
+              {#if markingSeason}
+                <span class="animate-spin text-xs">⟳</span>
+                <span>Marking...</span>
+              {:else if isAllWatched}
+                <span class="text-emerald-400 font-bold">✓</span>
+                <span>Season Watched (+ Rewatch All)</span>
+              {:else if isAllReleasedWatched}
+                <span class="text-amber-400 font-bold">✓</span>
+                <span>Up to Date ({watchedEpisodeCount}/{season?.episodes?.length ?? 0} aired)</span>
+              {:else}
+                <span class="font-bold">✓</span>
+                <span>
+                  Mark {hasUnreleasedEpisodes ? 'Aired' : 'Season'} as Watched ({unwatchedReleasedCount} left)
+                </span>
+              {/if}
+            </button>
+          {/if}
 
           {#if watchedEpisodeCount > 0}
             <button

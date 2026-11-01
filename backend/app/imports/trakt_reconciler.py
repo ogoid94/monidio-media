@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.anibridge import get_anibridge_mapped_show_ids
 from app.catalog.exceptions import AnimeSegregationError
+from app.catalog.service import get_media_by_id
 from app.core.datetime_utils import ensure_utc as _ensure_utc
 from app.imports.reconcile_common import (
     acquire_user_import_lock,
@@ -32,6 +33,7 @@ from app.screen.service import (
     get_overrides_map,
     get_stored_aired_episode_positions,
 )
+from app.tracking.episodes import is_series_still_airing
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
 from app.users.models import List
 
@@ -423,6 +425,12 @@ async def reconcile_trakt_export(
         )
 
     for mid, (s_title, latest_ts) in touched_shows.items():
+        media_obj = await get_media_by_id(session, mid)
+        still_airing = (
+            await is_series_still_airing(session, media_obj)
+            if media_obj is not None
+            else False
+        )
         aired_positions = await get_stored_aired_episode_positions(session, mid)
         watched_rows = (
             await session.execute(
@@ -437,11 +445,12 @@ async def reconcile_trakt_export(
         watched_positions = {
             (int(s), int(e)) for s, e in watched_rows if s is not None and e is not None
         }
-        derived_status = (
-            "completed"
-            if aired_positions and aired_positions.issubset(watched_positions)
-            else "watching"
+        is_complete = bool(
+            not still_airing
+            and aired_positions
+            and aired_positions.issubset(watched_positions)
         )
+        derived_status = "completed" if is_complete else "watching"
         await reconcile_library_entry(
             session,
             user_id=user_id,

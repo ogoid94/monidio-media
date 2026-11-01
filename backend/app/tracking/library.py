@@ -18,6 +18,7 @@ from app.tracking.episodes import (
     decode_tracking_cursor,
     encode_tracking_cursor,
     is_media_unreleased,
+    is_series_still_airing,
     mark_all_regular_episodes_watched,
     resolve_and_ensure_stored,
 )
@@ -39,29 +40,58 @@ async def ensure_auto_library_entry(
     media: Media,
     now: datetime,
     *,
+    preferred_status: str | None = None,
     mark_completed: bool = False,
 ) -> LibraryEntry:
-    """Auto-create library entry on first watch event or rating (PRD T-14, R8)."""
+    """Ensure a LibraryEntry exists for (user_id, media_id), auto-following watching/completed."""
     stmt = select(LibraryEntry).where(
         LibraryEntry.user_id == user_id,
         LibraryEntry.media_id == media.id,
     )
     entry = (await session.execute(stmt)).scalar_one_or_none()
-    if entry is not None:
-        return entry
+    unreleased = await is_media_unreleased(session, media)
 
-    default_status = "completed" if (media.kind == "movie" or mark_completed) else "watching"
-    entry = LibraryEntry(
-        user_id=user_id,
-        media_id=media.id,
-        status=default_status,
-        is_followed=False,
-        status_updated_at=now,
-        created_at=now,
-        updated_at=now,
-    )
-    session.add(entry)
-    await session.flush()
+    if unreleased:
+        target_status = "plan_to_watch"
+    elif preferred_status is not None:
+        if preferred_status == "completed" and media.kind in ("tv", "anime"):
+            if await is_series_still_airing(session, media):
+                target_status = "watching"
+            else:
+                target_status = "completed"
+        else:
+            target_status = preferred_status
+    else:
+        target_status = "completed" if (media.kind == "movie" or mark_completed) else "watching"
+
+    auto_follow = target_status in ("watching", "completed")
+
+    if entry is None:
+        entry = LibraryEntry(
+            user_id=user_id,
+            media_id=media.id,
+            status=target_status,
+            is_followed=auto_follow,
+            status_updated_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(entry)
+        await session.flush()
+    else:
+        if unreleased and entry.status != "plan_to_watch":
+            entry.status = "plan_to_watch"
+            entry.status_updated_at = now
+            entry.updated_at = now
+        elif preferred_status is not None and entry.status != target_status:
+            entry.status = target_status
+            entry.status_updated_at = now
+            entry.updated_at = now
+        if entry.status in ("watching", "completed") and not entry.is_followed:
+            entry.is_followed = True
+            entry.updated_at = now
+        await session.flush()
+
     return entry
 
 
@@ -246,62 +276,114 @@ async def upsert_library_entry(
     )
     entry = (await session.execute(stmt)).scalar_one_or_none()
 
-    marking_completed = req.status == "completed" and media.kind in ("tv", "anime")
-
     unreleased = await is_media_unreleased(session, media)
+    still_airing = (
+        await is_series_still_airing(session, media)
+        if media.kind in ("tv", "anime") and not unreleased
+        else False
+    )
+
     if unreleased and req.status is not None and req.status != "plan_to_watch":
         raise InvalidPositionError(
-            "Unreleased titles can only use the 'plan_to_watch' status."
+            "Unreleased titles can only be marked as plan_to_watch."
         )
+
+    requested_status = req.status
+    mark_all_aired_on_status = False
+    if requested_status == "completed" and media.kind in ("tv", "anime"):
+        mark_all_aired_on_status = True
+        if still_airing:
+            # Series is still coming: mark aired episodes watched, but keep status as watching
+            requested_status = "watching"
 
     # Movies do not expose a manual Follow button;
-    # follow automatically iff unreleased + plan_to_watch
+    # follow automatically iff unreleased + plan_to_watch or completed
     if media.kind == "movie":
-        effective_status = req.status or (entry.status if entry else "plan_to_watch")
-        effective_follow = unreleased and effective_status == "plan_to_watch"
-    else:
         if entry is None:
-            effective_status = req.status or "plan_to_watch"
-            effective_follow = (
+            initial_status = (
+                "plan_to_watch" if unreleased else (requested_status or "plan_to_watch")
+            )
+            initial_follow = (
+                unreleased and initial_status == "plan_to_watch"
+            ) or initial_status == "completed"
+            entry = LibraryEntry(
+                user_id=user_id,
+                media_id=media.id,
+                status=initial_status,
+                is_followed=initial_follow,
+                notes=req.notes if "notes" in req.model_fields_set else None,
+                status_updated_at=now,
+                notes_updated_at=now if "notes" in req.model_fields_set else None,
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(entry)
+        else:
+            if requested_status is not None and requested_status != entry.status:
+                entry.status = requested_status
+                entry.status_updated_at = now
+            if unreleased and entry.status != "plan_to_watch":
+                entry.status = "plan_to_watch"
+                entry.status_updated_at = now
+            if (unreleased and entry.status == "plan_to_watch") or entry.status == "completed":
+                entry.is_followed = True
+            if "notes" in req.model_fields_set:
+                entry.notes = req.notes
+                entry.notes_updated_at = now
+            entry.updated_at = now
+    else:
+        # TV & Anime
+        if entry is None:
+            initial_status = (
+                "plan_to_watch"
+                if unreleased
+                else (requested_status or "plan_to_watch")
+            )
+            initial_follow = (
                 req.is_followed
                 if req.is_followed is not None
-                else bool(marking_completed)
+                else (initial_status in ("watching", "completed"))
             )
+            if initial_status in ("watching", "completed") and req.is_followed is None:
+                initial_follow = True
+
+            entry = LibraryEntry(
+                user_id=user_id,
+                media_id=media.id,
+                status=initial_status,
+                is_followed=initial_follow,
+                notes=req.notes if "notes" in req.model_fields_set else None,
+                status_updated_at=now,
+                notes_updated_at=now if "notes" in req.model_fields_set else None,
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(entry)
         else:
-            effective_status = req.status or entry.status
+            if requested_status is not None and requested_status != entry.status:
+                entry.status = requested_status
+                entry.status_updated_at = now
+            if unreleased and entry.status != "plan_to_watch":
+                entry.status = "plan_to_watch"
+                entry.status_updated_at = now
+
             if req.is_followed is not None:
-                effective_follow = req.is_followed
-            elif marking_completed:
-                effective_follow = True
-            else:
-                effective_follow = entry.is_followed
+                entry.is_followed = req.is_followed
+            elif requested_status in ("watching", "completed") or entry.status in (
+                "watching",
+                "completed",
+            ):
+                entry.is_followed = True
 
-    if entry is None:
-        entry = LibraryEntry(
-            user_id=user_id,
-            media_id=media.id,
-            status=effective_status,
-            is_followed=effective_follow,
-            notes=req.notes,
-            status_updated_at=now,
-            notes_updated_at=now if req.notes is not None else None,
-            created_at=now,
-            updated_at=now,
-        )
-        session.add(entry)
-        await session.flush()
-    else:
-        if req.status is not None and req.status != entry.status:
-            entry.status = req.status
-            entry.status_updated_at = now
-        entry.is_followed = effective_follow
-        if "notes" in req.model_fields_set:
-            entry.notes = req.notes
-            entry.notes_updated_at = now
-        entry.updated_at = now
+            if "notes" in req.model_fields_set:
+                entry.notes = req.notes
+                entry.notes_updated_at = now
+            entry.updated_at = now
 
-    if marking_completed:
+    if mark_all_aired_on_status and not unreleased:
         await mark_all_regular_episodes_watched(session, user_id, media, now)
+
+    effective_follow = entry.is_followed
 
     # Refresh TV episodes immediately when following (PRD C-1, C-3)
     if effective_follow and (entry is None or not entry.is_followed or req.is_followed is True):

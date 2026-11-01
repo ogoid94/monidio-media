@@ -50,7 +50,8 @@ export function nextEpisodeHref(item: {
     return `/tv/${item.tmdb_id}/season/${item.next_episode.season_number}`;
   }
   if (item.kind === 'anime' && item.anilist_id) {
-    return `/anime/${item.anilist_id}/season/1`;
+    const seasonNum = item.next_episode?.season_number ?? 1;
+    return `/anime/${item.anilist_id}/season/${seasonNum}`;
   }
   return mediaHref(item);
 }

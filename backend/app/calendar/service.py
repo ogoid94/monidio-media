@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import calendar
+import logging
 import uuid
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
@@ -21,6 +22,8 @@ from app.calendar.schemas import (
 from app.catalog.anibridge import map_episode_across_ranges, parse_scope
 from app.core.datetime_utils import DEFAULT_TIMEZONE, resolve_user_tz
 from app.screen.service import get_tmdb_show_seasons_for_comparison
+
+logger = logging.getLogger(__name__)
 
 MAX_WINDOW_DAYS = 93
 resolve_user_zoneinfo = resolve_user_tz
@@ -404,9 +407,24 @@ async def get_user_calendar(
 
     if anime_rows:
         anime_by_aid: dict[int, dict[str, Any]] = {
-            int(r["anilist_id"]): dict(r) for r in anime_rows
+            int(r["anilist_id"]): dict(r) for r in anime_rows if r["anilist_id"] is not None
         }
         followed_aids = sorted(anime_by_aid.keys())
+
+        # 1. Gather direct and franchise AniList IDs to query AniBridge mappings
+        franchise_aids_by_followed: dict[int, set[int]] = {}
+        all_lookup_aids: set[int] = set(followed_aids)
+
+        for aid in followed_aids:
+            try:
+                from app.anime.franchise import collect_franchise_relations
+
+                _, fran_rels = await collect_franchise_relations(session, aid)
+                f_set = {aid} | set(fran_rels.keys())
+            except Exception:
+                f_set = {aid}
+            franchise_aids_by_followed[aid] = f_set
+            all_lookup_aids.update(f_set)
 
         edge_rows = (
             await session.execute(
@@ -428,101 +446,230 @@ async def get_user_calendar(
                        OR (target_provider = 'anilist' AND target_id = ANY(:aids))
                     """
                 ),
-                {"aids": followed_aids},
+                {"aids": sorted(all_lookup_aids)},
             )
         ).mappings().all()
 
-        # Expand and deduplicate assertions: (anilist_id, al_ep, tmdb_id, season_num, tmdb_ep)
-        assertions: set[tuple[int, int, int, int, int]] = set()
-        referenced_tmdb_ids: set[int] = set()
+        tmdb_ids_by_aid: dict[int, set[int]] = defaultdict(set)
+        direct_seasons_by_aid: dict[int, set[tuple[int, int]]] = defaultdict(set)
+        all_tmdb_ids: set[int] = set()
 
         for edge in edge_rows:
-            raw_segments = edge["target_segments"] or []
-            segments_list = list(raw_segments) if isinstance(raw_segments, list) else []
-            ratio_val = int(edge["ratio"]) if edge["ratio"] is not None else None
-
             if edge["source_provider"] == "anilist":
-                al_id = int(edge["source_id"])
-                if al_id not in anime_by_aid:
-                    continue
-                tm_id = int(edge["target_id"])
-                target_season = _scope_to_season_number(edge["target_scope"])
-                if target_season is None or target_season <= 0:
-                    continue
-                al_max = anime_by_aid[al_id].get("episodes")
-                pairs = _translate_edge_pairs(
-                    source_start=int(edge["source_start"]),
-                    source_end=int(edge["source_end"]) if edge["source_end"] is not None else None,
-                    target_segments=segments_list,
-                    ratio=ratio_val,
-                    source_max_ep=int(al_max) if al_max is not None else None,
-                )
-                for al_ep, tm_ep in pairs:
-                    assertions.add((al_id, al_ep, tm_id, target_season, tm_ep))
-                    referenced_tmdb_ids.add(tm_id)
+                aid = int(edge["source_id"])
+                tid = int(edge["target_id"])
+                parsed_s_num = _scope_to_season_number(edge["target_scope"])
             else:
-                al_id = int(edge["target_id"])
-                if al_id not in anime_by_aid:
-                    continue
-                tm_id = int(edge["source_id"])
-                source_season = _scope_to_season_number(edge["source_scope"])
-                if source_season is None or source_season <= 0:
-                    continue
-                al_max = anime_by_aid[al_id].get("episodes")
-                pairs = _translate_edge_pairs(
-                    source_start=int(edge["source_start"]),
-                    source_end=int(edge["source_end"]) if edge["source_end"] is not None else None,
-                    target_segments=segments_list,
-                    ratio=ratio_val,
-                    target_max_ep=int(al_max) if al_max is not None else None,
-                )
-                for tm_ep, al_ep in pairs:
-                    assertions.add((al_id, al_ep, tm_id, source_season, tm_ep))
-                    referenced_tmdb_ids.add(tm_id)
+                aid = int(edge["target_id"])
+                tid = int(edge["source_id"])
+                parsed_s_num = _scope_to_season_number(edge["source_scope"])
 
+            if parsed_s_num is None or parsed_s_num <= 0:
+                continue
+            tmdb_ids_by_aid[aid].add(tid)
+            direct_seasons_by_aid[aid].add((tid, parsed_s_num))
+            all_tmdb_ids.add(tid)
+
+        # 2. Ensure all mapped TMDB shows are stored & fresh in `shows` / `episodes`
+        if all_tmdb_ids:
+            try:
+                existing_shows = (
+                    await session.execute(
+                        text(
+                            """
+                            SELECT s.tmdb_id, s.media_id, s.fetched_at
+                            FROM shows s
+                            WHERE s.tmdb_id = ANY(:tids)
+                            """
+                        ),
+                        {"tids": sorted(all_tmdb_ids)},
+                    )
+                ).all()
+                show_by_tmdb: dict[int, tuple[uuid.UUID, datetime | None]] = {
+                    int(r[0]): (r[1], r[2]) for r in existing_shows if r[0] is not None
+                }
+
+                now_utc = datetime.now(UTC)
+                for tid in sorted(all_tmdb_ids):
+                    stored_info = show_by_tmdb.get(tid)
+                    is_stale = False
+                    if stored_info is not None and stored_info[1] is not None:
+                        last_f = stored_info[1]
+                        last_f_utc = last_f if last_f.tzinfo else last_f.replace(tzinfo=UTC)
+                        is_stale = (now_utc - last_f_utc).total_seconds() > 86400
+                    needs_fetch = stored_info is None or is_stale
+                    if needs_fetch:
+                        try:
+                            from app.screen.service import ensure_stored
+
+                            mid = await ensure_stored(
+                                session,
+                                "tv",
+                                tid,
+                                reject_anime=False,
+                                force_refresh=(stored_info is not None),
+                            )
+                            show_by_tmdb[tid] = (mid, now_utc)
+                        except Exception as exc:
+                            logger.warning(
+                                "Calendar TMDB sync failed for anime tmdb_id=%s: %s",
+                                tid,
+                                exc,
+                            )
+            except Exception as exc:
+                logger.warning("Calendar TMDB check failed: %s", exc)
+
+        # 3. Load episode lookup from TMDB/stored episodes
         anime_mids_with_items: set[uuid.UUID] = set()
-        if assertions and referenced_tmdb_ids:
+        seen_tmdb_episodes: set[tuple[int, int, int]] = set()
+
+        if all_tmdb_ids:
             ep_lookup = await _load_tmdb_episodes_for_anime(
                 session,
-                referenced_tmdb_ids,
+                all_tmdb_ids,
                 tmdb_client=tmdb_client,
             )
-            seen_anime_ep_dates: set[tuple[uuid.UUID, int, date]] = set()
 
-            for al_id, al_ep, tm_id, s_num, tm_ep in sorted(assertions):
-                ep_info = ep_lookup.get((tm_id, s_num, tm_ep))
-                if ep_info is None:
+            # Method A: Direct AniBridge range-based assertions for followed anilist_ids
+            for edge in edge_rows:
+                raw_segments = edge["target_segments"] or []
+                segments_list = list(raw_segments) if isinstance(raw_segments, list) else []
+                ratio_val = int(edge["ratio"]) if edge["ratio"] is not None else None
+
+                if edge["source_provider"] == "anilist":
+                    al_id = int(edge["source_id"])
+                    if al_id not in anime_by_aid:
+                        continue
+                    tm_id = int(edge["target_id"])
+                    target_season = _scope_to_season_number(edge["target_scope"])
+                    if target_season is None or target_season <= 0:
+                        continue
+                    al_max = anime_by_aid[al_id].get("episodes")
+                    s_end = (
+                        int(edge["source_end"]) if edge["source_end"] is not None else None
+                    )
+                    pairs = _translate_edge_pairs(
+                        source_start=int(edge["source_start"]),
+                        source_end=s_end,
+                        target_segments=segments_list,
+                        ratio=ratio_val,
+                        source_max_ep=int(al_max) if al_max is not None else None,
+                    )
+                    for al_ep, tm_ep in pairs:
+                        ep_info = ep_lookup.get((tm_id, target_season, tm_ep))
+                        if ep_info is None:
+                            continue
+                        air_dt, ep_name = ep_info
+                        if air_dt < win_start or air_dt > win_end:
+                            continue
+                        seen_tmdb_episodes.add((tm_id, target_season, tm_ep))
+                        a_row = anime_by_aid[al_id]
+                        mid = _as_uuid(a_row["media_id"])
+                        anime_mids_with_items.add(mid)
+                        items.append(
+                            CalendarReleaseItem(
+                                id=f"anime:{mid}:s{target_season}e{al_ep}:{air_dt.isoformat()}",
+                                media_id=mid,
+                                kind="anime",
+                                tmdb_id=tm_id,
+                                anilist_id=al_id,
+                                title=str(a_row["display_title"]),
+                                poster_path=a_row["cover_image"],
+                                release_date=air_dt,
+                                season_number=target_season,
+                                episode_number=al_ep,
+                                episode_title=ep_name or f"Episode {al_ep}",
+                                library_status=a_row["library_status"],
+                            )
+                        )
+                else:
+                    al_id = int(edge["target_id"])
+                    if al_id not in anime_by_aid:
+                        continue
+                    tm_id = int(edge["source_id"])
+                    source_season = _scope_to_season_number(edge["source_scope"])
+                    if source_season is None or source_season <= 0:
+                        continue
+                    al_max = anime_by_aid[al_id].get("episodes")
+                    s_end = (
+                        int(edge["source_end"]) if edge["source_end"] is not None else None
+                    )
+                    pairs = _translate_edge_pairs(
+                        source_start=int(edge["source_start"]),
+                        source_end=s_end,
+                        target_segments=segments_list,
+                        ratio=ratio_val,
+                        target_max_ep=int(al_max) if al_max is not None else None,
+                    )
+                    for tm_ep, al_ep in pairs:
+                        ep_info = ep_lookup.get((tm_id, source_season, tm_ep))
+                        if ep_info is None:
+                            continue
+                        air_dt, ep_name = ep_info
+                        if air_dt < win_start or air_dt > win_end:
+                            continue
+                        seen_tmdb_episodes.add((tm_id, source_season, tm_ep))
+                        a_row = anime_by_aid[al_id]
+                        mid = _as_uuid(a_row["media_id"])
+                        anime_mids_with_items.add(mid)
+                        items.append(
+                            CalendarReleaseItem(
+                                id=f"anime:{mid}:s{source_season}e{al_ep}:{air_dt.isoformat()}",
+                                media_id=mid,
+                                kind="anime",
+                                tmdb_id=tm_id,
+                                anilist_id=al_id,
+                                title=str(a_row["display_title"]),
+                                poster_path=a_row["cover_image"],
+                                release_date=air_dt,
+                                season_number=source_season,
+                                episode_number=al_ep,
+                                episode_title=ep_name or f"Episode {al_ep}",
+                                library_status=a_row["library_status"],
+                            )
+                        )
+
+            # Method B: Route unclaimed TMDB episodes (e.g. Season 2) to followed anime
+            fallback_aid_by_tmdb: dict[int, int] = {}
+            for aid in followed_aids:
+                direct_tids = tmdb_ids_by_aid.get(aid, set())
+                for tid in direct_tids:
+                    fallback_aid_by_tmdb.setdefault(tid, aid)
+                if not direct_tids:
+                    for rel_aid in franchise_aids_by_followed.get(aid, set()):
+                        for tid in tmdb_ids_by_aid.get(rel_aid, set()):
+                            fallback_aid_by_tmdb.setdefault(tid, aid)
+
+            for (tid, s_num, tm_ep), (air_dt, ep_name) in ep_lookup.items():
+                if (tid, s_num, tm_ep) in seen_tmdb_episodes:
                     continue
-                air_dt, ep_name = ep_info
                 if air_dt < win_start or air_dt > win_end:
                     continue
-                a_row = anime_by_aid[al_id]
-                mid = _as_uuid(a_row["media_id"])
-                dedupe_key = (mid, al_ep, air_dt)
-                if dedupe_key in seen_anime_ep_dates:
+                target_aid = fallback_aid_by_tmdb.get(tid)
+                if target_aid is None or target_aid not in anime_by_aid:
                     continue
-                seen_anime_ep_dates.add(dedupe_key)
+                seen_tmdb_episodes.add((tid, s_num, tm_ep))
+                a_row = anime_by_aid[target_aid]
+                mid = _as_uuid(a_row["media_id"])
                 anime_mids_with_items.add(mid)
-
                 items.append(
                     CalendarReleaseItem(
-                        id=f"anime:{mid}:s{s_num}e{al_ep}:{air_dt.isoformat()}",
+                        id=f"anime:{mid}:s{s_num}e{tm_ep}:{air_dt.isoformat()}",
                         media_id=mid,
                         kind="anime",
-                        tmdb_id=tm_id,
-                        anilist_id=al_id,
+                        tmdb_id=tid,
+                        anilist_id=target_aid,
                         title=str(a_row["display_title"]),
                         poster_path=a_row["cover_image"],
                         release_date=air_dt,
                         season_number=s_num,
-                        episode_number=al_ep,
-                        episode_title=ep_name or f"Episode {al_ep}",
+                        episode_number=tm_ep,
+                        episode_title=ep_name or f"Episode {tm_ep}",
                         library_status=a_row["library_status"],
                     )
                 )
 
-        # Fallback: emit upcoming episode from anime_entries.next_airing_at
-        # for anime with no dated TMDB rows (PRD C-3)
+        # Method C: Fallback to next_airing_at for anime with no dated TMDB rows
         for anime_r in anime_rows:
             mid = _as_uuid(anime_r["media_id"])
             if mid in anime_mids_with_items:

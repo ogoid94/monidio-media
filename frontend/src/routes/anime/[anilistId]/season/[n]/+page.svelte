@@ -45,6 +45,15 @@
     loadAnimeSeason(anilistId, seasonNumber, preferredTmdbId);
   }
 
+  $: rootAnimePart = ((): { anilist_id: number; display_title: string } | null => {
+    const parts = comparison?.franchise_collection?.parts ?? [];
+    const rootCandidate =
+      parts.find((p) => (p.format ?? '').toUpperCase() === 'TV') ?? parts[0] ?? null;
+    return rootCandidate && rootCandidate.anilist_id !== anilistId
+      ? { anilist_id: rootCandidate.anilist_id, display_title: rootCandidate.display_title }
+      : null;
+  })();
+
   function getShortPartTitle(part: ComparisonSeasonPartItem | null | undefined): string {
     if (!part) return '';
     const raw = (part.display_title || part.part_label || '').trim();
@@ -359,8 +368,20 @@
   );
 
   $: watchedEpisodeCount = trackableEpisodes.filter((ep) => isEpisodeWatched(ep)).length;
+  $: releasedTrackableEpisodes = trackableEpisodes.filter((ep) =>
+    isAirDateReleased(ep.air_date, true)
+  );
+  $: unwatchedReleasedTrackableCount = releasedTrackableEpisodes.filter(
+    (ep) => !isEpisodeWatched(ep)
+  ).length;
+  $: hasUnreleasedAnimeEpisodes =
+    trackableEpisodes.length > releasedTrackableEpisodes.length;
   $: isAllWatched =
-    trackableEpisodes.length > 0 && watchedEpisodeCount === trackableEpisodes.length;
+    trackableEpisodes.length > 0 &&
+    !hasUnreleasedAnimeEpisodes &&
+    watchedEpisodeCount >= trackableEpisodes.length;
+  $: isAllReleasedTrackableWatched =
+    releasedTrackableEpisodes.length > 0 && unwatchedReleasedTrackableCount === 0;
 
   $: firstUnreleasedEpNum =
     displayedEpisodes.find((ep) => !isAirDateReleased(ep.air_date, true))?.episode_number ?? null;
@@ -518,14 +539,30 @@
   </title>
 </svelte:head>
 
-<div class="mb-4">
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <a
+    href="/anime"
+    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+  >
+    <Icon name="chevron-left" className="w-4 h-4" />
+    Anime
+  </a>
+  <span class="text-slate-600 text-xs">/</span>
   <a
     href="/anime/{anilistId}"
     class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
   >
-    <Icon name="chevron-left" className="w-4 h-4" />
-    Back to {anime ? anime.display_title : 'Anime'}
+    {anime ? anime.display_title : 'Anime Entry'}
   </a>
+  {#if rootAnimePart && rootAnimePart.anilist_id !== anilistId}
+    <span class="text-slate-600 text-xs">/</span>
+    <a
+      href="/anime/{rootAnimePart.anilist_id}"
+      class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+    >
+      Main Series: {rootAnimePart.display_title}
+    </a>
+  {/if}
 </div>
 
 {#if loading}
@@ -551,12 +588,23 @@
       posterFallback={`S${seasonNumber}`}
     >
       <svelte:fragment slot="breadcrumb">
-        <a
-          href="/anime/{anilistId}"
-          class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
-        >
-          ← {comparison?.show_metadata?.name ?? anime?.display_title}
-        </a>
+        <div class="flex items-center gap-2 flex-wrap mb-1">
+          <a
+            href="/anime/{anilistId}"
+            class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
+          >
+            ← {comparison?.show_metadata?.name ?? anime?.display_title}
+          </a>
+          {#if rootAnimePart && rootAnimePart.anilist_id !== anilistId}
+            <span class="text-slate-600 text-xs">·</span>
+            <a
+              href="/anime/{rootAnimePart.anilist_id}"
+              class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
+            >
+              Main Series: {rootAnimePart.display_title}
+            </a>
+          {/if}
+        </div>
       </svelte:fragment>
 
       <svelte:fragment slot="title-inline">
@@ -621,12 +669,12 @@
 
       <svelte:fragment slot="actions">
         <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          {#if trackableEpisodes.length > 0}
+          {#if releasedTrackableEpisodes.length > 0}
             <button
               type="button"
-              disabled={markingSeason}
+              disabled={markingSeason || (isAllReleasedTrackableWatched && hasUnreleasedAnimeEpisodes)}
               on:click={markDisplayedEpisodesWatched}
-              class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
+              class={isAllReleasedTrackableWatched ? 'glass-control' : 'btn-primary-action'}
             >
               {#if markingSeason}
                 <span class="animate-spin text-xs">⟳</span>
@@ -634,10 +682,13 @@
               {:else if isAllWatched}
                 <span class="text-emerald-400 font-bold">✓</span>
                 <span>{markWatchedNoun} Watched (+ Rewatch All)</span>
+              {:else if isAllReleasedTrackableWatched}
+                <span class="text-amber-400 font-bold">✓</span>
+                <span>Up to Date ({watchedEpisodeCount}/{trackableEpisodes.length} aired)</span>
               {:else}
                 <span class="font-bold">✓</span>
                 <span>
-                  Mark {markWatchedNoun} as Watched ({trackableEpisodes.length - watchedEpisodeCount} left)
+                  Mark {hasUnreleasedAnimeEpisodes ? 'Aired' : markWatchedNoun} as Watched ({unwatchedReleasedTrackableCount} left)
                 </span>
               {/if}
             </button>

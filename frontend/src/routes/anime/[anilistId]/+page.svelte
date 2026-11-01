@@ -23,6 +23,8 @@
   let tracking: MediaTrackingStateResponse | null = null;
   let showMetadata: AnimeTmdbComparisonResponse['show_metadata'] = null;
   let isStandaloneMovie = false;
+  let seasonComparisonRef: AnimeSeasonComparison | null = null;
+  let rootAnimePart: { anilist_id: number; display_title: string } | null = null;
   let loading = true;
   let error: string | null = null;
   let loggingWatch = false;
@@ -85,6 +87,14 @@
     });
     if (data) {
       tracking = data;
+      if (anime) {
+        syncMediaStatusInDiscoverState({
+          mediaId: anime.media_id,
+          anilistId: anime.anilist_id,
+          status: data.library_entry?.status ?? null
+        });
+      }
+      await seasonComparisonRef?.refresh();
     }
   }
 
@@ -147,7 +157,7 @@
   <title>{anime ? `${anime.display_title} — Monidio Media` : 'Anime — Monidio Media'}</title>
 </svelte:head>
 
-<div class="mb-4">
+<div class="mb-4 flex flex-wrap items-center gap-4">
   <a
     href="/anime"
     class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
@@ -155,6 +165,15 @@
     <Icon name="chevron-left" className="w-4 h-4" />
     Back to Anime
   </a>
+  {#if rootAnimePart && rootAnimePart.anilist_id !== anime?.anilist_id}
+    <a
+      href="/anime/{rootAnimePart.anilist_id}"
+      class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+    >
+      <Icon name="chevron-left" className="w-4 h-4" />
+      Main Series: {rootAnimePart.display_title}
+    </a>
+  {/if}
 </div>
 
 {#if loading}
@@ -179,6 +198,17 @@
       overview={anime.synopsis}
       genres={anime.genres ?? []}
     >
+      <svelte:fragment slot="breadcrumb">
+        {#if rootAnimePart && rootAnimePart.anilist_id !== anime.anilist_id}
+          <a
+            href="/anime/{rootAnimePart.anilist_id}"
+            class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
+          >
+            ← Main Series: {rootAnimePart.display_title}
+          </a>
+        {/if}
+      </svelte:fragment>
+
       <svelte:fragment slot="meta-top">
         {#if anime.title_english && anime.title_english !== anime.display_title}
           <p class="text-xs text-slate-500 mt-0.5">{anime.title_english}</p>
@@ -483,6 +513,7 @@
 
     <!-- Season-First Navigation Hierarchy & Deduplicated Related Strip -->
     <AnimeSeasonComparison
+      bind:this={seasonComparisonRef}
       {anilistId}
       focalTitle={anime.display_title}
       focalFormat={anime.format ?? null}
@@ -494,6 +525,7 @@
       focalLibraryStatus={tracking?.library_entry?.status ?? null}
       bind:showMetadata
       bind:isStandaloneMovie
+      bind:rootAnimePart
     />
 
     <!-- Personal Notes Editor -->

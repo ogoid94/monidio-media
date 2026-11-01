@@ -20,6 +20,7 @@
   export let focalAnilistScore: number | null = null;
   export let showMetadata: AnimeTmdbComparisonResponse['show_metadata'] = null;
   export let isStandaloneMovie: boolean = false;
+  export let rootAnimePart: { anilist_id: number; display_title: string } | null = null;
 
   let comparison: AnimeTmdbComparisonResponse | null = null;
   let loading = true;
@@ -44,14 +45,47 @@
   }
 
   let lastAnilistId: number | null = null;
+  let lastSyncKey: string | null = null;
+
   $: if (anilistId && anilistId !== lastAnilistId) {
     lastAnilistId = anilistId;
+    lastSyncKey = `${anilistId}:${focalEpisodesWatched}:${focalLibraryStatus ?? ''}`;
     selectedTmdbId = null;
-    loadComparison(anilistId, null);
+    loadComparison(anilistId, null, false);
   }
 
-  async function loadComparison(aid: number, preferredId: number | null) {
-    loading = true;
+  $: {
+    const nextSyncKey = `${anilistId}:${focalEpisodesWatched}:${focalLibraryStatus ?? ''}`;
+    if (anilistId && lastAnilistId === anilistId && lastSyncKey !== null && nextSyncKey !== lastSyncKey) {
+      lastSyncKey = nextSyncKey;
+      loadComparison(anilistId, selectedTmdbId, true);
+    }
+  }
+
+  export async function refresh() {
+    if (anilistId) {
+      await loadComparison(anilistId, selectedTmdbId, true);
+    }
+  }
+
+  $: {
+    const parts = comparison?.franchise_collection?.parts ?? [];
+    const rootCandidate =
+      parts.find((p) => (p.format ?? '').toUpperCase() === 'TV') ?? parts[0] ?? null;
+    rootAnimePart =
+      rootCandidate && rootCandidate.anilist_id !== anilistId
+        ? { anilist_id: rootCandidate.anilist_id, display_title: rootCandidate.display_title }
+        : null;
+  }
+
+  async function loadComparison(
+    aid: number,
+    preferredId: number | null,
+    preserveUiState = false
+  ) {
+    if (!preserveUiState) {
+      loading = true;
+    }
     error = null;
     try {
       const { data, error: apiErr } = await api.GET('/api/v1/anime/{anilist_id}/tmdb-comparison', {
@@ -61,9 +95,11 @@
         }
       });
       if (apiErr || !data) {
-        error = 'Unable to load season mapping data.';
-        comparison = null;
-        showMetadata = null;
+        if (!preserveUiState) {
+          error = 'Unable to load season mapping data.';
+          comparison = null;
+          showMetadata = null;
+        }
       } else {
         comparison = data;
         showMetadata = data.show_metadata ?? null;
@@ -72,22 +108,28 @@
         if (data.selected_tmdb_id !== undefined) {
           selectedTmdbId = data.selected_tmdb_id ?? null;
         }
-        const initialExpanded: Record<number, boolean> = {};
-        for (const s of data.main_seasons ?? []) {
-          if (s.is_multi_part && (s.parts ?? []).some((p) => p.is_focal)) {
-            initialExpanded[s.season_number] = true;
+        if (!preserveUiState) {
+          const initialExpanded: Record<number, boolean> = {};
+          for (const s of data.main_seasons ?? []) {
+            if (s.is_multi_part && (s.parts ?? []).some((p) => p.is_focal)) {
+              initialExpanded[s.season_number] = true;
+            }
           }
+          expandedSeasons = initialExpanded;
+          s0Expanded = Boolean(data.specials_season?.auto_expand);
+          showAllRelated = false;
         }
-        expandedSeasons = initialExpanded;
-        s0Expanded = Boolean(data.specials_season?.auto_expand);
-        showAllRelated = false;
       }
     } catch (e: unknown) {
-      error = e instanceof Error ? e.message : 'Network error while fetching season comparison.';
-      comparison = null;
-      showMetadata = null;
+      if (!preserveUiState) {
+        error = e instanceof Error ? e.message : 'Network error while fetching season comparison.';
+        comparison = null;
+        showMetadata = null;
+      }
     } finally {
-      loading = false;
+      if (!preserveUiState) {
+        loading = false;
+      }
     }
   }
 

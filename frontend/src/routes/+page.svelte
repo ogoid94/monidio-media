@@ -20,6 +20,7 @@
   type LibraryItem = LibraryPageResponse['items'][number];
 
   let loading = true;
+  let calendarLoading = true;
   let watchingItems: LibraryItem[] = [];
   let trendingMovies: ScreenCardItem[] = [];
   let trendingShows: ScreenCardItem[] = [];
@@ -38,34 +39,60 @@
 
   onMount(async () => {
     loading = true;
-    try {
-      const [watchRes, movieRes, tvRes, animeRes, histRes, calRes] = await Promise.all([
-        api.GET('/api/v1/library', { params: { query: { status: 'watching', limit: 8 } } }),
-        api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
-        api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
-        api.GET('/api/v1/anime/trending', { params: { query: { limit: 10 } } }),
-        api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } }),
-        api.GET('/api/v1/calendar', { params: { query: { view: 'week' } } })
-      ]);
+    calendarLoading = true;
 
-      if (watchRes.data) watchingItems = watchRes.data.items;
-      if (movieRes.data) trendingMovies = movieRes.data.items;
-      if (tvRes.data) trendingShows = tvRes.data.items;
-      if (animeRes.data) trendingAnime = animeRes.data.items;
-      if (histRes.data) recentEvents = histRes.data.items;
-      if (calRes.data?.days) {
-        const todayStr = calRes.data.today ?? new Date().toISOString().slice(0, 10);
-        upcomingReleases = calRes.data.days
-          .filter((d) => d.date >= todayStr)
-          .flatMap((d) => d.items ?? [])
-          .filter((it): it is CalendarReleaseItemType => it != null)
-          .slice(0, 5);
+    // 1. Fetch fast core discovery dashboard content first (Promise.all)
+    const corePromise = (async () => {
+      try {
+        const [watchRes, movieRes, tvRes, animeRes, histRes] = await Promise.all([
+          api.GET('/api/v1/library', { params: { query: { status: 'watching', limit: 8 } } }),
+          api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
+          api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
+          api.GET('/api/v1/anime/trending', { params: { query: { limit: 10 } } }),
+          api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } })
+        ]);
+
+        if (watchRes.data) watchingItems = watchRes.data.items;
+        if (movieRes.data) trendingMovies = movieRes.data.items;
+        if (tvRes.data) trendingShows = tvRes.data.items;
+        if (animeRes.data) trendingAnime = animeRes.data.items;
+        if (histRes.data) recentEvents = histRes.data.items;
+      } catch {
+        // Graceful fallback for offline / mock states
+      } finally {
+        loading = false;
       }
-    } catch {
-      // Graceful fallback for offline / mock states
-    } finally {
-      loading = false;
-    }
+    })();
+
+    // 2. Fetch upcoming releases independently so it never blocks dashboard rendering
+    const calendarPromise = (async () => {
+      try {
+        const calRes = await api.GET('/api/v1/calendar', { params: { query: { view: 'week' } } });
+        if (calRes.data?.days) {
+          const todayStr = calRes.data.today ?? new Date().toISOString().slice(0, 10);
+          const rawUpcoming = calRes.data.days
+            .filter((d) => d.date >= todayStr)
+            .flatMap((d) => d.items ?? [])
+            .filter((it): it is CalendarReleaseItemType => it != null);
+          const seen = new Set<string>();
+          const deduped: CalendarReleaseItemType[] = [];
+          for (const it of rawUpcoming) {
+            if (it?.id && !seen.has(it.id)) {
+              seen.add(it.id);
+              deduped.push(it);
+              if (deduped.length >= 5) break;
+            }
+          }
+          upcomingReleases = deduped;
+        }
+      } catch {
+        // Calendar error should never break discovery page
+      } finally {
+        calendarLoading = false;
+      }
+    })();
+
+    await Promise.allSettled([corePromise, calendarPromise]);
   });
 
   async function handleQuickWatchNext(item: LibraryItem) {
@@ -341,7 +368,12 @@
         </a>
       </div>
 
-      {#if upcomingReleases.length === 0}
+      {#if calendarLoading}
+        <div class="space-y-2 animate-pulse py-1">
+          <div class="h-14 glass-card rounded-[10px]"></div>
+          <div class="h-14 glass-card rounded-[10px]"></div>
+        </div>
+      {:else if upcomingReleases.length === 0}
         <div class="py-10 text-center space-y-1">
           <p class="text-xs text-slate-400">
             No upcoming releases scheduled for your followed titles this week.

@@ -92,8 +92,16 @@
   }
 
   function filterItems(items: ReleaseItem[], kindFilter: string): ReleaseItem[] {
-    if (kindFilter === 'all') return items;
-    return items.filter((i) => i.kind === kindFilter);
+    const matched = kindFilter === 'all' ? items : items.filter((i) => i.kind === kindFilter);
+    const seen = new Set<string>();
+    const unique: ReleaseItem[] = [];
+    for (const it of matched) {
+      if (it && it.id && !seen.has(it.id)) {
+        seen.add(it.id);
+        unique.push(it);
+      }
+    }
+    return unique;
   }
 
   $: filteredDays = (calendarData?.days ?? []).map((d: CalendarDayBucket) => ({

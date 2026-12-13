@@ -188,7 +188,7 @@
   {#if rootAnimePart && rootAnimePart.anilist_id !== anime?.anilist_id}
     <a
       href="/anime/{rootAnimePart.anilist_id}"
-      class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+      class="back-pill"
     >
       <Icon name="chevron-left" className="w-4 h-4" />
       Main Series: {rootAnimePart.display_title}

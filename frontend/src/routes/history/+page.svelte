@@ -107,9 +107,26 @@
 
   $: countsByDay = Object.fromEntries(dayBuckets.map((b) => [b.key, b.events.length])) as Record<string, number>;
 
-  // Week strip anchor: Sunday of the week containing the most recent day (or today)
+  // Week strip anchor & scroll sync
   let weekOffset = 0;
+  let activeDayKey: string | null = null;
+  let suppressScrollSyncUntil = 0;
+  let scrollRaf = 0;
+
+  function sundayOf(d: Date): Date {
+    const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    s.setDate(s.getDate() - s.getDay());
+    return s;
+  }
+
   $: anchorDate = dayBuckets.find((b) => b.date)?.date ?? new Date();
+  $: {
+    const firstDated = dayBuckets.find((b) => b.date);
+    if (firstDated && (!activeDayKey || !countsByDay[activeDayKey])) {
+      activeDayKey = firstDated.key;
+      weekOffset = 0;
+    }
+  }
   $: weekStart = (() => {
     const d = new Date(anchorDate);
     d.setDate(d.getDate() - d.getDay() + weekOffset * 7);
@@ -126,7 +143,37 @@
 
   function jumpToDay(key: string) {
     if (!countsByDay[key]) return;
+    activeDayKey = key;
+    suppressScrollSyncUntil = Date.now() + 700;
     document.getElementById(`day-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function shiftWeek(delta: -1 | 1) {
+    suppressScrollSyncUntil = Date.now() + 500;
+    weekOffset += delta;
+  }
+
+  function syncDayFromScroll() {
+    if (Date.now() < suppressScrollSyncUntil) return;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('section[id^="day-"]'));
+    if (sections.length === 0) return;
+    let chosen = sections[0];
+    for (const el of sections) {
+      if (el.getBoundingClientRect().top <= 210) {
+        chosen = el;
+      } else {
+        break;
+      }
+    }
+    const key = chosen.id.slice(4);
+    if (!key || key === 'unknown') return;
+    if (key !== activeDayKey) {
+      activeDayKey = key;
+      const diff = Math.round(
+        (sundayOf(parseIso(key)).getTime() - sundayOf(anchorDate).getTime()) / (7 * 86400000)
+      );
+      if (!isNaN(diff)) weekOffset = diff;
+    }
   }
 
   let viewMode: 'grid' | 'list' = 'grid';
@@ -138,7 +185,21 @@
     return true;
   });
 
-  onMount(() => loadHistory(true));
+  onMount(() => {
+    loadHistory(true);
+    const onScroll = () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        syncDayFromScroll();
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    };
+  });
 </script>
 
 <svelte:head>
@@ -216,7 +277,7 @@
         <button
           type="button"
           aria-label="Previous week"
-          on:click={() => (weekOffset -= 1)}
+          on:click={() => shiftWeek(-1)}
           class="w-8 h-8 shrink-0 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
         >
           <Icon name="chevron-left" className="w-4 h-4" />
@@ -225,15 +286,18 @@
           {#each weekDays as d (d.getTime())}
             {@const key = localIso(d)}
             {@const count = countsByDay[key] ?? 0}
+            {@const isActive = key === activeDayKey}
             <button
               type="button"
               disabled={count === 0}
               on:click={() => jumpToDay(key)}
-              class="rounded-[10px] py-1.5 flex flex-col items-center gap-0.5 transition-colors {count > 0
-                ? 'hover:bg-white/[0.06] text-slate-100'
-                : 'text-slate-600 cursor-default'} {key === todayKey ? 'bg-white/[0.05]' : ''}"
+              class="rounded-[10px] py-1.5 flex flex-col items-center gap-0.5 transition-colors border {isActive
+                ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300'
+                : count > 0
+                  ? 'border-transparent hover:bg-white/[0.06] text-slate-100'
+                  : 'border-transparent text-slate-600 cursor-default'} {!isActive && key === todayKey ? 'bg-white/[0.05]' : ''}"
             >
-              <span class="text-[10px] uppercase font-semibold tracking-wider text-slate-500">
+              <span class="text-[10px] uppercase font-semibold tracking-wider {isActive ? 'text-indigo-300' : 'text-slate-500'}">
                 {d.toLocaleDateString([], { weekday: 'short' })}
               </span>
               <span class="text-base font-bold leading-none">{d.getDate()}</span>
@@ -251,7 +315,7 @@
         <button
           type="button"
           aria-label="Next week"
-          on:click={() => (weekOffset += 1)}
+          on:click={() => shiftWeek(1)}
           class="w-8 h-8 shrink-0 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
         >
           <Icon name="chevron-right" className="w-4 h-4" />

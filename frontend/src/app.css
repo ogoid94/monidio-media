@@ -99,13 +99,13 @@
   /* 4. Inset container wells (tracker bar, segmented switchers, form wells) */
   .glass-inset {
     background: rgba(8, 10, 16, 0.75);
-    border-radius: 10px;
+    border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.07);
   }
 
-  /* 5. Interactive controls (36px height, 8px radius) */
+  /* 5. Interactive controls (36px height, pill radius) */
   .glass-control {
-    @apply h-9 px-3.5 rounded-[8px] text-xs font-semibold inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
+    @apply h-9 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
     background-color: #141824;
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: #e2e8f0;
@@ -118,9 +118,9 @@
   .glass-control:disabled {
     @apply opacity-50 cursor-not-allowed;
   }
-  /* 6. Primary call-to-action button (crisp solid accent, no neon glow) */
+  /* 6. Primary call-to-action button (crisp solid accent, pill radius) */
   .btn-primary-action {
-    @apply h-9 px-4 rounded-[8px] text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
+    @apply h-9 px-4 rounded-full text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
     background-color: #4f46e5;
     border: 1px solid rgba(165, 180, 252, 0.28);
   }
@@ -177,7 +177,7 @@
 
   /* 7. Metadata chips (genres, studios, companies, languages) */
   .meta-chip {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium text-slate-200/90 transition-colors;
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-slate-200/90 transition-colors;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
@@ -203,11 +203,14 @@
 
   /* 9. Form inputs & selects (16px on mobile prevents iOS Safari auto-zoom on focus) */
   .glass-input {
-    @apply rounded-[8px] px-3 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
+    @apply rounded-full px-3.5 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
     background-color: #080a12;
     color-scheme: dark;
     border: 1px solid rgba(255, 255, 255, 0.1);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  textarea.glass-input {
+    border-radius: 14px;
   }
   .glass-input:focus {
     background-color: #0a0d18;
@@ -235,9 +238,23 @@
     border-color: rgba(15, 23, 42, 0.16);
   }
   html.light .glass-dock {
-    background: rgba(255, 255, 255, 0.9);
-    border-color: rgba(15, 23, 42, 0.1);
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.14);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  }
+  html.light .glass-dock a:not([aria-current='page']) {
+    color: #334155;
+  }
+  html.light .glass-dock a:not([aria-current='page']) svg {
+    color: #475569;
+  }
+  html.light .glass-dock a[aria-current='page'] {
+    background-color: rgba(79, 70, 229, 0.1);
+    border-color: rgba(79, 70, 229, 0.3);
+    color: #3730a3;
+  }
+  html.light .glass-dock a[aria-current='page'] svg {
+    color: #4f46e5;
   }
   html.light .glass-popover {
     background: rgba(255, 255, 255, 0.96);
@@ -402,6 +419,35 @@ html.light .bg-white\/\[0\.04\],
 html.light .bg-white\/\[0\.05\],
 html.light .bg-white\/\[0\.06\] {
   background-color: rgba(15, 23, 42, 0.04);
+}
+html.light .bg-white\/\[0\.08\] {
+  background-color: rgba(15, 23, 42, 0.1);
+}
+html.light .\!text-rose-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #be123c !important;
+}
+html.light .\!text-indigo-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .\!text-indigo-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #4338ca !important;
+}
+html.light .\!text-amber-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .\!text-amber-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #b45309 !important;
+}
+html.light .\!text-cyan-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #0e7490 !important;
+}
+html.light .\!text-sky-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #0369a1 !important;
+}
+html.light .\!text-emerald-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #047857 !important;
+}
+html.light .text-purple-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-purple-300:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-purple-300\/80:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-purple-400:not([data-on-dark]):not([data-on-dark] *) {
+  color: #6d28d9;
 }
 html.light .hover\:bg-white\/\[0\.06\]:hover,
 html.light .hover\:bg-white\/\[0\.07\]:hover,

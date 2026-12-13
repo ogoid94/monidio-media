@@ -105,7 +105,11 @@
     } else {
       notFoundError = null;
       if (lists.length > 0) {
-        const defaultId = lists[0].id;
+        const favList =
+          lists.find((l) => l.kind === 'favourites') ??
+          lists.find((l) => /favou?rit/i.test(l.name)) ??
+          lists[0];
+        const defaultId = favList.id;
         selectedListId = defaultId;
         if (activeFetchedListId !== defaultId) {
           editing = false;

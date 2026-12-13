@@ -175,7 +175,7 @@
         {#if rootAnimePart}
           <a
             href="/anime/{rootAnimePart.anilist_id}"
-            class="glass-control !h-7 !px-2.5 !text-[11px] !border-indigo-400/40 !text-indigo-200"
+            class="glass-control !h-8 !px-3 !text-xs text-indigo-300"
           >
             <Icon name="chevron-left" className="w-3.5 h-3.5" />
             <span>Main Page: {rootAnimePart.display_title}</span>
@@ -333,30 +333,30 @@
                   <!-- Right-Aligned Provider Badges: [TMDB][IMDb][MAL][AL] [>] -->
                   <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                     {#if season.user_rating != null}
-                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-emerald-300" title="Your rating">
+                      <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold" title="Your rating">
                         <span>You ★ {season.user_rating}</span>
                       </span>
                     {/if}
                     {#if season.tmdb_score != null}
-                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-cyan-300">
+                      <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                         <Icon name="tmdb" className="w-10 h-4 shrink-0" />
                         <span>★ {season.tmdb_score.toFixed(1)}</span>
                       </span>
                     {/if}
                     {#if season.imdb_score != null}
-                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-amber-300">
+                      <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                         <Icon name="imdb" className="w-10 h-4 shrink-0" />
                         <span>★ {season.imdb_score.toFixed(1)}</span>
                       </span>
                     {/if}
                     {#if season.mal_score != null}
-                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-indigo-200">
+                      <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                         <Icon name="mal" className="w-5 h-5 shrink-0" />
                         <span>★ {season.mal_score.toFixed(2)}</span>
                       </span>
                     {/if}
                     {#if season.anilist_score != null}
-                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-sky-300">
+                      <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                         <Icon name="anilist" className="w-5 h-5 shrink-0" />
                         <span>{season.anilist_score}%</span>
                       </span>
@@ -425,13 +425,13 @@
                   <!-- Multi-Part Parent Badges: [TMDB][IMDb] [▾] -->
                   <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
                     {#if season.tmdb_score != null}
-                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-cyan-300">
+                      <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                         <Icon name="tmdb" className="w-10 h-4 shrink-0" />
                         <span>★ {season.tmdb_score.toFixed(1)}</span>
                       </span>
                     {/if}
                     {#if season.imdb_score != null}
-                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-amber-300">
+                      <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                         <Icon name="imdb" className="w-10 h-4 shrink-0" />
                         <span>★ {season.imdb_score.toFixed(1)}</span>
                       </span>
@@ -505,18 +505,18 @@
 
                           <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                             {#if part.user_rating != null}
-                              <span class="meta-chip !font-mono !font-semibold !text-emerald-300" title="Your rating">
+                              <span class="meta-chip font-semibold text-slate-100" title="Your rating">
                                 <span>You ★ {part.user_rating}</span>
                               </span>
                             {/if}
                             {#if part.mal_score != null}
-                              <span class="meta-chip !font-mono !font-semibold !text-indigo-200">
+                              <span class="meta-chip font-semibold text-slate-100">
                                 <Icon name="mal" className="w-5 h-5 shrink-0" />
                                 <span>★ {part.mal_score.toFixed(2)}</span>
                               </span>
                             {/if}
                             {#if part.anilist_score != null}
-                              <span class="meta-chip !font-mono !font-semibold !text-sky-300">
+                              <span class="meta-chip font-semibold text-slate-100">
                                 <Icon name="anilist" className="w-5 h-5 shrink-0" />
                                 <span>{part.anilist_score}%</span>
                               </span>
@@ -583,13 +583,13 @@
 
           <div class="flex items-center gap-2 shrink-0">
             {#if focalMalScore != null}
-              <span class="glass-control !h-8 !px-2.5 !font-mono !text-indigo-200">
+              <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                 <Icon name="mal" className="w-5 h-5 shrink-0" />
                 <span>★ {focalMalScore.toFixed(2)}</span>
               </span>
             {/if}
             {#if focalAnilistScore != null}
-              <span class="glass-control !h-8 !px-2.5 !font-mono !text-sky-300">
+              <span class="glass-control !h-8 !px-2.5 text-slate-100 font-semibold">
                 <Icon name="anilist" className="w-5 h-5 shrink-0" />
                 <span>{focalAnilistScore}%</span>
               </span>
@@ -604,46 +604,46 @@
       <!-- Specials & OVAs (Season 0) Collapsible Drawer -->
       {#if specialsSeason && (specialsSeason.total_episodes > 0 || (specialsSeason.parts ?? []).length > 0)}
         {@const s0Poster = tmdbImageUrl(specialsSeason.poster_path ?? showMetadata?.poster_path)}
-        <div class="glass-inset !border-purple-400/30 !bg-purple-500/[0.06] overflow-hidden transition-all">
+        <div class="glass-inset overflow-hidden transition-all hover:border-white/15">
           <button
             type="button"
             aria-expanded={s0Expanded}
             on:click={() => (s0Expanded = !s0Expanded)}
-            class="w-full p-3.5 sm:p-4 text-left flex items-center justify-between gap-4 hover:bg-purple-500/10 transition-colors"
+            class="w-full p-3.5 sm:p-4 text-left flex items-center justify-between gap-4 hover:bg-white/[0.03] transition-colors"
           >
             <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-8 h-8 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40 flex items-center justify-center text-xs font-bold font-mono shrink-0">
+              <div class="w-8 h-8 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/35 flex items-center justify-center text-xs font-bold shrink-0">
                 S0
               </div>
               {#if s0Poster}
                 <img
                   src={s0Poster}
                   alt={specialsSeason.name}
-                  class="w-12 h-[72px] rounded-[10px] object-cover border border-purple-400/30 shrink-0"
+                  class="w-12 h-[72px] rounded-[10px] object-cover border border-white/10 shrink-0"
                 />
               {/if}
               <div class="min-w-0 space-y-1">
-                <div class="text-sm font-bold text-purple-200 truncate">
+                <div class="text-sm font-bold text-slate-100 truncate">
                   {specialsSeason.name}
                 </div>
-                <p class="text-xs text-purple-300/80">
-                  <span class="font-mono">{specialsSeason.total_episodes}</span> episodes • <span class="font-mono">{specialsSeason.mapped_anime_count}</span> mapped entries
+                <p class="text-xs text-slate-400">
+                  {specialsSeason.total_episodes} episodes • {specialsSeason.mapped_anime_count} mapped entries
                 </p>
               </div>
             </div>
 
-            <span class="glass-control !h-8 !w-8 !px-0 text-purple-200 transition-transform {s0Expanded ? 'rotate-180' : ''}">
+            <span class="glass-control !h-8 !w-8 !px-0 text-slate-300 transition-transform {s0Expanded ? 'rotate-180' : ''}">
               <Icon name="chevron-down" className="w-4 h-4" />
             </span>
           </button>
 
           {#if s0Expanded}
-            <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-purple-400/20">
+            <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-white/[0.08]">
               <div class="flex items-center justify-between pt-2">
-                <span class="text-xs font-semibold text-purple-200">Mapped Specials & OVAs</span>
+                <span class="text-xs font-semibold text-slate-200">Mapped Specials & OVAs</span>
                 <a
                   href={buildSeasonHref(0)}
-                  class="text-xs font-semibold text-purple-300 hover:text-purple-200 inline-flex items-center gap-1"
+                  class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1"
                 >
                   <span>View all Season 0 episodes</span>
                   <Icon name="chevron-right" className="w-3.5 h-3.5" />
@@ -654,16 +654,16 @@
                 <a
                   href={buildSeasonHref(0, part.anilist_id)}
                   class="p-3 rounded-[12px] border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group {part.is_focal
-                    ? 'bg-purple-500/20 border-purple-400/50'
-                    : 'bg-black/30 border-purple-400/20 hover:border-purple-400/40'}"
+                    ? 'bg-indigo-500/15 border-indigo-400/45'
+                    : 'bg-white/[0.02] border-white/[0.07] hover:bg-white/[0.05] hover:border-white/15'}"
                 >
                   <div class="space-y-0.5 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-xs font-bold text-slate-100 group-hover:text-purple-300 transition-colors">
+                      <span class="text-xs font-bold text-slate-100 group-hover:text-indigo-300 transition-colors">
                         {part.part_label}
                       </span>
                       {#if part.is_focal}
-                        <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-500/25 text-purple-200 border border-purple-400/40 font-bold uppercase">
+                        <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/35 font-bold uppercase">
                           Current
                         </span>
                       {/if}
@@ -676,23 +676,23 @@
 
                   <div class="flex items-center gap-2 shrink-0">
                     {#if part.user_rating != null}
-                      <span class="meta-chip !font-mono !font-semibold !text-emerald-300" title="Your rating">
+                      <span class="meta-chip font-semibold text-slate-100" title="Your rating">
                         <span>You ★ {part.user_rating}</span>
                       </span>
                     {/if}
                     {#if part.mal_score != null}
-                      <span class="meta-chip !font-mono !font-semibold !text-indigo-200">
+                      <span class="meta-chip font-semibold text-slate-100">
                         <Icon name="mal" className="w-5 h-5 shrink-0" />
                         <span>★ {part.mal_score.toFixed(2)}</span>
                       </span>
                     {/if}
                     {#if part.anilist_score != null}
-                      <span class="meta-chip !font-mono !font-semibold !text-sky-300">
+                      <span class="meta-chip font-semibold text-slate-100">
                         <Icon name="anilist" className="w-5 h-5 shrink-0" />
                         <span>{part.anilist_score}%</span>
                       </span>
                     {/if}
-                    <span class="glass-control !h-7 !w-7 !px-0 text-slate-400 group-hover:text-purple-300">
+                    <span class="glass-control !h-7 !w-7 !px-0 text-slate-400 group-hover:text-indigo-300">
                       <Icon name="chevron-right" className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -700,7 +700,7 @@
               {/each}
 
               {#if specialsSeason.unmapped_ranges && specialsSeason.unmapped_ranges.length > 0}
-                <div class="pt-2 text-[11px] text-slate-400 font-mono border-t border-purple-400/20">
+                <div class="pt-2 text-[11px] text-slate-400 font-mono border-t border-white/[0.08]">
                   Unmapped TMDB Specials: {formatEpisodeSpans(specialsSeason.unmapped_ranges, 'Ep')}
                 </div>
               {/if}
@@ -749,7 +749,7 @@
                     No Cover
                   </div>
                 {/if}
-                <div class="absolute top-1.5 left-1.5 flex flex-col gap-1">
+                <div data-on-dark class="absolute top-1.5 left-1.5 flex flex-col gap-1">
                   <span class="px-1.5 py-0.5 rounded-[6px] bg-[#06070b]/85 border border-white/15 text-[9px] font-bold text-slate-100 uppercase">
                     {part.format ?? part.relation_type}
                   </span>
@@ -828,7 +828,7 @@
                     No Cover
                   </div>
                 {/if}
-                <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[6px] bg-[#06070b]/85 border border-white/15 text-[9px] font-bold text-slate-100 uppercase">
+                <span data-on-dark class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[6px] bg-[#06070b]/85 border border-white/15 text-[9px] font-bold text-slate-100 uppercase">
                   {rel.format ?? rel.relation_type}
                 </span>
               </div>

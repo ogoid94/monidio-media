@@ -5,6 +5,7 @@
   import { api, type LibraryEntryResponse, type ListSummaryResponse } from '$lib/api';
   import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 
   let kindFilter: '' | 'anime' | 'movie' | 'tv' = '';
   let statusFilter: '' | 'watching' | 'completed' | 'plan_to_watch' | 'dropped' = '';
@@ -106,9 +107,6 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Library</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        All your tracked Anime, Movies, and TV Shows in one place.
-      </p>
     </div>
 
     <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
@@ -165,15 +163,11 @@
     on:loadMore={() => fetchLibrary(false)}
   >
     <div slot="toolbar" class="flex flex-wrap items-center gap-3">
-      <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
-        <input
-          type="checkbox"
-          bind:checked={followedOnly}
-          on:change={() => fetchLibrary(true)}
-          class="rounded bg-[#080a12] border-white/15 text-indigo-500 focus:ring-0"
-        />
-        <span>Following only</span>
-      </label>
+      <ToggleSwitch
+        bind:checked={followedOnly}
+        label="Following only"
+        on:change={() => fetchLibrary(true)}
+      />
 
       <div class="relative flex-1 sm:w-60">
         <input

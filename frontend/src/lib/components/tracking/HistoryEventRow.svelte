@@ -111,6 +111,14 @@
       </button>
       <button
         type="button"
+        on:click={() => dispatch('saveDate', { eventId: event.id, iso: null })}
+        class="glass-control !h-7 !px-2.5 !text-[11px]"
+        title="Clear date and mark as unknown"
+      >
+        Unknown Date
+      </button>
+      <button
+        type="button"
         on:click={() => (editingId = null)}
         class="glass-control !h-7 !px-2.5 !text-[11px]"
       >

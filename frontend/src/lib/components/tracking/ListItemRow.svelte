@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import type { ListItemResponse } from '$lib/api';
   import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let item: ListItemResponse;
   export let index: number | null = null;
@@ -10,25 +11,55 @@
   export let timeOnly = false;
   export let selectable = false;
   export let selected = false;
+  export let isDragOver = false;
 
   const dispatch = createEventDispatcher<{
     move: { index: number; delta: number };
     remove: string;
     toggleSelect: string;
+    dragStart: number;
+    dragOver: number;
+    dragEnd: void;
+    dropItem: number;
   }>();
 
   $: posterUrl = tmdbImageUrl(item.poster_path, 'w200');
+  $: canDrag = index !== null && !selectable;
   $: addedText = timeOnly
     ? new Date(item.added_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : new Date(item.added_at).toLocaleDateString();
 </script>
 
 <div
-  class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 {selected
+  draggable={canDrag}
+  role={canDrag ? 'listitem' : undefined}
+  on:dragstart={() => canDrag && index !== null && dispatch('dragStart', index)}
+  on:dragover={(e) => {
+    if (canDrag && index !== null) {
+      e.preventDefault();
+      dispatch('dragOver', index);
+    }
+  }}
+  on:drop={(e) => {
+    if (canDrag && index !== null) {
+      e.preventDefault();
+      dispatch('dropItem', index);
+    }
+  }}
+  on:dragend={() => canDrag && dispatch('dragEnd')}
+  class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors {selected
     ? 'ring-1 ring-indigo-400 border-indigo-400/60'
-    : ''}"
+    : isDragOver
+      ? 'border-indigo-400 bg-indigo-500/10'
+      : ''}"
 >
   <div class="flex items-center gap-3.5 min-w-0">
+    {#if canDrag}
+      <span class="text-slate-500 hover:text-slate-300 cursor-grab shrink-0" title="Drag to reorder">
+        <Icon name="grip" className="w-4 h-4" />
+      </span>
+    {/if}
+
     {#if selectable}
       <input
         type="checkbox"

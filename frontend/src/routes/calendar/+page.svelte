@@ -10,6 +10,8 @@
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
+  import { toast } from '$lib/stores/toast';
+  import { epCode } from '$lib/utils/episodes';
   import {
     WEEKDAYS,
     addMonthsIso,
@@ -26,6 +28,63 @@
   let loading = true;
   let error: string | null = null;
   let activeRequestId = 0;
+
+  let expandedDayDate: string | null = null;
+  let watchedEventByItemId: Record<string, string> = {};
+  let busyItemIds: Record<string, boolean> = {};
+
+  $: todayIso = calendarData?.today ?? new Date().toISOString().slice(0, 10);
+  $: expandedDay = expandedDayDate
+    ? filteredDays.find((d) => d.date === expandedDayDate) ?? null
+    : null;
+
+  async function handleQuickWatch(item: ReleaseItem) {
+    if (busyItemIds[item.id] || watchedEventByItemId[item.id]) return;
+    busyItemIds = { ...busyItemIds, [item.id]: true };
+    try {
+      const { data, response } = await api.POST('/api/v1/watch-events', {
+        body: {
+          media_id: item.media_id,
+          season_number: item.season_number ?? undefined,
+          episode_number: item.episode_number ?? undefined
+        }
+      });
+      if (!response.ok || !data) {
+        toast.error(`Could not mark ${item.title} watched (${response.status})`);
+        return;
+      }
+      watchedEventByItemId = { ...watchedEventByItemId, [item.id]: data.id };
+      const code =
+        item.episode_number != null
+          ? ` ${epCode(item.season_number, item.episode_number)}`
+          : '';
+      toast.success(`Marked ${item.title}${code} watched`, {
+        durationMs: 5000,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            const eventId = watchedEventByItemId[item.id];
+            if (!eventId) return;
+            const undoRes = await api.DELETE('/api/v1/watch-events/{event_id}', {
+              params: { path: { event_id: eventId } }
+            });
+            if (undoRes.response.ok) {
+              const next = { ...watchedEventByItemId };
+              delete next[item.id];
+              watchedEventByItemId = next;
+              toast.info(`Undid watch for ${item.title}${code}`);
+            } else {
+              toast.error(`Could not undo watch (${undoRes.response.status})`);
+            }
+          }
+        }
+      });
+    } catch {
+      toast.error(`Failed to mark ${item.title} watched`);
+    } finally {
+      busyItemIds = { ...busyItemIds, [item.id]: false };
+    }
+  }
 
   function syncUrl() {
     const params = new URLSearchParams();
@@ -126,6 +185,8 @@
   });
 </script>
 
+<svelte:window on:keydown={(e) => e.key === 'Escape' && (expandedDayDate = null)} />
+
 <svelte:head>
   <title>Calendar — Monidio Media</title>
 </svelte:head>
@@ -135,9 +196,6 @@
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Release Calendar</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        Upcoming episodes and movie releases for your followed titles.
-      </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -287,10 +345,19 @@
               {/if}
             </div>
 
-            <div class="space-y-1.5 overflow-y-auto max-h-48 pr-0.5">
-              {#each day.items as item (item.id)}
+            <div class="space-y-1.5">
+              {#each day.items.slice(0, 3) as item (item.id)}
                 <CalendarReleaseItem {item} variant="cell" />
               {/each}
+              {#if day.items.length > 3}
+                <button
+                  type="button"
+                  on:click={() => (expandedDayDate = day.date)}
+                  class="w-full text-left px-1.5 py-1 rounded-[8px] text-[10px] font-mono font-semibold text-indigo-300 hover:bg-indigo-500/15 transition-colors"
+                >
+                  +{day.items.length - 3} more
+                </button>
+              {/if}
             </div>
           </div>
         {/each}
@@ -323,7 +390,14 @@
             </div>
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <CalendarReleaseItem {item} variant="agenda" />
+                <CalendarReleaseItem
+                  {item}
+                  variant="agenda"
+                  canQuickWatch={item.release_date <= todayIso}
+                  watched={Boolean(watchedEventByItemId[item.id])}
+                  busy={Boolean(busyItemIds[item.id])}
+                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
+                />
               {/each}
             </div>
           </div>
@@ -366,7 +440,14 @@
           {:else}
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <CalendarReleaseItem {item} variant="row" />
+                <CalendarReleaseItem
+                  {item}
+                  variant="row"
+                  canQuickWatch={item.release_date <= todayIso}
+                  watched={Boolean(watchedEventByItemId[item.id])}
+                  busy={Boolean(busyItemIds[item.id])}
+                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
+                />
               {/each}
             </div>
           {/if}
@@ -412,7 +493,14 @@
 
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <CalendarReleaseItem {item} variant="row" />
+                <CalendarReleaseItem
+                  {item}
+                  variant="row"
+                  canQuickWatch={item.release_date <= todayIso}
+                  watched={Boolean(watchedEventByItemId[item.id])}
+                  busy={Boolean(busyItemIds[item.id])}
+                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
+                />
               {/each}
             </div>
           </div>
@@ -421,3 +509,49 @@
     {/if}
   {/if}
 </section>
+
+{#if expandedDay}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-label={formatFullDayLabel(expandedDay.date)}
+  >
+    <div
+      class="absolute inset-0"
+      role="button"
+      tabindex="-1"
+      aria-label="Close day modal"
+      on:click={() => (expandedDayDate = null)}
+      on:keydown={(e) => e.key === 'Escape' && (expandedDayDate = null)}
+    ></div>
+    <div class="relative z-10 glass-popover max-w-lg w-full p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div>
+          <h3 class="text-base font-bold text-white">{formatFullDayLabel(expandedDay.date)}</h3>
+          <p class="text-xs font-mono text-slate-400">{expandedDay.items.length} releases</p>
+        </div>
+        <button
+          type="button"
+          on:click={() => (expandedDayDate = null)}
+          class="glass-control !h-8 !w-8 !px-0"
+          aria-label="Close"
+        >
+          <Icon name="x" className="w-4 h-4" />
+        </button>
+      </div>
+      <div class="space-y-2">
+        {#each expandedDay.items as item (item.id)}
+          <CalendarReleaseItem
+            {item}
+            variant="row"
+            canQuickWatch={item.release_date <= todayIso}
+            watched={Boolean(watchedEventByItemId[item.id])}
+            busy={Boolean(busyItemIds[item.id])}
+            on:quickWatch={(e) => handleQuickWatch(e.detail)}
+          />
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}

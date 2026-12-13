@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { createEventDispatcher } from 'svelte';
   import type { CalendarReleaseItem as ReleaseItem } from '$lib/api';
+  import Icon from '$lib/components/navigation/Icons.svelte';
   import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
   import { formatCalendarBadge } from '$lib/utils/calendarGrid';
   import { getRelativeDayKey } from '$lib/utils/dates';
@@ -7,6 +9,11 @@
   export let item: ReleaseItem;
   export let variant: 'cell' | 'agenda' | 'row' = 'row';
   export let showDate: boolean = false;
+  export let canQuickWatch = false;
+  export let watched = false;
+  export let busy = false;
+
+  const dispatch = createEventDispatcher<{ quickWatch: ReleaseItem }>();
 
   $: href = mediaHref(item);
   $: posterUrl = variant === 'cell' ? null : tmdbImageUrl(item.poster_path, 'w200');
@@ -23,7 +30,7 @@
 {#if variant === 'cell'}
   <a
     {href}
-    class="block p-1.5 rounded-[10px] glass-inset hover:border-indigo-400/40 transition-colors text-[11px] space-y-0.5 group"
+    class="block p-1.5 rounded-[8px] glass-inset hover:border-indigo-400/40 transition-colors text-[11px] space-y-0.5 group"
   >
     <div class="flex items-center justify-between gap-1">
       <span class="font-mono font-bold text-[10px] {badgeColor}">
@@ -37,13 +44,13 @@
 {:else}
   <a
     {href}
-    class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
+    class="flex items-center gap-3.5 p-2.5 rounded-[10px] glass-inset hover:border-indigo-400/40 transition-colors group"
   >
     {#if posterUrl}
       <img
         src={posterUrl}
         alt={item.title}
-        class="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[8px] object-cover shrink-0 border border-white/10 shadow-sm"
+        class="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[8px] object-cover shrink-0 border border-white/10"
         loading="lazy"
       />
     {:else}
@@ -79,6 +86,20 @@
       <span class="text-slate-400 text-[11px] font-mono shrink-0">
         {dateLabel}
       </span>
+    {/if}
+    {#if canQuickWatch}
+      <button
+        type="button"
+        disabled={busy || watched}
+        on:click|stopPropagation|preventDefault={() => dispatch('quickWatch', item)}
+        aria-label={watched ? `Watched ${item.title}` : `Mark ${item.title} watched`}
+        class="shrink-0 h-7 px-2.5 rounded-[7px] text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 {watched
+          ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 cursor-default'
+          : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-indigo-600 hover:border-indigo-500 hover:text-white'}"
+      >
+        <Icon name="check" className="w-3 h-3" />
+        <span class="hidden sm:inline">{busy ? '...' : watched ? 'Watched' : 'Mark Watched'}</span>
+      </button>
     {/if}
   </a>
 {/if}

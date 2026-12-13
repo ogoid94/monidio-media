@@ -4,12 +4,16 @@
   import { getDayKey } from '$lib/utils/dates';
   import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
   import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
+  import Icon from '$lib/components/navigation/Icons.svelte';
+  import { toast } from '$lib/stores/toast';
 
   let items: WatchEventResponse[] = [];
   let nextCursor: string | null = null;
   let loading = false;
   let editingId: string | null = null;
   let groupingMode: 'day_show' | 'show' | 'chrono' = 'day_show';
+  let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
+  let searchQuery = '';
 
   async function loadHistory(reset = false) {
     loading = true;
@@ -40,11 +44,36 @@
   }
 
   async function handleRemoveEvent(eventId: string) {
+    const removed = items.find((i) => i.id === eventId);
     const { response } = await api.DELETE('/api/v1/watch-events/{event_id}', {
       params: { path: { event_id: eventId } }
     });
     if (response.ok) {
       items = items.filter((i) => i.id !== eventId);
+      if (removed) {
+        toast.info(`Removed watch event for ${removed.title}`, {
+          durationMs: 6000,
+          action: {
+            label: 'Undo',
+            onClick: async () => {
+              const res = await api.POST('/api/v1/watch-events', {
+                body: {
+                  media_id: removed.media_id,
+                  season_number: removed.season_number ?? undefined,
+                  episode_number: removed.episode_number ?? undefined,
+                  watched_at: removed.watched_at ?? undefined
+                }
+              });
+              if (res.response.ok) {
+                await loadHistory(true);
+                toast.success(`Restored watch event for ${removed.title}`);
+              } else {
+                toast.error(`Could not restore event (${res.response.status})`);
+              }
+            }
+          }
+        });
+      }
     }
   }
 
@@ -63,10 +92,17 @@
     shows: ShowGroup[];
   }
 
+  $: filteredItems = items.filter((ev) => {
+    if (kindFilter && ev.kind !== kindFilter) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (q && !ev.title.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
   $: dayShowGroups = ((): DayGroup[] => {
     if (groupingMode !== 'day_show') return [];
     const map = new Map<string, Map<string, ShowGroup>>();
-    for (const ev of items) {
+    for (const ev of filteredItems) {
       const day = getDayKey(ev.watched_at);
       if (!map.has(day)) map.set(day, new Map());
       const dayMap = map.get(day)!;
@@ -92,7 +128,7 @@
   $: showGroups = ((): ShowGroup[] => {
     if (groupingMode !== 'show') return [];
     const map = new Map<string, ShowGroup>();
-    for (const ev of items) {
+    for (const ev of filteredItems) {
       if (!map.has(ev.media_id)) {
         map.set(ev.media_id, {
           mediaId: ev.media_id,
@@ -120,9 +156,6 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Watch History</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        Chronological watch events, episode plays, and rewatches.
-      </p>
     </div>
 
     <!-- Grouping Mode Switcher -->
@@ -135,7 +168,7 @@
         <button
           type="button"
           on:click={() => (groupingMode = opt.id as any)}
-          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {groupingMode === opt.id
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-all {groupingMode === opt.id
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -145,7 +178,44 @@
     </div>
   </div>
 
+  <!-- Filter Bar -->
   {#if items.length > 0}
+    <div class="glass-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="glass-inset p-1 inline-flex items-center gap-1 self-start overflow-x-auto no-scrollbar max-w-full">
+        {#each [
+          { id: '', label: 'All' },
+          { id: 'anime', label: 'Anime' },
+          { id: 'tv', label: 'TV Shows' },
+          { id: 'movie', label: 'Movies' }
+        ] as k (k.id)}
+          <button
+            type="button"
+            on:click={() => (kindFilter = k.id as any)}
+            class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[8px] text-xs font-semibold transition-all {kindFilter === k.id
+              ? 'glass-control-active'
+              : 'text-slate-400 hover:text-white'}"
+          >
+            {k.label}
+          </button>
+        {/each}
+      </div>
+
+      <div class="relative flex-1 sm:max-w-xs">
+        <input
+          type="text"
+          bind:value={searchQuery}
+          placeholder="Filter history by title..."
+          aria-label="Filter history by title"
+          class="glass-input w-full pl-8"
+        />
+        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+          <Icon name="search" className="w-3.5 h-3.5" />
+        </span>
+      </div>
+    </div>
+  {/if}
+
+  {#if filteredItems.length > 0}
     {#if groupingMode === 'day_show'}
       <div class="space-y-6">
         {#each dayShowGroups as group (group.day)}
@@ -249,7 +319,7 @@
     {:else}
       <!-- Chronological Flat List -->
       <div class="space-y-3">
-        {#each items as ev (ev.id)}
+        {#each filteredItems as ev (ev.id)}
           <HistoryEventRow
             event={ev}
             showMediaInfo={true}
@@ -260,6 +330,10 @@
         {/each}
       </div>
     {/if}
+  {:else if items.length > 0}
+    <div class="glass-card p-8 text-center">
+      <p class="text-slate-400 text-sm">No loaded watch events match this filter.</p>
+    </div>
   {:else if !loading}
     <div class="glass-card p-8 text-center">
       <p class="text-slate-400 text-sm">No watch events recorded yet.</p>

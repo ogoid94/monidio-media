@@ -32,6 +32,7 @@
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
   export let airingStatus: string | null = null;
+  export let reason: string | null = null;
 
   /** Optional full release date (YYYY-MM-DD) for precise same-year unreleased detection. */
   export let releaseDate: string | null = null;
@@ -262,6 +263,14 @@
         <p class="text-[11px] text-slate-400 mt-0.5">
           {releaseYear ?? 'TBA'}
         </p>
+        {#if reason}
+          <p
+            class="text-[10px] leading-snug text-indigo-300/90 mt-1 truncate"
+            title={reason}
+          >
+            {reason}
+          </p>
+        {/if}
       </div>
 
       <div class="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-white/[0.07]">

@@ -234,6 +234,7 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | TMDB search / discover | 1 h | 500 |
 | TMDB details (non-stored) | 1 day | 2 000 |
 | MDBList ratings (detail-only) | 1 day | 2 000 |
+| For You recommendations (`for_you_recs`) | 15 min | 200 |
 | CF Access keys | 1 h | 1 |
 
 The admin page shows entry count, maxsize and hit rate per cache.
@@ -261,7 +262,7 @@ One policy for all sources:
 ## 8. Frontend routes
 
 ```
-/anime /movies /tv   -> tabs: Library | Trending | Discover
+/anime /movies /tv   -> tabs: Discover | Trending | For You | Library
 /movies/[id]  /tv/[id]  /tv/[id]/season/[n]  /anime/[anilistId]  /actors/[id]
 /library  /calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
 ```

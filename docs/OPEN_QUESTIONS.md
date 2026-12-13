@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-13 — Lightweight "For You" recommendations
+
+| ID | Topic | Decision |
+|---|---|---|
+| R70 | Re-scope lightweight For You recommendations | Supersedes R61 and amends PRD §3, §7, §12 and ARCHITECTURE §6, §8. Re-scoped lightweight, on-the-fly hybrid seed + taste profile recommendations per section (`GET /api/v1/anime/for-you`, `GET /api/v1/movies/for-you`, `GET /api/v1/tv/for-you`), exposed as a **"For You"** tab (`?tab=for-you`) alongside Discover, Trending, and My Library on `/anime`, `/movies`, and `/tv`. Seeds combine high-rated (`>= 7`), favourited, and completed titles; dropped and low-rated (`<= 4`) titles penalize matching genres/tags/studios; all tracked titles are excluded; anime/adult segregation and sequel-prequel rules are enforced; cards include a short `"Because you liked X"` (or `"Matches your taste: ..."`) reason; users with `< 3` rated/completed/favourited titles in a section see an empty-state prompt. Cached in-process (`for_you_recs`, `maxsize=200, ttl=900`). Keeps no dismissals table, no DB migrations, no LLMs/embeddings, and no precomputed recommendation tables. |
+
 ### 2026-12-13 — Light / Dark / System theme mode
 
 | ID | Topic | Decision |

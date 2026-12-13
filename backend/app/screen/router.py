@@ -11,12 +11,14 @@ from starlette.responses import RedirectResponse
 from app.core.db import get_db_session
 from app.core.errors import ValidationError
 from app.screen.client import TmdbNotFoundError
+from app.screen.recommendations import get_screen_recommendations
 from app.screen.schemas import (
     ImdbPostersResponse,
     ImdbSectionLiteral,
     MovieDetailResponse,
     PersonDetailResponse,
     ScreenPageResponse,
+    ScreenRecommendationsResponse,
     SeasonDetailResponse,
     ShowDetailResponse,
 )
@@ -111,6 +113,23 @@ async def list_movies(
 def _wants_mdblist_ratings(user: User) -> bool:
     prefs = user.settings.preferences if user.settings and user.settings.preferences else {}
     return UserPreferences.model_validate(prefs).show_mdblist_ratings
+
+
+@router.get("/movies/for-you", response_model=ScreenRecommendationsResponse)
+async def get_movies_for_you(
+    limit: int = Query(default=20, ge=1, le=40),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ScreenRecommendationsResponse:
+    """Return personalized hybrid movie recommendations for the current user (D-11)."""
+    res = await get_screen_recommendations(
+        session,
+        "movie",
+        user_id=current_user.id,
+        limit=limit,
+    )
+    await session.commit()
+    return res
 
 
 @router.get("/movies/{tmdb_id}", response_model=MovieDetailResponse)
@@ -211,6 +230,23 @@ async def list_tv_shows(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+@router.get("/tv/for-you", response_model=ScreenRecommendationsResponse)
+async def get_tv_for_you(
+    limit: int = Query(default=20, ge=1, le=40),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ScreenRecommendationsResponse:
+    """Return personalized hybrid TV show recommendations for the current user (D-11)."""
+    res = await get_screen_recommendations(
+        session,
+        "tv",
+        user_id=current_user.id,
+        limit=limit,
+    )
+    await session.commit()
+    return res
 
 
 @router.get("/tv/{tmdb_id}", response_model=ShowDetailResponse)

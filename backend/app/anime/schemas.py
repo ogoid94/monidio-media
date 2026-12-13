@@ -59,6 +59,21 @@ class AnimeCatalogResponse(BaseModel):
     season_year: int | None = None
 
 
+class AnimeRecommendationItem(AnimeCardItem):
+    """Recommended anime card with a short human-readable reason."""
+
+    reason: str
+
+
+class AnimeRecommendationsResponse(BaseModel):
+    """Response for GET /api/v1/anime/for-you."""
+
+    items: list[AnimeRecommendationItem] = Field(default_factory=list)
+    insufficient_history: bool = False
+    min_required: int = 3
+    current_count: int = 0
+
+
 class AnimeTagItem(BaseModel):
     """Tag entry attached to an anime detail response."""
 

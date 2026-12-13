@@ -5,6 +5,7 @@
   import {
     api,
     type AnimeCardItem,
+    type AnimeRecommendationItem,
     type LibraryEntryResponse,
     type ListSummaryResponse
   } from '$lib/api';
@@ -17,8 +18,14 @@
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
 
-  // Mode: library | trending | discover
-  let mode: 'library' | 'trending' | 'discover' = 'trending';
+  // Mode: library | trending | discover | for-you
+  let mode: 'library' | 'trending' | 'discover' | 'for-you' = 'trending';
+
+  // For You State
+  let forYouItems: AnimeRecommendationItem[] = [];
+  let forYouInsufficient = false;
+  let forYouMinRequired = 3;
+  let forYouCurrentCount = 0;
 
   // Library State
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
@@ -123,6 +130,7 @@
   }
 
   function persistCurrentState() {
+    if (mode === 'for-you' || mode === 'library') return;
     saveDiscoverState('anime', {
       mode,
       query: q,
@@ -360,7 +368,35 @@
     }
   }
 
-  function handleModeChange(newMode: 'library' | 'trending' | 'discover') {
+  async function fetchForYou() {
+    const reqId = ++activeRequestId;
+    loading = true;
+    loadingMore = false;
+    error = null;
+    forYouInsufficient = false;
+
+    const { data, error: apiErr } = await api.GET('/api/v1/anime/for-you', {
+      params: {
+        query: {
+          limit: 24
+        }
+      }
+    });
+
+    if (reqId !== activeRequestId) return;
+    loading = false;
+
+    if (apiErr || !data) {
+      error = 'Failed to load personalized anime recommendations.';
+    } else {
+      forYouItems = data.items ?? [];
+      forYouInsufficient = Boolean(data.insufficient_history);
+      forYouMinRequired = data.min_required ?? 3;
+      forYouCurrentCount = data.current_count ?? 0;
+    }
+  }
+
+  function handleModeChange(newMode: 'library' | 'trending' | 'discover' | 'for-you') {
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
@@ -369,6 +405,8 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      if (forYouItems.length === 0 && !forYouInsufficient) fetchForYou();
     } else if (mode === 'trending') {
       if (trendingItems.length === 0) fetchTrending(true);
     } else {
@@ -445,7 +483,7 @@
       nextCursor = saved.cursor || null;
     }
 
-    if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
+    if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover' || urlTab === 'for-you') {
       mode = urlTab;
     }
     if (urlStatus && ['watching', 'completed', 'plan_to_watch', 'dropped'].includes(urlStatus)) {
@@ -454,6 +492,8 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      fetchForYou();
     } else if (mode === 'trending') {
       if (trendingItems.length === 0) fetchTrending(true);
     } else {
@@ -473,7 +513,7 @@
       <h1 class="text-2xl font-bold tracking-tight text-white">Anime</h1>
     </div>
 
-    <!-- Mode Selector Tabs (Uniform: Discover | Seasonal Trending | My Library) -->
+    <!-- Mode Selector Tabs (Uniform: Discover | Seasonal Trending | For You | My Library) -->
     <div class="glass-inset p-1 flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
       <button
         type="button"
@@ -492,6 +532,15 @@
           : 'text-slate-400 hover:text-white'}"
       >
         Seasonal Trending
+      </button>
+      <button
+        type="button"
+        on:click={() => handleModeChange('for-you')}
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'for-you'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
+      >
+        For You
       </button>
       <button
         type="button"
@@ -597,6 +646,63 @@
       on:loadMore={() => fetchLibrary(false)}
       on:emptyAction={() => handleModeChange('trending')}
     />
+  {:else if mode === 'for-you'}
+    {#if loading && forYouItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
+        {#each Array(10) as _}
+          <div class="aspect-[2/3] glass-card"></div>
+        {/each}
+      </div>
+    {:else if error}
+      <div class="glass-card p-6 text-center">
+        <p class="text-sm text-rose-400">{error}</p>
+        <button
+          type="button"
+          on:click={() => fetchForYou()}
+          class="mt-3 glass-control"
+        >
+          Try Again
+        </button>
+      </div>
+    {:else if forYouInsufficient}
+      <div class="glass-card p-10 text-center space-y-3">
+        <p class="text-sm font-medium text-slate-200">
+          Rate or complete at least {forYouMinRequired} anime to unlock personalized recommendations
+          ({forYouCurrentCount}/{forYouMinRequired}).
+        </p>
+        <button
+          type="button"
+          on:click={() => handleModeChange('discover')}
+          class="glass-control"
+        >
+          Browse Discover
+        </button>
+      </div>
+    {:else if forYouItems.length === 0}
+      <div class="glass-card p-12 text-center text-slate-400">
+        <p class="text-sm font-medium">No personalized anime recommendations found yet.</p>
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
+        {#each forYouItems as item (item.anilist_id)}
+          <MediaCard
+            mediaId={item.media_id}
+            kind="anime"
+            title={item.display_title}
+            releaseYear={item.season_year ?? null}
+            posterPath={item.cover_image ?? null}
+            anilistId={item.anilist_id}
+            malScore={item.mal_score}
+            anilistScore={item.anilist_average_score}
+            status={item.library_status || null}
+            isAdult={item.is_adult}
+            airingStatus={item.status || null}
+            reason={item.reason}
+          />
+        {/each}
+      </div>
+    {/if}
+
   {:else if mode === 'trending'}
     <!-- Trending Items Grid -->
     {#if loading && trendingItems.length === 0}

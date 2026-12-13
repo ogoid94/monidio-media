@@ -245,6 +245,9 @@ tmdb_details_cache = register_cache(
 mdblist_ratings_cache = register_cache(
     BoundedTTLCache(name="mdblist_ratings", maxsize=2000, ttl=86400)
 )
+for_you_recs_cache = register_cache(
+    BoundedTTLCache(name="for_you_recs", maxsize=200, ttl=900)
+)
 
 __all__ = [
     "BoundedTTLCache",
@@ -252,6 +255,7 @@ __all__ = [
     "cf_access_keys_cache",
     "cf_unknown_kids_cache",
     "clear_all_caches",
+    "for_you_recs_cache",
     "get_all_cache_stats",
     "get_cache",
     "get_cache_stats",

@@ -6,9 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.comparison import build_anime_tmdb_comparison
+from app.anime.recommendations import get_anime_recommendations
 from app.anime.schemas import (
     AnimeCatalogResponse,
     AnimeDetailResponse,
+    AnimeRecommendationsResponse,
     AnimeScoreSource,
     AnimeSortField,
     AnimeTmdbComparisonResponse,
@@ -120,6 +122,26 @@ async def get_anime_catalog(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+@router.get("/for-you", response_model=AnimeRecommendationsResponse)
+async def get_anime_for_you(
+    limit: int = Query(default=24, ge=1, le=50),
+    hide_unmapped: bool | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> AnimeRecommendationsResponse:
+    """Return personalized hybrid anime recommendations for the current user (D-11)."""
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
+    user_prefs = (current_user.settings.preferences or {}) if current_user.settings else None
+    return await get_anime_recommendations(
+        session,
+        user_id=current_user.id,
+        show_adult=show_adult,
+        hide_unmapped=hide_unmapped,
+        user_preferences=user_prefs,
+        limit=limit,
+    )
 
 
 @router.get("/{anilist_id}", response_model=AnimeDetailResponse)

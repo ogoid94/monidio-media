@@ -5,6 +5,7 @@
   import {
     api,
     type ScreenCardItem,
+    type ScreenRecommendationItem,
     type LibraryEntryResponse,
     type ListSummaryResponse
   } from '$lib/api';
@@ -22,7 +23,13 @@
 
   const sectionTitle = section === 'movie' ? 'Movies' : 'TV Shows';
 
-  let mode: 'library' | 'trending' | 'discover' = 'discover';
+  let mode: 'library' | 'trending' | 'discover' | 'for-you' = 'discover';
+
+  // For You state
+  let forYouItems: ScreenRecommendationItem[] = [];
+  let forYouInsufficient = false;
+  let forYouMinRequired = 3;
+  let forYouCurrentCount = 0;
 
   // Library state
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
@@ -140,6 +147,7 @@
   }
 
   function persistCurrentState() {
+    if (mode === 'for-you' || mode === 'library') return;
     saveDiscoverState(section, {
       mode,
       libraryStatus,
@@ -470,7 +478,31 @@
     }
   }
 
-  function handleModeChange(newMode: 'library' | 'trending' | 'discover') {
+  async function fetchForYou() {
+    const reqId = ++activeRequestId;
+    loading = true;
+    loadingMore = false;
+    error = null;
+    forYouInsufficient = false;
+
+    const { data, error: apiErr } = await (section === 'movie'
+      ? api.GET('/api/v1/movies/for-you', { params: { query: { limit: 20 } } })
+      : api.GET('/api/v1/tv/for-you', { params: { query: { limit: 20 } } }));
+
+    if (reqId !== activeRequestId) return;
+    loading = false;
+
+    if (apiErr || !data) {
+      error = `Failed to load personalized ${sectionTitle.toLowerCase()} recommendations.`;
+    } else {
+      forYouItems = data.items ?? [];
+      forYouInsufficient = Boolean(data.insufficient_history);
+      forYouMinRequired = data.min_required ?? 3;
+      forYouCurrentCount = data.current_count ?? 0;
+    }
+  }
+
+  function handleModeChange(newMode: 'library' | 'trending' | 'discover' | 'for-you') {
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
@@ -479,6 +511,8 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      if (forYouItems.length === 0 && !forYouInsufficient) fetchForYou();
     } else {
       fetchDiscoverOrTrending(true);
     }
@@ -513,7 +547,7 @@
     });
     const sp = $page.url.searchParams;
     const urlTab = sp.get('tab');
-    if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
+    if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover' || urlTab === 'for-you') {
       mode = urlTab;
     }
     const urlStatus = sp.get('status');
@@ -607,6 +641,8 @@
       }
     } else if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      fetchForYou();
     } else {
       fetchDiscoverOrTrending(true);
     }
@@ -646,6 +682,15 @@
       </button>
       <button
         type="button"
+        on:click={() => handleModeChange('for-you')}
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'for-you'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
+      >
+        For You
+      </button>
+      <button
+        type="button"
         on:click={() => handleModeChange('library')}
         class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
@@ -657,7 +702,7 @@
   </div>
 
   <!-- Compact Toolbar (Hide Statuses + Hide Unreleased) for Trending & Discover -->
-  {#if mode !== 'library'}
+  {#if mode === 'discover' || mode === 'trending'}
     <div class="glass-card p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
       <div class="flex items-center gap-1.5 flex-wrap">
         <span class="text-slate-400 font-medium mr-0.5">Hide:</span>
@@ -684,7 +729,65 @@
   {/if}
 
   <!-- View Mode Content -->
-  {#if mode === 'library'}
+  {#if mode === 'for-you'}
+    {#if loading && forYouItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
+        {#each Array(10) as _}
+          <div class="aspect-[2/3] glass-card"></div>
+        {/each}
+      </div>
+    {:else if error}
+      <div class="glass-card p-6 text-center">
+        <p class="text-sm text-rose-400">{error}</p>
+        <button
+          type="button"
+          on:click={() => fetchForYou()}
+          class="mt-3 glass-control"
+        >
+          Try Again
+        </button>
+      </div>
+    {:else if forYouInsufficient}
+      <div class="glass-card p-10 text-center space-y-3">
+        <p class="text-sm font-medium text-slate-200">
+          Rate or complete at least {forYouMinRequired} {sectionTitle.toLowerCase()} to unlock personalized recommendations
+          ({forYouCurrentCount}/{forYouMinRequired}).
+        </p>
+        <button
+          type="button"
+          on:click={() => handleModeChange('discover')}
+          class="glass-control"
+        >
+          Browse Discover
+        </button>
+      </div>
+    {:else if forYouItems.length === 0}
+      <div class="glass-card p-12 text-center text-slate-400">
+        <p class="text-sm font-medium">No personalized {sectionTitle.toLowerCase()} recommendations found yet.</p>
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
+        {#each forYouItems as item, idx (item.imdb_id || item.tmdb_id || idx)}
+          <MediaCard
+            mediaId={null}
+            kind={section}
+            title={item.title}
+            releaseYear={item.release_year ?? null}
+            releaseDate={item.release_date ?? null}
+            isUnreleasedOverride={item.is_unreleased ?? null}
+            posterPath={item.poster_path ?? null}
+            tmdbId={item.tmdb_id}
+            tconst={item.imdb_id ?? null}
+            tmdbRating={item.tmdb_vote_average ?? null}
+            imdbRating={item.imdb_rating ?? null}
+            status={item.library_status ?? null}
+            reason={item.reason}
+          />
+        {/each}
+      </div>
+    {/if}
+
+  {:else if mode === 'library'}
     <LibraryGridView
       items={libraryItems}
       status={libraryStatus}

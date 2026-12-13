@@ -38,6 +38,21 @@ class ScreenPageResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class ScreenRecommendationItem(ScreenCardItem):
+    """Recommended Movie or TV card with a short human-readable reason."""
+
+    reason: str
+
+
+class ScreenRecommendationsResponse(BaseModel):
+    """Response for GET /api/v1/movies/for-you and GET /api/v1/tv/for-you."""
+
+    items: list[ScreenRecommendationItem] = Field(default_factory=list)
+    insufficient_history: bool = False
+    min_required: int = 3
+    current_count: int = 0
+
+
 class CastMemberItem(BaseModel):
     """Cast member summary."""
 

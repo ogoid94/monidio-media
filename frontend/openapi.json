@@ -1304,6 +1304,270 @@
         "title": "AnimeFranchisePartItem",
         "type": "object"
       },
+      "AnimeRecommendationItem": {
+        "description": "Recommended anime card with a short human-readable reason.",
+        "properties": {
+          "anilist_average_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Average Score"
+          },
+          "anilist_id": {
+            "title": "Anilist Id",
+            "type": "integer"
+          },
+          "anilist_popularity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Popularity"
+          },
+          "anilist_url": {
+            "title": "Anilist Url",
+            "type": "string"
+          },
+          "cover_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Color"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "display_title": {
+            "title": "Display Title",
+            "type": "string"
+          },
+          "episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodes"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
+          "is_adult": {
+            "default": false,
+            "title": "Is Adult",
+            "type": "boolean"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
+          },
+          "mal_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Id"
+          },
+          "mal_members": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Members"
+          },
+          "mal_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Score"
+          },
+          "mal_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Url"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "season_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Year"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "studios": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Studios",
+            "type": "array"
+          },
+          "title_english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title English"
+          },
+          "title_romaji": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Romaji"
+          }
+        },
+        "required": [
+          "media_id",
+          "anilist_id",
+          "display_title",
+          "anilist_url",
+          "reason"
+        ],
+        "title": "AnimeRecommendationItem",
+        "type": "object"
+      },
+      "AnimeRecommendationsResponse": {
+        "description": "Response for GET /api/v1/anime/for-you.",
+        "properties": {
+          "current_count": {
+            "default": 0,
+            "title": "Current Count",
+            "type": "integer"
+          },
+          "insufficient_history": {
+            "default": false,
+            "title": "Insufficient History",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnimeRecommendationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "min_required": {
+            "default": 3,
+            "title": "Min Required",
+            "type": "integer"
+          }
+        },
+        "title": "AnimeRecommendationsResponse",
+        "type": "object"
+      },
       "AnimeTagItem": {
         "description": "Tag entry attached to an anime detail response.",
         "properties": {
@@ -6186,6 +6450,206 @@
         "title": "ScreenPageResponse",
         "type": "object"
       },
+      "ScreenRecommendationItem": {
+        "description": "Recommended Movie or TV card with a short human-readable reason.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
+          "is_unreleased": {
+            "default": false,
+            "title": "Is Unreleased",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
+          "tmdb_vote_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Count"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdb_id",
+          "title",
+          "reason"
+        ],
+        "title": "ScreenRecommendationItem",
+        "type": "object"
+      },
+      "ScreenRecommendationsResponse": {
+        "description": "Response for GET /api/v1/movies/for-you and GET /api/v1/tv/for-you.",
+        "properties": {
+          "current_count": {
+            "default": 0,
+            "title": "Current Count",
+            "type": "integer"
+          },
+          "insufficient_history": {
+            "default": false,
+            "title": "Insufficient History",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenRecommendationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "min_required": {
+            "default": 3,
+            "title": "Min Required",
+            "type": "integer"
+          }
+        },
+        "title": "ScreenRecommendationsResponse",
+        "type": "object"
+      },
       "ScreenTimeDayBucket": {
         "description": "Single day bucket for the Screen Time daily breakdown.",
         "properties": {
@@ -9248,6 +9712,68 @@
         ]
       }
     },
+    "/api/v1/anime/for-you": {
+      "get": {
+        "description": "Return personalized hybrid anime recommendations for the current user (D-11).",
+        "operationId": "get_anime_for_you_api_v1_anime_for_you_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hide_unmapped",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hide Unmapped"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnimeRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Anime For You",
+        "tags": [
+          "anime"
+        ]
+      }
+    },
     "/api/v1/anime/trending": {
       "get": {
         "description": "Return current season anime ranked by MAL members (fallback AniList popularity) (D-5).",
@@ -9896,6 +10422,8 @@
               "default": "updated_at",
               "enum": [
                 "updated_at",
+                "last_watched",
+                "created_at",
                 "rating",
                 "title",
                 "release_year"
@@ -11075,6 +11603,52 @@
         ]
       }
     },
+    "/api/v1/movies/for-you": {
+      "get": {
+        "description": "Return personalized hybrid movie recommendations for the current user (D-11).",
+        "operationId": "get_movies_for_you_api_v1_movies_for_you_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Movies For You",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
     "/api/v1/movies/{tmdb_id}": {
       "get": {
         "description": "Return full Movie details with TMDB and IMDb ratings and attributions.",
@@ -11700,6 +12274,52 @@
           }
         },
         "summary": "List Tv Shows",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/v1/tv/for-you": {
+      "get": {
+        "description": "Return personalized hybrid TV show recommendations for the current user (D-11).",
+        "operationId": "get_tv_for_you_api_v1_tv_for_you_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tv For You",
         "tags": [
           "screen"
         ]

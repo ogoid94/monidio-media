@@ -193,7 +193,7 @@
             {#if laneData.jobs?.length}
               <div class="space-y-2">
                 {#each laneData.jobs as job}
-                  <div class="glass-inset p-3 text-xs flex justify-between font-mono">
+                  <div class="glass-inset p-3 text-xs flex flex-wrap justify-between gap-1 font-mono">
                     <span class="text-slate-200">{job.type} ({job.status}) · attempts: {job.attempts}</span>
                     <span class="text-slate-400">
                       hb: {job.heartbeat_age_seconds != null ? `${job.heartbeat_age_seconds}s` : '—'}
@@ -233,7 +233,7 @@
           <div class="space-y-2">
             {#each backups.items as run}
               <div class="glass-inset p-3 text-xs flex flex-wrap justify-between gap-2 font-mono">
-                <span class="font-medium text-slate-200">
+                <span class="font-medium text-slate-200 break-all">
                   [{run.status.toUpperCase()}] {run.file_name ?? 'No file'}
                 </span>
                 <span class="text-slate-400">
@@ -348,7 +348,7 @@
 
         <div class="sm:col-span-2">
           <label for="override-note" class="block text-xs font-medium text-slate-400 mb-1">Note (Optional)</label>
-          <div class="flex gap-2">
+          <div class="flex flex-col sm:flex-row gap-2">
             <input
               id="override-note"
               type="text"

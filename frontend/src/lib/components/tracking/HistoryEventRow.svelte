@@ -94,13 +94,13 @@
     </div>
   {/if}
 
-  <div class="flex items-center gap-2 shrink-0">
+  <div class="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
     {#if editingId === event.id}
       <input
         type="datetime-local"
         bind:value={editDateVal}
         aria-label="Watched date and time"
-        class="glass-input !py-1 !px-2"
+        class="glass-input !py-1 !px-2 max-w-full"
       />
       <button
         type="button"

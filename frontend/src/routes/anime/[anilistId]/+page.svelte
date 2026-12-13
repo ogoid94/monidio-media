@@ -278,13 +278,13 @@
           on:change={() => anime && loadTracking(anime.media_id)}
         />
         {#if !isUnreleased}
-          <div class="flex items-center gap-2 sm:ml-auto">
+          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
             {#if isMovieOrSingleStandalone}
               <button
                 type="button"
                 disabled={loggingWatch}
                 on:click={logStandaloneAnimeWatch}
-                class={movieWatchCount > 0 ? 'glass-control' : 'btn-primary-action'}
+                class="flex-1 sm:flex-initial {movieWatchCount > 0 ? 'glass-control' : 'btn-primary-action'}"
               >
                 {loggingWatch
                   ? '...'
@@ -308,7 +308,7 @@
                 type="button"
                 disabled={markingAnime || isAllAiredWatched}
                 on:click={markWholeAnimeWatched}
-                class={isAllCompleted || isAllAiredWatched ? 'glass-control' : 'btn-primary-action'}
+                class="flex-1 sm:flex-initial {isAllCompleted || isAllAiredWatched ? 'glass-control' : 'btn-primary-action'}"
               >
                 {#if markingAnime}
                   ...

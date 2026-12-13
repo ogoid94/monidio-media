@@ -204,7 +204,7 @@
         </button>
 
         {#if showDatasetTooltip}
-          <div class="glass-popover absolute right-0 top-8 z-30 w-64 p-3 text-[11px] text-slate-300 space-y-1">
+          <div class="glass-popover absolute left-0 sm:left-auto sm:right-0 top-8 z-30 w-64 p-3 text-[11px] text-slate-300 space-y-1">
             <div class="font-semibold text-indigo-300 flex items-center justify-between">
               <span>AniBridge Dataset</span>
               <span class="uppercase text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10">
@@ -314,7 +314,7 @@
                         {/if}
                       </p>
                       {#if season.episode_count > 0 && (season.episodes_watched ?? 0) > 0}
-                        <div class="pt-1.5 w-48 sm:w-64">
+                        <div class="pt-1.5 w-full max-w-[12rem] sm:w-64">
                           <ProgressBar
                             current={season.episodes_watched ?? 0}
                             total={season.episode_count}
@@ -332,6 +332,11 @@
 
                   <!-- Right-Aligned Provider Badges: [TMDB][IMDb][MAL][AL] [>] -->
                   <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
+                    {#if season.user_rating != null}
+                      <span class="glass-control !h-8 !px-2.5 !font-mono !text-emerald-300" title="Your rating">
+                        <span>You ★ {season.user_rating}</span>
+                      </span>
+                    {/if}
                     {#if season.tmdb_score != null}
                       <span class="glass-control !h-8 !px-2.5 !font-mono !text-cyan-300">
                         <Icon name="tmdb" className="w-10 h-4 shrink-0" />
@@ -401,7 +406,7 @@
                         <span class="font-mono">{season.episode_count}</span> episodes • <span class="font-mono">{(season.parts ?? []).length}</span> anime parts
                       </p>
                       {#if season.episode_count > 0 && (season.episodes_watched ?? 0) > 0}
-                        <div class="pt-1.5 w-48 sm:w-64">
+                        <div class="pt-1.5 w-full max-w-[12rem] sm:w-64">
                           <ProgressBar
                             current={season.episodes_watched ?? 0}
                             total={season.episode_count}
@@ -486,7 +491,7 @@
                               {formatEpisodeSpans(part.tmdb_episode_spans, 'Episodes')}
                             </p>
                             {#if (part.episode_count ?? 0) > 0 && (part.episodes_watched ?? 0) > 0}
-                              <div class="pt-1 w-44 sm:w-56">
+                              <div class="pt-1 w-full max-w-[11rem] sm:w-56">
                                 <ProgressBar
                                   current={part.episodes_watched ?? 0}
                                   total={part.episode_count}
@@ -499,6 +504,11 @@
                           </div>
 
                           <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                            {#if part.user_rating != null}
+                              <span class="meta-chip !font-mono !font-semibold !text-emerald-300" title="Your rating">
+                                <span>You ★ {part.user_rating}</span>
+                              </span>
+                            {/if}
                             {#if part.mal_score != null}
                               <span class="meta-chip !font-mono !font-semibold !text-indigo-200">
                                 <Icon name="mal" className="w-5 h-5 shrink-0" />
@@ -558,7 +568,7 @@
                 {focalEpisodes ? `${focalEpisodes} episodes` : 'Episodes'} · Native AniList Tracking
               </p>
               {#if focalEpisodes && focalEpisodes > 0 && focalEpisodesWatched > 0}
-                <div class="pt-1.5 w-48 sm:w-64">
+                <div class="pt-1.5 w-full max-w-[12rem] sm:w-64">
                   <ProgressBar
                     current={focalEpisodesWatched}
                     total={focalEpisodes}
@@ -665,6 +675,11 @@
                   </div>
 
                   <div class="flex items-center gap-2 shrink-0">
+                    {#if part.user_rating != null}
+                      <span class="meta-chip !font-mono !font-semibold !text-emerald-300" title="Your rating">
+                        <span>You ★ {part.user_rating}</span>
+                      </span>
+                    {/if}
                     {#if part.mal_score != null}
                       <span class="meta-chip !font-mono !font-semibold !text-indigo-200">
                         <Icon name="mal" className="w-5 h-5 shrink-0" />

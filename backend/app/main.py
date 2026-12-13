@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import mimetypes
 import posixpath
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -30,6 +31,10 @@ from app.tracking.router import router as tracking_router
 from app.users.router import router as users_router
 
 logger = logging.getLogger(__name__)
+
+# Ensure consistent PWA asset MIME types across host OSes and slim containers
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("application/javascript", ".js")
 
 
 class HealthResponse(BaseModel):

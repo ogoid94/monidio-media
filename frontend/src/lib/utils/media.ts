@@ -83,3 +83,20 @@ export function formatLibraryStatus(status: string): string {
       return status.replace(/_/g, ' ');
   }
 }
+
+export function computePopoverOffset(
+  triggerEl: HTMLElement | null | undefined,
+  popoverWidth: number,
+  margin = 12
+): number {
+  if (!triggerEl || typeof window === 'undefined') return 0;
+  const rect = triggerEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  if (rect.left + popoverWidth + margin > vw) {
+    return Math.max(margin - rect.left, vw - margin - popoverWidth - rect.left);
+  }
+  if (rect.left < margin) {
+    return margin - rect.left;
+  }
+  return 0;
+}

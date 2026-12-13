@@ -60,11 +60,11 @@
       </p>
     </div>
 
-    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
       <button
         type="button"
         on:click={() => (activeTab = 'overview')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'overview'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'overview'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -73,7 +73,7 @@
       <button
         type="button"
         on:click={() => (activeTab = 'recap')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'recap'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'recap'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >

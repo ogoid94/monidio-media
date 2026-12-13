@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { createEventDispatcher, onMount, tick } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api } from '$lib/api';
@@ -9,6 +9,10 @@
     formatLibraryStatus
   } from '$lib/utils/media';
   import Icon from './Icons.svelte';
+
+  export let mobileOpen = false;
+
+  const dispatch = createEventDispatcher<{ close: void }>();
 
   let searchContainerEl: HTMLElement | null = null;
   let searchInput: HTMLInputElement | null = null;
@@ -42,6 +46,17 @@
       searchResults = [];
     }
     isSearchFocused = false;
+    if (mobileOpen) dispatch('close');
+  }
+
+  async function focusMobileInput() {
+    await tick();
+    isSearchFocused = true;
+    searchInput?.focus();
+  }
+
+  $: if (mobileOpen) {
+    focusMobileInput();
   }
 
   async function executeSearch() {
@@ -114,16 +129,18 @@
     if (!q) return;
     isSearchFocused = false;
     searchInput?.blur();
+    if (mobileOpen) dispatch('close');
     goto(`/search?q=${encodeURIComponent(q)}`);
   }
 
   function closeSearch() {
     isSearchFocused = false;
     searchInput?.blur();
+    if (mobileOpen) dispatch('close');
   }
 
   function handleWindowPointerDown(e: PointerEvent) {
-    if (isSearchFocused && searchContainerEl && !searchContainerEl.contains(e.target as Node)) {
+    if ((isSearchFocused || mobileOpen) && searchContainerEl && !searchContainerEl.contains(e.target as Node)) {
       closeSearch();
     }
   }
@@ -140,9 +157,14 @@
 
 <svelte:window on:keydown={handleGlobalKeydown} on:pointerdown={handleWindowPointerDown} />
 
-<div bind:this={searchContainerEl} class="relative flex-1 max-w-xl hidden sm:block">
+<div
+  bind:this={searchContainerEl}
+  class={mobileOpen
+    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-[#06070b]/95 backdrop-blur-xl border-b border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl sm:block'
+    : 'relative flex-1 max-w-xl hidden sm:block'}
+>
   <div
-    class="relative z-50 flex items-center w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
+    class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
   >
     <Icon name="search" className="w-4 h-4 text-indigo-400 shrink-0" />
     <label for="global-search" class="sr-only">Search movies, TV shows, anime</label>
@@ -159,17 +181,42 @@
         if (e.key === 'Escape') closeSearch();
       }}
       placeholder="Search movies, TV shows, anime..."
-      class="flex-1 min-w-0 bg-transparent border-none text-xs text-slate-100 placeholder-slate-500 px-3 focus:outline-none"
+      class="flex-1 min-w-0 bg-transparent border-none text-base sm:text-xs text-slate-100 placeholder-slate-500 px-3 focus:outline-none"
     />
+    {#if mobileOpen && searchQuery}
+      <button
+        type="button"
+        on:click={() => {
+          searchQuery = '';
+          searchResults = [];
+          searchInput?.focus();
+        }}
+        class="sm:hidden text-xs text-slate-400 hover:text-white px-1.5 py-1 shrink-0"
+        aria-label="Clear search"
+      >
+        Clear
+      </button>
+    {/if}
     <kbd
-      class="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 bg-white/[0.06] border border-white/10 rounded-[5px] shrink-0"
+      class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 bg-white/[0.06] border border-white/10 rounded-[5px] shrink-0"
     >
       {isSearchFocused ? 'ESC' : shortcutLabel}
     </kbd>
   </div>
 
-  {#if isSearchFocused && searchQuery.trim().length >= 2}
-    <div class="glass-popover absolute left-0 right-0 top-full mt-2 !rounded-[14px] overflow-hidden z-50">
+  {#if mobileOpen}
+    <button
+      type="button"
+      on:click={closeSearch}
+      class="sm:hidden glass-control !w-9 !px-0 shrink-0"
+      aria-label="Close search"
+    >
+      <Icon name="x" className="w-4 h-4" />
+    </button>
+  {/if}
+
+  {#if (isSearchFocused || mobileOpen) && searchQuery.trim().length >= 2}
+    <div class="glass-popover absolute left-3 right-3 sm:left-0 sm:right-0 top-full mt-2 !rounded-[14px] overflow-hidden z-50">
       <div class="px-3.5 py-2 border-b border-white/[0.07] flex items-center justify-between">
         <span class="bento-label !text-[10px]">Results</span>
         {#if isSearching}
@@ -177,7 +224,7 @@
         {/if}
       </div>
 
-      <div class="max-h-80 overflow-y-auto p-1.5">
+      <div class="max-h-[60vh] sm:max-h-80 overflow-y-auto p-1.5">
         {#if searchResults.length === 0 && !isSearching}
           <div class="p-4 text-center text-xs text-slate-400">
             No results found for "{searchQuery}".
@@ -190,6 +237,7 @@
                 isSearchFocused = false;
                 searchQuery = '';
                 searchResults = [];
+                if (mobileOpen) dispatch('close');
               }}
               class="group flex items-center gap-3 p-2 rounded-[10px] hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none transition-colors"
             >

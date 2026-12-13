@@ -9,6 +9,9 @@
 
   onMount(() => {
     authStore.fetchMe();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   });
 </script>
 
@@ -32,8 +35,8 @@
       ? 'md:pl-24 lg:pl-28'
       : 'md:pl-[264px] lg:pl-[272px]'}"
   >
-    <!-- Routed page content (bottom padding clears the floating mobile bar) -->
-    <main class="flex-1 p-4 md:p-8 pb-28 md:pb-8 max-w-[1536px] w-full mx-auto">
+    <!-- Routed page content (bottom padding clears the floating mobile bar + safe area) -->
+    <main class="flex-1 p-4 md:p-8 safe-pb-main md:pb-8 max-w-[1536px] w-full mx-auto">
       <slot />
     </main>
   </div>

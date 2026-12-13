@@ -20,7 +20,7 @@
     : new Date(item.added_at).toLocaleDateString();
 </script>
 
-<div class="glass-card p-3.5 flex items-center justify-between gap-3">
+<div class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
   <div class="flex items-center gap-3.5 min-w-0">
     {#if index !== null}
       <span class="text-xs font-mono text-slate-500 w-6 text-center shrink-0">#{index + 1}</span>
@@ -60,7 +60,7 @@
     </div>
   </div>
 
-  <div class="flex items-center gap-1.5 shrink-0">
+  <div class="flex items-center justify-end gap-1.5 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-white/[0.06]">
     {#if index !== null}
       <button
         type="button"

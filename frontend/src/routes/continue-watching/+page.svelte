@@ -113,7 +113,7 @@
       </p>
     </div>
 
-    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
       {#each [
         { id: '', label: 'All' },
         { id: 'anime', label: 'Anime' },
@@ -127,7 +127,7 @@
             syncUrl();
             fetchWatching(true);
           }}
-          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {kindFilter === tab.id
+          class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {kindFilter === tab.id
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >

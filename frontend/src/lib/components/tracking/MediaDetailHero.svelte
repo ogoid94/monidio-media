@@ -28,7 +28,7 @@
     : null;
 </script>
 
-<div class="glass-card relative z-20 overflow-visible p-6 md:p-7">
+<div class="glass-card relative z-20 overflow-visible p-4 sm:p-6 md:p-7">
   {#if backdropUrl}
     <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
       <img
@@ -47,11 +47,11 @@
     </div>
   {/if}
 
-  <div class="relative z-10 flex flex-col md:flex-row {compactPoster ? 'gap-6' : 'gap-7'}">
+  <div class="relative z-10 flex flex-col md:flex-row {compactPoster ? 'gap-4 sm:gap-6' : 'gap-5 sm:gap-7'}">
     <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-36 md:w-44' : 'w-48 md:w-[230px]'} aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : 'w-36 sm:w-44 md:w-[230px]'} aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
     >
       {#if posterUrl}
         <img
@@ -71,7 +71,7 @@
         <slot name="breadcrumb" />
 
         <div class="flex items-center gap-2.5 flex-wrap {$$slots.breadcrumb ? 'mt-1' : ''}">
-          <h1 class="{compactPoster ? 'text-2xl md:text-3xl' : 'text-3xl md:text-4xl'} font-extrabold text-white tracking-tight">
+          <h1 class="{compactPoster ? 'text-xl sm:text-2xl md:text-3xl' : 'text-2xl sm:text-3xl md:text-4xl'} font-extrabold text-white tracking-tight">
             {title}
             <slot name="title-inline" />
           </h1>

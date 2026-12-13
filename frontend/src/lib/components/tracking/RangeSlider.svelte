@@ -62,7 +62,7 @@
     </span>
   </div>
 
-  <div class="relative w-full h-6 flex items-center">
+  <div class="relative w-full h-7 sm:h-6 flex items-center touch-none">
     <!-- Inactive background track -->
     <div class="absolute w-full h-1.5 rounded-full bg-white/[0.08] border border-white/[0.05] pointer-events-none"></div>
 
@@ -85,8 +85,10 @@
       class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {minThumbZ}
         [&::-webkit-slider-thumb]:pointer-events-auto
         [&::-webkit-slider-thumb]:appearance-none
-        [&::-webkit-slider-thumb]:w-4
-        [&::-webkit-slider-thumb]:h-4
+        [&::-webkit-slider-thumb]:w-5
+        [&::-webkit-slider-thumb]:h-5
+        sm:[&::-webkit-slider-thumb]:w-4
+        sm:[&::-webkit-slider-thumb]:h-4
         [&::-webkit-slider-thumb]:rounded-full
         [&::-webkit-slider-thumb]:bg-white
         [&::-webkit-slider-thumb]:border-2
@@ -95,8 +97,10 @@
         [&::-webkit-slider-thumb]:transition-transform
         [&::-webkit-slider-thumb]:hover:scale-110
         [&::-moz-range-thumb]:pointer-events-auto
-        [&::-moz-range-thumb]:w-4
-        [&::-moz-range-thumb]:h-4
+        [&::-moz-range-thumb]:w-5
+        [&::-moz-range-thumb]:h-5
+        sm:[&::-moz-range-thumb]:w-4
+        sm:[&::-moz-range-thumb]:h-4
         [&::-moz-range-thumb]:rounded-full
         [&::-moz-range-thumb]:bg-white
         [&::-moz-range-thumb]:border-2
@@ -117,8 +121,10 @@
       class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {maxThumbZ}
         [&::-webkit-slider-thumb]:pointer-events-auto
         [&::-webkit-slider-thumb]:appearance-none
-        [&::-webkit-slider-thumb]:w-4
-        [&::-webkit-slider-thumb]:h-4
+        [&::-webkit-slider-thumb]:w-5
+        [&::-webkit-slider-thumb]:h-5
+        sm:[&::-webkit-slider-thumb]:w-4
+        sm:[&::-webkit-slider-thumb]:h-4
         [&::-webkit-slider-thumb]:rounded-full
         [&::-webkit-slider-thumb]:bg-white
         [&::-webkit-slider-thumb]:border-2
@@ -127,8 +133,10 @@
         [&::-webkit-slider-thumb]:transition-transform
         [&::-webkit-slider-thumb]:hover:scale-110
         [&::-moz-range-thumb]:pointer-events-auto
-        [&::-moz-range-thumb]:w-4
-        [&::-moz-range-thumb]:h-4
+        [&::-moz-range-thumb]:w-5
+        [&::-moz-range-thumb]:h-5
+        sm:[&::-moz-range-thumb]:w-4
+        sm:[&::-moz-range-thumb]:h-4
         [&::-moz-range-thumb]:rounded-full
         [&::-moz-range-thumb]:bg-white
         [&::-moz-range-thumb]:border-2

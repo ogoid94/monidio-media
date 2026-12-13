@@ -1,52 +1,56 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import Icon from './Icons.svelte';
   import SpotlightSearch from './SpotlightSearch.svelte';
 
-  interface Crumb {
-    label: string;
-    href: string | null;
-  }
+  const HIDE_THRESHOLD = 56;
+  const SCROLL_DELTA = 10;
 
-  const SECTIONS: Array<{ prefix: string; label: string; href: string | null }> = [
-    { prefix: '/anime', label: 'Anime', href: '/anime' },
-    { prefix: '/movies', label: 'Movies', href: '/movies' },
-    { prefix: '/tv', label: 'TV Shows', href: '/tv' },
-    { prefix: '/continue-watching', label: 'Continue Watching', href: '/continue-watching' },
-    { prefix: '/actors', label: 'Actors', href: null },
-    { prefix: '/search', label: 'Search', href: '/search' },
-    { prefix: '/lists', label: 'Lists', href: '/lists' },
-    { prefix: '/library', label: 'Library', href: '/library' },
-    { prefix: '/history', label: 'History', href: '/history' },
-    { prefix: '/calendar', label: 'Calendar', href: '/calendar' },
-    { prefix: '/stats', label: 'Stats', href: '/stats' },
-    { prefix: '/settings', label: 'Settings', href: '/settings' },
-    { prefix: '/admin', label: 'Administration', href: '/admin' },
-    { prefix: '/about', label: 'About & Attributions', href: '/about' }
-  ];
+  let mobileSearchOpen = false;
+  let headerHidden = false;
+  let lastScrollY = 0;
+  let lastPathname = '';
 
-  function getCrumbs(path: string): Crumb[] {
-    if (path === '/') return [{ label: 'Discover', href: null }];
-    const section = SECTIONS.find((s) => path === s.prefix || path.startsWith(s.prefix + '/'));
-    if (!section) return [{ label: 'Monidio Media', href: null }];
-
-    const rest = path.slice(section.prefix.length).split('/').filter(Boolean);
-    if (rest.length === 0) return [{ label: section.label, href: null }];
-
-    const crumbs: Crumb[] = [{ label: section.label, href: section.href }];
-    const seasonIdx = rest.indexOf('season');
-    if (seasonIdx > 0) {
-      crumbs.push({ label: 'Details', href: `${section.prefix}/${rest.slice(0, seasonIdx).join('/')}` });
-      const n = rest[seasonIdx + 1];
-      crumbs.push({ label: n ? `Season ${n}` : 'Season', href: null });
-    } else {
-      crumbs.push({ label: 'Details', href: null });
+  function handleScroll() {
+    if (typeof window === 'undefined') return;
+    if (window.innerWidth >= 768 || mobileSearchOpen) {
+      headerHidden = false;
+      return;
     }
-    return crumbs;
+    const currentY = Math.max(0, window.scrollY);
+    if (currentY <= HIDE_THRESHOLD) {
+      headerHidden = false;
+      lastScrollY = currentY;
+      return;
+    }
+    if (currentY - lastScrollY > SCROLL_DELTA) {
+      headerHidden = true;
+      lastScrollY = currentY;
+    } else if (lastScrollY - currentY > SCROLL_DELTA) {
+      headerHidden = false;
+      lastScrollY = currentY;
+    }
   }
 
-  $: crumbs = getCrumbs($page.url.pathname);
+  onMount(() => {
+    lastScrollY = Math.max(0, window.scrollY);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
+  });
+
+  $: if ($page.url.pathname !== lastPathname) {
+    lastPathname = $page.url.pathname;
+    headerHidden = false;
+    lastScrollY = 0;
+  }
+
+  $: if (mobileSearchOpen) {
+    headerHidden = false;
+  }
 
   function handleLogout() {
     authStore.logoutLocal();
@@ -54,48 +58,40 @@
 </script>
 
 <header
-  class="w-full sticky top-0 z-40 h-16 px-4 md:px-6 flex items-center justify-between gap-4 bg-[#06070b]/80 backdrop-blur-xl border-b border-white/[0.06] select-none"
+  class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-6 flex items-center justify-between gap-4 bg-[#06070b]/80 backdrop-blur-xl border-b border-white/[0.06] select-none motion-safe:transition-transform duration-200 ease-out {headerHidden &&
+  !mobileSearchOpen
+    ? '-translate-y-full md:translate-y-0'
+    : ''}"
 >
-  <div class="flex items-center gap-3 min-w-0 shrink sm:flex-1">
+  <div class="flex items-center min-w-0 shrink sm:flex-1">
     <a
       href="/"
-      class="w-9 h-9 shrink-0 rounded-[11px] bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/25 border border-white/25 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50"
+      class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded-[10px] pr-1"
       aria-label="Monidio Media home"
-      title="Monidio Media home"
+      title="Monidio Media"
     >
-      <Icon name="anime" className="w-5 h-5 text-white" />
+      <img
+        src="/logo-mark.png"
+        alt=""
+        class="w-9 h-9 object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
+      />
+      <span class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+        Monidio Media
+      </span>
     </a>
-
-    <nav class="flex items-center gap-1.5 min-w-0" aria-label="Breadcrumb">
-      {#each crumbs as crumb, i (i)}
-        {#if i > 0}
-          <span class="text-slate-600 text-sm" aria-hidden="true">/</span>
-        {/if}
-        {#if crumb.href}
-          <a
-            href={crumb.href}
-            class="text-sm font-medium text-slate-400 hover:text-indigo-300 transition-colors truncate"
-          >
-            {crumb.label}
-          </a>
-        {:else}
-          <h2
-            class="truncate tracking-tight {i === 0 ? 'text-lg font-semibold text-white' : 'text-sm font-semibold text-slate-100'}"
-            aria-current="page"
-          >
-            {crumb.label}
-          </h2>
-        {/if}
-      {/each}
-    </nav>
   </div>
 
-  <SpotlightSearch />
+  <SpotlightSearch bind:mobileOpen={mobileSearchOpen} on:close={() => (mobileSearchOpen = false)} />
 
   <div class="flex items-center justify-end gap-2.5 shrink-0 sm:flex-1">
-    <a href="/search" class="sm:hidden glass-control !w-9 !px-0" aria-label="Search">
+    <button
+      type="button"
+      on:click={() => (mobileSearchOpen = true)}
+      class="sm:hidden glass-control !w-9 !px-0"
+      aria-label="Open search"
+    >
       <Icon name="search" className="w-4 h-4 text-indigo-400" />
-    </a>
+    </button>
 
     {#if $isAdmin}
       <span

@@ -116,7 +116,7 @@
       bind:value={q}
       placeholder="Search movies, TV shows, and anime..."
       aria-label="Search query"
-      class="w-full bg-transparent px-2 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+      class="w-full bg-transparent px-2 py-2 text-base sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
     />
     <button
       type="submit"
@@ -130,11 +130,11 @@
   {#if totalResultsCount > 0}
     <div class="flex items-center gap-3 flex-wrap">
       <span class="bento-label">Filter Kind</span>
-      <div class="glass-inset p-1 inline-flex items-center gap-1">
+      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
         <button
           type="button"
           on:click={() => (activeTab = 'all')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'all'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'all'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -143,7 +143,7 @@
         <button
           type="button"
           on:click={() => (activeTab = 'movie')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'movie'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'movie'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -152,7 +152,7 @@
         <button
           type="button"
           on:click={() => (activeTab = 'tv')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'tv'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'tv'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -161,7 +161,7 @@
         <button
           type="button"
           on:click={() => (activeTab = 'anime')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'anime'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'anime'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >

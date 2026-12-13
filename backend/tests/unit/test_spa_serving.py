@@ -183,6 +183,29 @@ async def test_existing_static_asset_serves_file() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("asset_path", "expected_mime_prefix"),
+    [
+        ("/manifest.webmanifest", "application/manifest+json"),
+        ("/sw.js", "javascript"),
+        ("/icon.svg", "image/svg+xml"),
+        ("/logo-mark.png", "image/png"),
+        ("/apple-touch-icon.png", "image/png"),
+        ("/icon-192.png", "image/png"),
+        ("/icon-512.png", "image/png"),
+        ("/icon-maskable-512.png", "image/png"),
+    ],
+)
+async def test_pwa_manifest_and_assets_served(asset_path: str, expected_mime_prefix: str) -> None:
+    """Verify PWA manifest, service worker, and icon assets serve 200 with valid MIME types."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get(asset_path)
+        assert res.status_code == 200
+        assert expected_mime_prefix in res.headers.get("content-type", "")
+
+
+@pytest.mark.asyncio
 async def test_missing_spa_directory_returns_404(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify that when static build directory is missing, endpoint returns 404 JSON."""
     from app import main

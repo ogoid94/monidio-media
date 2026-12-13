@@ -169,8 +169,12 @@
     <span>{resolvingImdb ? 'Resolving title from IMDb catalog...' : 'Loading movie details...'}</span>
   </div>
 {:else if error || !movie}
-  <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
-    {error ?? 'Movie not found.'}
+  <div class="glass-card p-8 border-rose-400/30 text-center space-y-4">
+    <p class="text-sm text-rose-300">{error ?? 'Movie not found.'}</p>
+    <div class="flex flex-wrap items-center justify-center gap-2.5">
+      <a href="/movies" class="glass-control">Back to Movies</a>
+      <a href="/search" class="btn-primary-action">Search Catalog</a>
+    </div>
   </div>
 {:else}
   <article class="space-y-7">
@@ -240,12 +244,12 @@
           on:change={() => movie && loadTracking(movie.media_id)}
         />
         {#if !isUnreleased}
-          <div class="flex items-center gap-2 sm:ml-auto">
+          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
             <button
               type="button"
               disabled={loggingWatch}
               on:click={logMovieWatch}
-              class={watchCount > 0 ? 'glass-control' : 'btn-primary-action'}
+              class="flex-1 sm:flex-initial {watchCount > 0 ? 'glass-control' : 'btn-primary-action'}"
             >
               {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
             </button>

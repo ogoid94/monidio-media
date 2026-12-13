@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from 'svelte';
   import { api, type ListSummaryResponse } from '$lib/api';
+  import { computePopoverOffset } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let mediaId: string;
@@ -16,6 +17,20 @@
   let busyListId: string | null = null;
   let errorMsg: string | null = null;
   let containerEl: HTMLElement;
+  let popoverLeftPx = 0;
+
+  function toggleOpen() {
+    open = !open;
+    if (open) {
+      popoverLeftPx = computePopoverOffset(containerEl, 240);
+    }
+  }
+
+  function handleResize() {
+    if (open) {
+      popoverLeftPx = computePopoverOffset(containerEl, 240);
+    }
+  }
 
   async function loadLists() {
     const { data } = await api.GET('/api/v1/lists');
@@ -87,12 +102,12 @@
   $: hasSavedLists = isFavourite || listIds.length > 0;
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
+<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
 
-<div bind:this={containerEl} class="relative inline-block text-left">
+<div bind:this={containerEl} class="relative inline-block text-left {open ? 'z-40' : ''}">
   <button
     type="button"
-    on:click={() => (open = !open)}
+    on:click={toggleOpen}
     class="glass-control {hasSavedLists ? 'glass-control-active' : ''}"
     aria-haspopup="menu"
     aria-expanded={open}
@@ -111,7 +126,8 @@
 
   {#if open}
     <div
-      class="glass-popover absolute left-0 sm:right-0 sm:left-auto mt-2 w-60 p-2 z-50 space-y-1"
+      class="glass-popover absolute top-full mt-2 w-60 p-2 z-50 space-y-1"
+      style="left: {popoverLeftPx}px;"
       role="menu"
       aria-label="Save to lists"
     >

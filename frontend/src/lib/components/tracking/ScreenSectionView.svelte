@@ -162,7 +162,8 @@
       sortBy,
       sortDir,
       items,
-      cursor: nextCursor
+      cursor: nextCursor,
+      appliedQueryParams
     });
   }
 
@@ -235,33 +236,23 @@
     }
   }
 
-  async function fetchDiscoverOrTrending(reset = false) {
-    const reqId = ++activeRequestId;
-    loading = reset;
-    loadingMore = !reset;
-    error = null;
-    if (reset) {
-      items = [];
-      nextCursor = null;
-    }
-
+  function getActiveQueryParams(): Record<string, any> {
     const trimmedQuery = searchQuery.trim();
     const effectiveMode =
       mode === 'trending' ? 'trending' : trimmedQuery ? 'search' : 'discover';
 
     const queryParams: Record<string, any> = {
       mode: effectiveMode,
-      cursor: reset ? undefined : (nextCursor ?? undefined),
       q: effectiveMode === 'search' ? trimmedQuery : undefined,
-      exclude_status: hiddenStatuses.length > 0 ? hiddenStatuses : undefined,
+      exclude_status: hiddenStatuses.length > 0 ? [...hiddenStatuses] : undefined,
       hide_unreleased: hideUnreleased || undefined
     };
 
     if (effectiveMode === 'discover') {
-      if (selectedGenres.length > 0) queryParams.genre = selectedGenres;
-      if (excludedGenres.length > 0) queryParams.excluded_genre = excludedGenres;
-      if (selectedLanguages.length > 0) queryParams.language = selectedLanguages;
-      if (excludedLanguages.length > 0) queryParams.excluded_language = excludedLanguages;
+      if (selectedGenres.length > 0) queryParams.genre = [...selectedGenres];
+      if (excludedGenres.length > 0) queryParams.excluded_genre = [...excludedGenres];
+      if (selectedLanguages.length > 0) queryParams.language = [...selectedLanguages];
+      if (excludedLanguages.length > 0) queryParams.excluded_language = [...excludedLanguages];
       if (yearFrom !== MIN_YEAR) queryParams.year_from = yearFrom;
       if (yearTo !== MAX_YEAR) queryParams.year_to = yearTo;
       if (runtimeMin !== 0) queryParams.runtime_min = runtimeMin;
@@ -275,6 +266,26 @@
       }
       queryParams.sort_by = buildSortParam();
     }
+    return queryParams;
+  }
+
+  let appliedQueryParams: Record<string, any> | null = null;
+
+  async function fetchDiscoverOrTrending(reset = false) {
+    const reqId = ++activeRequestId;
+    loading = reset;
+    loadingMore = !reset;
+    error = null;
+    if (reset || !appliedQueryParams) {
+      items = reset ? [] : items;
+      nextCursor = reset ? null : nextCursor;
+      appliedQueryParams = getActiveQueryParams();
+    }
+
+    const queryParams: Record<string, any> = {
+      ...appliedQueryParams,
+      cursor: reset ? undefined : (nextCursor ?? undefined)
+    };
 
     const { data, error: apiErr } = await (section === 'movie'
       ? api.GET('/api/v1/movies', { params: { query: queryParams as any } })
@@ -300,7 +311,8 @@
     }
   }
 
-  async function resolveMissingPosters(newItems: ScreenCardItem[]) {
+  async function resolveMissingPosters(newItems: ScreenCardItem[], pruneUnmatched = false) {
+    const reqId = activeRequestId;
     const missing = newItems.filter(
       (it) => it.imdb_id && (!it.poster_path || it.tmdb_vote_average == null || it.tmdb_id === 0)
     );
@@ -317,20 +329,31 @@
             }
           }
         });
+        if (reqId !== activeRequestId) return;
         if (data && data.posters) {
-          items = items.map((it) => {
-            if (it.imdb_id && data.posters[it.imdb_id]) {
-              const p = data.posters[it.imdb_id];
-              return {
-                ...it,
-                poster_path: it.poster_path || p.poster_path,
-                tmdb_id: it.tmdb_id && it.tmdb_id > 0 ? it.tmdb_id : (p.tmdb_id ?? it.tmdb_id),
-                tmdb_vote_average:
-                  it.tmdb_vote_average != null ? it.tmdb_vote_average : (p.tmdb_vote_average ?? null)
-              };
-            }
-            return it;
-          });
+          const postersMap = data.posters;
+          items = items
+            .filter((it) => {
+              if (!it.imdb_id) return true;
+              const p = postersMap[it.imdb_id];
+              if (!p) return true;
+              if (p.is_anime) return false;
+              if (pruneUnmatched && it.tmdb_id === 0 && !p.tmdb_id) return false;
+              return true;
+            })
+            .map((it) => {
+              if (it.imdb_id && postersMap[it.imdb_id]) {
+                const p = postersMap[it.imdb_id];
+                return {
+                  ...it,
+                  poster_path: it.poster_path || p.poster_path,
+                  tmdb_id: it.tmdb_id && it.tmdb_id > 0 ? it.tmdb_id : (p.tmdb_id ?? it.tmdb_id),
+                  tmdb_vote_average:
+                    it.tmdb_vote_average != null ? it.tmdb_vote_average : (p.tmdb_vote_average ?? null)
+                };
+              }
+              return it;
+            });
           persistCurrentState();
         }
       } catch {
@@ -426,7 +449,8 @@
       if (mode === 'library') {
         fetchLibrary(true);
       } else {
-        resolveMissingPosters(items);
+        appliedQueryParams = saved.appliedQueryParams ?? getActiveQueryParams();
+        resolveMissingPosters(items, true);
       }
     } else if (mode === 'library') {
       fetchLibrary(true);
@@ -449,11 +473,11 @@
     </div>
 
     <!-- Mode Selector Tabs -->
-    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -462,7 +486,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -471,7 +495,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -488,7 +512,7 @@
         bind:value={searchQuery}
         on:keydown={(e) => e.key === 'Enter' && fetchDiscoverOrTrending(true)}
         placeholder="Search {sectionTitle.toLowerCase()} by title..."
-        class="glass-input w-full pl-10 pr-24 py-2.5 text-sm"
+        class="glass-input w-full pl-10 pr-24 py-2.5 text-base sm:text-sm"
       />
       <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
         <Icon name="search" className="w-4 h-4" />
@@ -674,7 +698,7 @@
 
     <!-- Items Grid -->
     {#if loading && items.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
         {#each Array(10) as _}
           <div class="aspect-[2/3] glass-card"></div>
         {/each}
@@ -702,7 +726,7 @@
         </button>
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
         {#each items as item, idx (item.imdb_id || item.tmdb_id || idx)}
           <MediaCard
             mediaId={null}

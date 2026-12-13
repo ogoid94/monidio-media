@@ -109,7 +109,7 @@
     {/if}
   </div>
 
-  <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2">
+  <div class="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2">
     <div>
       <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] group-hover:text-indigo-300 transition-colors leading-snug">
         {title}
@@ -127,7 +127,7 @@
           <span>★</span> {rating} <span class="text-[10px] text-slate-500">/ 10</span>
         </span>
       {:else if kind === 'anime'}
-        <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           {#if anilistScore != null}
             <span class="flex items-center gap-1.5 text-sky-300 font-mono font-semibold text-[11px]" title="AniList Score">
               <Icon name="anilist" className="w-5 h-5 shrink-0" />
@@ -145,7 +145,7 @@
           {/if}
         </div>
       {:else if tmdbRating != null || imdbRating != null}
-        <div class="flex items-center justify-start gap-2.5 flex-wrap">
+        <div class="flex items-center justify-start gap-1.5 sm:gap-2.5 flex-wrap">
           {#if tmdbRating != null}
             <span class="flex items-center gap-1.5 text-cyan-300 font-mono font-semibold text-[11px]" title="TMDB Rating">
               <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />

@@ -32,12 +32,12 @@
 
 {#if $$slots.toolbar}
   <div class="glass-card p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-    <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
       {#each statusTabs as tab (tab.id)}
         <button
           type="button"
           on:click={() => dispatch('statusChange', tab.id)}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {status === tab.id
+          class="shrink-0 px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {status === tab.id
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -48,12 +48,12 @@
     <slot name="toolbar" />
   </div>
 {:else}
-  <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
+  <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
     {#each statusTabs as tab (tab.id)}
       <button
         type="button"
         on:click={() => dispatch('statusChange', tab.id)}
-        class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {status === tab.id
+        class="shrink-0 px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {status === tab.id
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -64,7 +64,7 @@
 {/if}
 
 {#if loading && items.length === 0}
-  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
     {#each Array(10) as _}
       <div class="aspect-[2/3] glass-card"></div>
     {/each}
@@ -93,7 +93,7 @@
     {/if}
   </div>
 {:else}
-  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
+  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
     {#each items as item (item.media_id)}
       <MediaCard
         mediaId={item.media_id}

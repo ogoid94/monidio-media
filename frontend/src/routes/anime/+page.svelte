@@ -43,10 +43,34 @@
   let hiddenStatuses: string[] = [];
   let studio = '';
   let minScore = '';
-  let sort: 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' | 'title' =
-    'popularity';
+  type AnimeSort = 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' | 'title';
+  type ScoreSource = 'anilist' | 'mal';
+  let scoreSource: ScoreSource = 'anilist';
+  let sort: AnimeSort = 'popularity';
   let sortDir: 'desc' | 'asc' = 'desc';
   let hideUnreleased = false;
+
+  // Provider-specific sort fields; season_year and title are always available.
+  const SOURCE_SORTS: Record<ScoreSource, AnimeSort[]> = {
+    anilist: ['popularity', 'anilist_score'],
+    mal: ['mal_members', 'mal_score']
+  };
+  const DEFAULT_SORT: Record<ScoreSource, AnimeSort> = { anilist: 'popularity', mal: 'mal_members' };
+
+  function isSortAllowed(source: ScoreSource, s: AnimeSort): boolean {
+    return s === 'season_year' || s === 'title' || SOURCE_SORTS[source].includes(s);
+  }
+
+  function switchScoreSource(newSource: ScoreSource) {
+    if (scoreSource === newSource) return;
+    scoreSource = newSource;
+    // Thresholds are not comparable across providers, so reset like movies (tmdb/imdb).
+    minScore = '';
+    if (!isSortAllowed(newSource, sort)) {
+      sort = DEFAULT_SORT[newSource];
+    }
+    persistCurrentState();
+  }
 
   // Shared Pagination & Async State
   let nextCursor: string | null = null;
@@ -106,6 +130,7 @@
       runtimeMax: null,
       minRating: minScore ? Number(minScore) : null,
       minVotes: null,
+      animeScoreSource: scoreSource,
       hiddenStatuses,
       sortBy: sort,
       sortDir,
@@ -126,7 +151,8 @@
     (hiddenStatuses.length > 0 ? 1 : 0) +
     (studio ? 1 : 0) +
     (minScore ? 1 : 0) +
-    (sort !== 'popularity' || sortDir !== 'desc' ? 1 : 0);
+    (scoreSource !== 'anilist' ? 1 : 0) +
+    (sort !== DEFAULT_SORT[scoreSource] || sortDir !== 'desc' ? 1 : 0);
 
   function syncUrl() {
     const params = new URLSearchParams();
@@ -237,6 +263,7 @@
           hide_unreleased: hideUnreleased ? true : undefined,
           studio: studio.trim() || undefined,
           min_score: minScore ? Number(minScore) : undefined,
+          score_source: scoreSource,
           sort,
           sort_dir: sortDir,
           limit: 24,
@@ -299,6 +326,7 @@
     hiddenStatuses = [];
     studio = '';
     minScore = '';
+    scoreSource = 'anilist';
     sort = 'popularity';
     sortDir = 'desc';
     fetchDiscover(true);
@@ -321,8 +349,15 @@
       if (saved.yearFrom != null) yearFrom = Math.max(MIN_YEAR, saved.yearFrom);
       if (saved.yearTo != null) yearTo = saved.yearTo;
       hiddenStatuses = saved.hiddenStatuses || [];
+      if (saved.animeScoreSource === 'anilist' || saved.animeScoreSource === 'mal') {
+        scoreSource = saved.animeScoreSource;
+      }
       if (saved.minRating != null) minScore = String(saved.minRating);
-      if (saved.sortBy) sort = saved.sortBy as any;
+      if (saved.sortBy && isSortAllowed(scoreSource, saved.sortBy as AnimeSort)) {
+        sort = saved.sortBy as AnimeSort;
+      } else {
+        sort = DEFAULT_SORT[scoreSource];
+      }
       if (saved.sortDir) sortDir = saved.sortDir;
       if (saved.hideUnreleased !== undefined) {
         hideUnreleased = saved.hideUnreleased;
@@ -367,11 +402,11 @@
     </div>
 
     <!-- Mode Selector Tabs (Uniform: Discover | Seasonal Trending | My Library) -->
-    <div class="glass-inset p-1 flex items-center gap-1 self-start sm:self-auto">
+    <div class="glass-inset p-1 flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -380,7 +415,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -389,7 +424,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -444,7 +479,7 @@
 
     <!-- Trending Items Grid -->
     {#if loading && trendingItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
         {#each Array(10) as _}
           <div class="aspect-[2/3] glass-card"></div>
         {/each}
@@ -465,7 +500,7 @@
         <p class="text-sm font-medium">No trending anime found for this season.</p>
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
         {#each trendingItems as item, idx (item.anilist_id)}
           <MediaCard
             mediaId={item.media_id}
@@ -610,10 +645,13 @@
                 bind:value={sort}
                 class="glass-input w-full"
               >
-                <option value="popularity">Popularity (AniList)</option>
-                <option value="mal_members">MAL Members</option>
-                <option value="mal_score">MAL Score</option>
-                <option value="anilist_score">AniList Score</option>
+                {#if scoreSource === 'anilist'}
+                  <option value="popularity">Popularity (AniList)</option>
+                  <option value="anilist_score">AniList Score</option>
+                {:else}
+                  <option value="mal_members">MAL Members</option>
+                  <option value="mal_score">MAL Score</option>
+                {/if}
                 <option value="season_year">Release Year</option>
                 <option value="title">Title</option>
               </select>
@@ -675,8 +713,34 @@
             </div>
 
             <div class="sm:col-span-2 lg:col-span-1">
-              <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center justify-between mb-1 gap-2">
                 <span class="text-[11px] font-medium text-indigo-300">Min Score</span>
+                <div
+                  class="flex items-center rounded-lg bg-black/40 p-0.5 border border-white/10"
+                  role="group"
+                  aria-label="Score source"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={scoreSource === 'anilist'}
+                    on:click={() => switchScoreSource('anilist')}
+                    class="px-2 py-0.5 rounded-[6px] text-[11px] font-semibold transition-all {scoreSource === 'anilist'
+                      ? 'bg-sky-400/20 text-sky-300 border border-sky-400/40 shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'}"
+                  >
+                    AniList
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={scoreSource === 'mal'}
+                    on:click={() => switchScoreSource('mal')}
+                    class="px-2 py-0.5 rounded-[6px] text-[11px] font-semibold transition-all {scoreSource === 'mal'
+                      ? 'bg-blue-500/20 text-blue-300 border border-blue-400/40 shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'}"
+                  >
+                    MAL
+                  </button>
+                </div>
                 {#if minScore}
                   <span class="text-[11px] font-mono text-indigo-300 font-bold">{minScore}★+</span>
                 {/if}
@@ -710,7 +774,7 @@
 
     <!-- Discover Items Grid -->
     {#if loading && discoverItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
         {#each Array(10) as _}
           <div class="aspect-[2/3] glass-card"></div>
         {/each}
@@ -731,7 +795,7 @@
         <p class="text-sm font-medium">No anime match your search criteria or filters.</p>
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
         {#each discoverItems as item (item.anilist_id)}
           <MediaCard
             mediaId={item.media_id}

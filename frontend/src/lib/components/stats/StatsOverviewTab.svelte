@@ -429,7 +429,7 @@
       <h2 class="text-base font-bold text-white">Catalog Breakdowns</h2>
       <p class="text-xs text-slate-400">Ranked by watch time across your watched history</p>
     </div>
-    <div class="glass-inset p-1 inline-flex flex-wrap gap-1">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
       {#each [
         { id: 'genres', label: 'Genres' },
         { id: 'studios', label: 'Anime Studios' },
@@ -440,7 +440,7 @@
         <button
           type="button"
           on:click={() => handleBreakdownTabChange(tab.id as any)}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {breakdownTab === tab.id
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {breakdownTab === tab.id
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >

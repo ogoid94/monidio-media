@@ -7,6 +7,8 @@
 @layer base {
   :root {
     color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto,
       'Helvetica Neue', Arial, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
@@ -16,6 +18,7 @@
   body {
     @apply bg-[#06070b] text-[#f3f5f8] min-h-screen antialiased overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200;
     font-family: var(--font-sans);
+    overscroll-behavior-y: none;
   }
 
   /* The full-viewport fixed feTurbulence noise overlay was removed: it forced a
@@ -101,7 +104,7 @@
 
   /* 5. Interactive controls (36px height, 10px radius) */
   .glass-control {
-    @apply h-9 px-3.5 rounded-[10px] text-xs font-semibold inline-flex items-center justify-center gap-2 select-none transition-all duration-150;
+    @apply h-9 px-3.5 rounded-[10px] text-xs font-semibold inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-all duration-150 active:scale-[0.98];
     background: rgba(20, 24, 38, 0.78);
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: #e2e8f0;
@@ -119,7 +122,7 @@
   }
   /* 6. Primary call-to-action button */
   .btn-primary-action {
-    @apply h-9 px-4 rounded-[10px] text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none transition-all duration-150;
+    @apply h-9 px-4 rounded-[10px] text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-all duration-150 active:scale-[0.98];
     background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
     border: 1px solid rgba(255, 255, 255, 0.28);
     box-shadow:
@@ -167,9 +170,9 @@
     @apply text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400/90;
   }
 
-  /* 9. Form inputs & selects */
+  /* 9. Form inputs & selects (16px on mobile prevents iOS Safari auto-zoom on focus) */
   .glass-input {
-    @apply rounded-[10px] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
+    @apply rounded-[10px] px-3 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
     background-color: #080a12;
     color-scheme: dark;
     border: 1px solid rgba(255, 255, 255, 0.1);
@@ -183,5 +186,28 @@
   select.glass-input option {
     background-color: #0b0e18;
     color: #f3f5f8;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .safe-top-header {
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(4rem + env(safe-area-inset-top, 0px));
+  }
+  .safe-bottom-dock {
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+  .safe-pb-drawer {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
+  .safe-pb-main {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
 }

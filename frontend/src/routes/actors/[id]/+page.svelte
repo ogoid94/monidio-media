@@ -113,7 +113,7 @@
 {:else}
   <article class="space-y-7">
     <!-- Hero Profile Card -->
-    <div class="glass-card relative overflow-visible p-6 md:p-7">
+    <div class="glass-card relative overflow-visible p-4 sm:p-6 md:p-7">
       <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
         <div
           class="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-indigo-500/15 blur-[90px]"
@@ -121,11 +121,11 @@
         ></div>
       </div>
 
-      <div class="relative z-10 flex flex-col md:flex-row gap-7">
+      <div class="relative z-10 flex flex-col md:flex-row gap-5 sm:gap-7">
         <!-- Interactive 3D Tilt Portrait (2:3, no overlay buttons) -->
         <div
           use:tilt
-          class="w-48 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+          class="w-36 sm:w-44 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
         >
           {#if person.profile_path}
             <img
@@ -143,7 +143,7 @@
         <div class="flex-1 space-y-5 min-w-0">
           <div>
             <div class="flex items-center gap-2.5 flex-wrap">
-              <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+              <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white tracking-tight">
                 {person.name}
               </h1>
               {#if person.known_for_department}
@@ -253,11 +253,11 @@
 
         <div class="flex flex-wrap items-center gap-3">
           <!-- Kind Filter Pills -->
-          <div class="glass-inset p-1 inline-flex items-center gap-1">
+          <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
             <button
               type="button"
               on:click={() => handleFilterChange('all')}
-              class="h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'all'
+              class="shrink-0 whitespace-nowrap h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'all'
                 ? 'glass-control-active'
                 : 'text-slate-400 hover:text-slate-200'}"
             >
@@ -266,7 +266,7 @@
             <button
               type="button"
               on:click={() => handleFilterChange('movie')}
-              class="h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'movie'
+              class="shrink-0 whitespace-nowrap h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'movie'
                 ? 'glass-control-active'
                 : 'text-slate-400 hover:text-slate-200'}"
             >
@@ -275,7 +275,7 @@
             <button
               type="button"
               on:click={() => handleFilterChange('tv')}
-              class="h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'tv'
+              class="shrink-0 whitespace-nowrap h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'tv'
                 ? 'glass-control-active'
                 : 'text-slate-400 hover:text-slate-200'}"
             >

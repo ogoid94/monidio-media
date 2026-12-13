@@ -214,7 +214,7 @@
       {/if}
     </div>
 
-    <div class="glass-inset p-1 inline-flex items-center gap-1 flex-wrap">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
       {#each [
         { id: 'all', label: 'All' },
         { id: 'anime', label: 'Anime' },
@@ -224,7 +224,7 @@
         <button
           type="button"
           on:click={() => (sectionFilter = tab.id as any)}
-          class="px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
+          class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >

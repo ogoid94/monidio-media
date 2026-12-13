@@ -177,8 +177,12 @@
     <span>{resolvingImdb ? 'Resolving title from IMDb catalog...' : 'Loading TV show details...'}</span>
   </div>
 {:else if error || !show}
-  <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
-    {error ?? 'TV show not found.'}
+  <div class="glass-card p-8 border-rose-400/30 text-center space-y-4">
+    <p class="text-sm text-rose-300">{error ?? 'TV show not found.'}</p>
+    <div class="flex flex-wrap items-center justify-center gap-2.5">
+      <a href="/tv" class="glass-control">Back to TV Shows</a>
+      <a href="/search" class="btn-primary-action">Search Catalog</a>
+    </div>
   </div>
 {:else}
   <article class="space-y-7">
@@ -257,14 +261,14 @@
           on:change={() => show && loadTracking(show.media_id)}
         />
         {#if !isUnreleased}
-          <div class="flex items-center gap-2 sm:ml-auto">
+          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
             <button
               type="button"
               disabled={markingShow}
               on:click={markWholeShowWatched}
-              class={episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
+              class="flex-1 sm:flex-initial {episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
                 ? 'glass-control'
-                : 'btn-primary-action'}
+                : 'btn-primary-action'}"
             >
               {markingShow
                 ? '...'

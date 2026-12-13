@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
+  import { computePopoverOffset } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let mediaId: string;
@@ -19,8 +20,24 @@
   let hoverRating: number | null = null;
   let errorMsg: string | null = null;
   let containerEl: HTMLElement;
+  let popoverLeftPx = 0;
 
   $: displayScore = hoverRating ?? rating;
+
+  function toggleOpen() {
+    open = !open;
+    if (open) {
+      popoverLeftPx = computePopoverOffset(containerEl, 280);
+    } else {
+      hoverRating = null;
+    }
+  }
+
+  function handleResize() {
+    if (open) {
+      popoverLeftPx = computePopoverOffset(containerEl, 280);
+    }
+  }
 
   function handleWindowClick(e: MouseEvent) {
     if (open && containerEl && !containerEl.contains(e.target as Node)) {
@@ -82,14 +99,14 @@
   }
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
+<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
 
 <div bind:this={containerEl} class="relative inline-flex flex-col gap-1 text-left {open ? 'z-40' : ''}">
   <!-- Trigger Button -->
   <button
     type="button"
     disabled={saving}
-    on:click={() => (open = !open)}
+    on:click={toggleOpen}
     class="glass-control {compact ? '!h-7 !px-2.5 !text-[11px]' : ''} {rating != null
       ? 'border-amber-400/30'
       : ''}"
@@ -111,7 +128,8 @@
   <!-- 10-Star Glass Popover -->
   {#if open}
     <div
-      class="glass-popover absolute left-0 mt-2 w-[280px] p-3.5 z-50"
+      class="glass-popover absolute top-full mt-2 w-[280px] p-3.5 z-50"
+      style="left: {popoverLeftPx}px;"
       role="dialog"
       tabindex="-1"
       aria-label={label}
@@ -142,7 +160,7 @@
             on:click={() => submitRating(n)}
             aria-label="Rate {n} out of 10"
             aria-pressed={rating === n}
-            class="w-6 h-7 inline-flex items-center justify-center rounded-[6px] text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
+            class="w-6 h-8 sm:h-7 touch-manipulation inline-flex items-center justify-center rounded-[6px] text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
               ? 'text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)] scale-110'
               : 'text-slate-600 hover:text-slate-400'}"
           >

@@ -362,7 +362,7 @@
                       {run.source}
                     </span>
                     <span class="text-slate-600">·</span>
-                    <span class="text-xs font-semibold text-slate-100 truncate">
+                    <span class="text-xs font-semibold text-slate-100 break-all">
                       {run.file_name}
                     </span>
                     <span class="text-[11px] font-mono text-slate-500 capitalize">
@@ -377,7 +377,7 @@
 
               <!-- Right: Uniform Monochrome Metric Strip + Report Toggle -->
               <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                <div class="grid grid-cols-3 sm:grid-cols-6 divide-x divide-white/[0.07] border border-white/[0.07] rounded-[10px] bg-black/30 text-[11px]">
+                <div class="w-full sm:w-auto grid grid-cols-3 sm:grid-cols-6 divide-x divide-white/[0.07] border border-white/[0.07] rounded-[10px] bg-black/30 text-[11px]">
                   {#each [
                     { label: 'Imported', val: run.counts?.imported ?? 0 },
                     { label: 'Updated', val: run.counts?.updated ?? 0 },

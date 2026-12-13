@@ -35,7 +35,7 @@
 
 <div
   id={`episode-${episodeNumber}`}
-  class="glass-card relative focus-within:z-30 p-4 transition-all duration-200 flex flex-col md:flex-row gap-5 {isReleased
+  class="glass-card relative focus-within:z-30 p-3.5 sm:p-4 transition-all duration-200 flex flex-col md:flex-row gap-3.5 md:gap-5 {isReleased
     ? isWatched
       ? '!border-emerald-400/25'
       : ''
@@ -57,7 +57,7 @@
       {/if}
     </div>
   {:else}
-    <div class="w-full md:w-52 aspect-video rounded-[12px] bg-[#080a12] border border-white/10 flex items-center justify-center text-xs font-mono text-slate-500 shrink-0">
+    <div class="hidden md:flex md:w-52 aspect-video rounded-[12px] bg-[#080a12] border border-white/10 items-center justify-center text-xs font-mono text-slate-500 shrink-0">
       Ep {episodeNumber}
     </div>
   {/if}

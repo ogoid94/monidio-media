@@ -32,6 +32,7 @@ export interface DiscoverState {
   minImdbRating?: number | null;
   minImdbVotes?: number | null;
   ratingSource?: 'imdb' | 'tmdb';
+  animeScoreSource?: 'anilist' | 'mal';
   hiddenStatuses: string[];
   sortBy: string;
   sortDir: 'asc' | 'desc';
@@ -39,6 +40,7 @@ export interface DiscoverState {
   cursor: string | null;
   libraryStatus?: string;
   hideUnreleased?: boolean;
+  appliedQueryParams?: Record<string, any> | null;
 }
 
 const memoryStore: Record<string, DiscoverState> = {};

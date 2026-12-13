@@ -12,7 +12,7 @@
 </script>
 
 <div class="glass-card overflow-hidden transition-all duration-200">
-  <div class="flex items-center justify-between p-3.5 sm:p-4">
+  <div class="flex flex-wrap items-center justify-between gap-2.5 p-3.5 sm:p-4">
     <button
       type="button"
       on:click={() => (isOpen = !isOpen)}

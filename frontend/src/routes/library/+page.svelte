@@ -162,26 +162,26 @@
     on:retry={() => fetchLibrary(true)}
     on:loadMore={() => fetchLibrary(false)}
   >
-    <div slot="toolbar" class="flex flex-wrap items-center gap-3">
+    <div slot="search" class="relative w-full sm:w-64">
+      <input
+        type="text"
+        bind:value={searchQuery}
+        on:input={handleSearchInput}
+        placeholder="Filter library titles..."
+        aria-label="Filter library titles"
+        class="glass-input w-full pl-8"
+      />
+      <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+        <Icon name="search" className="w-3.5 h-3.5" />
+      </span>
+    </div>
+
+    <div slot="filters" class="flex items-center">
       <ToggleSwitch
         bind:checked={followedOnly}
         label="Following only"
         on:change={() => fetchLibrary(true)}
       />
-
-      <div class="relative flex-1 sm:w-60">
-        <input
-          type="text"
-          bind:value={searchQuery}
-          on:input={handleSearchInput}
-          placeholder="Filter library titles..."
-          aria-label="Filter library titles"
-          class="glass-input w-full pl-8"
-        />
-        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
-          <Icon name="search" className="w-3.5 h-3.5" />
-        </span>
-      </div>
     </div>
   </LibraryGridView>
 </section>

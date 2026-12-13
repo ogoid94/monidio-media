@@ -177,21 +177,31 @@
   <title>{anime ? `${anime.display_title} — Monidio Media` : 'Anime — Monidio Media'}</title>
 </svelte:head>
 
-<div class="mb-4 flex flex-wrap items-center gap-4">
-  <a
-    href="/anime"
-    class="back-pill"
-  >
-    <Icon name="chevron-left" className="w-4 h-4" />
-    Back to Anime
-  </a>
+<div class="mb-4 flex flex-wrap items-center gap-3">
   {#if rootAnimePart && rootAnimePart.anilist_id !== anime?.anilist_id}
+    <div class="back-pill !gap-2 flex-wrap">
+      <a
+        href="/anime"
+        class="inline-flex items-center gap-1 hover:text-white transition-colors"
+      >
+        <Icon name="chevron-left" className="w-3.5 h-3.5" />
+        <span>Anime</span>
+      </a>
+      <span class="text-slate-500">/</span>
+      <a
+        href="/anime/{rootAnimePart.anilist_id}"
+        class="font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+      >
+        {rootAnimePart.display_title}
+      </a>
+    </div>
+  {:else}
     <a
-      href="/anime/{rootAnimePart.anilist_id}"
+      href="/anime"
       class="back-pill"
     >
       <Icon name="chevron-left" className="w-4 h-4" />
-      Main Series: {rootAnimePart.display_title}
+      Back to Anime
     </a>
   {/if}
 </div>
@@ -278,11 +288,15 @@
                 on:click={logStandaloneAnimeWatch}
                 class="flex-1 sm:flex-initial {movieWatchCount > 0 ? 'glass-control' : 'btn-primary-action'}"
               >
-                {loggingWatch
-                  ? '...'
-                  : movieWatchCount > 0
-                    ? `+ Rewatch (${movieWatchCount}×)`
-                    : 'Mark Watched'}
+                {#if loggingWatch}
+                  <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
+                  <span>...</span>
+                {:else if movieWatchCount > 0}
+                  <span>+ Rewatch ({movieWatchCount}×)</span>
+                {:else}
+                  <Icon name="check" className="w-4 h-4 shrink-0" />
+                  <span>Mark Watched</span>
+                {/if}
               </button>
               {#if movieWatchCount > 0}
                 <button
@@ -296,24 +310,27 @@
                 </button>
               {/if}
             {:else}
-              <button
-                type="button"
-                disabled={markingAnime || isAllAiredWatched}
-                on:click={markWholeAnimeWatched}
-                class="flex-1 sm:flex-initial {isAllCompleted || isAllAiredWatched ? 'glass-control' : 'btn-primary-action'}"
-              >
-                {#if markingAnime}
-                  ...
-                {:else if isAllCompleted}
-                  + Rewatch All
-                {:else if isAllAiredWatched}
-                  ✓ Up to Date
-                {:else if isStillAiring}
-                  Mark Aired Watched
-                {:else}
-                  Mark All Watched
-                {/if}
-              </button>
+              {#if !(isAllAiredWatched && !isAllCompleted)}
+                <button
+                  type="button"
+                  disabled={markingAnime}
+                  on:click={markWholeAnimeWatched}
+                  class="flex-1 sm:flex-initial {isAllCompleted ? 'glass-control' : 'btn-primary-action'}"
+                >
+                  {#if markingAnime}
+                    <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
+                    <span>...</span>
+                  {:else if isAllCompleted}
+                    <span>+ Rewatch All</span>
+                  {:else if isStillAiring}
+                    <Icon name="check" className="w-4 h-4 shrink-0" />
+                    <span>Mark Aired Watched</span>
+                  {:else}
+                    <Icon name="check" className="w-4 h-4 shrink-0" />
+                    <span>Mark All Watched</span>
+                  {/if}
+                </button>
+              {/if}
               {#if episodesWatched > 0}
                 <button
                   type="button"

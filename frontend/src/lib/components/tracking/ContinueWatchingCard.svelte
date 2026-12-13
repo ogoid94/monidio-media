@@ -23,10 +23,15 @@
   $: remaining = total > 0 ? Math.max(0, total - watched) : null;
   $: progressPercent = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
   $: progressColor = progressPercent >= 100 ? 'bg-emerald-400' : 'bg-indigo-400';
+  $: isUpToDate = !item.next_episode && total > 0 && watched > 0;
 </script>
 
 {#if compact}
-  <div class="glass-card-interactive relative overflow-hidden p-3 flex items-center justify-between gap-3 group">
+  <div
+    class="glass-card-interactive relative overflow-hidden p-3 flex items-center justify-between gap-3 group {isUpToDate
+      ? 'opacity-60 saturate-50 hover:opacity-85'
+      : ''}"
+  >
     <div class="flex items-center gap-3 min-w-0 flex-1">
       {#if posterUrl}
         <a href={itemHref} class="shrink-0">
@@ -69,6 +74,8 @@
               <span>Up next</span>
               <span class="text-indigo-400 font-mono font-bold">{nextCode}</span>
             </a>
+          {:else if isUpToDate}
+            <span class="text-slate-400 font-medium">Up to date</span>
           {/if}
           {#if remaining !== null}
             <span class="text-[11px] text-slate-400 font-medium">
@@ -117,7 +124,11 @@
     {/if}
   </div>
 {:else}
-  <div class="glass-card-interactive relative overflow-hidden p-3.5 pb-4 flex items-center justify-between gap-3 group">
+  <div
+    class="glass-card-interactive relative overflow-hidden p-3.5 pb-4 flex items-center justify-between gap-3 group {isUpToDate
+      ? 'opacity-60 saturate-50 hover:opacity-85'
+      : ''}"
+  >
     <div class="flex items-center gap-3.5 min-w-0 flex-1">
       {#if posterUrl}
         <a href={itemHref} class="shrink-0">
@@ -160,6 +171,8 @@
             <span>Up next</span>
             <span class="text-indigo-400 font-mono font-bold">{nextCode}</span>
           </a>
+        {:else if isUpToDate}
+          <p class="text-xs text-slate-400 font-medium">Up to date</p>
         {/if}
 
         {#if remaining !== null}

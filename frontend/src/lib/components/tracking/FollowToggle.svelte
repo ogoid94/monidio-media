@@ -40,9 +40,7 @@
     aria-pressed={isFollowed}
     class="glass-control {isFollowed ? 'glass-control-active' : ''}"
   >
-    {#if isFollowed}
-      <Icon name="check" className="w-3.5 h-3.5 text-indigo-300" />
-    {/if}
+    <Icon name="bell" className="w-3.5 h-3.5 {isFollowed ? 'text-indigo-300' : 'text-slate-400'}" />
     <span>{isFollowed ? 'Following' : 'Follow'}</span>
   </button>
   {#if errorMsg}

@@ -254,21 +254,32 @@
           on:change={() => show && loadTracking(show.media_id)}
         />
         {#if !isUnreleased}
+          {@const isUpToDateAiring =
+            episodesWatched > 0 &&
+            totalEpisodes != null &&
+            episodesWatched < totalEpisodes &&
+            !tracking?.library_entry?.next_episode}
           <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            <button
-              type="button"
-              disabled={markingShow}
-              on:click={markWholeShowWatched}
-              class="flex-1 sm:flex-initial {episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
-                ? 'glass-control'
-                : 'btn-primary-action'}"
-            >
-              {markingShow
-                ? '...'
-                : episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
-                  ? '+ Rewatch All'
-                  : 'Mark All Watched'}
-            </button>
+            {#if !isUpToDateAiring}
+              <button
+                type="button"
+                disabled={markingShow}
+                on:click={markWholeShowWatched}
+                class="flex-1 sm:flex-initial {episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
+                  ? 'glass-control'
+                  : 'btn-primary-action'}"
+              >
+                {#if markingShow}
+                  <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
+                  <span>...</span>
+                {:else if episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes}
+                  <span>+ Rewatch All</span>
+                {:else}
+                  <Icon name="check" className="w-4 h-4 shrink-0" />
+                  <span>Mark All Watched</span>
+                {/if}
+              </button>
+            {/if}
             {#if episodesWatched > 0}
               <button
                 type="button"

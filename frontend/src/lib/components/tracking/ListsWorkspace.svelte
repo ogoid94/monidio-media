@@ -75,24 +75,28 @@
   let savingEdit = false;
   let editError: string | null = null;
 
-  $: selectedList = lists.find((l) => l.id === selectedListId) ?? null;
-
   $: if (listsLoaded) {
-    resolveRouteTarget(routeListId);
+    resolveRouteTarget(routeListId, lists);
   }
 
-  function resolveRouteTarget(targetId: string | null) {
+  $: selectedList = lists.find((l) => l.id === selectedListId) ?? null;
+
+  function selectList(listId: string) {
+    notFoundError = null;
+    selectedListId = listId;
+    if (activeFetchedListId !== listId) {
+      editing = false;
+      confirmDeleteList = false;
+      editError = null;
+      void loadListItems(listId);
+    }
+  }
+
+  function resolveRouteTarget(targetId: string | null, currentLists: ListSummaryResponse[]) {
     if (targetId !== null) {
-      const match = lists.find((l) => l.id === targetId);
+      const match = currentLists.find((l) => l.id === targetId);
       if (match) {
-        notFoundError = null;
-        selectedListId = targetId;
-        if (activeFetchedListId !== targetId) {
-          editing = false;
-          confirmDeleteList = false;
-          editError = null;
-          void loadListItems(targetId);
-        }
+        selectList(targetId);
       } else {
         selectedListId = null;
         activeFetchedListId = null;
@@ -104,19 +108,12 @@
       }
     } else {
       notFoundError = null;
-      if (lists.length > 0) {
+      if (currentLists.length > 0) {
         const favList =
-          lists.find((l) => l.kind === 'favourites') ??
-          lists.find((l) => /favou?rit/i.test(l.name)) ??
-          lists[0];
-        const defaultId = favList.id;
-        selectedListId = defaultId;
-        if (activeFetchedListId !== defaultId) {
-          editing = false;
-          confirmDeleteList = false;
-          editError = null;
-          void loadListItems(defaultId);
-        }
+          currentLists.find((l) => l.kind === 'favourites') ??
+          currentLists.find((l) => /favou?rit/i.test(l.name)) ??
+          currentLists[0];
+        selectList(favList.id);
       } else {
         selectedListId = null;
         activeFetchedListId = null;
@@ -131,6 +128,7 @@
     if (data) {
       lists = data;
       listsLoaded = true;
+      resolveRouteTarget(routeListId, data);
     }
   }
 
@@ -594,6 +592,7 @@
         {#each lists as lst (lst.id)}
           <a
             href="/lists/{lst.id}"
+            on:click={() => selectList(lst.id)}
             class="w-full text-left p-3 rounded-[10px] border transition-colors flex items-center justify-between {selectedListId === lst.id
               ? 'glass-control-active'
               : 'glass-inset hover:border-white/15 text-slate-300'}"

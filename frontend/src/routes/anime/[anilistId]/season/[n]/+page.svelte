@@ -662,25 +662,25 @@
       <svelte:fragment slot="badges">
         <div class="flex flex-wrap items-center gap-2.5">
           {#if mainSeason?.tmdb_score != null}
-            <span class="glass-control !font-mono !text-cyan-300">
+            <span class="glass-control text-slate-100 font-semibold">
               <Icon name="tmdb" className="w-11 h-5 shrink-0" />
               <span>★ {mainSeason.tmdb_score.toFixed(1)}</span>
             </span>
           {/if}
           {#if mainSeason?.imdb_score != null}
-            <span class="glass-control !font-mono !text-amber-300">
+            <span class="glass-control text-slate-100 font-semibold">
               <Icon name="imdb" className="w-11 h-5 shrink-0" />
               <span>★ {mainSeason.imdb_score.toFixed(1)}</span>
             </span>
           {/if}
           {#if activeEntryPart?.mal_score != null}
-            <span class="glass-control !font-mono !text-indigo-200">
+            <span class="glass-control text-slate-100 font-semibold">
               <Icon name="mal" className="w-5 h-5 shrink-0" />
               <span>★ {activeEntryPart.mal_score.toFixed(2)}</span>
             </span>
           {/if}
           {#if activeEntryPart?.anilist_score != null}
-            <span class="glass-control !font-mono !text-sky-300">
+            <span class="glass-control text-slate-100 font-semibold">
               <Icon name="anilist" className="w-5 h-5 shrink-0" />
               <span>{activeEntryPart.anilist_score}%</span>
             </span>
@@ -703,12 +703,12 @@
 
       <svelte:fragment slot="actions">
         <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          {#if releasedTrackableEpisodes.length > 0}
+          {#if releasedTrackableEpisodes.length > 0 && !(isAllReleasedTrackableWatched && hasUnreleasedAnimeEpisodes)}
             <button
               type="button"
-              disabled={markingSeason || (isAllReleasedTrackableWatched && hasUnreleasedAnimeEpisodes)}
+              disabled={markingSeason}
               on:click={markDisplayedEpisodesWatched}
-              class={isAllReleasedTrackableWatched ? 'glass-control' : 'btn-primary-action'}
+              class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
             >
               {#if markingSeason}
                 <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
@@ -716,11 +716,8 @@
               {:else if isAllWatched}
                 <span class="text-emerald-400 font-bold">✓</span>
                 <span>{markWatchedNoun} Watched (+ Rewatch All)</span>
-              {:else if isAllReleasedTrackableWatched}
-                <span class="text-amber-400 font-bold">✓</span>
-                <span>Up to Date ({watchedEpisodeCount}/{trackableEpisodes.length} aired)</span>
               {:else}
-                <span class="font-bold">✓</span>
+                <Icon name="check" className="w-4 h-4 shrink-0" />
                 <span>
                   Mark {hasUnreleasedAnimeEpisodes ? 'Aired' : markWatchedNoun} as Watched ({unwatchedReleasedTrackableCount} left)
                 </span>

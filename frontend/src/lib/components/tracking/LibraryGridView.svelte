@@ -164,94 +164,104 @@
   }
 </script>
 
-<div class="glass-card p-3.5 flex flex-wrap items-center justify-between gap-3">
-  <div class="glass-inset p-1 inline-flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar max-w-full">
-    {#each statusTabs as tab (tab.id)}
-      <button
-        type="button"
-        on:click={() => dispatch('statusChange', tab.id)}
-        class="shrink-0 px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {status === tab.id
-          ? 'glass-control-active'
-          : 'text-slate-400 hover:text-white'}"
-      >
-        {tab.label}
-      </button>
-    {/each}
+<div class="glass-card p-3.5 space-y-3">
+  <!-- Row 1: Status Tabs + Search -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar max-w-full">
+      {#each statusTabs as tab (tab.id)}
+        <button
+          type="button"
+          on:click={() => dispatch('statusChange', tab.id)}
+          class="shrink-0 px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {status === tab.id
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
+        >
+          {tab.label}
+        </button>
+      {/each}
+    </div>
+
+    <slot name="search" />
   </div>
 
-  <div class="flex flex-wrap items-center gap-2.5">
-    <slot name="toolbar" />
-
-    <ToggleSwitch bind:checked={unratedOnly} label="Unrated" />
-
-    <!-- Sort Controls -->
-    <div class="flex items-center gap-1.5">
-      <select
-        aria-label="Sort library by"
-        value={sortBy}
-        on:change={(e) => handleSortChange(e.currentTarget.value as any)}
-        class="glass-input !py-1.5 !text-xs"
-      >
-        <option value="updated_at">Recently Updated</option>
-        <option value="rating">Your Rating</option>
-        <option value="release_year">Release Year</option>
-        <option value="title">Title</option>
-      </select>
-      <button
-        type="button"
-        on:click={toggleSortDir}
-        aria-label="Toggle sort direction"
-        title={sortDir === 'desc' ? 'Descending' : 'Ascending'}
-        class="glass-control !h-8 !px-2.5 font-mono text-xs"
-      >
-        {sortDir === 'desc' ? '↓' : '↑'}
-      </button>
+  <!-- Row 2: Filters (Left) + Sort, View & Actions (Right) -->
+  <div class="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-3">
+      <slot name="filters" />
+      <ToggleSwitch bind:checked={unratedOnly} label="Unrated" />
+      <slot name="toolbar" />
     </div>
 
-    <div class="glass-inset p-0.5 inline-flex items-center gap-0.5">
-      <button
-        type="button"
-        on:click={() => (viewMode = 'grid')}
-        aria-label="Grid view"
-        title="Grid view"
-        class="h-7 w-7 inline-flex items-center justify-center rounded-[6px] transition-colors {viewMode === 'grid'
-          ? 'glass-control-active'
-          : 'text-slate-400 hover:text-white'}"
-      >
-        <Icon name="grid" className="w-3.5 h-3.5" />
-      </button>
-      <button
-        type="button"
-        on:click={() => (viewMode = 'table')}
-        aria-label="Table view"
-        title="Table view"
-        class="h-7 w-7 inline-flex items-center justify-center rounded-[6px] transition-colors {viewMode === 'table'
-          ? 'glass-control-active'
-          : 'text-slate-400 hover:text-white'}"
-      >
-        <Icon name="list" className="w-3.5 h-3.5" />
-      </button>
+    <div class="flex flex-wrap items-center gap-2 ml-auto">
+      <!-- Sort Controls -->
+      <div class="flex items-center gap-1.5">
+        <select
+          aria-label="Sort library by"
+          value={sortBy}
+          on:change={(e) => handleSortChange(e.currentTarget.value as any)}
+          class="glass-input !py-1.5 !text-xs"
+        >
+          <option value="updated_at">Recently Updated</option>
+          <option value="rating">Your Rating</option>
+          <option value="release_year">Release Year</option>
+          <option value="title">Title</option>
+        </select>
+        <button
+          type="button"
+          on:click={toggleSortDir}
+          aria-label="Toggle sort direction"
+          title={sortDir === 'desc' ? 'Descending' : 'Ascending'}
+          class="glass-control !h-8 !px-2.5 font-mono text-xs"
+        >
+          {sortDir === 'desc' ? '↓' : '↑'}
+        </button>
+      </div>
+
+      <div class="glass-inset p-0.5 inline-flex items-center gap-0.5">
+        <button
+          type="button"
+          on:click={() => (viewMode = 'grid')}
+          aria-label="Grid view"
+          title="Grid view"
+          class="h-7 w-7 inline-flex items-center justify-center rounded-[6px] transition-colors {viewMode === 'grid'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
+        >
+          <Icon name="grid" className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          on:click={() => (viewMode = 'table')}
+          aria-label="Table view"
+          title="Table view"
+          class="h-7 w-7 inline-flex items-center justify-center rounded-[6px] transition-colors {viewMode === 'table'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
+        >
+          <Icon name="list" className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {#if enableRandomPick && displayedItems.length > 0}
+        <button
+          type="button"
+          on:click={pickRandomItem}
+          class="glass-control !h-8 !px-3 text-xs !border-indigo-400/40 !text-indigo-200 hover:!bg-indigo-500/20"
+        >
+          Random Pick
+        </button>
+      {/if}
+
+      {#if enableBulk && displayedItems.length > 0}
+        <button
+          type="button"
+          on:click={toggleSelectionMode}
+          class="glass-control !h-8 !px-3 text-xs {selectionMode ? 'glass-control-active' : ''}"
+        >
+          {selectionMode ? 'Done' : 'Select'}
+        </button>
+      {/if}
     </div>
-
-    {#if enableRandomPick && displayedItems.length > 0}
-      <button
-        type="button"
-        on:click={pickRandomItem}
-        class="glass-control !h-8 !px-3 text-xs !border-indigo-400/40 !text-indigo-200 hover:!bg-indigo-500/20"
-      >
-        Random Pick
-      </button>
-    {/if}
-
-    {#if enableBulk && displayedItems.length > 0}
-      <button
-        type="button"
-        on:click={toggleSelectionMode}
-        class="glass-control !h-8 !px-3 text-xs {selectionMode ? 'glass-control-active' : ''}"
-      >
-        {selectionMode ? 'Done' : 'Select'}
-      </button>
-    {/if}
   </div>
 </div>
 

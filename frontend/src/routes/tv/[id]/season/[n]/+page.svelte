@@ -328,12 +328,12 @@
 
       <svelte:fragment slot="actions">
         <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          {#if releasedEpisodes.length > 0}
+          {#if releasedEpisodes.length > 0 && !(isAllReleasedWatched && hasUnreleasedEpisodes)}
             <button
               type="button"
-              disabled={markingSeason || (isAllReleasedWatched && hasUnreleasedEpisodes)}
+              disabled={markingSeason}
               on:click={markSeasonWatched}
-              class={isAllReleasedWatched ? 'glass-control' : 'btn-primary-action'}
+              class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
             >
               {#if markingSeason}
                 <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
@@ -341,11 +341,8 @@
               {:else if isAllWatched}
                 <span class="text-emerald-400 font-bold">✓</span>
                 <span>Season Watched (+ Rewatch All)</span>
-              {:else if isAllReleasedWatched}
-                <span class="text-amber-400 font-bold">✓</span>
-                <span>Up to Date ({watchedEpisodeCount}/{season?.episodes?.length ?? 0} aired)</span>
               {:else}
-                <span class="font-bold">✓</span>
+                <Icon name="check" className="w-4 h-4 shrink-0" />
                 <span>
                   Mark {hasUnreleasedEpisodes ? 'Aired' : 'Season'} as Watched ({unwatchedReleasedCount} left)
                 </span>

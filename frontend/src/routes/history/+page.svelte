@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, type WatchEventResponse } from '$lib/api';
+  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
   import HistoryCard from '$lib/components/tracking/HistoryCard.svelte';
   import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -177,6 +178,45 @@
   }
 
   let viewMode: 'grid' | 'list' = 'grid';
+  let expandedHistoryGroups: Record<string, boolean> = {};
+
+  interface HistoryMediaGroup {
+    mediaId: string;
+    title: string;
+    kind: WatchEventResponse['kind'];
+    posterPath: string | null;
+    tmdbId: number | null;
+    anilistId: number | null;
+    events: WatchEventResponse[];
+  }
+
+  function groupBucketEvents(events: WatchEventResponse[]): HistoryMediaGroup[] {
+    const map = new Map<string, HistoryMediaGroup>();
+    for (const ev of events) {
+      let grp = map.get(ev.media_id);
+      if (!grp) {
+        grp = {
+          mediaId: ev.media_id,
+          title: ev.title,
+          kind: ev.kind,
+          posterPath: ev.poster_path ?? null,
+          tmdbId: ev.tmdb_id ?? null,
+          anilistId: ev.anilist_id ?? null,
+          events: []
+        };
+        map.set(ev.media_id, grp);
+      }
+      grp.events.push(ev);
+    }
+    return Array.from(map.values());
+  }
+
+  function toggleHistoryGroup(groupKey: string) {
+    expandedHistoryGroups = {
+      ...expandedHistoryGroups,
+      [groupKey]: !expandedHistoryGroups[groupKey]
+    };
+  }
 
   $: filteredItems = items.filter((ev) => {
     if (kindFilter && ev.kind !== kindFilter) return false;
@@ -365,15 +405,80 @@
               {/each}
             </div>
           {:else}
-            <div class="space-y-2">
-              {#each bucket.events as ev (ev.id)}
-                <HistoryEventRow
-                  event={ev}
-                  showMediaInfo={true}
-                  bind:editingId
-                  on:saveDate={(e) => handleSaveDate(e.detail.eventId, e.detail.iso)}
-                  on:deleteEvent={(e) => handleRemoveEvent(e.detail)}
-                />
+            <div class="space-y-2.5">
+              {#each groupBucketEvents(bucket.events) as group (group.mediaId)}
+                {#if group.events.length === 1}
+                  <HistoryEventRow
+                    event={group.events[0]}
+                    showMediaInfo={true}
+                    bind:editingId
+                    on:saveDate={(e) => handleSaveDate(e.detail.eventId, e.detail.iso)}
+                    on:deleteEvent={(e) => handleRemoveEvent(e.detail)}
+                  />
+                {:else}
+                  {@const groupKey = `${bucket.key}:${group.mediaId}`}
+                  {@const isExpanded = Boolean(expandedHistoryGroups[groupKey])}
+                  {@const posterUrl = tmdbImageUrl(group.posterPath, 'w200')}
+                  <div class="glass-card overflow-hidden">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      on:click={() => toggleHistoryGroup(groupKey)}
+                      class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div class="flex items-center gap-3.5 min-w-0">
+                        {#if posterUrl}
+                          <img
+                            src={posterUrl}
+                            alt={group.title}
+                            class="w-11 h-16 rounded-[8px] object-cover border border-white/10 shrink-0 shadow-sm"
+                            loading="lazy"
+                          />
+                        {:else}
+                          <div class="w-11 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
+                            No Pic
+                          </div>
+                        {/if}
+
+                        <div class="min-w-0 space-y-1">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
+                              {group.kind}
+                            </span>
+                            <a
+                              href={mediaHref(group)}
+                              on:click|stopPropagation
+                              class="text-sm font-semibold text-white hover:text-indigo-300 truncate"
+                            >
+                              {group.title}
+                            </a>
+                          </div>
+                          <p class="text-xs text-slate-400">
+                            {group.events.length} episodes watched
+                          </p>
+                        </div>
+                      </div>
+
+                      <span class="w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] inline-flex items-center justify-center text-slate-300 shrink-0 transition-transform duration-200 {isExpanded ? 'rotate-180' : ''}">
+                        <Icon name="chevron-down" className="w-4 h-4" />
+                      </span>
+                    </button>
+
+                    {#if isExpanded}
+                      <div class="px-4 pb-3 pt-1 border-t border-white/[0.07] divide-y divide-white/[0.06]">
+                        {#each group.events as ev (ev.id)}
+                          <HistoryEventRow
+                            event={ev}
+                            timeOnly={true}
+                            bind:editingId
+                            on:saveDate={(e) => handleSaveDate(e.detail.eventId, e.detail.iso)}
+                            on:deleteEvent={(e) => handleRemoveEvent(e.detail)}
+                          />
+                        {/each}
+                      </div>
+                    {/if}
+                  </div>
+                {/if}
               {/each}
             </div>
           {/if}

@@ -34,6 +34,11 @@
   let showsShelfEl: HTMLDivElement | null = null;
   let animeShelfEl: HTMLDivElement | null = null;
 
+  $: sortedWatchingItems = [
+    ...watchingItems.filter((i) => i.next_episode != null),
+    ...watchingItems.filter((i) => i.next_episode == null)
+  ];
+
   function scrollShelf(el: HTMLDivElement | null, dir: -1 | 1) {
     if (!el) return;
     el.scrollBy({ left: dir * 560, behavior: 'smooth' });
@@ -207,7 +212,7 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {#each watchingItems as item (item.media_id)}
+        {#each sortedWatchingItems as item (item.media_id)}
           <ContinueWatchingCard
             {item}
             busy={busyWatchMediaId === item.media_id}

@@ -15,15 +15,12 @@
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
 
   export let section: 'movie' | 'tv';
 
   const sectionTitle = section === 'movie' ? 'Movies' : 'TV Shows';
-  const sectionDesc =
-    section === 'movie'
-      ? 'Browse, track, and discover movies with combined TMDB and IMDb ratings.'
-      : 'Browse, track, and discover television series with combined TMDB and IMDb ratings.';
 
   let mode: 'library' | 'trending' | 'discover' = 'discover';
 
@@ -361,6 +358,30 @@
 
   let appliedQueryParams: Record<string, any> | null = null;
 
+  $: pendingFilterSignature = JSON.stringify({
+    selectedGenres,
+    excludedGenres,
+    selectedLanguages,
+    excludedLanguages,
+    yearFrom,
+    yearTo,
+    runtimeMin,
+    runtimeMax,
+    ratingSource,
+    minTmdbRating,
+    minTmdbVotes,
+    minImdbRating,
+    minImdbVotes,
+    sortBy,
+    sortDir
+  });
+  let appliedFilterSignature = '';
+  $: isFilterDirty =
+    mode === 'discover' &&
+    !searchQuery.trim() &&
+    appliedFilterSignature !== '' &&
+    pendingFilterSignature !== appliedFilterSignature;
+
   async function fetchDiscoverOrTrending(reset = false) {
     const reqId = ++activeRequestId;
     loading = reset;
@@ -370,6 +391,7 @@
       items = reset ? [] : items;
       nextCursor = reset ? null : nextCursor;
       appliedQueryParams = getActiveQueryParams();
+      appliedFilterSignature = pendingFilterSignature;
       if (reset) syncUrl();
     }
 
@@ -586,6 +608,7 @@
         fetchLibrary(true);
       } else {
         appliedQueryParams = saved.appliedQueryParams ?? getActiveQueryParams();
+        appliedFilterSignature = pendingFilterSignature;
         resolveMissingPosters(items, true);
       }
     } else if (mode === 'library') {
@@ -605,7 +628,6 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">{sectionTitle}</h1>
-      <p class="text-sm text-slate-400 mt-1">{sectionDesc}</p>
     </div>
 
     <!-- Mode Selector Tabs -->
@@ -613,7 +635,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'discover'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -622,7 +644,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'trending'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -631,7 +653,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -640,69 +662,67 @@
     </div>
   </div>
 
-  <!-- Search Bar (Only shown for Trending and Discover modes) -->
+  <!-- Compact Toolbar (Search + Hide Statuses + Hide Unreleased) for Trending & Discover -->
   {#if mode !== 'library'}
-    <div class="relative">
-      <input
-        type="text"
-        bind:value={searchQuery}
-        on:keydown={(e) => e.key === 'Enter' && fetchDiscoverOrTrending(true)}
-        placeholder="Search {sectionTitle.toLowerCase()} by title..."
-        class="glass-input w-full pl-10 pr-24 py-2.5 text-base sm:text-sm"
-      />
-      <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
-        <Icon name="search" className="w-4 h-4" />
-      </span>
-      {#if searchQuery}
-        <button
-          type="button"
-          on:click={() => {
-            searchQuery = '';
-            fetchDiscoverOrTrending(true);
-          }}
-          class="absolute right-14 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white"
-        >
-          Clear
-        </button>
-      {/if}
-      <button
-        type="button"
-        on:click={() => fetchDiscoverOrTrending(true)}
-        class="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 rounded-[8px] bg-indigo-500/80 hover:bg-indigo-500 text-white text-xs font-medium transition-colors"
-      >
-        Search
-      </button>
-    </div>
-  {/if}
-
-  <!-- Hide Statuses + Hide unreleased bar for Trending & Discover -->
-  {#if mode === 'trending' || mode === 'discover'}
-    <div class="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
-      <div class="flex items-center gap-2 flex-wrap">
-        <span class="text-slate-400 font-medium">Hide from list:</span>
-        {#each STATUS_PILLS as st}
-          {@const isHidden = hiddenStatuses.includes(st.id)}
+    <div class="glass-card p-3 space-y-2.5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div class="relative flex-1 lg:max-w-sm">
+          <input
+            type="text"
+            bind:value={searchQuery}
+            on:keydown={(e) => e.key === 'Enter' && fetchDiscoverOrTrending(true)}
+            placeholder="Search {sectionTitle.toLowerCase()} by title..."
+            aria-label="Search {sectionTitle.toLowerCase()}"
+            class="glass-input w-full pl-9 pr-20"
+          />
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+            <Icon name="search" className="w-3.5 h-3.5" />
+          </span>
+          {#if searchQuery}
+            <button
+              type="button"
+              on:click={() => {
+                searchQuery = '';
+                fetchDiscoverOrTrending(true);
+              }}
+              class="absolute right-14 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 hover:text-white"
+            >
+              Clear
+            </button>
+          {/if}
           <button
             type="button"
-            on:click={() => toggleHideStatus(st.id)}
-            class="{isHidden
-              ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40 shadow-sm'
-              : 'meta-chip'}"
+            on:click={() => fetchDiscoverOrTrending(true)}
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-[6px] bg-white/[0.08] hover:bg-indigo-600 text-slate-200 hover:text-white text-[11px] font-semibold transition-colors"
           >
-            {isHidden ? `✕ ${st.label}` : st.label}
+            Search
           </button>
-        {/each}
-      </div>
+        </div>
 
-      <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
-        <input
-          type="checkbox"
-          bind:checked={hideUnreleased}
-          on:change={handleToggleHideUnreleased}
-          class="rounded bg-[#080a12] border-white/15 text-indigo-500 focus:ring-0"
-        />
-        <span>Hide unreleased</span>
-      </label>
+        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3 text-xs">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-slate-400 font-medium mr-0.5">Hide:</span>
+            {#each STATUS_PILLS as st}
+              {@const isHidden = hiddenStatuses.includes(st.id)}
+              <button
+                type="button"
+                on:click={() => toggleHideStatus(st.id)}
+                class="{isHidden
+                  ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[8px] text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                  : 'meta-chip !text-[11px] !py-1'}"
+              >
+                {isHidden ? `✕ ${st.label}` : st.label}
+              </button>
+            {/each}
+          </div>
+
+          <ToggleSwitch
+            bind:checked={hideUnreleased}
+            label="Hide unreleased"
+            on:change={handleToggleHideUnreleased}
+          />
+        </div>
+      </div>
     </div>
   {/if}
 
@@ -744,6 +764,7 @@
       <FilterPanel
         activeCount={activeFiltersCount}
         chips={discoverChips}
+        hasPendingChanges={isFilterDirty}
         on:removeChip={(e) => removeDiscoverChip(e.detail)}
         on:apply={() => fetchDiscoverOrTrending(true)}
         on:reset={resetFilters}

@@ -149,7 +149,7 @@
     target={!selectable && href.startsWith('http') ? '_blank' : undefined}
     rel={!selectable && href.startsWith('http') ? 'noopener noreferrer' : undefined}
     on:click={handleCardClick}
-    class="glass-card-interactive overflow-hidden !rounded-[16px] flex flex-col flex-1 hover:-translate-y-1 {selected
+    class="glass-card-interactive overflow-hidden !rounded-[12px] flex flex-col flex-1 hover:-translate-y-0.5 {selected
       ? 'ring-2 ring-indigo-400 border-indigo-400/70'
       : ''}"
     data-media-id={mediaId ?? undefined}
@@ -180,29 +180,30 @@
       <!-- Gradient Vignette -->
       <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
 
-      <!-- Status Badge (Top Left) -->
+      <!-- Status Badge (Top Left, dot-only on small screens to keep artwork clear) -->
       {#if status}
         <span
-          class="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15 shadow-lg"
+          title={formatLibraryStatus(status)}
+          class="absolute top-2 left-2 inline-flex items-center gap-1.5 p-1.5 sm:px-2 sm:py-0.5 rounded-full text-[10px] font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15"
         >
           <span class="w-1.5 h-1.5 rounded-full {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-          <span>{formatLibraryStatus(status)}</span>
+          <span class="hidden sm:inline">{formatLibraryStatus(status)}</span>
         </span>
       {/if}
 
       <!-- Rank or Adult Badge (Top Right, shifted left when Quick-Add button is visible) -->
       <div
-        class="absolute top-2.5 flex items-center gap-1.5 {canQuickAdd && !selectable
-          ? 'right-11'
-          : 'right-2.5'}"
+        class="absolute top-2 flex items-center gap-1 {canQuickAdd && !selectable
+          ? 'right-10'
+          : 'right-2'}"
       >
         {#if rank != null}
-          <span class="px-2 py-0.5 rounded-full bg-[#06070b]/85 border border-white/15 text-[11px] font-mono font-bold text-slate-100 shadow-md">
+          <span class="px-1.5 py-0.5 rounded-full bg-[#06070b]/85 border border-white/15 text-[10px] font-mono font-bold text-slate-100">
             #{rank}
           </span>
         {/if}
         {#if isAdult}
-          <span class="px-2 py-0.5 rounded-full bg-rose-600/90 border border-white/20 text-[10px] font-bold text-white shadow-md">
+          <span class="px-1.5 py-0.5 rounded-full bg-rose-600/90 border border-white/20 text-[10px] font-bold text-white">
             18+
           </span>
         {/if}
@@ -211,7 +212,7 @@
       <!-- Selection Indicator -->
       {#if selectable}
         <span
-          class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold shadow-md transition-colors {selected
+          class="absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold transition-colors {selected
             ? 'bg-indigo-500 border-indigo-300 text-white'
             : 'bg-[#06070b]/80 border-white/30 text-transparent'}"
         >
@@ -295,14 +296,14 @@
   </a>
 
   {#if canQuickAdd}
-    <div bind:this={quickMenuEl} class="absolute top-2.5 right-2.5 z-20">
+    <div bind:this={quickMenuEl} class="absolute top-2 right-2 z-20">
       <button
         type="button"
         disabled={savingQuick}
         on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
         aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
-        class="w-7 h-7 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 flex items-center justify-center text-sm font-bold shadow-lg transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
+        class="w-7 h-7 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 flex items-center justify-center text-sm font-bold transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
           ? '!opacity-100 bg-indigo-600 border-indigo-400'
           : ''}"
       >

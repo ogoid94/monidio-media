@@ -13,6 +13,8 @@
   import TriStateGenreFilter from '$lib/components/tracking/TriStateGenreFilter.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
+  import Icon from '$lib/components/navigation/Icons.svelte';
+  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
 
   // Mode: library | trending | discover
@@ -153,10 +155,32 @@
     selectedGenres.length +
     excludedGenres.length +
     (hiddenStatuses.length > 0 ? 1 : 0) +
+    (hideUnreleased ? 1 : 0) +
     (studio ? 1 : 0) +
     (minScore ? 1 : 0) +
     (scoreSource !== 'anilist' ? 1 : 0) +
     (sort !== DEFAULT_SORT[scoreSource] || sortDir !== 'desc' ? 1 : 0);
+
+  $: pendingFilterSignature = JSON.stringify({
+    season,
+    seasonYear,
+    yearFrom,
+    yearTo,
+    format,
+    status,
+    selectedGenres,
+    excludedGenres,
+    studio,
+    minScore,
+    scoreSource,
+    sort,
+    sortDir
+  });
+  let appliedFilterSignature = '';
+  $: isFilterDirty =
+    mode === 'discover' &&
+    appliedFilterSignature !== '' &&
+    pendingFilterSignature !== appliedFilterSignature;
 
   function syncUrl() {
     const params = new URLSearchParams();
@@ -294,6 +318,7 @@
     if (reset) {
       discoverItems = [];
       nextCursor = null;
+      appliedFilterSignature = pendingFilterSignature;
     }
 
     const { data, error: apiErr } = await api.GET('/api/v1/anime', {
@@ -373,6 +398,7 @@
     selectedGenres = [];
     excludedGenres = [];
     hiddenStatuses = [];
+    hideUnreleased = false;
     studio = '';
     minScore = '';
     scoreSource = 'anilist';
@@ -418,6 +444,7 @@
         trendingItems = saved.items || [];
       } else if (saved.mode === 'discover') {
         discoverItems = saved.items || [];
+        appliedFilterSignature = pendingFilterSignature;
       }
       nextCursor = saved.cursor || null;
     }
@@ -448,9 +475,6 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Anime</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        Local AniList & MyAnimeList catalog with dual-score tracking and seasonal trending.
-      </p>
     </div>
 
     <!-- Mode Selector Tabs (Uniform: Discover | Seasonal Trending | My Library) -->
@@ -458,7 +482,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'discover'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -467,7 +491,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'trending'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -476,7 +500,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -485,22 +509,69 @@
     </div>
   </div>
 
-  <!-- Hide Statuses Bar for Trending & Discover -->
+  <!-- Compact Toolbar for Trending & Discover -->
   {#if mode === 'trending' || mode === 'discover'}
-    <div class="flex items-center gap-2 flex-wrap text-xs pt-1">
-      <span class="text-slate-400 font-medium">Hide from list:</span>
-      {#each STATUS_PILLS as st}
-        {@const isHidden = hiddenStatuses.includes(st.id)}
-        <button
-          type="button"
-          on:click={() => toggleHideStatus(st.id)}
-          class="{isHidden
-            ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40 shadow-sm'
-            : 'meta-chip'}"
-        >
-          {isHidden ? `✕ ${st.label}` : st.label}
-        </button>
-      {/each}
+    <div class="glass-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      {#if mode === 'discover'}
+        <div class="relative flex-1 lg:max-w-sm">
+          <input
+            type="text"
+            bind:value={q}
+            on:keydown={(e) => e.key === 'Enter' && fetchDiscover(true)}
+            placeholder="Search anime by title..."
+            aria-label="Search anime by title"
+            class="glass-input w-full pl-9 pr-20"
+          />
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+            <Icon name="search" className="w-3.5 h-3.5" />
+          </span>
+          {#if q}
+            <button
+              type="button"
+              on:click={() => {
+                q = '';
+                fetchDiscover(true);
+              }}
+              class="absolute right-14 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 hover:text-white"
+            >
+              Clear
+            </button>
+          {/if}
+          <button
+            type="button"
+            on:click={() => fetchDiscover(true)}
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-[6px] bg-white/[0.08] hover:bg-indigo-600 text-slate-200 hover:text-white text-[11px] font-semibold transition-colors"
+          >
+            Search
+          </button>
+        </div>
+      {/if}
+
+      <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3 text-xs">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-slate-400 font-medium mr-0.5">Hide:</span>
+          {#each STATUS_PILLS as st}
+            {@const isHidden = hiddenStatuses.includes(st.id)}
+            <button
+              type="button"
+              on:click={() => toggleHideStatus(st.id)}
+              class="{isHidden
+                ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[8px] text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                : 'meta-chip !text-[11px] !py-1'}"
+            >
+              {isHidden ? `✕ ${st.label}` : st.label}
+            </button>
+          {/each}
+        </div>
+
+        {#if mode === 'discover'}
+          <ToggleSwitch
+            bind:checked={hideUnreleased}
+            label="Hide unreleased"
+            on:change={() => fetchDiscover(true)}
+          />
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -599,22 +670,11 @@
   {:else if mode === 'discover'}
     <!-- Discover Filters -->
     <div class="space-y-4">
-      <div class="flex items-center justify-between">
-        <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-300">
-          <input
-            type="checkbox"
-            bind:checked={hideUnreleased}
-            on:change={() => fetchDiscover(true)}
-            class="rounded border-white/15 bg-[#080a12] text-indigo-500 focus:ring-0 w-3.5 h-3.5"
-          />
-          <span>Hide Unreleased</span>
-        </label>
-      </div>
-
       <!-- Filter Panel -->
       <FilterPanel
         activeCount={activeDiscoverFiltersCount}
         chips={animeChips}
+        hasPendingChanges={isFilterDirty}
         on:removeChip={(e) => removeAnimeChip(e.detail)}
         on:apply={() => fetchDiscover(true)}
         on:reset={resetDiscoverFilters}
@@ -626,7 +686,7 @@
               <!-- Season Selector Pills -->
               <div>
                 <div class="flex items-center justify-between mb-2">
-                  <span class="bento-label text-sky-400">Broadcast Season</span>
+                  <span class="bento-label">Broadcast Season</span>
                   {#if season}
                     <button
                       type="button"
@@ -662,7 +722,7 @@
               <!-- Year Quick-Select & Range -->
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
-                  <span class="bento-label text-indigo-400">Season Year</span>
+                  <span class="bento-label">Season Year</span>
                   <div class="flex items-center gap-1 flex-wrap">
                     {#each [2027, 2026, 2025, 2024, 2023] as yr (yr)}
                       {@const isExactYear = yearFrom === yr && yearTo === yr}

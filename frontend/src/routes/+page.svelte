@@ -13,6 +13,7 @@
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { toast } from '$lib/stores/toast';
   import { formatTimeAgo } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
   import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
@@ -98,19 +99,47 @@
   async function handleQuickWatchNext(item: LibraryItem) {
     if (!item.next_episode || busyWatchMediaId) return;
     busyWatchMediaId = item.media_id;
+    const ep = item.next_episode;
+    const code = epCode(ep.season_number, ep.episode_number);
     try {
-      await api.POST('/api/v1/watch-events', {
+      const { data, response } = await api.POST('/api/v1/watch-events', {
         body: {
           media_id: item.media_id,
-          season_number: item.next_episode.season_number ?? undefined,
-          episode_number: item.next_episode.episode_number
+          season_number: ep.season_number ?? undefined,
+          episode_number: ep.episode_number
         }
       });
-      // Refresh watching list
+      if (!response.ok || !data) {
+        toast.error(`Could not mark ${item.title} watched (${response.status})`);
+        return;
+      }
       const res = await api.GET('/api/v1/library', {
         params: { query: { status: 'watching', limit: 8 } }
       });
       if (res.data) watchingItems = res.data.items;
+
+      toast.success(`Marked ${item.title} ${code} watched`, {
+        durationMs: 5000,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            const undoRes = await api.DELETE('/api/v1/watch-events/{event_id}', {
+              params: { path: { event_id: data.id } }
+            });
+            if (undoRes.response.ok) {
+              const refresh = await api.GET('/api/v1/library', {
+                params: { query: { status: 'watching', limit: 8 } }
+              });
+              if (refresh.data) watchingItems = refresh.data.items;
+              toast.info(`Undid watch for ${item.title} ${code}`);
+            } else {
+              toast.error(`Could not undo watch (${undoRes.response.status})`);
+            }
+          }
+        }
+      });
+    } catch {
+      toast.error(`Failed to mark ${item.title} watched`);
     } finally {
       busyWatchMediaId = null;
     }

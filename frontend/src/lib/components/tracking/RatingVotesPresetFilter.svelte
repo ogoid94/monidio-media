@@ -70,15 +70,14 @@
   </div>
 
   {#if ratingSource === 'imdb'}
-    <div class="space-y-3 p-3.5 rounded-[14px] bg-amber-500/[0.03] border border-amber-500/15">
+    <div class="glass-inset space-y-3 p-3.5">
       <div>
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-            <Icon name="imdb" className="w-6 h-3 object-left" />
-            <span>IMDb Minimum Rating</span>
+          <span class="text-xs font-semibold text-slate-200">
+            IMDb Minimum Rating
           </span>
           {#if minImdbRating}
-            <span class="text-[11px] font-mono text-amber-400 font-bold">{minImdbRating}★+</span>
+            <span class="text-[11px] font-mono text-indigo-300 font-bold">{minImdbRating}★+</span>
           {/if}
         </div>
         <div class="flex flex-wrap gap-1">
@@ -89,8 +88,8 @@
               on:click={() => {
                 minImdbRating = active && r.val ? '' : r.val;
               }}
-              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
+              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-colors {active
+                ? 'glass-control-active font-bold'
                 : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
             >
               {r.label}
@@ -101,9 +100,9 @@
 
       <div>
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-xs font-semibold text-amber-300/90">IMDb Minimum Votes</span>
+          <span class="text-xs font-semibold text-slate-300">IMDb Minimum Votes</span>
           {#if minImdbVotes}
-            <span class="text-[11px] font-mono text-amber-400 font-bold">{Number(minImdbVotes).toLocaleString()}+</span>
+            <span class="text-[11px] font-mono text-indigo-300 font-bold">{Number(minImdbVotes).toLocaleString()}+</span>
           {/if}
         </div>
         <div class="flex flex-wrap gap-1">
@@ -114,8 +113,8 @@
               on:click={() => {
                 minImdbVotes = active && v.val ? '' : v.val;
               }}
-              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
+              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-colors {active
+                ? 'glass-control-active font-bold'
                 : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
             >
               {v.label}
@@ -125,15 +124,14 @@
       </div>
     </div>
   {:else}
-    <div class="space-y-3 p-3.5 rounded-[14px] bg-cyan-500/[0.03] border border-cyan-500/15">
+    <div class="glass-inset space-y-3 p-3.5">
       <div>
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
-            <Icon name="tmdb" className="w-6 h-3 object-left" />
-            <span>TMDB Minimum Rating</span>
+          <span class="text-xs font-semibold text-slate-200">
+            TMDB Minimum Rating
           </span>
           {#if minTmdbRating}
-            <span class="text-[11px] font-mono text-cyan-400 font-bold">{minTmdbRating}★+</span>
+            <span class="text-[11px] font-mono text-indigo-300 font-bold">{minTmdbRating}★+</span>
           {/if}
         </div>
         <div class="flex flex-wrap gap-1">
@@ -144,8 +142,8 @@
               on:click={() => {
                 minTmdbRating = active && r.val ? '' : r.val;
               }}
-              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
+              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-colors {active
+                ? 'glass-control-active font-bold'
                 : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
             >
               {r.label}
@@ -156,9 +154,9 @@
 
       <div>
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-xs font-semibold text-cyan-300/90">TMDB Minimum Votes</span>
+          <span class="text-xs font-semibold text-slate-300">TMDB Minimum Votes</span>
           {#if minTmdbVotes}
-            <span class="text-[11px] font-mono text-cyan-400 font-bold">{Number(minTmdbVotes).toLocaleString()}+</span>
+            <span class="text-[11px] font-mono text-indigo-300 font-bold">{Number(minTmdbVotes).toLocaleString()}+</span>
           {/if}
         </div>
         <div class="flex flex-wrap gap-1">
@@ -169,8 +167,8 @@
               on:click={() => {
                 minTmdbVotes = active && v.val ? '' : v.val;
               }}
-              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
+              class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-colors {active
+                ? 'glass-control-active font-bold'
                 : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
             >
               {v.label}

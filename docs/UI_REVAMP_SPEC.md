@@ -9,10 +9,9 @@ Status: approved 2026-10-22 (R64). Implemented phase by phase on `feat/ui-revamp
 | 3 | Detail pages (hero, tilt poster, bento grid) | §6 |
 | 4 | Discovery, catalog, calendar, stats, lists, history, settings, admin, about | §7 |
 
-Decisions taken when adopting this spec (R64):
+Decisions taken when adopting this spec (R64, updated by R69):
 
-- **Dark-only.** The theme picker is removed from Settings and the frontend no longer applies
-  `user_settings.theme` (column subsequently dropped in `0011_schema_cleanup`, R65).
+- **Light / Dark / System mode (R69).** Originally dark-only under R64/R65; updated to support **System** (default via `prefers-color-scheme`), **Light**, and **Dark** themes persisted in browser `localStorage` (`monidio_theme`) without restoring `user_settings.theme` in Postgres.
 - **System fonts only.** No web-font downloads or bundled font files. The `Inter` /
   `JetBrains Mono` names stay first in the font stacks so a locally installed copy is used.
 - **Accessibility.** The tilt action is disabled under `prefers-reduced-motion: reduce`; the
@@ -45,9 +44,7 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 
 ### 2.1 Aesthetic Direction
 
-- **Theme**: VisionOS / macOS Sonoma spatial glassmorphism, dark only.
-- **Canvas Base**: Deep obsidian `#06070b` with fixed, non-interactive ambient radial light
-  blooms behind the app shell and a subtle SVG fractal noise overlay (`opacity: 0.025`).
+- **Theme**: Clean dark (`#06070b`) and light (`#f5f6fa`) modes via `html.dark` / `html.light` class tokens (`System | Light | Dark`, R69), reserving backdrop blur for floating chrome (dock, header, popovers, modals).
 - **Typography**: System sans stack (`Inter`, `-apple-system`, `BlinkMacSystemFont`, …) for UI
   and a monospace stack (`JetBrains Mono`, `ui-monospace`, …) for numeric metrics,
   timestamps, episode codes (`S1E1`) and scores. No font downloads.

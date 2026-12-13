@@ -71,6 +71,7 @@ class Settings(BaseSettings):
 
     # External APIs (M1, M2)
     tmdb_api_key: str = ""
+    mdblist_api_key: str = ""
     kaggle_username: str = ""  # Optional; AniList dataset is public (zero credentials needed)
     kaggle_key: str = ""  # Optional; AniList dataset is public (zero credentials needed)
     imdb_min_votes: int = 100

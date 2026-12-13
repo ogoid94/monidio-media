@@ -32,6 +32,7 @@ from app.screen.service import (
 )
 from app.users.dependencies import get_current_user
 from app.users.models import User
+from app.users.schemas import UserPreferences
 
 router = APIRouter(tags=["screen"])
 
@@ -107,6 +108,11 @@ async def list_movies(
         ) from exc
 
 
+def _wants_mdblist_ratings(user: User) -> bool:
+    prefs = user.settings.preferences if user.settings and user.settings.preferences else {}
+    return UserPreferences.model_validate(prefs).show_mdblist_ratings
+
+
 @router.get("/movies/{tmdb_id}", response_model=MovieDetailResponse)
 async def get_movie_entry(
     tmdb_id: int,
@@ -115,7 +121,12 @@ async def get_movie_entry(
 ) -> MovieDetailResponse:
     """Return full Movie details with TMDB and IMDb ratings and attributions."""
     try:
-        movie = await get_movie_detail(session, tmdb_id, user_id=current_user.id)
+        movie = await get_movie_detail(
+            session,
+            tmdb_id,
+            user_id=current_user.id,
+            include_mdblist=_wants_mdblist_ratings(current_user),
+        )
     except TmdbNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -221,7 +232,12 @@ async def get_tv_show_entry(
             )
 
     try:
-        show = await get_show_detail(session, tmdb_id, user_id=current_user.id)
+        show = await get_show_detail(
+            session,
+            tmdb_id,
+            user_id=current_user.id,
+            include_mdblist=_wants_mdblist_ratings(current_user),
+        )
     except TmdbNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

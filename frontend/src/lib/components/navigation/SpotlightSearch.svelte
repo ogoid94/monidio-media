@@ -196,11 +196,11 @@
 <div
   bind:this={searchContainerEl}
   class={mobileOpen
-    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-[#06070b]/95 backdrop-blur-xl border-b border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl sm:block'
+    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white/95 dark:bg-[#06070b]/95 backdrop-blur-xl border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl sm:block'
     : 'relative flex-1 max-w-xl hidden sm:block'}
 >
   <div
-    class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 rounded-[12px] bg-[#0c0f1a]/90 border border-white/[0.12] shadow-inner transition-all focus-within:border-indigo-400/50 focus-within:ring-2 focus-within:ring-indigo-500/15"
+    class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 rounded-[10px] bg-slate-100/90 dark:bg-[#0c0f1a]/90 border border-slate-900/10 dark:border-white/[0.12] transition-all focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/15"
   >
     <Icon name="search" className="w-4 h-4 text-indigo-400 shrink-0" />
     <label for="global-search" class="sr-only">Search movies, TV shows, anime</label>

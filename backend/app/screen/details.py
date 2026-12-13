@@ -24,6 +24,7 @@ from app.screen.imdb_enrichment import (
 from app.screen.live_params import (
     extract_youtube_trailer_url,
 )
+from app.screen.mdblist import MdblistClient, get_mdblist_client
 from app.screen.models import ImdbEpisode, ImdbRating
 from app.screen.schemas import (
     CastMemberItem,
@@ -82,6 +83,8 @@ async def get_movie_detail(
     *,
     user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
+    include_mdblist: bool = True,
+    mdblist_client: MdblistClient | None = None,
 ) -> MovieDetailResponse | None:
     """Return Movie detail (stored if tracked, otherwise live from TMDB) with IMDb ratings."""
     overrides = await get_overrides_map(session, "movie")
@@ -263,6 +266,12 @@ async def get_movie_detail(
         user_id=user_id,
     )
 
+    external_ratings = (
+        await (mdblist_client or get_mdblist_client()).fetch_ratings("movie", tmdb_id)
+        if include_mdblist
+        else []
+    )
+
     return MovieDetailResponse(
         media_id=media_row.id,
         tmdb_id=tmdb_id,
@@ -299,6 +308,7 @@ async def get_movie_detail(
         imdb_votes=imdb_info[1] if imdb_info else None,
         tmdb_url=f"https://www.themoviedb.org/movie/{tmdb_id}",
         imdb_url=f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+        external_ratings=external_ratings,
         trailer_url=extract_youtube_trailer_url(details),
         cast=cast_items,
         directors=directors,
@@ -313,6 +323,8 @@ async def get_show_detail(
     user_id: uuid.UUID | None = None,
     tmdb_client: TmdbApiClient | None = None,
     include_similar: bool = True,
+    include_mdblist: bool = True,
+    mdblist_client: MdblistClient | None = None,
 ) -> ShowDetailResponse | None:
     """Return TV Show detail with seasons list and IMDb rating/votes."""
     overrides = await get_overrides_map(session, "tv")
@@ -449,6 +461,12 @@ async def get_show_detail(
         else []
     )
 
+    external_ratings = (
+        await (mdblist_client or get_mdblist_client()).fetch_ratings("tv", tmdb_id)
+        if include_mdblist
+        else []
+    )
+
     return ShowDetailResponse(
         media_id=media_row.id,
         tmdb_id=tmdb_id,
@@ -497,6 +515,7 @@ async def get_show_detail(
         next_episode_air_date=next_air,
         tmdb_url=f"https://www.themoviedb.org/tv/{tmdb_id}",
         imdb_url=f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+        external_ratings=external_ratings,
         trailer_url=extract_youtube_trailer_url(details),
         seasons=seasons,
         cast=cast_items,
@@ -514,7 +533,11 @@ async def get_season_detail(
 ) -> SeasonDetailResponse | None:
     """Return TV Season detail with episode-level TMDB and IMDb ratings & votes (T-13)."""
     show = await get_show_detail(
-        session, tmdb_id, tmdb_client=tmdb_client, include_similar=False
+        session,
+        tmdb_id,
+        tmdb_client=tmdb_client,
+        include_similar=False,
+        include_mdblist=False,
     )
     if show is None:
         return None

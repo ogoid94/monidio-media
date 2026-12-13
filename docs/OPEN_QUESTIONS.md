@@ -6,6 +6,18 @@ None open.
 
 ## Decisions log
 
+### 2026-12-13 — Light / Dark / System theme mode
+
+| ID | Topic | Decision |
+|---|---|---|
+| R69 | Light / Dark / System theme mode | Supersedes the dark-only restriction from R64/R65. Added user-selectable **System / Light / Dark** appearance mode (`frontend/src/lib/stores/theme.ts`, header quick toggle + Settings Appearance selector), persisted client-side in browser `localStorage` (`monidio_theme`) with `prefers-color-scheme` system default and no-FOUC inline `<script>` in `app.html`. Kept frontend-only (no `user_settings.theme` DB column restored). |
+
+### 2026-12-13 — Optional MDBList detail-page ratings
+
+| ID | Topic | Decision |
+|---|---|---|
+| R68 | Optional MDBList ratings on Movie/TV detail pages | Added optional `MDBLIST_API_KEY` config in `.env` and `MdblistClient` (`app/screen/mdblist.py`) with a 24 h `mdblist_ratings` `BoundedTTLCache` (`maxsize=2000`). Enriches only Movie (`/movies/[id]`) and TV Show (`/tv/[id]`) main detail pages with non-duplicate critic/community ratings (Rotten Tomatoes, RT Audience, Metacritic, MC User, Letterboxd, Trakt, Roger Ebert), degrading gracefully to `[]` on missing key, timeout, or upstream errors. Excluded from TV season pages, Anime pages, Discover, Trending, Search, and bulk ingestion. Added per-user `show_mdblist_ratings` preference (default `true`) in `user_settings.preferences` and `/settings`. |
+
 ### 2026-11-22 — branding, mobile header & IMDb Discover filtering
 
 | ID | Topic | Decision |

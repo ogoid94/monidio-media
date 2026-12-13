@@ -183,6 +183,7 @@
       <!-- Status Badge (Top Left, dot-only on small screens to keep artwork clear) -->
       {#if status}
         <span
+          data-on-dark
           title={formatLibraryStatus(status)}
           class="absolute top-2 left-2 inline-flex items-center gap-1.5 p-1.5 sm:px-2 sm:py-0.5 rounded-full text-[10px] font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15"
         >
@@ -193,6 +194,7 @@
 
       <!-- Rank or Adult Badge (Top Right, shifted left when Quick-Add button is visible) -->
       <div
+        data-on-dark
         class="absolute top-2 flex items-center gap-1 {canQuickAdd && !selectable
           ? 'right-10'
           : 'right-2'}"
@@ -212,6 +214,7 @@
       <!-- Selection Indicator -->
       {#if selectable}
         <span
+          data-on-dark
           class="absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold transition-colors {selected
             ? 'bg-indigo-500 border-indigo-300 text-white'
             : 'bg-[#06070b]/80 border-white/30 text-transparent'}"
@@ -296,7 +299,7 @@
   </a>
 
   {#if canQuickAdd}
-    <div bind:this={quickMenuEl} class="absolute top-2 right-2 z-20">
+    <div bind:this={quickMenuEl} data-on-dark class="absolute top-2 right-2 z-20">
       <button
         type="button"
         disabled={savingQuick}

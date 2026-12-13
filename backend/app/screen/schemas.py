@@ -89,6 +89,16 @@ class MovieCollectionItem(BaseModel):
     parts: list[CollectionMovieItem] = Field(default_factory=list)
 
 
+class ExternalRatingItem(BaseModel):
+    """Normalized external rating badge sourced from MDBList."""
+
+    source: str
+    label: str
+    value: float
+    votes: int | None = None
+    url: str | None = None
+
+
 class MovieDetailResponse(BaseModel):
     """Full Movie detail response combining TMDB and IMDb community ratings (T-13)."""
 
@@ -124,6 +134,7 @@ class MovieDetailResponse(BaseModel):
     imdb_votes: int | None = None
     tmdb_url: str
     imdb_url: str | None = None
+    external_ratings: list[ExternalRatingItem] = Field(default_factory=list)
     trailer_url: str | None = None
     cast: list[CastMemberItem] = Field(default_factory=list)
     directors: list[CrewMemberItem] = Field(default_factory=list)
@@ -195,6 +206,7 @@ class ShowDetailResponse(BaseModel):
     next_episode_air_date: str | None = None
     tmdb_url: str
     imdb_url: str | None = None
+    external_ratings: list[ExternalRatingItem] = Field(default_factory=list)
     trailer_url: str | None = None
     seasons: list[SeasonSummaryItem] = Field(default_factory=list)
     cast: list[CastMemberItem] = Field(default_factory=list)

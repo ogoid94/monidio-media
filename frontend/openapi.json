@@ -2933,6 +2933,52 @@
         "title": "EpisodeRangeSpan",
         "type": "object"
       },
+      "ExternalRatingItem": {
+        "description": "Normalized external rating badge sourced from MDBList.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Votes"
+          }
+        },
+        "required": [
+          "source",
+          "label",
+          "value"
+        ],
+        "title": "ExternalRatingItem",
+        "type": "object"
+      },
       "FailedJobItem": {
         "description": "Serialized failed background job item for administrative observability.",
         "properties": {
@@ -4606,6 +4652,13 @@
               "$ref": "#/components/schemas/CrewMemberItem"
             },
             "title": "Directors",
+            "type": "array"
+          },
+          "external_ratings": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalRatingItem"
+            },
+            "title": "External Ratings",
             "type": "array"
           },
           "genres": {
@@ -6361,6 +6414,13 @@
               "type": "integer"
             },
             "title": "Episode Run Time",
+            "type": "array"
+          },
+          "external_ratings": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalRatingItem"
+            },
+            "title": "External Ratings",
             "type": "array"
           },
           "first_air_date": {

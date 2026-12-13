@@ -2020,6 +2020,22 @@ export interface components {
             start: number;
         };
         /**
+         * ExternalRatingItem
+         * @description Normalized external rating badge sourced from MDBList.
+         */
+        ExternalRatingItem: {
+            /** Label */
+            label: string;
+            /** Source */
+            source: string;
+            /** Url */
+            url?: string | null;
+            /** Value */
+            value: number;
+            /** Votes */
+            votes?: number | null;
+        };
+        /**
          * FailedJobItem
          * @description Serialized failed background job item for administrative observability.
          */
@@ -2712,6 +2728,8 @@ export interface components {
             countries?: string[];
             /** Directors */
             directors?: components["schemas"]["CrewMemberItem"][];
+            /** External Ratings */
+            external_ratings?: components["schemas"]["ExternalRatingItem"][];
             /** Genres */
             genres?: string[];
             /**
@@ -3382,6 +3400,8 @@ export interface components {
             creators?: components["schemas"]["CrewMemberItem"][];
             /** Episode Run Time */
             episode_run_time?: number[];
+            /** External Ratings */
+            external_ratings?: components["schemas"]["ExternalRatingItem"][];
             /** First Air Date */
             first_air_date?: string | null;
             /** Genres */

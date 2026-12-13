@@ -25,6 +25,7 @@ export type {
   IngestionRunsResponse,
   ScreenCardItem,
   ScreenPageResponse,
+  ExternalRatingItem,
   MovieDetailResponse,
   ShowDetailResponse,
   ActorCreditItem,

@@ -4,6 +4,7 @@
   import { authStore, currentUser } from '$lib/stores/auth';
   import { clearDiscoverState } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
+  import { themePreference, setTheme } from '$lib/stores/theme';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 
@@ -43,6 +44,7 @@
   let timezone = 'Europe/Zurich';
   let showAdult = false;
   let hideUnmappedAnime = false;
+  let showMdblistRatings = true;
   let saving = false;
   let statusMessage: string | null = null;
   let errorMessage: string | null = null;
@@ -135,6 +137,8 @@
     hideUnmappedAnime = Boolean(
       prefs?.hide_unmapped_anime ?? animePrefs?.hide_unmapped_anime
     );
+    showMdblistRatings =
+      typeof prefs?.show_mdblist_ratings === 'boolean' ? prefs.show_mdblist_ratings : true;
   }
 
   async function saveSettings() {
@@ -154,6 +158,7 @@
         preferences: {
           ...existingPrefs,
           hide_unmapped_anime: hideUnmappedAnime,
+          show_mdblist_ratings: showMdblistRatings,
           anime: {
             ...existingAnimePrefs,
             hide_unmapped_anime: hideUnmappedAnime
@@ -282,6 +287,32 @@
     </div>
 
     <div>
+      <span class="block text-xs font-medium text-slate-300 mb-1.5">Appearance</span>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="glass-inset p-1 inline-flex items-center gap-1" role="group" aria-label="Theme preference">
+          {#each [
+            { id: 'system', label: 'System', icon: 'monitor' },
+            { id: 'light', label: 'Light', icon: 'sun' },
+            { id: 'dark', label: 'Dark', icon: 'moon' }
+          ] as opt (opt.id)}
+            <button
+              type="button"
+              aria-pressed={$themePreference === opt.id}
+              on:click={() => setTheme(opt.id as 'system' | 'light' | 'dark')}
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-colors {$themePreference === opt.id
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-white'}"
+            >
+              <Icon name={opt.icon} className="w-3.5 h-3.5" />
+              <span>{opt.label}</span>
+            </button>
+          {/each}
+        </div>
+        <span class="text-[11px] text-slate-500">Saved locally in this browser.</span>
+      </div>
+    </div>
+
+    <div>
       <label for="timezone" class="block text-xs font-medium text-slate-300 mb-1.5">Timezone</label>
       <div class="flex flex-col sm:flex-row gap-2">
         <input
@@ -325,6 +356,18 @@
         </label>
         <p class="text-xs text-slate-400 mt-0.5">
           Hides unmapped anime seasons, specials, and franchise relations that are not matched with TMDB in AniBridge to prevent &quot;Anime entry not found&quot; screens.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-start gap-3 pt-2">
+      <ToggleSwitch id="show-mdblist-ratings" bind:checked={showMdblistRatings} />
+      <div>
+        <label for="show-mdblist-ratings" class="text-sm font-medium text-white cursor-pointer">
+          Show extra ratings from MDBList
+        </label>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Displays Rotten Tomatoes, Metacritic, Letterboxd, and Trakt ratings on Movie and TV Show detail pages when an MDBList API key is configured.
         </p>
       </div>
     </div>

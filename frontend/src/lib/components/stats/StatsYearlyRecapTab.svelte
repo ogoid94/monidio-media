@@ -2,6 +2,7 @@
   import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { Chart, registerables } from 'chart.js';
   import type { StatsResponse } from '$lib/api';
+  import { resolvedTheme } from '$lib/stores/theme';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
 
   Chart.register(...registerables);
@@ -18,9 +19,11 @@
   const COLOR_MOVIES = 'rgba(52, 211, 153, 0.85)';
   const COLOR_TV = 'rgba(129, 140, 248, 0.85)';
   const COLOR_ANIME = 'rgba(56, 189, 248, 0.85)';
-  const COLOR_GRID = 'rgba(255, 255, 255, 0.06)';
-  const COLOR_TICK = '#94a3b8';
-  const COLOR_LEGEND = '#cbd5e1';
+
+  $: isLight = $resolvedTheme === 'light';
+  $: colorGrid = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)';
+  $: colorTick = isLight ? '#475569' : '#94a3b8';
+  $: colorLegend = isLight ? '#334155' : '#cbd5e1';
 
   function renderRecapMonthlyChart() {
     if (!stats || !recapMonthlyCanvas) return;
@@ -58,15 +61,15 @@
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { stacked: true, ticks: { color: COLOR_TICK, font: { size: 11 } }, grid: { display: false } },
-          y: { stacked: true, beginAtZero: true, ticks: { color: COLOR_TICK, font: { size: 11 } }, grid: { color: COLOR_GRID } }
+          x: { stacked: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { color: colorGrid } }
         },
-        plugins: { legend: { labels: { color: COLOR_LEGEND, font: { size: 11 } } } }
+        plugins: { legend: { labels: { color: colorLegend, font: { size: 11 } } } }
       }
     });
   }
 
-  $: if (stats?.recap && recapMonthlyCanvas) {
+  $: if (stats?.recap && recapMonthlyCanvas && $resolvedTheme) {
     tick().then(renderRecapMonthlyChart);
   }
 

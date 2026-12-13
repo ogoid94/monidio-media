@@ -3,6 +3,7 @@
   import { Chart, registerables } from 'chart.js';
   import type { StatsResponse, BreakdownItem, HeatmapDayItem } from '$lib/api';
   import { tmdbImageUrl } from '$lib/utils/media';
+  import { resolvedTheme } from '$lib/stores/theme';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   Chart.register(...registerables);
@@ -26,9 +27,13 @@
   const COLOR_MOVIES = 'rgba(52, 211, 153, 0.85)';
   const COLOR_TV = 'rgba(129, 140, 248, 0.85)';
   const COLOR_ANIME = 'rgba(56, 189, 248, 0.85)';
-  const COLOR_GRID = 'rgba(255, 255, 255, 0.06)';
-  const COLOR_TICK = '#94a3b8';
-  const COLOR_LEGEND = '#cbd5e1';
+
+  $: isLight = $resolvedTheme === 'light';
+  $: colorGrid = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)';
+  $: colorTick = isLight ? '#475569' : '#94a3b8';
+  $: colorLegend = isLight ? '#334155' : '#cbd5e1';
+  $: colorYLabel = isLight ? '#1e293b' : '#e2e8f0';
+  $: colorDoughnutBorder = isLight ? '#ffffff' : 'rgba(11, 14, 24, 0.9)';
 
   function destroyCharts() {
     timelineChart?.destroy();
@@ -80,10 +85,10 @@
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { stacked: true, ticks: { color: COLOR_TICK, font: { size: 11 } }, grid: { color: COLOR_GRID } },
-          y: { stacked: true, beginAtZero: true, ticks: { color: COLOR_TICK, font: { size: 11 } }, grid: { color: COLOR_GRID } }
+          x: { stacked: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { color: colorGrid } },
+          y: { stacked: true, beginAtZero: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { color: colorGrid } }
         },
-        plugins: { legend: { labels: { color: COLOR_LEGEND, font: { size: 11 } } } }
+        plugins: { legend: { labels: { color: colorLegend, font: { size: 11 } } } }
       }
     });
   }
@@ -104,7 +109,7 @@
           {
             data: [movieH, tvH, animeH],
             backgroundColor: [COLOR_MOVIES, COLOR_TV, COLOR_ANIME],
-            borderColor: 'rgba(11, 14, 24, 0.9)',
+            borderColor: colorDoughnutBorder,
             borderWidth: 2
           }
         ]
@@ -113,7 +118,7 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { position: 'bottom', labels: { color: COLOR_LEGEND, font: { size: 11 }, padding: 14 } }
+          legend: { position: 'bottom', labels: { color: colorLegend, font: { size: 11 }, padding: 14 } }
         }
       }
     });
@@ -138,10 +143,10 @@
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { stacked: true, ticks: { color: COLOR_TICK, font: { size: 11 } }, grid: { display: false } },
-          y: { stacked: true, beginAtZero: true, ticks: { color: COLOR_TICK, stepSize: 1, font: { size: 11 } }, grid: { color: COLOR_GRID } }
+          x: { stacked: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, ticks: { color: colorTick, stepSize: 1, font: { size: 11 } }, grid: { color: colorGrid } }
         },
-        plugins: { legend: { labels: { color: COLOR_LEGEND, font: { size: 11 } } } }
+        plugins: { legend: { labels: { color: colorLegend, font: { size: 11 } } } }
       }
     });
   }
@@ -178,11 +183,21 @@
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { beginAtZero: true, ticks: { color: COLOR_TICK, font: { size: 11 } }, grid: { color: COLOR_GRID } },
-          y: { ticks: { color: '#e2e8f0', font: { size: 11 } }, grid: { display: false } }
+          x: { beginAtZero: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { color: colorGrid } },
+          y: { ticks: { color: colorYLabel, font: { size: 11 } }, grid: { display: false } }
         },
         plugins: { legend: { display: false } }
       }
+    });
+  }
+
+  let mounted = false;
+  $: if (mounted && $resolvedTheme) {
+    void tick().then(() => {
+      renderTimelineChart();
+      renderSectionPieChart();
+      renderRatingDistChart();
+      renderBreakdownChart();
     });
   }
 
@@ -274,6 +289,7 @@
   $: activePeople = stats.people?.[peopleTab] ?? [];
 
   onMount(() => {
+    mounted = true;
     renderTimelineChart();
     renderSectionPieChart();
     renderRatingDistChart();

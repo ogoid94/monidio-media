@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
-  import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
+  import { currentUser, authStore } from '$lib/stores/auth';
+  import { resolvedTheme, cycleTheme } from '$lib/stores/theme';
   import Icon from './Icons.svelte';
   import SpotlightSearch from './SpotlightSearch.svelte';
 
@@ -58,7 +59,7 @@
 </script>
 
 <header
-  class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-6 flex items-center justify-between gap-4 bg-[#06070b]/80 backdrop-blur-xl border-b border-white/[0.06] select-none motion-safe:transition-transform duration-200 ease-out {headerHidden &&
+  class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-6 flex items-center justify-between gap-4 bg-white/85 dark:bg-[#06070b]/80 backdrop-blur-xl border-b border-slate-900/[0.08] dark:border-white/[0.06] select-none motion-safe:transition-transform duration-200 ease-out {headerHidden &&
   !mobileSearchOpen
     ? '-translate-y-full md:translate-y-0'
     : ''}"
@@ -91,6 +92,16 @@
       aria-label="Open search"
     >
       <Icon name="search" className="w-4 h-4 text-indigo-400" />
+    </button>
+
+    <button
+      type="button"
+      on:click={cycleTheme}
+      class="glass-control !w-9 !px-0"
+      title={$resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={$resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+    >
+      <Icon name={$resolvedTheme === 'dark' ? 'sun' : 'moon'} className="w-4 h-4" />
     </button>
 
     <a

@@ -37,6 +37,7 @@ export type IngestionRunItem = components['schemas']['IngestionRunItem'];
 export type IngestionRunsResponse = components['schemas']['IngestionRunsResponse'];
 export type ScreenCardItem = components['schemas']['ScreenCardItem'];
 export type ScreenPageResponse = components['schemas']['ScreenPageResponse'];
+export type ExternalRatingItem = components['schemas']['ExternalRatingItem'];
 export type MovieDetailResponse = components['schemas']['MovieDetailResponse'];
 export type ShowDetailResponse = components['schemas']['ShowDetailResponse'];
 export type ActorCreditItem = components['schemas']['ActorCreditItem'];

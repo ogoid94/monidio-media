@@ -30,19 +30,19 @@
 
 <div class="glass-card relative z-20 overflow-visible p-4 sm:p-6 md:p-7">
   {#if backdropUrl}
-    <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
+    <div class="absolute inset-0 rounded-[14px] overflow-hidden pointer-events-none z-0">
       <img
         src={backdropUrl}
         alt=""
-        class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-45"
+        class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-35 dark:opacity-45"
       />
       <div
         class="absolute inset-0"
-        style="background: linear-gradient(90deg, #0b0e18 0%, #0b0e18 26%, rgba(11, 14, 24, 0.72) 58%, rgba(11, 14, 24, 0.25) 100%);"
+        style="background: linear-gradient(90deg, var(--hero-fade-solid) 0%, var(--hero-fade-solid) 26%, var(--hero-fade-mid) 58%, var(--hero-fade-end) 100%);"
       ></div>
       <div
         class="absolute inset-0"
-        style="background: linear-gradient(0deg, #0b0e18 0%, rgba(11, 14, 24, 0.45) 40%, transparent 100%);"
+        style="background: linear-gradient(0deg, var(--hero-fade-solid) 0%, var(--hero-fade-bottom) 40%, transparent 100%);"
       ></div>
     </div>
   {/if}

@@ -15,16 +15,19 @@ class UserPreferences(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     hide_unmapped_anime: bool = False
+    show_mdblist_ratings: bool = True
 
     @model_validator(mode="before")
     @classmethod
     def _extract_legacy(cls, data: Any) -> Any:
         if isinstance(data, dict):
-            hide_unmapped = data.get("hide_unmapped_anime")
-            if hide_unmapped is None and isinstance(data.get("anime"), dict):
-                hide_unmapped = data["anime"].get("hide_unmapped_anime")
+            normalized = dict(data)
+            hide_unmapped = normalized.get("hide_unmapped_anime")
+            if hide_unmapped is None and isinstance(normalized.get("anime"), dict):
+                hide_unmapped = normalized["anime"].get("hide_unmapped_anime")
             if hide_unmapped is not None:
-                return {"hide_unmapped_anime": bool(hide_unmapped)}
+                normalized["hide_unmapped_anime"] = bool(hide_unmapped)
+            return normalized
         return data
 
 

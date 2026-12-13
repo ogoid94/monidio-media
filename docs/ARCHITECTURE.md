@@ -61,7 +61,7 @@ the DB revision equals the code's Alembic head and exit with an error otherwise.
 Secrets/config in `.env`: `TMDB_API_KEY`, `DATABASE_URL`,
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
 `IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev/test only, alongside `X-Dev-Auth-Email` header; refused when `ENV=production`),
-optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required).
+optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required), optional `MDBLIST_API_KEY` (detail-page extra ratings).
 
 ### Backup
 
@@ -233,6 +233,7 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | TMDB trending | 6 h | 50 |
 | TMDB search / discover | 1 h | 500 |
 | TMDB details (non-stored) | 1 day | 2 000 |
+| MDBList ratings (detail-only) | 1 day | 2 000 |
 | CF Access keys | 1 h | 1 |
 
 The admin page shows entry count, maxsize and hit rate per cache.
@@ -253,7 +254,7 @@ One policy for all sources:
 
 | Section | Community ratings |
 |---|---|
-| Movies, TV shows | TMDB + IMDb (rating and votes) |
+| Movies, TV shows | TMDB + IMDb (rating and votes); optional MDBList extra ratings (RT, Metacritic, Letterboxd, Trakt, Roger Ebert) on detail pages |
 | TV episodes | TMDB + IMDb (if ≥ 100 votes and numbering matches) |
 | Anime | AniList + MAL (score and members) |
 

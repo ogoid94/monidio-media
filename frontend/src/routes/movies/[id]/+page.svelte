@@ -11,6 +11,7 @@
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
+  import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
@@ -309,6 +310,8 @@
                 {/if}
               </a>
             {/if}
+
+            <ExternalRatingsRow ratings={movie.external_ratings ?? []} />
           </div>
         {/if}
       </svelte:fragment>

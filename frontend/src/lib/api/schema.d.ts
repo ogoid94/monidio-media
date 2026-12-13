@@ -104,6 +104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/jobs/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job Failures
+         * @description Inspect recent failed jobs and lost-lease counts.
+         */
+        get: operations["get_job_failures_api_v1_admin_jobs_failures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/jobs/lanes": {
         parameters: {
             query?: never;
@@ -166,6 +186,50 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Users
+         * @description List all registered user accounts (U-5).
+         */
+        get: operations["get_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete User
+         * @description Permanently delete a user account and all cascading data (U-5).
+         */
+        delete: operations["delete_user_api_v1_admin_users__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update User Status
+         * @description Enable or disable a user account (U-5).
+         */
+        patch: operations["update_user_status_api_v1_admin_users__user_id__patch"];
         trace?: never;
     };
     "/api/v1/anime": {
@@ -926,6 +990,48 @@ export interface components {
             tmdb_vote_average?: number | null;
             /** Tmdb Vote Count */
             tmdb_vote_count?: number | null;
+        };
+        /**
+         * AdminUserItem
+         * @description Serialized user record for administrative user management (U-5).
+         */
+        AdminUserItem: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Admin */
+            is_admin: boolean;
+            /** Is Disabled */
+            is_disabled: boolean;
+            /** Last Seen At */
+            last_seen_at?: string | null;
+        };
+        /**
+         * AdminUserUpdate
+         * @description Payload schema for updating a user's administrative status.
+         */
+        AdminUserUpdate: {
+            /** Is Disabled */
+            is_disabled: boolean;
+        };
+        /**
+         * AdminUsersResponse
+         * @description Response schema for administrative user listing.
+         */
+        AdminUsersResponse: {
+            /** Items */
+            items: components["schemas"]["AdminUserItem"][];
         };
         /**
          * AnimeCardItem
@@ -1818,6 +1924,34 @@ export interface components {
             /** Start */
             start: number;
         };
+        /**
+         * FailedJobItem
+         * @description Serialized failed background job item for administrative observability.
+         */
+        FailedJobItem: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lane */
+            lane?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Type */
+            type: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2054,6 +2188,18 @@ export interface components {
         IngestionRunsResponse: {
             /** Items */
             items: components["schemas"]["IngestionRunItem"][];
+        };
+        /**
+         * JobFailuresResponse
+         * @description Response schema for failed jobs and lost-lease observability.
+         */
+        JobFailuresResponse: {
+            /** Failed Count */
+            failed_count: number;
+            /** Items */
+            items?: components["schemas"]["FailedJobItem"][];
+            /** Lost Leases Count */
+            lost_leases_count: number;
         };
         /**
          * LaneJobItem
@@ -3928,6 +4074,37 @@ export interface operations {
             };
         };
     };
+    get_job_failures_api_v1_admin_jobs_failures_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobFailuresResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_job_lanes_status_api_v1_admin_jobs_lanes_get: {
         parameters: {
             query?: never;
@@ -4019,6 +4196,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUsersResponse"];
+                };
+            };
+        };
+    };
+    delete_user_api_v1_admin_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_status_api_v1_admin_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserItem"];
+                };
             };
             /** @description Validation Error */
             422: {

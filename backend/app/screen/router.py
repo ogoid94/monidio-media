@@ -9,11 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import RedirectResponse
 
 from app.core.db import get_db_session
+from app.core.errors import ValidationError
 from app.screen.client import TmdbNotFoundError
+from app.screen.recommendations import get_screen_recommendations
 from app.screen.schemas import (
+    ImdbPostersResponse,
+    ImdbSectionLiteral,
     MovieDetailResponse,
     PersonDetailResponse,
     ScreenPageResponse,
+    ScreenRecommendationsResponse,
     SeasonDetailResponse,
     ShowDetailResponse,
 )
@@ -25,9 +30,11 @@ from app.screen.service import (
     get_person_detail,
     get_season_detail,
     get_show_detail,
+    resolve_imdb_posters,
 )
 from app.users.dependencies import get_current_user
 from app.users.models import User
+from app.users.schemas import UserPreferences
 
 router = APIRouter(tags=["screen"])
 
@@ -40,6 +47,12 @@ async def list_movies(
     excluded_genre: list[str] | None = Query(
         default=None, description="TMDB genre name(s) or ID(s) to exclude"
     ),
+    language: list[str] | None = Query(
+        default=None, description="Original language ISO 639-1 code(s)"
+    ),
+    excluded_language: list[str] | None = Query(
+        default=None, description="Original language ISO 639-1 code(s) to exclude"
+    ),
     year_from: int | None = Query(default=None, ge=1888, le=2100),
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
@@ -48,6 +61,7 @@ async def list_movies(
         default=None, ge=0.0, le=10.0, description="Min IMDb rating"
     ),
     min_imdb_votes: int | None = Query(default=None, ge=0, description="Min IMDb vote count"),
+    title_type: str | None = Query(default=None, description="IMDb title type filter"),
     hide_unreleased: bool = Query(default=False, description="Hide unreleased titles"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
@@ -58,8 +72,9 @@ async def list_movies(
     session: AsyncSession = Depends(get_db_session),
 ) -> ScreenPageResponse:
     """Return a server-assembled page of up to 20 non-anime Movies with IMDb ratings."""
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
     try:
-        return await assemble_live_page(
+        page = await assemble_live_page(
             session,
             "movie",
             query=q,
@@ -67,12 +82,16 @@ async def list_movies(
             cursor=cursor,
             genre=genre,
             excluded_genre=excluded_genre,
+            language=language,
+            excluded_language=excluded_language,
             year_from=year_from,
             year_to=year_to,
             min_rating=min_rating,
             min_votes=min_votes,
             min_imdb_rating=min_imdb_rating,
             min_imdb_votes=min_imdb_votes,
+            title_type=title_type,
+            show_adult=show_adult,
             hide_unreleased=hide_unreleased,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
@@ -80,11 +99,37 @@ async def list_movies(
             exclude_statuses=exclude_status,
             user_id=current_user.id,
         )
+        await session.commit()
+        return page
+    except ValidationError:
+        raise
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+def _wants_mdblist_ratings(user: User) -> bool:
+    prefs = user.settings.preferences if user.settings and user.settings.preferences else {}
+    return UserPreferences.model_validate(prefs).show_mdblist_ratings
+
+
+@router.get("/movies/for-you", response_model=ScreenRecommendationsResponse)
+async def get_movies_for_you(
+    limit: int = Query(default=20, ge=1, le=40),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ScreenRecommendationsResponse:
+    """Return personalized hybrid movie recommendations for the current user (D-11)."""
+    res = await get_screen_recommendations(
+        session,
+        "movie",
+        user_id=current_user.id,
+        limit=limit,
+    )
+    await session.commit()
+    return res
 
 
 @router.get("/movies/{tmdb_id}", response_model=MovieDetailResponse)
@@ -95,7 +140,12 @@ async def get_movie_entry(
 ) -> MovieDetailResponse:
     """Return full Movie details with TMDB and IMDb ratings and attributions."""
     try:
-        movie = await get_movie_detail(session, tmdb_id, user_id=current_user.id)
+        movie = await get_movie_detail(
+            session,
+            tmdb_id,
+            user_id=current_user.id,
+            include_mdblist=_wants_mdblist_ratings(current_user),
+        )
     except TmdbNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -107,6 +157,7 @@ async def get_movie_entry(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Movie not found or excluded by anime segregation policy.",
         )
+    await session.commit()
     return movie
 
 
@@ -118,6 +169,12 @@ async def list_tv_shows(
     excluded_genre: list[str] | None = Query(
         default=None, description="TMDB genre name(s) or ID(s) to exclude"
     ),
+    language: list[str] | None = Query(
+        default=None, description="Original language ISO 639-1 code(s)"
+    ),
+    excluded_language: list[str] | None = Query(
+        default=None, description="Original language ISO 639-1 code(s) to exclude"
+    ),
     year_from: int | None = Query(default=None, ge=1888, le=2100),
     year_to: int | None = Query(default=None, ge=1888, le=2100),
     min_rating: float | None = Query(default=None, ge=0.0, le=10.0),
@@ -126,6 +183,7 @@ async def list_tv_shows(
         default=None, ge=0.0, le=10.0, description="Min IMDb rating"
     ),
     min_imdb_votes: int | None = Query(default=None, ge=0, description="Min IMDb vote count"),
+    title_type: str | None = Query(default=None, description="IMDb title type filter"),
     hide_unreleased: bool = Query(default=False, description="Hide unreleased titles"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
@@ -136,8 +194,9 @@ async def list_tv_shows(
     session: AsyncSession = Depends(get_db_session),
 ) -> ScreenPageResponse:
     """Return a server-assembled page of up to 20 non-anime TV Shows with IMDb ratings."""
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
     try:
-        return await assemble_live_page(
+        page = await assemble_live_page(
             session,
             "tv",
             query=q,
@@ -145,12 +204,16 @@ async def list_tv_shows(
             cursor=cursor,
             genre=genre,
             excluded_genre=excluded_genre,
+            language=language,
+            excluded_language=excluded_language,
             year_from=year_from,
             year_to=year_to,
             min_rating=min_rating,
             min_votes=min_votes,
             min_imdb_rating=min_imdb_rating,
             min_imdb_votes=min_imdb_votes,
+            title_type=title_type,
+            show_adult=show_adult,
             hide_unreleased=hide_unreleased,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
@@ -158,11 +221,32 @@ async def list_tv_shows(
             exclude_statuses=exclude_status,
             user_id=current_user.id,
         )
+        await session.commit()
+        return page
+    except ValidationError:
+        raise
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+@router.get("/tv/for-you", response_model=ScreenRecommendationsResponse)
+async def get_tv_for_you(
+    limit: int = Query(default=20, ge=1, le=40),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ScreenRecommendationsResponse:
+    """Return personalized hybrid TV show recommendations for the current user (D-11)."""
+    res = await get_screen_recommendations(
+        session,
+        "tv",
+        user_id=current_user.id,
+        limit=limit,
+    )
+    await session.commit()
+    return res
 
 
 @router.get("/tv/{tmdb_id}", response_model=ShowDetailResponse)
@@ -184,7 +268,12 @@ async def get_tv_show_entry(
             )
 
     try:
-        show = await get_show_detail(session, tmdb_id, user_id=current_user.id)
+        show = await get_show_detail(
+            session,
+            tmdb_id,
+            user_id=current_user.id,
+            include_mdblist=_wants_mdblist_ratings(current_user),
+        )
     except TmdbNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -196,6 +285,7 @@ async def get_tv_show_entry(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="TV show not found or excluded by anime segregation policy.",
         )
+    await session.commit()
     return show
 
 
@@ -254,4 +344,17 @@ async def get_tv_season_entry(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="TV season not found or show excluded by anime segregation policy.",
         )
+    await session.commit()
     return season
+
+
+@router.get("/imdb/posters", response_model=ImdbPostersResponse)
+async def get_imdb_posters_batch(
+    tconst: list[str] = Query(..., max_length=50),
+    section: ImdbSectionLiteral | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> ImdbPostersResponse:
+    """Resolve TMDB posters for up to 50 visible IMDb tconsts (D-10)."""
+    posters = await resolve_imdb_posters(session, tconst, section=section)
+    return ImdbPostersResponse(posters=posters)

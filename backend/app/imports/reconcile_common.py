@@ -1,0 +1,504 @@
+"""Shared reconciliation primitives, ±1h deduplication, and advisory locking for imports."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from datetime import datetime, timedelta
+from typing import Any, Literal
+
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.catalog.service import get_media_by_id
+from app.core.datetime_utils import ensure_utc as _ensure_utc
+from app.imports.models import UserSourceSync
+from app.imports.schemas import (
+    ImportCounts,
+    ImportDecisionEntry,
+    ImportReport,
+)
+from app.tracking.episodes import is_media_unreleased, is_series_still_airing
+from app.tracking.models import LibraryEntry, Rating, WatchEvent
+
+logger = logging.getLogger(__name__)
+
+# Process-local fallback lock for non-PostgreSQL test environments
+_LOCAL_IMPORT_LOCKS: dict[uuid.UUID, asyncio.Lock] = {}
+
+ONE_HOUR = timedelta(hours=1)
+MAX_REPORT_ENTRIES = 200
+
+
+def append_report_decision(
+    report_list: list[ImportDecisionEntry],
+    entry: ImportDecisionEntry,
+) -> None:
+    """Append a decision entry if under the MAX_REPORT_ENTRIES limit to prevent JSON bloat."""
+    if len(report_list) < MAX_REPORT_ENTRIES:
+        report_list.append(entry)
+
+
+async def acquire_user_import_lock(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Acquire transaction-scoped advisory lock per user (DATA_MODEL §8, R46)."""
+    bind = session.get_bind()
+    dialect = getattr(bind.dialect, "name", "") if bind is not None else ""
+    if dialect == "postgresql":
+        await session.execute(
+            text(
+                "SELECT pg_advisory_xact_lock(hashtext('import'), hashtext(:user_id_str))"
+            ),
+            {"user_id_str": str(user_id)},
+        )
+
+
+def should_apply_field_change(
+    *,
+    existing_val: Any,
+    new_val: Any,
+    imported_ts: datetime | None,
+    existing_updated_at: datetime | None,
+    last_import_at: datetime | None,
+) -> tuple[bool, str]:
+    """Evaluate DATA_MODEL §8 'most recent change wins' conflict rule.
+
+    Returns (should_apply, reason).
+    """
+    if new_val is None:
+        return False, "Empty imported value"
+
+    if existing_val == new_val:
+        return False, "Unchanged (matches current value)"
+
+    imp_utc = _ensure_utc(imported_ts)
+    ex_utc = _ensure_utc(existing_updated_at)
+    sync_utc = _ensure_utc(last_import_at)
+
+    if imp_utc is not None:
+        if ex_utc is None or imp_utc > ex_utc:
+            return True, "Imported timestamp is newer"
+        return False, "Existing value has a newer or equal timestamp"
+
+    # Undated import: apply unless the app field changed after last_import_at for that source
+    if sync_utc is not None and ex_utc is not None and ex_utc > sync_utc:
+        return False, "Modified in app after last import from this source"
+
+    return True, "Applied undated import"
+
+
+async def reconcile_watch_event(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+    title: str,
+    season_number: int | None,
+    episode_number: int | None,
+    watched_at: datetime | None,
+    play_index: int,
+    source: Literal["trakt", "mal"],
+    counts: ImportCounts,
+    report: ImportReport,
+    now: datetime,
+    events_cache: dict[tuple[uuid.UUID, int | None, int | None], list[WatchEvent]]
+    | None = None,
+) -> bool:
+    """Reconcile a single imported watch event according to DATA_MODEL §8.
+
+    Returns True if user data was inserted or updated.
+    """
+    imp_dt = _ensure_utc(watched_at)
+    cache_key = (media_id, season_number, episode_number)
+    if events_cache is not None:
+        existing_events = events_cache.setdefault(cache_key, [])
+    else:
+        stmt = select(WatchEvent).where(
+            WatchEvent.user_id == user_id,
+            WatchEvent.media_id == media_id,
+            WatchEvent.season_number.is_not_distinct_from(season_number),
+            WatchEvent.episode_number.is_not_distinct_from(episode_number),
+        )
+        existing_events = list((await session.execute(stmt)).scalars().all())
+
+    pos_label = (
+        f"S{season_number}E{episode_number}"
+        if season_number is not None and episode_number is not None
+        else f"Ep {episode_number}"
+        if episode_number is not None
+        else "Movie"
+    )
+
+    if imp_dt is not None:
+        # 1. Check ±1h deduplication across ALL sources first
+        for ev in existing_events:
+            ev_dt = _ensure_utc(ev.watched_at)
+            if ev_dt is not None and abs((ev_dt - imp_dt).total_seconds()) <= 3600:
+                counts.skipped += 1
+                report.skipped.append(
+                    ImportDecisionEntry(
+                        title=title,
+                        field=f"watch_event:{pos_label}",
+                        reason="Skipped watch event within ±1h of existing event",
+                    )
+                )
+                return False
+
+        # 2. If same source previously imported an undated event at same position + play_index,
+        # fill in its watched_at date (DATA_MODEL §8)
+        for ev in existing_events:
+            if (
+                ev.source == source
+                and ev.watched_at is None
+                and ev.play_index == play_index
+            ):
+                ev.watched_at = imp_dt
+                if events_cache is None:
+                    await session.flush()
+                counts.updated += 1
+                report.updated.append(
+                    ImportDecisionEntry(
+                        title=title,
+                        field=f"watch_event:{pos_label}",
+                        reason="Filled date on previously undated watch event",
+                    )
+                )
+                return True
+
+        # 3. Insert new dated watch event
+        new_ev = WatchEvent(
+            user_id=user_id,
+            media_id=media_id,
+            season_number=season_number,
+            episode_number=episode_number,
+            watched_at=imp_dt,
+            play_index=play_index,
+            source=source,
+            created_at=now,
+        )
+        session.add(new_ev)
+        if events_cache is not None:
+            existing_events.append(new_ev)
+        else:
+            await session.flush()
+        counts.imported += 1
+        append_report_decision(
+            report.imported,
+            ImportDecisionEntry(
+                title=title,
+                field=f"watch_event:{pos_label}",
+                reason="Imported dated watch event",
+            ),
+        )
+        return True
+
+    # Undated watch event: deduplicate by (position, play_index, source)
+    for ev in existing_events:
+        if ev.source == source and ev.play_index == play_index:
+            counts.skipped += 1
+            append_report_decision(
+                report.skipped,
+                ImportDecisionEntry(
+                    title=title,
+                    field=f"watch_event:{pos_label}#p{play_index}",
+                    reason="Skipped duplicate undated watch event (same play_index)",
+                ),
+            )
+            return False
+
+    new_undated = WatchEvent(
+        user_id=user_id,
+        media_id=media_id,
+        season_number=season_number,
+        episode_number=episode_number,
+        watched_at=None,
+        play_index=play_index,
+        source=source,
+        created_at=now,
+    )
+    session.add(new_undated)
+    if events_cache is not None:
+        existing_events.append(new_undated)
+    else:
+        await session.flush()
+    counts.imported += 1
+    append_report_decision(
+        report.imported,
+        ImportDecisionEntry(
+            title=title,
+            field=f"watch_event:{pos_label}#p{play_index}",
+            reason="Imported undated watch event",
+        ),
+    )
+    return True
+
+
+async def reconcile_library_entry(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+    title: str,
+    status: str | None,
+    status_ts: datetime | None,
+    notes: str | None,
+    notes_ts: datetime | None,
+    default_status_if_created: str,
+    last_import_at: datetime | None,
+    counts: ImportCounts,
+    report: ImportReport,
+    now: datetime,
+    entries_cache: dict[uuid.UUID, LibraryEntry] | None = None,
+) -> bool:
+    """Create or reconcile library entry status and notes per DATA_MODEL §8."""
+    if entries_cache is not None:
+        entry = entries_cache.get(media_id)
+    else:
+        stmt = select(LibraryEntry).where(
+            LibraryEntry.user_id == user_id,
+            LibraryEntry.media_id == media_id,
+        )
+        entry = (await session.execute(stmt)).scalar_one_or_none()
+    eff_status_ts = _ensure_utc(status_ts) or now
+    eff_notes_ts = _ensure_utc(notes_ts) or now
+
+    media = await get_media_by_id(session, media_id)
+    if media is not None:
+        if await is_media_unreleased(session, media):
+            status = "plan_to_watch"
+            default_status_if_created = "plan_to_watch"
+        elif status == "completed" and media.kind in ("tv", "anime"):
+            if await is_series_still_airing(session, media):
+                status = "watching"
+                if default_status_if_created == "completed":
+                    default_status_if_created = "watching"
+
+    if entry is None:
+        initial_status = status or default_status_if_created
+        initial_follow = initial_status in ("watching", "completed")
+        entry = LibraryEntry(
+            user_id=user_id,
+            media_id=media_id,
+            status=initial_status,
+            is_followed=initial_follow,
+            notes=notes,
+            status_updated_at=eff_status_ts,
+            notes_updated_at=eff_notes_ts if notes is not None else None,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(entry)
+        await session.flush()
+        if entries_cache is not None:
+            entries_cache[media_id] = entry
+        counts.imported += 1
+        report.imported.append(
+            ImportDecisionEntry(
+                title=title,
+                field="library_entry",
+                reason=f"Created library entry with status '{initial_status}'",
+            )
+        )
+        return True
+
+    changed = False
+    if status is not None:
+        apply_status, reason = should_apply_field_change(
+            existing_val=entry.status,
+            new_val=status,
+            imported_ts=status_ts,
+            existing_updated_at=entry.status_updated_at,
+            last_import_at=last_import_at,
+        )
+        if apply_status:
+            entry.status = status
+            entry.status_updated_at = eff_status_ts
+            entry.updated_at = now
+            changed = True
+            counts.updated += 1
+            append_report_decision(
+                report.updated,
+                ImportDecisionEntry(title=title, field="status", reason=reason),
+            )
+        else:
+            counts.skipped += 1
+            append_report_decision(
+                report.skipped,
+                ImportDecisionEntry(title=title, field="status", reason=reason),
+            )
+
+    if notes is not None:
+        apply_notes, reason = should_apply_field_change(
+            existing_val=entry.notes,
+            new_val=notes,
+            imported_ts=notes_ts,
+            existing_updated_at=entry.notes_updated_at,
+            last_import_at=last_import_at,
+        )
+        if apply_notes:
+            entry.notes = notes
+            entry.notes_updated_at = eff_notes_ts
+            entry.updated_at = now
+            changed = True
+            counts.updated += 1
+            append_report_decision(
+                report.updated,
+                ImportDecisionEntry(title=title, field="notes", reason=reason),
+            )
+        else:
+            counts.skipped += 1
+            append_report_decision(
+                report.skipped,
+                ImportDecisionEntry(title=title, field="notes", reason=reason),
+            )
+
+    if changed:
+        if entry.status in ("watching", "completed") and not entry.is_followed:
+            entry.is_followed = True
+        await session.flush()
+    return changed
+
+
+async def reconcile_rating(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+    title: str,
+    season_number: int | None,
+    episode_number: int | None,
+    rating_val: int,
+    rated_at: datetime | None,
+    source: Literal["trakt", "mal"],
+    last_import_at: datetime | None,
+    counts: ImportCounts,
+    report: ImportReport,
+    now: datetime,
+    ratings_cache: dict[tuple[uuid.UUID, int | None, int | None], Rating] | None = None,
+) -> bool:
+    """Create or update a rating per DATA_MODEL §8."""
+    ratings_key = (media_id, season_number, episode_number)
+    if ratings_cache is not None:
+        existing = ratings_cache.get(ratings_key)
+    else:
+        stmt = select(Rating).where(
+            Rating.user_id == user_id,
+            Rating.media_id == media_id,
+            Rating.season_number.is_not_distinct_from(season_number),
+            Rating.episode_number.is_not_distinct_from(episode_number),
+        )
+        existing = (await session.execute(stmt)).scalar_one_or_none()
+    eff_rated_at = _ensure_utc(rated_at) or now
+
+    pos_label = (
+        f"S{season_number}E{episode_number}"
+        if season_number is not None and episode_number is not None
+        else f"S{season_number}"
+        if season_number is not None
+        else f"Ep {episode_number}"
+        if episode_number is not None
+        else "title"
+    )
+
+    if existing is None:
+        new_r = Rating(
+            user_id=user_id,
+            media_id=media_id,
+            season_number=season_number,
+            episode_number=episode_number,
+            rating=rating_val,
+            rated_at=eff_rated_at,
+            source=source,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(new_r)
+        await session.flush()
+        if ratings_cache is not None:
+            ratings_cache[ratings_key] = new_r
+        counts.imported += 1
+        append_report_decision(
+            report.imported,
+            ImportDecisionEntry(
+                title=title,
+                field=f"rating:{pos_label}",
+                reason=f"Imported rating {rating_val}/10",
+            ),
+        )
+        return True
+
+    apply_rating, reason = should_apply_field_change(
+        existing_val=int(existing.rating),
+        new_val=rating_val,
+        imported_ts=rated_at,
+        existing_updated_at=existing.rated_at,
+        last_import_at=last_import_at,
+    )
+    if apply_rating:
+        existing.rating = rating_val
+        existing.rated_at = eff_rated_at
+        existing.source = source
+        existing.updated_at = now
+        await session.flush()
+        counts.updated += 1
+        append_report_decision(
+            report.updated,
+            ImportDecisionEntry(
+                title=title,
+                field=f"rating:{pos_label}",
+                reason=reason,
+            ),
+        )
+        return True
+
+    counts.skipped += 1
+    append_report_decision(
+        report.skipped,
+        ImportDecisionEntry(
+            title=title,
+            field=f"rating:{pos_label}",
+            reason=reason,
+        ),
+    )
+    return False
+
+
+async def get_last_import_at(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    source: Literal["trakt", "mal"],
+) -> datetime | None:
+    """Retrieve the timestamp of the last successful import for a user and source."""
+    row = (
+        await session.execute(
+            select(UserSourceSync).where(
+                UserSourceSync.user_id == user_id,
+                UserSourceSync.source == source,
+            )
+        )
+    ).scalar_one_or_none()
+    return _ensure_utc(row.last_import_at) if row is not None else None
+
+
+async def update_last_import_at(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    source: Literal["trakt", "mal"],
+    now: datetime,
+) -> None:
+    """Persist the timestamp of the latest completed import for a user and source."""
+    row = (
+        await session.execute(
+            select(UserSourceSync).where(
+                UserSourceSync.user_id == user_id,
+                UserSourceSync.source == source,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        session.add(
+            UserSourceSync(user_id=user_id, source=source, last_import_at=now)
+        )
+    else:
+        row.last_import_at = now
+    await session.flush()

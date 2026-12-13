@@ -9,8 +9,8 @@
 
   $: activeClass =
     tone === 'admin'
-      ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
-      : 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 border-indigo-400/35 text-white';
+      ? 'bg-amber-500/15 border-amber-400/30 text-amber-100'
+      : 'bg-indigo-500/15 border-indigo-400/30 text-white';
   $: idleClass =
     tone === 'admin'
       ? 'border-transparent text-amber-300/80 hover:text-amber-200 hover:bg-amber-500/10'
@@ -28,15 +28,15 @@
   href={item.path}
   aria-label={collapsed ? item.label : undefined}
   aria-current={active ? 'page' : undefined}
-  class="group relative flex items-center gap-3 h-10 rounded-[12px] border text-[13px] font-medium transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 {collapsed
+  class="group relative flex items-center gap-3 h-10 rounded-[10px] border text-[13px] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 {collapsed
     ? 'justify-center px-0'
     : 'px-3'} {active ? activeClass : idleClass}"
 >
   {#if active}
     <span
-      class="absolute -left-[7px] top-1/2 -translate-y-1/2 w-1 h-5 rounded-r {tone === 'admin'
-        ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
-        : 'bg-indigo-400 shadow-[0_0_8px_#818cf8]'}"
+      class="absolute -left-[7px] top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r {tone === 'admin'
+        ? 'bg-amber-400'
+        : 'bg-indigo-400'}"
       aria-hidden="true"
     ></span>
   {/if}

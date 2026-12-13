@@ -32,7 +32,7 @@ description: Apply when working on the AniList, AniBridge, MAL or IMDb ingestion
 - User imports (Trakt, MAL): upload rules from ARCHITECTURE §11 (limits, safe ZIP, random
   stored name, delete input on done/failed); resolve titles with catalog.get_or_create()
   (+ screen ensure_stored for Movies/TV); take `pg_advisory_xact_lock(hashtext('import'), user_id)` at the start of every
-  reconciliation transaction; bump users.data_version for library/event/rating writes (not lists); import adult titles regardless of `show_adult`; watch events additive —
+  reconciliation transaction; import adult titles regardless of `show_adult`; watch events additive —
   skip a dated import if the same position has an event within ±1 h (any source), dedupe
   undated via play_index, fill dates of own previously undated events; status, rating, notes
   follow "most recent change wins" (DATA_MODEL §8); MAL On-Hold → Watching; ambiguous mal_id →

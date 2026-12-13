@@ -28,7 +28,6 @@ class CalendarReleaseItem(BaseModel):
     season_number: int | None = None
     episode_number: int | None = None
     episode_title: str | None = None
-    is_estimated: bool = False
     library_status: LibraryStatus | None = None
 
 

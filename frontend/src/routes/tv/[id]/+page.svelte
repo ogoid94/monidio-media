@@ -6,16 +6,20 @@
     type ShowDetailResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
-  import { tilt } from '$lib/actions/tilt';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
-  import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
+  import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
+  import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
+  import CastStrip from '$lib/components/tracking/CastStrip.svelte';
+  import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
+  import { tmdbImageUrl } from '$lib/utils/media';
 
   let show: ShowDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -161,7 +165,7 @@
 <div class="mb-4">
   <a
     href="/tv"
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+    class="back-pill"
   >
     <Icon name="chevron-left" className="w-4 h-4" />
     Back to TV Shows
@@ -174,204 +178,176 @@
     <span>{resolvingImdb ? 'Resolving title from IMDb catalog...' : 'Loading TV show details...'}</span>
   </div>
 {:else if error || !show}
-  <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
-    {error ?? 'TV show not found.'}
+  <div class="glass-card p-8 border-rose-400/30 text-center space-y-4">
+    <p class="text-sm text-rose-300">{error ?? 'TV show not found.'}</p>
+    <div class="flex flex-wrap items-center justify-center gap-2.5">
+      <a href="/tv" class="glass-control">Back to TV Shows</a>
+      <a href="/search" class="btn-primary-action">Search Catalog</a>
+    </div>
   </div>
 {:else}
   <article class="space-y-7">
     <!-- Hero Card -->
-    <div class="glass-card relative z-20 overflow-visible p-6 md:p-7">
-      {#if show.backdrop_path}
-        <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
-          <img
-            src="https://image.tmdb.org/t/p/original{show.backdrop_path}"
-            alt=""
-            class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-45"
-          />
-          <div
-            class="absolute inset-0"
-            style="background: linear-gradient(90deg, #0b0e18 0%, #0b0e18 26%, rgba(11, 14, 24, 0.72) 58%, rgba(11, 14, 24, 0.25) 100%);"
-          ></div>
-          <div
-            class="absolute inset-0"
-            style="background: linear-gradient(0deg, #0b0e18 0%, rgba(11, 14, 24, 0.45) 40%, transparent 100%);"
-          ></div>
+    <MediaDetailHero
+      title={show.name}
+      posterPath={show.poster_path}
+      backdropPath={show.backdrop_path}
+      status={show.status}
+      type={show.type}
+      tagline={show.tagline}
+      overview={show.overview}
+      genres={show.genres ?? []}
+      directorsOrCreators={show.creators ?? []}
+      directorsOrCreatorsLabel="Created by:"
+    >
+      <svelte:fragment slot="meta-top">
+        <p class="text-xs text-slate-400 mt-2 flex items-center gap-2 flex-wrap">
+          {#if show.first_air_date}
+            <span>First aired {show.first_air_date.slice(0, 4)}</span>
+          {:else if show.release_year}
+            <span>{show.release_year}</span>
+          {/if}
+          {#if show.number_of_seasons}
+            <span>·</span><span>{show.number_of_seasons} Seasons</span>
+          {/if}
+          {#if show.number_of_episodes}
+            <span>·</span><span>{show.number_of_episodes} Episodes</span>
+          {/if}
+          {#if show.networks && show.networks.length > 0}
+            <span>·</span><span>{show.networks.join(', ')}</span>
+          {/if}
+        </p>
+      </svelte:fragment>
+
+      <!-- Overall Series Progress Bar -->
+      <svelte:fragment slot="progress">
+        {#if tracking?.library_entry && totalEpisodes}
+          <div class="max-w-md glass-inset p-3.5">
+            <ProgressBar
+              current={episodesWatched}
+              total={totalEpisodes}
+              status={tracking.library_entry.status ?? 'watching'}
+              showText={true}
+            />
+          </div>
+        {/if}
+      </svelte:fragment>
+
+      <!-- Inset Tracker Control Bar -->
+      <div slot="actions" class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
+        <StatusPicker
+          mediaId={show.media_id}
+          tmdbId={show.tmdb_id}
+          status={tracking?.library_entry?.status ?? null}
+          {isUnreleased}
+          on:change={() => show && loadTracking(show.media_id)}
+        />
+        <FollowToggle
+          mediaId={show.media_id}
+          isFollowed={tracking?.library_entry?.is_followed ?? false}
+          on:change={() => show && loadTracking(show.media_id)}
+        />
+        <ListPicker
+          mediaId={show.media_id}
+          listIds={tracking?.list_ids ?? []}
+          isFavourite={tracking?.is_favourite ?? false}
+          on:change={() => show && loadTracking(show.media_id)}
+        />
+        {#if !isUnreleased}
+          {@const isUpToDateAiring =
+            episodesWatched > 0 &&
+            totalEpisodes != null &&
+            episodesWatched < totalEpisodes &&
+            !tracking?.library_entry?.next_episode}
+          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+            {#if !isUpToDateAiring}
+              <button
+                type="button"
+                disabled={markingShow}
+                on:click={markWholeShowWatched}
+                class="flex-1 sm:flex-initial {episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
+                  ? 'glass-control'
+                  : 'btn-primary-action'}"
+              >
+                {#if markingShow}
+                  <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
+                  <span>...</span>
+                {:else if episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes}
+                  <span>+ Rewatch All</span>
+                {:else}
+                  <Icon name="check" className="w-4 h-4 shrink-0" />
+                  <span>Mark All Watched</span>
+                {/if}
+              </button>
+            {/if}
+            {#if episodesWatched > 0}
+              <button
+                type="button"
+                disabled={unwatchingShow}
+                on:click={unwatchWholeShow}
+                class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
+                title="Remove all watches for this series"
+              >
+                {unwatchingShow ? '...' : 'Unwatch All'}
+              </button>
+            {/if}
+          </div>
+        {/if}
+      </div>
+
+      <!-- Up Next Episode Banner -->
+      {#if tracking?.library_entry?.next_episode}
+        {@const nextEp = tracking.library_entry.next_episode}
+        <div class="glass-inset p-3.5 !border-indigo-400/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="text-xs text-slate-200">
+            <span class="font-semibold text-indigo-300">Next Up:</span>
+            <span class="font-mono font-bold text-white ml-1">
+              S{nextEp.season_number ?? 1}E{nextEp.episode_number}
+            </span>
+            <span class="font-mono text-slate-400 ml-2">
+              ({episodesWatched} / {totalEpisodes ?? '—'} watched)
+            </span>
+          </div>
+          <button
+            type="button"
+            on:click={async () => {
+              if (!show) return;
+              await api.POST('/api/v1/watch-events', {
+                body: {
+                  media_id: show.media_id,
+                  season_number: nextEp.season_number ?? 1,
+                  episode_number: nextEp.episode_number
+                }
+              });
+              await loadTracking(show.media_id);
+              syncMediaStatusInDiscoverState({
+                mediaId: show.media_id,
+                tmdbId: show.tmdb_id,
+                status: tracking?.library_entry?.status ?? null
+              });
+            }}
+            class="btn-primary-action !h-8"
+          >
+            Mark S{nextEp.season_number ?? 1}E{nextEp.episode_number} Watched
+          </button>
         </div>
       {/if}
 
-      <div class="relative z-10 flex flex-col md:flex-row gap-7">
-        <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
-        <div
-          use:tilt
-          class="w-48 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
-        >
-          {#if show.poster_path}
-            <img
-              src="https://image.tmdb.org/t/p/w500{show.poster_path}"
-              alt={show.name}
-              class="w-full h-full object-cover select-none"
-            />
-          {:else}
-            <div class="w-full h-full flex items-center justify-center text-xs text-slate-500">
-              No Poster
-            </div>
-          {/if}
-        </div>
-
-        <div class="flex-1 min-w-0 space-y-5">
-          <div>
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
-                {show.name}
-              </h1>
-              {#if show.status}
-                <span class="meta-chip">{show.status}</span>
-              {/if}
-              {#if show.type && show.type !== 'Scripted'}
-                <span class="meta-chip !border-indigo-400/35 !bg-indigo-500/15 !text-indigo-200">
-                  {show.type}
-                </span>
-              {/if}
-            </div>
-
-            {#if show.tagline}
-              <p class="text-sm italic text-indigo-300/85 mt-1 font-medium">"{show.tagline}"</p>
-            {/if}
-
-            <p class="text-xs text-slate-400 mt-2 font-mono flex items-center gap-2 flex-wrap">
-              {#if show.first_air_date}
-                <span>First aired {show.first_air_date.slice(0, 4)}</span>
-              {:else if show.release_year}
-                <span>{show.release_year}</span>
-              {/if}
-              {#if show.number_of_seasons}
-                <span>·</span><span>{show.number_of_seasons} Seasons</span>
-              {/if}
-              {#if show.number_of_episodes}
-                <span>·</span><span>{show.number_of_episodes} Episodes</span>
-              {/if}
-              {#if show.networks && show.networks.length > 0}
-                <span>·</span><span class="font-sans">{show.networks.join(', ')}</span>
-              {/if}
-            </p>
+      <!-- Community Ratings Consensus + User Score Row -->
+      <svelte:fragment slot="ratings">
+        {#if isUnreleased}
+          <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
+            <span class="meta-chip">Unreleased</span>
           </div>
-
-          <!-- Overall Series Progress Bar -->
-          {#if tracking?.library_entry && totalEpisodes}
-            <div class="max-w-md glass-inset p-3.5">
-              <ProgressBar
-                current={episodesWatched}
-                total={totalEpisodes}
-                status={tracking.library_entry.status ?? 'watching'}
-                showText={true}
-              />
-            </div>
-          {/if}
-
-          <!-- Inset Tracker Control Bar -->
-          <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-            <StatusPicker
+        {:else}
+          <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
+            <RatingInput
               mediaId={show.media_id}
-              tmdbId={show.tmdb_id}
-              status={tracking?.library_entry?.status ?? null}
-              {isUnreleased}
+              rating={tracking?.title_rating ?? null}
+              label="Your Score"
               on:change={() => show && loadTracking(show.media_id)}
             />
-            <FollowToggle
-              mediaId={show.media_id}
-              isFollowed={tracking?.library_entry?.is_followed ?? false}
-              on:change={() => show && loadTracking(show.media_id)}
-            />
-            {#if !isUnreleased}
-              <RatingInput
-                mediaId={show.media_id}
-                rating={tracking?.title_rating ?? null}
-                label="Series Rating"
-                on:change={() => show && loadTracking(show.media_id)}
-              />
-            {/if}
-            <ListPicker
-              mediaId={show.media_id}
-              listIds={tracking?.list_ids ?? []}
-              isFavourite={tracking?.is_favourite ?? false}
-              on:change={() => show && loadTracking(show.media_id)}
-            />
-            {#if !isUnreleased}
-              <div class="flex items-center gap-2 sm:ml-auto">
-                <button
-                  type="button"
-                  disabled={markingShow}
-                  on:click={markWholeShowWatched}
-                  class={episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
-                    ? 'glass-control'
-                    : 'btn-primary-action'}
-                >
-                  {markingShow
-                    ? '...'
-                    : episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
-                      ? '+ Rewatch All'
-                      : 'Mark All Watched'}
-                </button>
-                {#if episodesWatched > 0}
-                  <button
-                    type="button"
-                    disabled={unwatchingShow}
-                    on:click={unwatchWholeShow}
-                    class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-                    title="Remove all watches for this series"
-                  >
-                    {unwatchingShow ? '...' : 'Unwatch All'}
-                  </button>
-                {/if}
-              </div>
-            {/if}
-          </div>
 
-          <!-- Up Next Episode Banner -->
-          {#if tracking?.library_entry?.next_episode}
-            {@const nextEp = tracking.library_entry.next_episode}
-            <div class="glass-inset p-3.5 !border-indigo-400/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div class="text-xs text-slate-200">
-                <span class="font-semibold text-indigo-300">Next Up:</span>
-                <span class="font-mono font-bold text-white ml-1">
-                  S{nextEp.season_number ?? 1}E{nextEp.episode_number}
-                </span>
-                <span class="font-mono text-slate-400 ml-2">
-                  ({episodesWatched} / {totalEpisodes ?? '—'} watched)
-                </span>
-              </div>
-              <button
-                type="button"
-                on:click={async () => {
-                  if (!show) return;
-                  await api.POST('/api/v1/watch-events', {
-                    body: {
-                      media_id: show.media_id,
-                      season_number: nextEp.season_number ?? 1,
-                      episode_number: nextEp.episode_number
-                    }
-                  });
-                  await loadTracking(show.media_id);
-                  syncMediaStatusInDiscoverState({
-                    mediaId: show.media_id,
-                    tmdbId: show.tmdb_id,
-                    status: tracking?.library_entry?.status ?? null
-                  });
-                }}
-                class="btn-primary-action !h-8"
-              >
-                Mark S{nextEp.season_number ?? 1}E{nextEp.episode_number} Watched
-              </button>
-            </div>
-          {/if}
-
-          <!-- Community Ratings Consensus Row (hidden while unreleased) -->
-          {#if isUnreleased}
-            <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
-              <span class="meta-chip">Unreleased</span>
-            </div>
-          {:else}
-          <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
             <a
               href={show.tmdb_url}
               target="_blank"
@@ -379,11 +355,11 @@
               class="glass-control hover:!border-cyan-400/50"
             >
               <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span class="font-mono font-bold text-white">
+              <span class="font-bold text-white">
                 {show.tmdb_vote_average != null ? `${show.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
               {#if show.tmdb_vote_count != null}
-                <span class="font-mono text-slate-400 text-[11px]">({show.tmdb_vote_count.toLocaleString()})</span>
+                <span class="text-slate-400 text-[11px]">({show.tmdb_vote_count.toLocaleString()})</span>
               {/if}
             </a>
 
@@ -395,58 +371,29 @@
                 class="glass-control hover:!border-amber-400/50"
               >
                 <Icon name="imdb" className="w-11 h-5 shrink-0" />
-                <span class="font-mono font-bold text-white">
+                <span class="font-bold text-white">
                   {show.imdb_rating != null ? `${show.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>
                 {#if show.imdb_votes != null}
-                  <span class="font-mono text-slate-400 text-[11px]">({show.imdb_votes.toLocaleString()})</span>
+                  <span class="text-slate-400 text-[11px]">({show.imdb_votes.toLocaleString()})</span>
                 {/if}
               </a>
             {/if}
+
+            <ExternalRatingsRow ratings={show.external_ratings ?? []} />
           </div>
-          {/if}
+        {/if}
+      </svelte:fragment>
+    </MediaDetailHero>
 
-          <!-- Genres -->
-          {#if show.genres && show.genres.length > 0}
-            <div class="flex flex-wrap gap-1.5">
-              {#each show.genres as g (g)}
-                <span class="meta-chip">{g}</span>
-              {/each}
-            </div>
-          {/if}
-
-          {#if show.overview}
-            <p class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl">
-              {show.overview}
-            </p>
-          {/if}
-
-          {#if show.creators && show.creators.length > 0}
-            <p class="text-xs text-slate-400">
-              <span class="font-semibold text-slate-300">Created by:</span>
-              {#each show.creators as c, i (c.name + i)}
-                {#if i > 0}, {/if}
-                {#if c.id}
-                  <a
-                    href="/actors/{c.id}"
-                    class="text-slate-200 hover:text-indigo-300 underline decoration-white/20 hover:decoration-indigo-400 transition-colors"
-                  >
-                    {c.name}
-                  </a>
-                {:else}
-                  <span>{c.name}</span>
-                {/if}
-              {/each}
-            </p>
-          {/if}
-        </div>
-      </div>
-    </div>
-
-    <!-- Tightened, Top-Aligned 3-Column Bento Metadata Row -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+    <!-- 3-Column Bento Metadata Row -->
+    <MediaBentoMeta
+      title={show.name}
+      trailerUrl={show.trailer_url}
+      languages={show.spoken_languages ?? (show.origin_country ?? [])}
+    >
       <!-- Card 1: Broadcast & Format -->
-      <div class="glass-card p-6 flex flex-col justify-start">
+      <svelte:fragment slot="card-1">
         <h2 class="bento-label mb-3.5">Broadcast & Format</h2>
         <div class="space-y-1.5">
           {#if show.status}
@@ -464,32 +411,32 @@
           {#if show.number_of_seasons != null}
             <div class="flex items-center justify-between text-xs py-1">
               <span class="text-slate-400">Seasons</span>
-              <span class="font-mono font-semibold text-slate-200">{show.number_of_seasons}</span>
+              <span class="font-semibold text-slate-200">{show.number_of_seasons}</span>
             </div>
           {/if}
           {#if show.number_of_episodes != null}
             <div class="flex items-center justify-between text-xs py-1">
               <span class="text-slate-400">Episodes</span>
-              <span class="font-mono font-semibold text-slate-200">{show.number_of_episodes}</span>
+              <span class="font-semibold text-slate-200">{show.number_of_episodes}</span>
             </div>
           {/if}
           {#if show.episode_run_time && show.episode_run_time.length > 0}
             <div class="flex items-center justify-between text-xs py-1">
               <span class="text-slate-400">Runtime</span>
-              <span class="font-mono font-semibold text-slate-200">{show.episode_run_time[0]} min</span>
+              <span class="font-semibold text-slate-200">{show.episode_run_time[0]} min</span>
             </div>
           {/if}
           {#if show.first_air_date}
             <div class="flex items-center justify-between text-xs py-1">
               <span class="text-slate-400">First Aired</span>
-              <span class="font-mono font-semibold text-slate-200">{show.first_air_date}</span>
+              <span class="font-semibold text-slate-200">{show.first_air_date}</span>
             </div>
           {/if}
         </div>
-      </div>
+      </svelte:fragment>
 
       <!-- Card 2: Production -->
-      <div class="glass-card p-6 flex flex-col justify-start">
+      <svelte:fragment slot="card-2">
         <h2 class="bento-label mb-3.5">Production</h2>
         <div class="space-y-3 text-xs">
           {#if show.networks && show.networks.length > 0}
@@ -526,57 +473,8 @@
             <p class="text-slate-500">No network or studio metadata reported.</p>
           {/if}
         </div>
-      </div>
-
-      <!-- Card 3: Audio & Languages + Watch & Discuss -->
-      <div class="glass-card p-6 flex flex-col justify-start">
-        <div>
-          <h2 class="bento-label mb-3.5">Audio & Languages</h2>
-          {#if show.spoken_languages && show.spoken_languages.length > 0}
-            <div class="flex flex-wrap gap-1.5">
-              {#each show.spoken_languages as lang (lang)}
-                <span class="meta-chip">{lang}</span>
-              {/each}
-            </div>
-          {:else if show.origin_country && show.origin_country.length > 0}
-            <div class="flex flex-wrap gap-1.5">
-              {#each show.origin_country as oc (oc)}
-                <span class="meta-chip">{oc}</span>
-              {/each}
-            </div>
-          {:else}
-            <p class="text-xs text-slate-500">No language metadata reported.</p>
-          {/if}
-        </div>
-
-        <div class="pt-4 mt-4 border-t border-white/[0.07]">
-          <span class="bento-label block mb-2.5">Watch & Discuss</span>
-          <div class="flex flex-wrap items-center gap-2.5">
-            {#if show.trailer_url}
-              <a
-                href={show.trailer_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="glass-control hover:!border-rose-400/50"
-              >
-                <Icon name="play" className="w-4 h-4 text-rose-400" />
-                <span>Watch Trailer</span>
-              </a>
-            {/if}
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(`${show.name} reddit`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Search Reddit discussions on Google"
-              class="glass-control hover:!border-orange-400/50"
-            >
-              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
-              <span>Reddit</span>
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
+      </svelte:fragment>
+    </MediaBentoMeta>
 
     <!-- Personal Notes Editor -->
     <div class="glass-card p-6">
@@ -587,12 +485,12 @@
       />
     </div>
 
-    <!-- Seasons List with Posters, Ratings, and Progress Bars -->
+    <!-- Seasons List (always visible on TV show page) -->
     {#if show.seasons && show.seasons.length > 0}
       <div class="space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-lg font-semibold text-white">Seasons</h2>
-          <span class="text-xs text-slate-400 font-mono">
+          <span class="text-xs text-slate-400">
             {show.seasons.length} seasons
           </span>
         </div>
@@ -607,7 +505,7 @@
             >
               {#if s.poster_path || show.poster_path}
                 <img
-                  src="https://image.tmdb.org/t/p/w300{s.poster_path || show.poster_path}"
+                  src={tmdbImageUrl(s.poster_path || show.poster_path, 'w300')}
                   alt={s.name}
                   class="w-20 sm:w-24 aspect-[2/3] rounded-[12px] object-cover border border-white/10 shrink-0 shadow-sm"
                   loading="lazy"
@@ -626,20 +524,20 @@
                     </h3>
                     <span class="text-xs text-indigo-300 font-semibold shrink-0">View →</span>
                   </div>
-                  <p class="text-[11px] font-mono text-slate-400">
+                  <p class="text-[11px] text-slate-400">
                     {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}
                   </p>
 
                   <!-- Season Community Ratings -->
                   <div class="flex flex-wrap items-center gap-2 pt-1">
                     {#if s.tmdb_vote_average != null && s.tmdb_vote_average > 0}
-                      <div class="meta-chip !font-mono" title="TMDB Season Score">
+                      <div class="meta-chip" title="TMDB Season Score">
                         <Icon name="tmdb" className="w-10 h-4 shrink-0" />
                         <span class="font-bold text-slate-100">{s.tmdb_vote_average.toFixed(1)}</span>
                       </div>
                     {/if}
                     {#if s.imdb_rating != null && s.imdb_rating > 0}
-                      <div class="meta-chip !font-mono" title="IMDb Average Episode Score">
+                      <div class="meta-chip" title="IMDb Average Episode Score">
                         <Icon name="imdb" className="w-10 h-4 shrink-0" />
                         <span class="font-bold text-slate-100">{s.imdb_rating.toFixed(1)}</span>
                       </div>
@@ -665,70 +563,11 @@
       </div>
     {/if}
 
+
     <!-- Cast Section with Portrait Cards -->
-    {#if show.cast && show.cast.length > 0}
-      <div class="space-y-4">
-        <h2 class="text-lg font-semibold text-white">Cast</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {#each show.cast as c, i (c.id ?? c.name + i)}
-            <svelte:element
-              this={c.id ? 'a' : 'div'}
-              href={c.id ? `/actors/${c.id}` : undefined}
-              class="glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group hover:-translate-y-1"
-            >
-              <div class="relative aspect-[3/4] bg-[#080a12] overflow-hidden">
-                {#if c.profile_path}
-                  <img
-                    src="https://image.tmdb.org/t/p/w300{c.profile_path}"
-                    alt={c.name}
-                    class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
-                    loading="lazy"
-                  />
-                {:else}
-                  <div class="w-full h-full flex items-center justify-center text-xs text-slate-600">
-                    No Photo
-                  </div>
-                {/if}
-                <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/80 via-transparent to-transparent pointer-events-none"></div>
-              </div>
-              <div class="p-3 flex-1 flex flex-col justify-between">
-                <p class="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-indigo-300 transition-colors line-clamp-1">
-                  {c.name}
-                </p>
-                {#if c.character}
-                  <p class="text-xs text-indigo-300/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
-                {/if}
-              </div>
-            </svelte:element>
-          {/each}
-        </div>
-      </div>
-    {/if}
+    <CastStrip cast={show.cast ?? []} />
 
     <!-- More Like This Section -->
-    {#if show.similar && show.similar.length > 0}
-      <div class="space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-white">More Like This</h2>
-          <span class="text-xs text-slate-400 font-mono">{show.similar.length} shows</span>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {#each show.similar as item (item.tmdb_id)}
-            <MediaCard
-              kind="tv"
-              tmdbId={item.tmdb_id}
-              title={item.title}
-              releaseYear={item.release_year ?? null}
-              releaseDate={item.release_date ?? null}
-              isUnreleasedOverride={item.is_unreleased ?? null}
-              posterPath={item.poster_path ?? null}
-              tmdbRating={item.tmdb_vote_average ?? null}
-              imdbRating={item.imdb_rating ?? null}
-              status={item.library_status ?? null}
-            />
-          {/each}
-        </div>
-      </div>
-    {/if}
+    <SimilarMediaGrid items={show.similar ?? []} kind="tv" />
   </article>
 {/if}

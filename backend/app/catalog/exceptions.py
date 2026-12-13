@@ -17,9 +17,5 @@ class MediaConstraintViolationError(CatalogError, ValueError):
     """Raised when external IDs violate mutual exclusivity or check constraints."""
 
 
-class DuplicateMediaError(CatalogError):
-    """Raised when an operation would violate unique identity constraints."""
-
-
 class AnimeSegregationError(CatalogError, ValueError):
     """Raised when an anime title is attempted to be stored in Movies or TV."""

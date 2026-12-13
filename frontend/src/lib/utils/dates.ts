@@ -1,0 +1,130 @@
+export function formatIsoDateLong(d: string | null | undefined): string | null {
+  if (!d) return null;
+  try {
+    const dt = new Date(d.includes('T') ? d : `${d}T00:00:00`);
+    if (isNaN(dt.getTime())) return d;
+    return dt.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  } catch {
+    return d;
+  }
+}
+
+export function formatShortDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  } catch {
+    return null;
+  }
+}
+
+export function getRelativeDayKey(dateStr: string | null | undefined): string {
+  if (!dateStr) return 'Unknown Date';
+  try {
+    const iso = dateStr.includes('T') ? dateStr.slice(0, 10) : dateStr;
+    const parts = iso.split('-').map(Number);
+    if (parts.length === 3 && !parts.some(isNaN)) {
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const targetMid = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+      const diffDays = Math.round((targetMid.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+      if (diffDays === 0) return 'Today';
+      if (diffDays === 1) return 'Tomorrow';
+      if (diffDays === -1) return 'Yesterday';
+
+      return d.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
+      });
+    }
+
+    const fallbackDate = new Date(dateStr);
+    return isNaN(fallbackDate.getTime())
+      ? dateStr.slice(0, 10)
+      : fallbackDate.toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric'
+        });
+  } catch {
+    return dateStr.slice(0, 10);
+  }
+}
+
+export const getDayKey = getRelativeDayKey;
+
+export function toDatetimeLocalValue(isoString: string | null | undefined): string {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function formatTimeAgo(dateStr: string | null | undefined): string {
+  if (!dateStr) return '';
+  const diffMs = Date.now() - new Date(dateStr).getTime();
+  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+  if (diffHours < 1) return 'Just now';
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'Yesterday';
+  return `${diffDays}d ago`;
+}
+
+export function computeAge(
+  birthday: string | null | undefined,
+  deathday?: string | null
+): number | null {
+  if (!birthday) return null;
+  try {
+    const birth = new Date(`${birthday}T00:00:00`);
+    const end = deathday ? new Date(`${deathday}T00:00:00`) : new Date();
+    let age = end.getFullYear() - birth.getFullYear();
+    const m = end.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && end.getDate() < birth.getDate())) {
+      age--;
+    }
+    return age >= 0 ? age : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isAirDateReleased(
+  airDate: string | null | undefined,
+  defaultWhenMissing = false
+): boolean {
+  if (!airDate) return defaultWhenMissing;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  return airDate <= todayStr;
+}
+
+export function getDaysUntilAirDate(airDate: string | null | undefined): number | null {
+  if (!airDate) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(`${airDate.slice(0, 10)}T00:00:00`);
+  if (isNaN(target.getTime())) return null;
+  const diff = target.getTime() - today.getTime();
+  const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+  return days >= 0 ? days : null;
+}
+
+export function formatUsdCurrency(amount: number | null | undefined): string | null {
+  if (!amount || amount <= 0) return null;
+  return `$${amount.toLocaleString('en-US')}`;
+}

@@ -20,6 +20,11 @@ export function tilt(node: HTMLElement, options: TiltOptions = {}) {
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
       : null;
 
+  const touchQuery =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(hover: none), (pointer: coarse)')
+      : null;
+
   node.style.transformStyle = 'preserve-3d';
   node.style.transition = REST_TRANSITION;
   node.style.willChange = 'transform';
@@ -49,7 +54,7 @@ export function tilt(node: HTMLElement, options: TiltOptions = {}) {
   }
 
   function handleMouseMove(e: MouseEvent) {
-    if (motionQuery?.matches) return;
+    if (motionQuery?.matches || touchQuery?.matches) return;
     const rect = node.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
     const x = e.clientX - rect.left;

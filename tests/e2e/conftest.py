@@ -308,13 +308,6 @@ class E2EInMemorySession:
         params = compiled.params
         stmt_str = str(stmt).lower()
 
-        if "update users" in stmt_str:
-            target_id = params.get("id_1")
-            for u in self.users.values():
-                if target_id is None or u.id == target_id:
-                    u.data_version += 1
-                    return E2EInMemoryResult(u.data_version)
-
         if "media" in stmt_str:
             anilist_key = next((k for k in params if "anilist_id" in k), None)
             if anilist_key:
@@ -447,7 +440,27 @@ class E2EInMemorySession:
                 return E2EInMemoryResult(cnt)
 
             if "coalesce" in stmt_str:
-                stale_list = [j for j in self.jobs.values() if j.status == "running"]
+                cutoff_val = None
+                for v in params.values():
+                    if isinstance(v, datetime):
+                        cutoff_val = v
+                        break
+                if cutoff_val is not None:
+                    stale_list = [
+                        j
+                        for j in self.jobs.values()
+                        if j.status == "running"
+                        and (
+                            (j.heartbeat_at or getattr(j, "started_at", None) or getattr(j, "created_at", None))
+                            is not None
+                        )
+                        and (
+                            (j.heartbeat_at or getattr(j, "started_at", None) or getattr(j, "created_at", None))
+                            < cutoff_val
+                        )
+                    ]
+                else:
+                    stale_list = [j for j in self.jobs.values() if j.status == "running"]
                 return E2EInMemoryResult(stale_list)
 
             type_key = next((k for k in params if "type" in k), None)

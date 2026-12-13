@@ -72,6 +72,24 @@ class TmdbNotFoundError(TmdbApiError):
 class TmdbApiClient:
     """Async TMDB v3 client enforcing AD-1 (include_adult=false) and 429/5xx backoff."""
 
+    _shared_client: httpx.AsyncClient | None = None
+
+    @classmethod
+    def get_shared_client(cls) -> httpx.AsyncClient:
+        if cls._shared_client is None or cls._shared_client.is_closed:
+            cls._shared_client = httpx.AsyncClient(
+                base_url=TMDB_BASE_URL,
+                timeout=httpx.Timeout(10.0, connect=5.0),
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+            )
+        return cls._shared_client
+
+    @classmethod
+    async def close_shared_client(cls) -> None:
+        if cls._shared_client is not None and not cls._shared_client.is_closed:
+            await cls._shared_client.aclose()
+            cls._shared_client = None
+
     def __init__(
         self,
         api_key: str | None = None,
@@ -102,49 +120,44 @@ class TmdbApiClient:
         # AD-1: TMDB never returns adult titles
         query_params["include_adult"] = "false"
 
-        owns_client = self._external_client is None
-        client = self._external_client or httpx.AsyncClient(
-            base_url=TMDB_BASE_URL,
-            timeout=httpx.Timeout(10.0, connect=5.0),
-        )
-        url = path if self._external_client is None else f"{TMDB_BASE_URL}{path}"
+        client = self._external_client or self.get_shared_client()
+        if client.base_url and str(client.base_url).rstrip("/") != "":
+            url = path
+        else:
+            url = f"{TMDB_BASE_URL}{path}"
 
-        try:
-            for attempt in range(self.max_retries + 1):
-                try:
-                    resp = await client.get(url, params=query_params)
-                except httpx.HTTPError as exc:
-                    if attempt >= self.max_retries:
-                        raise TmdbApiError(f"TMDB network error on {path}: {exc}") from exc
-                    await asyncio.sleep(self.base_backoff_seconds * (2**attempt))
-                    continue
+        for attempt in range(self.max_retries + 1):
+            try:
+                resp = await client.get(url, params=query_params)
+            except httpx.HTTPError as exc:
+                if attempt >= self.max_retries:
+                    raise TmdbApiError(f"TMDB network error on {path}: {exc}") from exc
+                await asyncio.sleep(self.base_backoff_seconds * (2**attempt))
+                continue
 
-                if resp.status_code == 404:
-                    raise TmdbNotFoundError(f"TMDB resource not found: {path}")
+            if resp.status_code == 404:
+                raise TmdbNotFoundError(f"TMDB resource not found: {path}")
 
-                if resp.status_code == 429 or resp.status_code >= 500:
-                    if attempt >= self.max_retries:
-                        raise TmdbApiError(
-                            f"TMDB HTTP {resp.status_code} on {path} after {attempt + 1} attempts"
-                        )
-                    retry_after = resp.headers.get("Retry-After")
-                    delay = (
-                        float(retry_after)
-                        if retry_after and retry_after.isdigit()
-                        else self.base_backoff_seconds * (2**attempt)
+            if resp.status_code == 429 or resp.status_code >= 500:
+                if attempt >= self.max_retries:
+                    raise TmdbApiError(
+                        f"TMDB HTTP {resp.status_code} on {path} after {attempt + 1} attempts"
                     )
-                    await asyncio.sleep(delay)
-                    continue
+                retry_after = resp.headers.get("Retry-After")
+                delay = (
+                    float(retry_after)
+                    if retry_after and retry_after.isdigit()
+                    else self.base_backoff_seconds * (2**attempt)
+                )
+                await asyncio.sleep(delay)
+                continue
 
-                if resp.status_code >= 400:
-                    raise TmdbApiError(f"TMDB HTTP {resp.status_code} on {path}")
+            if resp.status_code >= 400:
+                raise TmdbApiError(f"TMDB HTTP {resp.status_code} on {path}")
 
-                data: dict[str, Any] = resp.json()
-                return data
-            raise TmdbApiError(f"Exhausted retries on {path}")
-        finally:
-            if owns_client:
-                await client.aclose()
+            data: dict[str, Any] = resp.json()
+            return data
+        raise TmdbApiError(f"Exhausted retries on {path}")
 
     async def fetch_upstream_list_page(
         self,
@@ -237,25 +250,6 @@ class TmdbApiClient:
             self._details_cache.set(cache_key, data)
         return data
 
-    async def get_tv_details(
-        self,
-        tmdb_id: int,
-        *,
-        append_to_response: str = "credits,keywords,external_ids,videos",
-    ) -> dict[str, Any]:
-        """Fetch TMDB TV show details."""
-        return await self.fetch_details(
-            "tv",
-            tmdb_id,
-            append_to_response=append_to_response,
-        )
-
-    async def get_tv_season_details(
-        self, tmdb_id: int, season_number: int
-    ) -> dict[str, Any]:
-        """Fetch TMDB TV season details."""
-        return await self.fetch_season_details(tmdb_id, season_number)
-
     async def fetch_collection(
         self,
         collection_id: int,
@@ -314,6 +308,29 @@ class TmdbApiClient:
         data = await self._request(
             f"/find/{ext_str}",
             params={"external_source": external_source},
+        )
+        if use_cache:
+            self._details_cache.set(cache_key, data)
+        return data
+
+    async def fetch_recommendations(
+        self,
+        kind: Literal["movie", "tv"],
+        tmdb_id: int,
+        *,
+        page: int = 1,
+        use_cache: bool = True,
+    ) -> dict[str, Any]:
+        """Fetch TMDB /recommendations for a movie or TV show (AD-1 enforced)."""
+        cache_key = f"recs:{kind}:{tmdb_id}:{page}"
+        if use_cache:
+            cached = self._details_cache.get(cache_key)
+            if cached is not None:
+                return cast(dict[str, Any], cached)
+
+        data = await self._request(
+            f"/{kind}/{tmdb_id}/recommendations",
+            params={"page": page},
         )
         if use_cache:
             self._details_cache.set(cache_key, data)

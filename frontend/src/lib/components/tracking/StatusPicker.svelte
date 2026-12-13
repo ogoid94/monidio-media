@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
+  import { computePopoverOffset } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
@@ -22,6 +23,20 @@
   let saving = false;
   let errorMsg: string | null = null;
   let containerEl: HTMLElement;
+  let popoverLeftPx = 0;
+
+  function toggleOpen() {
+    open = !open;
+    if (open) {
+      popoverLeftPx = computePopoverOffset(containerEl, 208);
+    }
+  }
+
+  function handleResize() {
+    if (open) {
+      popoverLeftPx = computePopoverOffset(containerEl, 208);
+    }
+  }
 
   const STATUS_CONFIG = {
     plan_to_watch: {
@@ -93,14 +108,14 @@
   }
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
+<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
 
-<div bind:this={containerEl} class="relative inline-block text-left">
+<div bind:this={containerEl} class="relative inline-block text-left {open ? 'z-40' : ''}">
   <!-- Trigger Button -->
   <button
     type="button"
     disabled={saving}
-    on:click={() => (open = !open)}
+    on:click={toggleOpen}
     class="glass-control {saving ? 'cursor-wait' : 'cursor-pointer'}"
     aria-haspopup="listbox"
     aria-expanded={open}
@@ -121,7 +136,8 @@
   <!-- Dropdown Menu -->
   {#if open}
     <div
-      class="glass-popover absolute left-0 mt-2 w-52 p-1.5 z-50 space-y-1"
+      class="glass-popover absolute top-full mt-2 w-52 p-1.5 z-50 space-y-1"
+      style="left: {popoverLeftPx}px;"
       role="listbox"
       aria-label="Library status"
     >

@@ -83,12 +83,6 @@ class Media(Base):
         Integer,
         nullable=True,
     )
-    data_version: Mapped[int] = mapped_column(
-        Integer,
-        server_default=text("1"),
-        nullable=False,
-        default=1,
-    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

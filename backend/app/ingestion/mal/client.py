@@ -124,7 +124,6 @@ class MalScraperClient:
 
     def __init__(
         self,
-        client_id: str | None = None,
         *,
         http_client: httpx.AsyncClient | None = None,
         pace_seconds: float | None = None,
@@ -132,7 +131,6 @@ class MalScraperClient:
         base_backoff_seconds: float = 2.0,
         sleep_fn: Callable[[float], Any] = asyncio.sleep,
     ) -> None:
-        self.client_id = client_id or ""
         self._external_client = http_client
         self.pace_seconds = pace_seconds
         self.jitter_range = jitter_range
@@ -226,7 +224,3 @@ class MalScraperClient:
         rows = await asyncio.to_thread(parse_season_html, html_text)
         logger.info("Parsed %d anime from %s %d", len(rows), season.capitalize(), year)
         return rows
-
-
-# Backwards-compatible alias
-MalApiClient = MalScraperClient

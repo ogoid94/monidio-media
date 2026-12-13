@@ -4,47 +4,31 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class SectionPreferences(BaseModel):
-    """Preferences for movies or TV shows (genres, score filters)."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    liked_genres: list[str] = Field(default_factory=list)
-    excluded_genres: list[str] = Field(default_factory=list)
-    min_score: float | None = Field(default=None, ge=0.0, le=10.0)
-    year_from: int | None = Field(default=None, ge=1900, le=2100)
-    year_to: int | None = Field(default=None, ge=1900, le=2100)
-
-
-class AnimePreferences(BaseModel):
-    """Preferences for anime catalog filtering and recommendations."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    liked_genres: list[str] = Field(default_factory=list)
-    excluded_genres: list[str] = Field(default_factory=list)
-    excluded_tags: list[str] = Field(default_factory=list)
-    excluded_formats: list[str] = Field(default_factory=list)
-    min_score: float | None = Field(default=None, ge=0.0, le=10.0)
-    year_from: int | None = Field(default=None, ge=1900, le=2100)
-    year_to: int | None = Field(default=None, ge=1900, le=2100)
-    hide_unmapped_anime: bool = False
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UserPreferences(BaseModel):
     """Structured preferences document stored in user_settings.preferences JSONB."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="ignore")
 
     hide_unmapped_anime: bool = False
-    anime: AnimePreferences = Field(default_factory=AnimePreferences)
-    movie: SectionPreferences = Field(default_factory=SectionPreferences)
-    tv: SectionPreferences = Field(default_factory=SectionPreferences)
+    show_mdblist_ratings: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _extract_legacy(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            normalized = dict(data)
+            hide_unmapped = normalized.get("hide_unmapped_anime")
+            if hide_unmapped is None and isinstance(normalized.get("anime"), dict):
+                hide_unmapped = normalized["anime"].get("hide_unmapped_anime")
+            if hide_unmapped is not None:
+                normalized["hide_unmapped_anime"] = bool(hide_unmapped)
+            return normalized
+        return data
 
 
 class UserSettingsResponse(BaseModel):
@@ -53,8 +37,6 @@ class UserSettingsResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     timezone: str = "Europe/Zurich"
-    theme: str = "system"
-    default_page: str = "/anime"
     show_adult: bool = False
     preferences: dict[str, Any] = Field(default_factory=dict)
 
@@ -65,8 +47,6 @@ class UserSettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timezone: str | None = None
-    theme: Literal["system", "dark", "light"] | None = None
-    default_page: str | None = None
     show_adult: bool | None = None
     preferences: dict[str, Any] | None = None
 
@@ -83,7 +63,6 @@ class UserResponse(BaseModel):
     is_disabled: bool = False
     is_admin: bool = False
     logout_url: str = "/cdn-cgi/access/logout"
-    data_version: int = 1
     created_at: datetime
     last_seen_at: datetime | None = None
     settings: UserSettingsResponse
@@ -115,7 +94,6 @@ class UserResponse(BaseModel):
             is_disabled=user.is_disabled,
             is_admin=is_admin,
             logout_url=logout_url or "/cdn-cgi/access/logout",
-            data_version=user.data_version,
             created_at=created_at,
             last_seen_at=user.last_seen_at,
             settings=settings_resp,

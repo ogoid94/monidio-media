@@ -1,7 +1,16 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { api } from '$lib/api';
+  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
+  import { toast } from '$lib/stores/toast';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import ProgressBar from './ProgressBar.svelte';
+  import {
+    tmdbImageUrl,
+    mediaHref,
+    LIBRARY_STATUS_DOT,
+    formatLibraryStatus
+  } from '$lib/utils/media';
+  import { epCode } from '$lib/utils/episodes';
 
   export let mediaId: string | null = null;
   export let kind: 'movie' | 'tv' | 'anime';
@@ -23,17 +32,40 @@
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
   export let airingStatus: string | null = null;
-  export let showAddButton = false;
-  export let addingToLibrary = false;
-
-  const dispatch = createEventDispatcher<{ add: void }>();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  export let reason: string | null = null;
 
   /** Optional full release date (YYYY-MM-DD) for precise same-year unreleased detection. */
   export let releaseDate: string | null = null;
   /** Explicit server-provided flag; when null the card derives it from the other props. */
   export let isUnreleasedOverride: boolean | null = null;
+
+  export let selectable = false;
+  export let selected = false;
+  export let enableQuickAdd = true;
+
+  const dispatch = createEventDispatcher<{
+    toggleSelect: void;
+    statusUpdated: { status: string; mediaId: string };
+  }>();
+
+  const todayIso = new Date().toISOString().slice(0, 10);
   const currentYear = new Date().getFullYear();
+
+  let quickMenuOpen = false;
+  let savingQuick = false;
+  let quickMenuEl: HTMLDivElement | null = null;
+
+  function handleWindowPointerDown(e: PointerEvent) {
+    if (quickMenuOpen && quickMenuEl && !quickMenuEl.contains(e.target as Node)) {
+      quickMenuOpen = false;
+    }
+  }
+
+  function handleWindowKeydown(e: KeyboardEvent) {
+    if (quickMenuOpen && e.key === 'Escape') {
+      quickMenuOpen = false;
+    }
+  }
 
   $: isUnreleased =
     isUnreleasedOverride != null
@@ -44,199 +76,307 @@
         (releaseDate != null && releaseDate !== '' && releaseDate > todayIso) ||
         (releaseDate == null && releaseYear != null && releaseYear > currentYear);
 
-  function computeHref(
-    k: 'movie' | 'tv' | 'anime',
-    tmdb: number | null,
-    anilist: number | null,
-    tc: string | null
-  ): string {
-    if (k === 'anime') {
-      return anilist ? `/anime/${anilist}` : '#';
+  $: href = mediaHref({ kind, tmdb_id: tmdbId, anilist_id: anilistId, tconst });
+  $: posterUrl = tmdbImageUrl(posterPath, 'w500');
+  $: canQuickAdd =
+    enableQuickAdd &&
+    !selectable &&
+    (mediaId != null ||
+      (kind !== 'anime' && tmdbId != null && tmdbId > 0) ||
+      (kind === 'anime' && anilistId != null && anilistId > 0));
+
+  $: quickStatuses = isUnreleased
+    ? [{ id: 'plan_to_watch' as const, label: 'Plan to Watch' }]
+    : [
+        { id: 'plan_to_watch' as const, label: 'Plan to Watch' },
+        { id: 'watching' as const, label: 'Watching' },
+        { id: 'completed' as const, label: 'Completed' },
+        { id: 'dropped' as const, label: 'Dropped' }
+      ];
+
+  $: kindIconName = kind === 'movie' ? 'movies' : kind === 'tv' ? 'tv' : 'anime';
+  $: hasProgressBar =
+    (kind === 'tv' || kind === 'anime') && Boolean(totalEpisodes) && episodesWatched > 0;
+  $: progressPercent =
+    hasProgressBar && totalEpisodes
+      ? Math.min(100, Math.round((episodesWatched / totalEpisodes) * 100))
+      : 0;
+  $: progressBarColor =
+    status === 'completed' || progressPercent === 100
+      ? 'bg-emerald-400'
+      : status === 'dropped'
+        ? 'bg-rose-400'
+        : 'bg-indigo-400';
+
+  function handleCardClick(e: MouseEvent) {
+    if (selectable) {
+      e.preventDefault();
+      dispatch('toggleSelect');
     }
-    if (k === 'movie') {
-      if (tmdb) return `/movies/${tmdb}`;
-      if (tc) return `/movies/${tc}`;
-      return '#';
-    }
-    if (k === 'tv') {
-      if (tmdb) return `/tv/${tmdb}`;
-      if (tc) return `/tv/${tc}`;
-      return '#';
-    }
-    return '#';
   }
 
-  $: href = computeHref(kind, tmdbId, anilistId, tconst);
-
-  $: posterUrl =
-    posterPath
-      ? posterPath.startsWith('http')
-        ? posterPath
-        : `https://image.tmdb.org/t/p/w500${posterPath}`
-      : null;
-
-  const STATUS_DOT: Record<string, string> = {
-    plan_to_watch: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]',
-    watching: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
-    completed: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
-    dropped: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
-  };
-
-  function formatStatus(s: string): string {
-    switch (s) {
-      case 'watching':
-        return 'Watching';
-      case 'completed':
-        return 'Completed';
-      case 'plan_to_watch':
-        return 'Plan to Watch';
-      case 'dropped':
-        return 'Dropped';
-      default:
-        return s.replace(/_/g, ' ');
+  async function applyQuickStatus(
+    newStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped'
+  ) {
+    if (savingQuick) return;
+    savingQuick = true;
+    try {
+      const { data, response } = await api.POST('/api/v1/library/quick', {
+        body: {
+          kind,
+          media_id: mediaId ?? undefined,
+          tmdb_id: kind !== 'anime' && tmdbId && tmdbId > 0 ? tmdbId : undefined,
+          anilist_id: kind === 'anime' && anilistId && anilistId > 0 ? anilistId : undefined,
+          status: newStatus
+        }
+      });
+      if (!response.ok || !data) {
+        toast.error(`Could not update "${title}" (${response.status})`);
+        return;
+      }
+      status = data.status;
+      mediaId = data.media_id;
+      quickMenuOpen = false;
+      syncMediaStatusInDiscoverState({
+        mediaId: data.media_id,
+        tmdbId: data.tmdb_id,
+        anilistId: data.anilist_id,
+        status: data.status
+      });
+      dispatch('statusUpdated', { status: data.status, mediaId: data.media_id });
+      toast.success(`"${title}" → ${formatLibraryStatus(data.status)}`);
+    } catch {
+      toast.error(`Failed to update "${title}"`);
+    } finally {
+      savingQuick = false;
     }
   }
 </script>
 
-<a
-  {href}
-  target={href.startsWith('http') ? '_blank' : undefined}
-  rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-  class="glass-card-interactive overflow-hidden !rounded-[16px] flex flex-col group hover:-translate-y-1"
-  data-media-id={mediaId ?? undefined}
+<svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
+
+<div
+  class="relative flex flex-col flex-1 group transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 {quickMenuOpen
+    ? 'z-30'
+    : 'hover:z-10'}"
 >
-  <div class="aspect-[2/3] relative overflow-hidden bg-[#080a12]">
-    {#if posterUrl}
-      <img
-        src={posterUrl}
-        alt={title}
-        loading="lazy"
-        class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
-      />
-    {:else}
-      <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-gradient-to-b from-[#0e1220] to-[#080a12]">
-        <span class="text-xs font-mono font-semibold text-slate-400">{tconst || 'No Poster'}</span>
-        <span class="text-[10px] text-slate-500 mt-1">Image not available</span>
-      </div>
-    {/if}
+  <a
+    {href}
+    target={!selectable && href.startsWith('http') ? '_blank' : undefined}
+    rel={!selectable && href.startsWith('http') ? 'noopener noreferrer' : undefined}
+    on:click={handleCardClick}
+    class="glass-card-interactive overflow-hidden !rounded-[12px] flex flex-col flex-1 {selected
+      ? 'ring-2 ring-indigo-400 border-indigo-400/70'
+      : ''}"
+    data-media-id={mediaId ?? undefined}
+  >
+    <div class="aspect-[2/3] relative overflow-hidden bg-[#080a12]">
+      {#if posterUrl}
+        <img
+          src={posterUrl}
+          alt={title}
+          loading="lazy"
+          decoding="async"
+          class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+        />
+      {:else}
+        <div
+          class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-indigo-950/50 via-[#0d111e] to-[#080a12] gap-2"
+        >
+          <div
+            class="w-11 h-11 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
+          >
+            <Icon name={kindIconName} className="w-5 h-5" />
+          </div>
+          <span class="text-[11px] font-medium text-slate-400 line-clamp-2 px-1">{title}</span>
+          <span class="text-[10px] font-mono text-slate-500 uppercase tracking-wider">No Poster</span>
+        </div>
+      {/if}
 
-    <!-- Gradient Vignette -->
-    <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
+      <!-- Gradient Vignette -->
+      <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
 
-    <!-- Status Badge or In-Card Add to Library Button (Top Left) -->
-    {#if status}
-      <span
-        class="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold text-slate-100 bg-black/65 backdrop-blur-md border border-white/15 shadow-lg"
-      >
-        <span class="w-1.5 h-1.5 rounded-full {STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-        <span>{formatStatus(status)}</span>
-      </span>
-    {:else if showAddButton}
-      <button
-        type="button"
-        disabled={addingToLibrary}
-        on:click|preventDefault|stopPropagation={() => dispatch('add')}
-        class="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-black/65 hover:bg-indigo-600/90 text-slate-100 hover:text-white backdrop-blur-md border border-white/15 hover:border-indigo-400/50 shadow-lg transition-all disabled:opacity-50"
-        title="Add to Library (Plan to Watch)"
-      >
-        {#if addingToLibrary}
-          <span>Adding...</span>
-        {:else}
-          <span class="text-indigo-300 group-hover:text-white font-bold leading-none">+</span>
-          <span>Library</span>
-        {/if}
-      </button>
-    {/if}
+      <!-- Status Badge (Top Left, aligned to 24px height with Quick-Add) -->
+      {#if status}
+        <span
+          data-on-dark
+          title={formatLibraryStatus(status)}
+          class="absolute top-2 left-2 h-6 w-6 sm:w-auto sm:px-2.5 justify-center rounded-full inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15"
+        >
+          <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
+          <span class="hidden sm:inline">{formatLibraryStatus(status)}</span>
+        </span>
+      {/if}
 
-    <!-- Rank or Adult Badge (Top Right) -->
-    <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+      <!-- Rank Badge (Bottom Left on poster, lifted slightly above 3px progress bar when present) -->
       {#if rank != null}
-        <span class="px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono font-bold text-slate-100 shadow-md">
+        <span
+          data-on-dark
+          class="absolute left-2 {hasProgressBar
+            ? 'bottom-2.5'
+            : 'bottom-2'} h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
+        >
           #{rank}
         </span>
       {/if}
+
+      <!-- Adult Badge (Bottom Right on poster) -->
       {#if isAdult}
-        <span class="px-2 py-0.5 rounded-full bg-rose-600/80 backdrop-blur-md border border-white/20 text-[10px] font-bold text-white shadow-md">
+        <span
+          data-on-dark
+          class="absolute right-2 {hasProgressBar
+            ? 'bottom-2.5'
+            : 'bottom-2'} h-6 px-2 rounded-full bg-rose-600/90 border border-white/20 inline-flex items-center text-[10px] font-bold text-white leading-none"
+        >
           18+
         </span>
       {/if}
+
+      <!-- Selection Indicator -->
+      {#if selectable}
+        <span
+          data-on-dark
+          class="absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center text-xs leading-none font-bold transition-colors {selected
+            ? 'bg-indigo-500 border-indigo-300 text-white'
+            : 'bg-[#06070b]/80 border-white/30 text-transparent'}"
+        >
+          ✓
+        </span>
+      {/if}
+
+      <!-- In-card Edge-to-Edge 3px Progress Bar (Bottom of poster image) -->
+      {#if hasProgressBar && totalEpisodes}
+        <div class="absolute bottom-0 left-0 right-0 h-[3px] bg-black/55">
+          <div
+            class="{progressBarColor} h-full transition-all duration-300 ease-out"
+            style="width: {progressPercent}%;"
+          ></div>
+        </div>
+      {/if}
     </div>
 
-    <!-- In-card Progress Bar (Bottom of poster image) -->
-    {#if (kind === 'tv' || kind === 'anime') && totalEpisodes && episodesWatched > 0}
-      <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-black/65 backdrop-blur-md border-t border-white/10">
-        <ProgressBar current={episodesWatched} total={totalEpisodes} status={status ?? 'watching'} showText={false} heightClass="h-1" />
+    <div class="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2">
+      <div>
+        <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] group-hover:text-indigo-300 transition-colors leading-snug">
+          {title}
+        </h3>
+        <p class="text-[11px] text-slate-400 mt-0.5">
+          {releaseYear ?? 'TBA'}
+        </p>
+        {#if reason}
+          <p
+            class="text-[10px] leading-snug text-indigo-300/90 mt-1 truncate"
+            title={reason}
+          >
+            {reason}
+          </p>
+        {/if}
       </div>
-    {/if}
-  </div>
 
-  <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2">
-    <div>
-      <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 group-hover:text-indigo-300 transition-colors leading-snug">
-        {title}
-      </h3>
-      <p class="text-[11px] font-mono text-slate-400 mt-0.5">
-        {releaseYear ?? 'TBA'}
-      </p>
+      <div class="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-white/[0.07]">
+        {#if isUnreleased}
+          <span class="text-slate-500 text-[10px] font-medium">Unreleased</span>
+        {:else if rating != null}
+          <span class="text-amber-400 font-semibold flex items-center gap-1">
+            <span>★</span> {rating} <span class="text-[10px] text-slate-500">/ 10</span>
+          </span>
+        {:else if kind === 'anime'}
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            {#if anilistScore != null}
+              <span class="flex items-center gap-1.5 text-sky-300 font-semibold text-[11px]" title="AniList Score">
+                <Icon name="anilist" className="w-5 h-5 shrink-0" />
+                <span>{anilistScore}%</span>
+              </span>
+            {/if}
+            {#if malScore != null}
+              <span class="flex items-center gap-1.5 text-slate-200 font-semibold text-[11px]" title="MyAnimeList Score">
+                <Icon name="mal" className="w-5 h-5 shrink-0" />
+                <span>{malScore.toFixed(2)}</span>
+              </span>
+            {/if}
+            {#if anilistScore == null && malScore == null}
+              <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
+            {/if}
+          </div>
+        {:else if tmdbRating != null || imdbRating != null}
+          <div class="flex items-center justify-start gap-1.5 sm:gap-2.5 flex-wrap">
+            {#if tmdbRating != null}
+              <span class="flex items-center gap-1.5 text-cyan-300 font-semibold text-[11px]" title="TMDB Rating">
+                <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />
+                <span>{tmdbRating.toFixed(1)}</span>
+              </span>
+            {/if}
+            {#if imdbRating != null}
+              <span class="flex items-center gap-1.5 text-amber-400 font-semibold text-[11px]" title="IMDb Rating">
+                <Icon name="imdb" className="w-7 h-3.5 shrink-0" />
+                <span>{imdbRating.toFixed(1)}</span>
+              </span>
+            {/if}
+          </div>
+        {:else}
+          <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
+        {/if}
+
+        {#if nextEpisode}
+          <span class="text-indigo-300 text-[10px] font-semibold">
+            Next: <span class="font-mono">{epCode(nextEpisode.season_number, nextEpisode.episode_number)}</span>
+          </span>
+        {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
+          <span class="text-slate-400 text-[10px] font-medium">
+            {#if totalEpisodes != null && totalEpisodes > 0}
+              {Math.max(0, totalEpisodes - episodesWatched)} left
+            {:else}
+              {episodesWatched} eps
+            {/if}
+          </span>
+        {/if}
+      </div>
     </div>
+  </a>
 
-    <div class="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-white/[0.07]">
-      {#if isUnreleased}
-        <span class="text-slate-500 text-[10px] font-medium">Unreleased</span>
-      {:else if rating != null}
-        <span class="text-amber-400 font-mono font-semibold flex items-center gap-1">
-          <span>★</span> {rating} <span class="text-[10px] text-slate-500">/ 10</span>
-        </span>
-      {:else if kind === 'anime'}
-        <div class="flex items-center gap-2 flex-wrap">
-          {#if anilistScore != null}
-            <span class="flex items-center gap-1.5 text-sky-300 font-mono font-semibold text-[11px]" title="AniList Score">
-              <Icon name="anilist" className="w-5 h-5 shrink-0" />
-              <span>{anilistScore}%</span>
-            </span>
-          {/if}
-          {#if malScore != null}
-            <span class="flex items-center gap-1.5 text-slate-200 font-mono font-semibold text-[11px]" title="MyAnimeList Score">
-              <Icon name="mal" className="w-5 h-5 shrink-0" />
-              <span>{malScore.toFixed(2)}</span>
-            </span>
-          {/if}
-          {#if anilistScore == null && malScore == null}
-            <span class="text-slate-500 text-[10px] font-medium">
-              {isUnreleased ? 'Unreleased' : 'Unrated'}
-            </span>
-          {/if}
-        </div>
-      {:else if tmdbRating != null || imdbRating != null}
-        <div class="flex items-center justify-start gap-2.5 flex-wrap">
-          {#if tmdbRating != null}
-            <span class="flex items-center gap-1.5 text-cyan-300 font-mono font-semibold text-[11px]" title="TMDB Rating">
-              <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />
-              <span>{tmdbRating.toFixed(1)}</span>
-            </span>
-          {/if}
-          {#if imdbRating != null}
-            <span class="flex items-center gap-1.5 text-amber-400 font-mono font-semibold text-[11px]" title="IMDb Rating">
-              <Icon name="imdb" className="w-7 h-3.5 shrink-0" />
-              <span>{imdbRating.toFixed(1)}</span>
-            </span>
-          {/if}
-        </div>
-      {:else}
-        <span class="text-slate-500 text-[10px] font-medium">
-          {isUnreleased ? 'Unreleased' : 'Unrated'}
-        </span>
-      {/if}
+  {#if canQuickAdd}
+    <div bind:this={quickMenuEl} data-on-dark class="absolute top-2 right-2 z-20">
+      <button
+        type="button"
+        disabled={savingQuick}
+        on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
+        aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
+        title={status ? 'Change library status' : 'Quick add to library'}
+        class="w-6 h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
+          ? '!opacity-100 bg-indigo-600 border-indigo-400'
+          : ''}"
+      >
+        {#if savingQuick}
+          <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
+        {:else if status}
+          <Icon name="check" className="w-3.5 h-3.5" />
+        {:else}
+          <Icon name="plus" className="w-3.5 h-3.5" />
+        {/if}
+      </button>
 
-      {#if nextEpisode}
-        <span class="text-indigo-300 font-mono text-[10px] font-semibold">
-          Next: {nextEpisode.season_number != null ? `S${nextEpisode.season_number}E${nextEpisode.episode_number}` : `Ep ${nextEpisode.episode_number}`}
-        </span>
-      {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
-        <span class="text-slate-400 font-mono text-[10px]">
-          {episodesWatched} / {totalEpisodes ?? '—'} eps
-        </span>
+      {#if quickMenuOpen}
+        <div
+          class="absolute right-0 mt-1.5 w-36 rounded-[12px] bg-[#0b0e18]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1 space-y-0.5"
+          role="menu"
+        >
+          {#each quickStatuses as opt (opt.id)}
+            <button
+              type="button"
+              disabled={savingQuick}
+              on:click|stopPropagation|preventDefault={() => applyQuickStatus(opt.id)}
+              class="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[11px] font-medium transition-colors flex items-center justify-between {status === opt.id
+                ? 'bg-indigo-500/25 text-indigo-200'
+                : 'text-slate-200 hover:bg-white/10'}"
+            >
+              <span>{opt.label}</span>
+              {#if status === opt.id}
+                <span class="text-indigo-300">✓</span>
+              {/if}
+            </button>
+          {/each}
+        </div>
       {/if}
     </div>
-  </div>
-</a>
+  {/if}
+</div>

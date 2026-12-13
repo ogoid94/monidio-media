@@ -100,10 +100,7 @@
 <section class="space-y-6">
   <!-- Search Control Header -->
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-white">Search Catalog</h1>
-    <p class="text-sm text-slate-400 mt-1">
-      Find titles across Movies, TV Series, and Anime with synchronized statuses.
-    </p>
+    <h1 class="text-2xl font-bold tracking-tight text-white">Search</h1>
   </div>
 
   <!-- Search Input Bar -->
@@ -116,7 +113,7 @@
       bind:value={q}
       placeholder="Search movies, TV shows, and anime..."
       aria-label="Search query"
-      class="w-full bg-transparent px-2 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+      class="w-full bg-transparent px-2 py-2 text-base sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
     />
     <button
       type="submit"
@@ -130,11 +127,11 @@
   {#if totalResultsCount > 0}
     <div class="flex items-center gap-3 flex-wrap">
       <span class="bento-label">Filter Kind</span>
-      <div class="glass-inset p-1 inline-flex items-center gap-1">
+      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
         <button
           type="button"
           on:click={() => (activeTab = 'all')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'all'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'all'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -143,7 +140,7 @@
         <button
           type="button"
           on:click={() => (activeTab = 'movie')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'movie'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'movie'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -152,7 +149,7 @@
         <button
           type="button"
           on:click={() => (activeTab = 'tv')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'tv'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'tv'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -161,7 +158,7 @@
         <button
           type="button"
           on:click={() => (activeTab = 'anime')}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'anime'
+          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'anime'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
@@ -190,16 +187,20 @@
       </button>
     </div>
   {:else if !q.trim()}
-    <div class="glass-card p-16 text-center text-slate-400 space-y-2">
-      <div class="text-3xl mb-2">🔍</div>
+    <div class="glass-card p-16 text-center text-slate-400 space-y-2.5">
+      <div class="w-10 h-10 mx-auto rounded-[10px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400">
+        <Icon name="search" className="w-5 h-5" />
+      </div>
       <h3 class="text-base font-semibold text-white">Start typing to search</h3>
       <p class="text-xs text-slate-400 max-w-sm mx-auto">
-        Search for movies, television series, and anime entries across all configured data providers.
+        Search movies, TV shows, and anime.
       </p>
     </div>
   {:else if totalResultsCount === 0}
-    <div class="glass-card p-16 text-center text-slate-400 space-y-2">
-      <div class="text-3xl mb-2">🎬</div>
+    <div class="glass-card p-16 text-center text-slate-400 space-y-2.5">
+      <div class="w-10 h-10 mx-auto rounded-[10px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400">
+        <Icon name="film" className="w-5 h-5" />
+      </div>
       <h3 class="text-base font-semibold text-white">No matching titles found</h3>
       <p class="text-xs text-slate-400 max-w-md mx-auto">
         We couldn't find any titles matching "{q}". Try checking your spelling.

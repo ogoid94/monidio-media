@@ -116,20 +116,16 @@ def test_model_instantiation() -> None:
     assert user.id == u_id
     assert user.email == "alice@example.com"
     assert user.is_disabled is False
-    assert user.data_version == 1
 
     settings = UserSettings(user_id=u_id)
     assert settings.user_id == u_id
     assert settings.timezone == "Europe/Zurich"
-    assert settings.theme == "system"
-    assert settings.default_page == "/anime"
     assert settings.show_adult is False
     assert settings.preferences == {}
 
     media = Media(kind="anime", anilist_id=123)
     assert media.kind == "anime"
     assert media.anilist_id == 123
-    assert media.data_version == 1
 
     job = Job(type="import_anime")
     assert job.type == "import_anime"
@@ -158,14 +154,10 @@ def test_model_instantiation_override_defaults() -> None:
     settings = UserSettings(
         user_id=u_id,
         timezone="America/New_York",
-        theme="dark",
-        default_page="/movies",
         show_adult=True,
         preferences={"compact": True},
     )
     assert settings.timezone == "America/New_York"
-    assert settings.theme == "dark"
-    assert settings.default_page == "/movies"
     assert settings.show_adult is True
     assert settings.preferences == {"compact": True}
 
@@ -173,6 +165,36 @@ def test_model_instantiation_override_defaults() -> None:
     assert job.status == "running"
     assert job.attempts == 2
     assert job.payload == {"source": "mal"}
+
+
+def test_schema_cleanup_indexes_and_constraints_declared() -> None:
+    """Verify 0011_schema_cleanup indexes and constraints are declared on ORM metadata (R65)."""
+    from app.anime import models as _anime_models  # noqa: F401
+    from app.screen import models as _screen_models  # noqa: F401
+
+    assert "data_version" not in Base.metadata.tables["users"].c
+    assert "data_version" not in Base.metadata.tables["media"].c
+    assert "theme" not in Base.metadata.tables["user_settings"].c
+    assert "default_page" not in Base.metadata.tables["user_settings"].c
+
+    list_items_idx = next(
+        idx
+        for idx in Base.metadata.tables["list_items"].indexes
+        if idx.name == "ix_list_items_list_position"
+    )
+    assert [col.name for col in list_items_idx.columns] == ["list_id", "position", "media_id"]
+
+    shows_idx_names = {idx.name for idx in Base.metadata.tables["shows"].indexes}
+    assert "ix_shows_tvdb_id" in shows_idx_names
+
+    map_idx_names = {idx.name for idx in Base.metadata.tables["imdb_tmdb_map"].indexes}
+    assert "ix_imdb_tmdb_map_tmdb_lookup" in map_idx_names
+
+    anime_idx_names = {idx.name for idx in Base.metadata.tables["anime_entries"].indexes}
+    assert "ix_anime_entries_title_native_trgm" in anime_idx_names
+
+    imdb_idx_names = {idx.name for idx in Base.metadata.tables["imdb_titles"].indexes}
+    assert "ix_imdb_titles_original_title_trgm" in imdb_idx_names
 
 
 def test_model_instantiation_invalid_arg() -> None:

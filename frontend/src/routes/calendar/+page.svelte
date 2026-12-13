@@ -6,37 +6,99 @@
     api,
     type CalendarResponse,
     type CalendarDayBucket,
-    type CalendarReleaseItem
+    type CalendarReleaseItem as ReleaseItem
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
+  import { toast } from '$lib/stores/toast';
+  import {
+    calendarLookaheadDays,
+    setCalendarLookaheadDays,
+    CALENDAR_LOOKAHEAD_OPTIONS,
+    normalizeLookaheadDays,
+    type CalendarLookaheadDays
+  } from '$lib/stores/preferences';
+  import { epCode } from '$lib/utils/episodes';
+  import {
+    WEEKDAYS,
+    addMonthsIso,
+    addDaysIso,
+    formatFullDayLabel,
+    formatCalendarPeriodHeading
+  } from '$lib/utils/calendarGrid';
 
   let view: 'month' | 'week' | 'list' = 'month';
   let anchorDate: string = '';
   let sectionFilter: 'all' | 'anime' | 'tv' | 'movie' = 'all';
+  let lookaheadDays: CalendarLookaheadDays = $calendarLookaheadDays;
 
   let calendarData: CalendarResponse | null = null;
   let loading = true;
   let error: string | null = null;
   let activeRequestId = 0;
 
-  const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  let expandedDayDate: string | null = null;
+  let watchedEventByItemId: Record<string, string> = {};
+  let busyItemIds: Record<string, boolean> = {};
 
-  function addMonths(isoDate: string, delta: number): string {
-    const [y, m] = isoDate.split('-').map(Number);
-    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-    return d.toISOString().slice(0, 10);
-  }
+  $: todayIso = calendarData?.today ?? new Date().toISOString().slice(0, 10);
+  $: expandedDay = expandedDayDate
+    ? filteredDays.find((d) => d.date === expandedDayDate) ?? null
+    : null;
 
-  function addDays(isoDate: string, delta: number): string {
-    const d = new Date(isoDate + 'T12:00:00Z');
-    d.setUTCDate(d.getUTCDate() + delta);
-    return d.toISOString().slice(0, 10);
+  async function handleQuickWatch(item: ReleaseItem) {
+    if (busyItemIds[item.id] || watchedEventByItemId[item.id]) return;
+    busyItemIds = { ...busyItemIds, [item.id]: true };
+    try {
+      const { data, response } = await api.POST('/api/v1/watch-events', {
+        body: {
+          media_id: item.media_id,
+          season_number: item.season_number ?? undefined,
+          episode_number: item.episode_number ?? undefined
+        }
+      });
+      if (!response.ok || !data) {
+        toast.error(`Could not mark ${item.title} watched (${response.status})`);
+        return;
+      }
+      watchedEventByItemId = { ...watchedEventByItemId, [item.id]: data.id };
+      const code =
+        item.episode_number != null
+          ? ` ${epCode(item.season_number, item.episode_number)}`
+          : '';
+      toast.success(`Marked ${item.title}${code} watched`, {
+        durationMs: 5000,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            const eventId = watchedEventByItemId[item.id];
+            if (!eventId) return;
+            const undoRes = await api.DELETE('/api/v1/watch-events/{event_id}', {
+              params: { path: { event_id: eventId } }
+            });
+            if (undoRes.response.ok) {
+              const next = { ...watchedEventByItemId };
+              delete next[item.id];
+              watchedEventByItemId = next;
+              toast.info(`Undid watch for ${item.title}${code}`);
+            } else {
+              toast.error(`Could not undo watch (${undoRes.response.status})`);
+            }
+          }
+        }
+      });
+    } catch {
+      toast.error(`Failed to mark ${item.title} watched`);
+    } finally {
+      busyItemIds = { ...busyItemIds, [item.id]: false };
+    }
   }
 
   function syncUrl() {
     const params = new URLSearchParams();
     if (view !== 'month') params.set('view', view);
     if (anchorDate) params.set('date', anchorDate);
+    if (view === 'list') params.set('days', String(lookaheadDays));
     const qs = params.toString();
     goto(qs ? `?${qs}` : '/calendar', { replaceState: true, noScroll: true, keepFocus: true });
   }
@@ -46,12 +108,17 @@
     loading = true;
     error = null;
 
+    const listStart = view === 'list' ? (anchorDate || new Date().toISOString().slice(0, 10)) : undefined;
+    const listEnd = listStart ? addDaysIso(listStart, lookaheadDays) : undefined;
+
     try {
       const { data, error: apiErr } = await api.GET('/api/v1/calendar', {
         params: {
           query: {
             view,
-            date: anchorDate || undefined
+            date: anchorDate || undefined,
+            start_date: listStart,
+            end_date: listEnd
           }
         }
       });
@@ -84,9 +151,24 @@
     loadCalendar();
   }
 
+  function handleLookaheadChange(days: CalendarLookaheadDays) {
+    if (lookaheadDays === days) return;
+    lookaheadDays = days;
+    setCalendarLookaheadDays(days);
+    syncUrl();
+    if (view === 'list') {
+      loadCalendar();
+    }
+  }
+
   function navigatePeriod(delta: number) {
     const base = anchorDate || calendarData?.reference_date || new Date().toISOString().slice(0, 10);
-    anchorDate = view === 'week' ? addDays(base, delta * 7) : addMonths(base, delta);
+    anchorDate =
+      view === 'week'
+        ? addDaysIso(base, delta * 7)
+        : view === 'list'
+          ? addDaysIso(base, delta * lookaheadDays)
+          : addMonthsIso(base, delta);
     syncUrl();
     loadCalendar();
   }
@@ -97,71 +179,17 @@
     loadCalendar();
   }
 
-  function hrefForItem(item: CalendarReleaseItem): string {
-    if (item.kind === 'anime' && item.anilist_id) {
-      return item.season_number != null
-        ? `/anime/${item.anilist_id}/season/${item.season_number}`
-        : `/anime/${item.anilist_id}`;
+  function filterItems(items: ReleaseItem[], kindFilter: string): ReleaseItem[] {
+    const matched = kindFilter === 'all' ? items : items.filter((i) => i.kind === kindFilter);
+    const seen = new Set<string>();
+    const unique: ReleaseItem[] = [];
+    for (const it of matched) {
+      if (it && it.id && !seen.has(it.id)) {
+        seen.add(it.id);
+        unique.push(it);
+      }
     }
-    if (item.kind === 'tv' && item.tmdb_id) {
-      return item.season_number != null
-        ? `/tv/${item.tmdb_id}/season/${item.season_number}`
-        : `/tv/${item.tmdb_id}`;
-    }
-    if (item.kind === 'movie' && item.tmdb_id) return `/movies/${item.tmdb_id}`;
-    return '/';
-  }
-
-  function formatPoster(poster: string | null | undefined): string | null {
-    if (!poster) return null;
-    return poster.startsWith('http') ? poster : `https://image.tmdb.org/t/p/w200${poster}`;
-  }
-
-  function formatEpisodeBadge(item: CalendarReleaseItem): string {
-    if (item.kind === 'movie') return 'Movie Release';
-    if (item.season_number != null && item.episode_number != null) {
-      return `S${item.season_number}E${item.episode_number}`;
-    }
-    if (item.episode_number != null) {
-      return `Ep ${item.episode_number}`;
-    }
-    return 'Next Airing';
-  }
-
-  function formatFullDayLabel(isoDate: string): string {
-    const d = new Date(isoDate + 'T12:00:00Z');
-    return d.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'UTC'
-    });
-  }
-
-  function formatPeriodHeading(
-    data: CalendarResponse | null,
-    activeView: 'month' | 'week' | 'list'
-  ): string {
-    if (!data) return 'Release Calendar';
-    if (activeView === 'month' || activeView === 'list') {
-      const d = new Date(data.reference_date + 'T12:00:00Z');
-      return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    }
-    const s = new Date(data.start_date + 'T12:00:00Z');
-    const e = new Date(data.end_date + 'T12:00:00Z');
-    const sLabel = s.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-    const eLabel = e.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone: 'UTC'
-    });
-    return `${sLabel} – ${eLabel}`;
-  }
-
-  function filterItems(items: CalendarReleaseItem[], kindFilter: string): CalendarReleaseItem[] {
-    if (kindFilter === 'all') return items;
-    return items.filter((i) => i.kind === kindFilter);
+    return unique;
   }
 
   $: filteredDays = (calendarData?.days ?? []).map((d: CalendarDayBucket) => ({
@@ -182,9 +210,15 @@
     if (urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
       anchorDate = urlDate;
     }
+    const urlDays = $page.url.searchParams.get('days');
+    if (urlDays) {
+      lookaheadDays = normalizeLookaheadDays(urlDays);
+    }
     loadCalendar();
   });
 </script>
+
+<svelte:window on:keydown={(e) => e.key === 'Escape' && (expandedDayDate = null)} />
 
 <svelte:head>
   <title>Calendar — Monidio Media</title>
@@ -195,9 +229,6 @@
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Release Calendar</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        Upcoming episodes and movie releases for your followed titles.
-      </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -265,7 +296,7 @@
   <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <h2 class="text-base sm:text-lg font-bold text-white">
-        {formatPeriodHeading(calendarData, view)}
+        {formatCalendarPeriodHeading(calendarData, view)}
       </h2>
       {#if !loading}
         <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
@@ -274,23 +305,41 @@
       {/if}
     </div>
 
-    <div class="glass-inset p-1 inline-flex items-center gap-1 flex-wrap">
-      {#each [
-        { id: 'all', label: 'All' },
-        { id: 'anime', label: 'Anime' },
-        { id: 'tv', label: 'TV Shows' },
-        { id: 'movie', label: 'Movies' }
-      ] as tab}
-        <button
-          type="button"
-          on:click={() => (sectionFilter = tab.id as any)}
-          class="px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          {tab.label}
-        </button>
-      {/each}
+    <div class="flex flex-wrap items-center gap-2.5">
+      {#if view === 'list'}
+        <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full" role="group" aria-label="Look-ahead window">
+          {#each CALENDAR_LOOKAHEAD_OPTIONS as days (days)}
+            <button
+              type="button"
+              on:click={() => handleLookaheadChange(days)}
+              class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[10px] text-xs font-semibold transition-all {lookaheadDays === days
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-white'}"
+            >
+              {days}d
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+        {#each [
+          { id: 'all', label: 'All' },
+          { id: 'anime', label: 'Anime' },
+          { id: 'tv', label: 'TV Shows' },
+          { id: 'movie', label: 'Movies' }
+        ] as tab}
+          <button
+            type="button"
+            on:click={() => (sectionFilter = tab.id as any)}
+            class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
+              ? 'glass-control-active'
+              : 'text-slate-400 hover:text-white'}"
+          >
+            {tab.label}
+          </button>
+        {/each}
+      </div>
     </div>
   </div>
 
@@ -347,28 +396,19 @@
               {/if}
             </div>
 
-            <div class="space-y-1.5 overflow-y-auto max-h-48 pr-0.5">
-              {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="block p-1.5 rounded-[10px] glass-inset hover:border-indigo-400/40 transition-colors text-[11px] space-y-0.5 group"
-                >
-                  <div class="flex items-center justify-between gap-1">
-                    <span
-                      class="font-mono font-bold text-[10px] {item.kind === 'anime'
-                        ? 'text-sky-400'
-                        : item.kind === 'tv'
-                          ? 'text-indigo-400'
-                          : 'text-emerald-400'}"
-                    >
-                      {formatEpisodeBadge(item)}
-                    </span>
-                  </div>
-                  <p class="font-semibold text-slate-200 group-hover:text-indigo-300 truncate">
-                    {item.title}
-                  </p>
-                </a>
+            <div class="space-y-1.5">
+              {#each day.items.slice(0, 3) as item (item.id)}
+                <CalendarReleaseItem {item} variant="cell" />
               {/each}
+              {#if day.items.length > 3}
+                <button
+                  type="button"
+                  on:click={() => (expandedDayDate = day.date)}
+                  class="w-full text-left px-1.5 py-1 rounded-[8px] text-[10px] font-mono font-semibold text-indigo-300 hover:bg-indigo-500/15 transition-colors"
+                >
+                  +{day.items.length - 3} more
+                </button>
+              {/if}
             </div>
           </div>
         {/each}
@@ -401,40 +441,14 @@
             </div>
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="flex items-center gap-3 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-colors"
-                >
-                  {#if formatPoster(item.poster_path)}
-                    <img
-                      src={formatPoster(item.poster_path)}
-                      alt={item.title}
-                      class="w-10 h-14 rounded-[8px] object-cover shrink-0 border border-white/10"
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="w-10 h-14 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                      No Pic
-                    </div>
-                  {/if}
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        class="text-[10px] font-mono font-bold {item.kind === 'anime'
-                          ? 'text-sky-400'
-                          : item.kind === 'tv'
-                            ? 'text-indigo-400'
-                            : 'text-emerald-400'}"
-                      >
-                        {formatEpisodeBadge(item)}
-                      </span>
-                    </div>
-                    <p class="text-xs font-bold text-white truncate mt-0.5">{item.title}</p>
-                    {#if item.episode_title}
-                      <p class="text-[10px] text-slate-400 truncate">{item.episode_title}</p>
-                    {/if}
-                  </div>
-                </a>
+                <CalendarReleaseItem
+                  {item}
+                  variant="agenda"
+                  canQuickWatch={item.release_date <= todayIso}
+                  watched={Boolean(watchedEventByItemId[item.id])}
+                  busy={Boolean(busyItemIds[item.id])}
+                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
+                />
               {/each}
             </div>
           </div>
@@ -477,45 +491,14 @@
           {:else}
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
-                >
-                  {#if formatPoster(item.poster_path)}
-                    <img
-                      src={formatPoster(item.poster_path)}
-                      alt={item.title}
-                      class="w-12 h-16 rounded-[8px] object-cover shrink-0 border border-white/10"
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="w-12 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                      No Pic
-                    </div>
-                  {/if}
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono font-bold {item.kind === 'anime'
-                          ? 'text-sky-400'
-                          : item.kind === 'tv'
-                            ? 'text-indigo-400'
-                            : 'text-emerald-400'}"
-                      >
-                        {formatEpisodeBadge(item)}
-                      </span>
-                      <span class="text-[10px] uppercase font-bold text-slate-500">
-                        {item.kind}
-                      </span>
-                    </div>
-                    <p class="text-xs sm:text-sm font-bold text-white group-hover:text-indigo-300 truncate">
-                      {item.title}
-                    </p>
-                    {#if item.episode_title}
-                      <p class="text-[11px] text-slate-400 truncate">{item.episode_title}</p>
-                    {/if}
-                  </div>
-                </a>
+                <CalendarReleaseItem
+                  {item}
+                  variant="row"
+                  canQuickWatch={item.release_date <= todayIso}
+                  watched={Boolean(watchedEventByItemId[item.id])}
+                  busy={Boolean(busyItemIds[item.id])}
+                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
+                />
               {/each}
             </div>
           {/if}
@@ -561,45 +544,14 @@
 
             <div class="space-y-2">
               {#each day.items as item (item.id)}
-                <a
-                  href={hrefForItem(item)}
-                  class="flex items-center gap-3.5 p-2.5 rounded-[12px] glass-inset hover:border-indigo-400/40 transition-all group"
-                >
-                  {#if formatPoster(item.poster_path)}
-                    <img
-                      src={formatPoster(item.poster_path)}
-                      alt={item.title}
-                      class="w-12 h-16 rounded-[8px] object-cover shrink-0 border border-white/10 shadow-sm"
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="w-12 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                      No Pic
-                    </div>
-                  {/if}
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono font-bold {item.kind === 'anime'
-                          ? 'text-sky-400'
-                          : item.kind === 'tv'
-                            ? 'text-indigo-400'
-                            : 'text-emerald-400'}"
-                      >
-                        {formatEpisodeBadge(item)}
-                      </span>
-                      <span class="text-[10px] uppercase font-bold text-slate-500">
-                        {item.kind}
-                      </span>
-                    </div>
-                    <p class="text-xs sm:text-sm font-bold text-white group-hover:text-indigo-300 truncate">
-                      {item.title}
-                    </p>
-                    {#if item.episode_title}
-                      <p class="text-[11px] text-slate-400 truncate">{item.episode_title}</p>
-                    {/if}
-                  </div>
-                </a>
+                <CalendarReleaseItem
+                  {item}
+                  variant="row"
+                  canQuickWatch={item.release_date <= todayIso}
+                  watched={Boolean(watchedEventByItemId[item.id])}
+                  busy={Boolean(busyItemIds[item.id])}
+                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
+                />
               {/each}
             </div>
           </div>
@@ -608,3 +560,49 @@
     {/if}
   {/if}
 </section>
+
+{#if expandedDay}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-label={formatFullDayLabel(expandedDay.date)}
+  >
+    <div
+      class="absolute inset-0"
+      role="button"
+      tabindex="-1"
+      aria-label="Close day modal"
+      on:click={() => (expandedDayDate = null)}
+      on:keydown={(e) => e.key === 'Escape' && (expandedDayDate = null)}
+    ></div>
+    <div class="relative z-10 glass-popover max-w-lg w-full p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div>
+          <h3 class="text-base font-bold text-white">{formatFullDayLabel(expandedDay.date)}</h3>
+          <p class="text-xs font-mono text-slate-400">{expandedDay.items.length} releases</p>
+        </div>
+        <button
+          type="button"
+          on:click={() => (expandedDayDate = null)}
+          class="glass-control !h-8 !w-8 !px-0"
+          aria-label="Close"
+        >
+          <Icon name="x" className="w-4 h-4" />
+        </button>
+      </div>
+      <div class="space-y-2">
+        {#each expandedDay.items as item (item.id)}
+          <CalendarReleaseItem
+            {item}
+            variant="row"
+            canQuickWatch={item.release_date <= todayIso}
+            watched={Boolean(watchedEventByItemId[item.id])}
+            busy={Boolean(busyItemIds[item.id])}
+            on:quickWatch={(e) => handleQuickWatch(e.detail)}
+          />
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}

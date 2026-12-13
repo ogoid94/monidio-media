@@ -93,6 +93,7 @@ async def test_ensure_stored_new_show_with_many_episodes_respects_fk() -> None:
                 media_id = await ensure_stored(
                     session, "tv", SHOW_TMDB_ID, tmdb_client=tmdb_client
                 )
+                await session.commit()
 
             async with session_factory() as session:
                 assert (
@@ -120,6 +121,7 @@ async def test_ensure_stored_new_show_with_many_episodes_respects_fk() -> None:
                 again = await ensure_stored(
                     session, "tv", SHOW_TMDB_ID, tmdb_client=tmdb_client
                 )
+                await session.commit()
             assert again == media_id
         finally:
             await http_client.aclose()

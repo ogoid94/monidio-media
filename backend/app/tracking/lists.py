@@ -1,0 +1,378 @@
+"""Tracking custom lists and built-in Favourites operations."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.tracking.episodes import (
+    decode_tracking_cursor,
+    encode_tracking_cursor,
+    resolve_and_ensure_stored,
+)
+from app.tracking.exceptions import ImmutableListError, TrackingNotFoundError
+from app.tracking.library import fetch_media_metadata_map
+from app.tracking.models import ListItem
+from app.tracking.schemas import (
+    BulkActionResponse,
+    ListCreateRequest,
+    ListItemAddRequest,
+    ListItemResponse,
+    ListItemsPageResponse,
+    ListReorderRequest,
+    ListSummaryResponse,
+    ListUpdateRequest,
+)
+from app.users.models import List
+
+
+async def get_or_create_favourites_list(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+) -> List:
+    """Retrieve the user's built-in Favourites list."""
+    stmt = select(List).where(List.user_id == user_id, List.kind == "favourites")
+    fav = (await session.execute(stmt)).scalar_one_or_none()
+    if fav is None:
+        now = datetime.now(UTC)
+        fav = List(
+            user_id=user_id,
+            name="Favourites",
+            description="Built-in favourites list",
+            kind="favourites",
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(fav)
+        await session.flush()
+    return fav
+
+
+async def list_user_lists(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+) -> list[ListSummaryResponse]:
+    """Return all lists for user_id (Favourites first, then custom lists by created_at ASC)."""
+    await get_or_create_favourites_list(session, user_id)
+
+    count_subq = (
+        select(ListItem.list_id, func.count(ListItem.media_id).label("cnt"))
+        .group_by(ListItem.list_id)
+        .subquery()
+    )
+    stmt = (
+        select(List, func.coalesce(count_subq.c.cnt, 0))
+        .outerjoin(count_subq, count_subq.c.list_id == List.id)
+        .where(List.user_id == user_id)
+        .order_by((List.kind == "favourites").desc(), List.created_at.asc())
+    )
+    rows = (await session.execute(stmt)).all()
+    return [
+        ListSummaryResponse(
+            id=lst.id,
+            user_id=lst.user_id,
+            name=lst.name,
+            description=lst.description,
+            kind=lst.kind,
+            item_count=int(cnt),
+            created_at=lst.created_at,
+            updated_at=lst.updated_at,
+        )
+        for lst, cnt in rows
+    ]
+
+
+async def create_custom_list(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    req: ListCreateRequest,
+) -> ListSummaryResponse:
+    """Create a custom list for user_id."""
+    now = datetime.now(UTC)
+    lst = List(
+        user_id=user_id,
+        name=req.name.strip(),
+        description=req.description,
+        kind="custom",
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(lst)
+    await session.flush()
+    return ListSummaryResponse(
+        id=lst.id,
+        user_id=lst.user_id,
+        name=lst.name,
+        description=lst.description,
+        kind="custom",
+        item_count=0,
+        created_at=lst.created_at,
+        updated_at=lst.updated_at,
+    )
+
+
+async def update_custom_list(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+    req: ListUpdateRequest,
+) -> ListSummaryResponse:
+    """Update custom list name/description; built-in Favourites cannot be renamed (PRD T-8)."""
+    stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    lst = (await session.execute(stmt)).scalar_one_or_none()
+    if lst is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+    if lst.kind == "favourites":
+        raise ImmutableListError("Built-in Favourites list cannot be renamed or modified.")
+
+    if req.name is not None:
+        lst.name = req.name.strip()
+    if "description" in req.model_fields_set:
+        lst.description = req.description
+    lst.updated_at = datetime.now(UTC)
+    await session.flush()
+
+    cnt = int(
+        (
+            await session.execute(
+                select(func.count(ListItem.media_id)).where(ListItem.list_id == lst.id)
+            )
+        ).scalar_one()
+        or 0
+    )
+    return ListSummaryResponse(
+        id=lst.id,
+        user_id=lst.user_id,
+        name=lst.name,
+        description=lst.description,
+        kind="custom",
+        item_count=cnt,
+        created_at=lst.created_at,
+        updated_at=lst.updated_at,
+    )
+
+
+async def delete_custom_list(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+) -> None:
+    """Delete a custom list; built-in Favourites cannot be deleted (PRD T-8)."""
+    stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    lst = (await session.execute(stmt)).scalar_one_or_none()
+    if lst is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+    if lst.kind == "favourites":
+        raise ImmutableListError("Built-in Favourites list cannot be deleted.")
+
+    await session.delete(lst)
+    await session.flush()
+
+
+async def add_item_to_list(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+    req: ListItemAddRequest,
+) -> ListItemResponse:
+    """Add a media item to a list (idempotent)."""
+    lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    lst = (await session.execute(lst_stmt)).scalar_one_or_none()
+    if lst is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+
+    media = await resolve_and_ensure_stored(session, req.media_id)
+
+    item_stmt = select(ListItem).where(
+        ListItem.list_id == list_id,
+        ListItem.media_id == media.id,
+    )
+    item = (await session.execute(item_stmt)).scalar_one_or_none()
+    if item is None:
+        now = datetime.now(UTC)
+        if req.position is not None:
+            pos = req.position
+        else:
+            max_pos = (
+                await session.execute(
+                    select(func.coalesce(func.max(ListItem.position), 0)).where(
+                        ListItem.list_id == list_id
+                    )
+                )
+            ).scalar_one()
+            pos = int(max_pos or 0) + 1
+
+        item = ListItem(
+            list_id=list_id,
+            media_id=media.id,
+            position=pos,
+            added_at=now,
+        )
+        lst.updated_at = now
+        session.add(item)
+        await session.flush()
+
+    meta_map = await fetch_media_metadata_map(session, [media.id])
+    meta = meta_map.get(media.id, {})
+    return ListItemResponse(
+        list_id=item.list_id,
+        media_id=item.media_id,
+        kind=media.kind,
+        tmdb_id=media.tmdb_id,
+        anilist_id=media.anilist_id,
+        title=meta.get("title") or media.title or "Untitled",
+        release_year=meta.get("release_year") or media.release_year,
+        poster_path=meta.get("poster_path"),
+        is_adult=bool(meta.get("is_adult", False)),
+        position=item.position,
+        added_at=item.added_at,
+    )
+
+
+async def remove_item_from_list(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+    media_id: uuid.UUID,
+) -> None:
+    """Remove a media item from a user list."""
+    lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    lst = (await session.execute(lst_stmt)).scalar_one_or_none()
+    if lst is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+
+    res = await session.execute(
+        delete(ListItem).where(
+            ListItem.list_id == list_id,
+            ListItem.media_id == media_id,
+        )
+    )
+    if getattr(res, "rowcount", 0) == 0:
+        raise TrackingNotFoundError(f"Media {media_id} not found in list {list_id}.")
+
+    lst.updated_at = datetime.now(UTC)
+    await session.flush()
+
+
+async def reorder_list_items(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+    req: ListReorderRequest,
+) -> list[ListItemResponse]:
+    """Update explicit item positions in a user list (PRD T-8)."""
+    lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    lst = (await session.execute(lst_stmt)).scalar_one_or_none()
+    if lst is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+
+    items_stmt = select(ListItem).where(ListItem.list_id == list_id)
+    existing_items = {
+        it.media_id: it for it in (await session.execute(items_stmt)).scalars().all()
+    }
+
+    pos = 1
+    for mid in req.media_ids:
+        if mid in existing_items:
+            existing_items[mid].position = pos
+            pos += 1
+
+    for mid, it in existing_items.items():
+        if mid not in req.media_ids:
+            it.position = pos
+            pos += 1
+
+    lst.updated_at = datetime.now(UTC)
+    await session.flush()
+    page = await list_items_in_list(session, user_id, list_id, limit=100)
+    return page.items
+
+
+async def list_items_in_list(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+    *,
+    limit: int = 24,
+    cursor: str | None = None,
+) -> ListItemsPageResponse:
+    """Keyset-paginated items in a list ordered by (position ASC, media_id ASC)."""
+    lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    if (await session.execute(lst_stmt)).scalar_one_or_none() is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+
+    stmt = select(ListItem).where(ListItem.list_id == list_id)
+    if cursor:
+        raw_pos, raw_id = decode_tracking_cursor(cursor)
+        cursor_pos = int(raw_pos)
+        cursor_mid = uuid.UUID(raw_id)
+        stmt = stmt.where(
+            or_(
+                ListItem.position > cursor_pos,
+                and_(ListItem.position == cursor_pos, ListItem.media_id > cursor_mid),
+            )
+        )
+
+    stmt = stmt.order_by(ListItem.position.asc(), ListItem.media_id.asc()).limit(
+        limit + 1
+    )
+    rows = list((await session.execute(stmt)).scalars().all())
+    has_more = len(rows) > limit
+    kept = rows[:limit]
+
+    meta_map = await fetch_media_metadata_map(session, [it.media_id for it in kept])
+    items = [
+        ListItemResponse(
+            list_id=it.list_id,
+            media_id=it.media_id,
+            kind=meta_map.get(it.media_id, {}).get("kind", "movie"),
+            tmdb_id=meta_map.get(it.media_id, {}).get("tmdb_id"),
+            anilist_id=meta_map.get(it.media_id, {}).get("anilist_id"),
+            title=meta_map.get(it.media_id, {}).get("title", "Untitled"),
+            release_year=meta_map.get(it.media_id, {}).get("release_year"),
+            poster_path=meta_map.get(it.media_id, {}).get("poster_path"),
+            is_adult=bool(meta_map.get(it.media_id, {}).get("is_adult", False)),
+            position=it.position,
+            added_at=it.added_at,
+        )
+        for it in kept
+    ]
+
+    next_cursor = (
+        encode_tracking_cursor(kept[-1].position, str(kept[-1].media_id))
+        if has_more and kept
+        else None
+    )
+    return ListItemsPageResponse(items=items, next_cursor=next_cursor)
+
+
+async def bulk_remove_list_items(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+    media_ids: list[uuid.UUID],
+) -> BulkActionResponse:
+    """Remove multiple media items from a user list in one operation."""
+    lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    lst = (await session.execute(lst_stmt)).scalar_one_or_none()
+    if lst is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+
+    unique_ids = list(dict.fromkeys(media_ids))
+    if not unique_ids:
+        return BulkActionResponse(updated=0)
+
+    res = await session.execute(
+        delete(ListItem).where(
+            ListItem.list_id == list_id,
+            ListItem.media_id.in_(unique_ids),
+        )
+    )
+    removed = int(getattr(res, "rowcount", 0) or 0)
+    if removed > 0:
+        lst.updated_at = datetime.now(UTC)
+    await session.flush()
+    return BulkActionResponse(updated=removed)

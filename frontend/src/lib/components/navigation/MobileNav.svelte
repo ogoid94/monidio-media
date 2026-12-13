@@ -1,18 +1,39 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
-  import { PRIMARY_NAV_ITEMS, ADMIN_NAV_ITEM, FOOTER_NAV_ITEMS } from './NavLinks';
+  import {
+    PRIMARY_NAV_ITEMS,
+    ADMIN_NAV_ITEM,
+    FOOTER_NAV_ITEMS,
+    isPathActive,
+    filterNavByAccess
+  } from './NavLinks';
   import Icon from './Icons.svelte';
 
   let isDrawerOpen = false;
 
   const mobileTabs = PRIMARY_NAV_ITEMS.filter((i) => i.mobilePrimary);
-  const secondaryTabs = PRIMARY_NAV_ITEMS.filter((i) => !i.mobilePrimary);
+  $: secondaryTabs = filterNavByAccess(
+    PRIMARY_NAV_ITEMS.filter((i) => !i.mobilePrimary),
+    $isAdmin
+  );
+  $: adminItems = filterNavByAccess([ADMIN_NAV_ITEM], $isAdmin);
+  $: footerItems = filterNavByAccess(FOOTER_NAV_ITEMS, $isAdmin);
+  $: isMoreActive =
+    [...secondaryTabs, ...adminItems, ...footerItems].some((item) =>
+      isPathActive(item.path, $page.url.pathname)
+    ) || $page.url.pathname.startsWith('/actors');
 
-  function isPathActive(path: string, currentPath: string): boolean {
-    if (path === '/') return currentPath === '/';
-    return currentPath === path || currentPath.startsWith(path + '/');
+  $: if (typeof document !== 'undefined') {
+    document.body.style.overflow = isDrawerOpen ? 'hidden' : '';
   }
+
+  onDestroy(() => {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = '';
+    }
+  });
 
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
@@ -31,7 +52,7 @@
 
 <!-- Floating mobile navigation bar (visible only on < md) -->
 <nav
-  class="md:hidden fixed bottom-3 left-3 right-3 h-16 glass-dock !rounded-[22px] z-40 flex items-center justify-around px-2 select-none"
+  class="md:hidden fixed safe-bottom-dock left-3 right-3 h-16 glass-dock !rounded-[22px] z-40 flex items-center justify-around px-2 select-none"
   aria-label="Primary navigation"
 >
   {#each mobileTabs as item (item.path)}
@@ -40,14 +61,14 @@
       href={item.path}
       on:click={closeDrawer}
       aria-current={active ? 'page' : undefined}
-      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[14px] transition-colors {active
-        ? 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 text-white'
+      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[10px] touch-manipulation transition-colors {active
+        ? 'bg-indigo-500/15 text-white'
         : 'text-slate-400 hover:text-slate-200'}"
     >
       <Icon name={item.icon} className="w-5 h-5 mb-0.5 {active ? 'text-indigo-300' : 'text-slate-400'}" />
       <span class="text-[10px] font-medium leading-tight">{item.label}</span>
       {#if active}
-        <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400 shadow-[0_0_8px_#818cf8]" aria-hidden="true"></span>
+        <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
       {/if}
     </a>
   {/each}
@@ -56,14 +77,22 @@
   <button
     type="button"
     on:click={toggleDrawer}
-    class="flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[14px] transition-colors {isDrawerOpen
+    class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[10px] touch-manipulation transition-colors {isDrawerOpen
       ? 'bg-white/[0.08] text-white'
-      : 'text-slate-400 hover:text-slate-200'}"
+      : isMoreActive
+        ? 'bg-indigo-500/15 text-white'
+        : 'text-slate-400 hover:text-slate-200'}"
     aria-label="Toggle navigation drawer"
     aria-expanded={isDrawerOpen}
   >
-    <Icon name={isDrawerOpen ? 'x' : 'menu'} className="w-5 h-5 mb-0.5" />
+    <Icon
+      name={isDrawerOpen ? 'x' : 'menu'}
+      className="w-5 h-5 mb-0.5 {isMoreActive && !isDrawerOpen ? 'text-indigo-300' : ''}"
+    />
     <span class="text-[10px] font-medium leading-tight">More</span>
+    {#if isMoreActive && !isDrawerOpen}
+      <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
+    {/if}
   </button>
 </nav>
 
@@ -82,7 +111,7 @@
 
     <!-- Drawer sheet -->
     <div
-      class="relative glass-popover !rounded-t-[24px] !rounded-b-none max-h-[80vh] overflow-y-auto p-4 space-y-4 z-10 pb-24"
+      class="relative glass-popover !rounded-t-[24px] !rounded-b-none max-h-[82vh] overflow-y-auto p-4 space-y-4 z-10 safe-pb-drawer"
       role="dialog"
       aria-modal="true"
       aria-label="All sections"
@@ -92,12 +121,8 @@
       <!-- Header -->
       <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div class="flex items-center gap-2.5">
-          <span
-            class="w-8 h-8 rounded-[11px] bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/30 border border-white/25 flex items-center justify-center"
-          >
-            <Icon name="anime" className="w-4 h-4 text-white" />
-          </span>
-          <span class="font-bold text-sm text-slate-100">All Sections</span>
+          <img src="/logo-mark.png" alt="" class="w-8 h-8 object-contain shrink-0" />
+          <span class="font-bold text-sm text-slate-100">Monidio Media</span>
         </div>
         <button
           type="button"
@@ -117,8 +142,8 @@
             href={item.path}
             on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[12px] text-xs font-medium border transition-colors {active
-              ? 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 border-indigo-400/35 text-white'
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[10px] text-xs font-medium border transition-colors {active
+              ? 'bg-indigo-500/15 border-indigo-400/30 text-white'
               : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.07]'}"
           >
             <Icon name={item.icon} className="w-4 h-4 {active ? 'text-indigo-300' : 'text-slate-400'}" />
@@ -126,25 +151,25 @@
           </a>
         {/each}
 
-        {#if $isAdmin}
-          {@const active = isPathActive(ADMIN_NAV_ITEM.path, $page.url.pathname)}
+        {#each adminItems as item (item.path)}
+          {@const active = isPathActive(item.path, $page.url.pathname)}
           <a
-            href={ADMIN_NAV_ITEM.path}
+            href={item.path}
             on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
             class="flex items-center gap-2.5 h-11 px-3 rounded-[12px] text-xs font-medium border transition-colors {active
               ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
               : 'bg-amber-500/[0.05] border-amber-400/15 text-amber-200/90 hover:bg-amber-500/10'}"
           >
-            <Icon name={ADMIN_NAV_ITEM.icon} className="w-4 h-4 text-amber-400" />
-            <span>Admin</span>
+            <Icon name={item.icon} className="w-4 h-4 text-amber-400" />
+            <span>{item.label}</span>
           </a>
-        {/if}
+        {/each}
       </div>
 
       <!-- Footer links -->
       <div class="pt-3 flex gap-2 border-t border-white/[0.08]">
-        {#each FOOTER_NAV_ITEMS as item (item.path)}
+        {#each footerItems as item (item.path)}
           <a href={item.path} on:click={closeDrawer} class="glass-control flex-1">
             <Icon name={item.icon} className="w-4 h-4 text-slate-400" />
             {item.label}

@@ -1,13 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, type WatchEventResponse } from '$lib/api';
+  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import HistoryCard from '$lib/components/tracking/HistoryCard.svelte';
+  import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
+  import Icon from '$lib/components/navigation/Icons.svelte';
+  import { toast } from '$lib/stores/toast';
 
   let items: WatchEventResponse[] = [];
   let nextCursor: string | null = null;
   let loading = false;
   let editingId: string | null = null;
-  let editDateVal = '';
-  let groupingMode: 'day_show' | 'show' | 'chrono' = 'day_show';
+  let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
+  let searchQuery = '';
 
   async function loadHistory(reset = false) {
     loading = true;
@@ -26,21 +31,7 @@
     loading = false;
   }
 
-  export function toDatetimeLocalValue(isoString: string | null | undefined): string {
-    if (!isoString) return '';
-    const d = new Date(isoString);
-    if (isNaN(d.getTime())) return '';
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-
-  function startEdit(ev: WatchEventResponse) {
-    editingId = ev.id;
-    editDateVal = toDatetimeLocalValue(ev.watched_at);
-  }
-
-  async function saveDate(eventId: string) {
-    const iso = editDateVal ? new Date(editDateVal).toISOString() : null;
+  async function handleSaveDate(eventId: string, iso: string | null) {
     const { data, response } = await api.PATCH('/api/v1/watch-events/{event_id}', {
       params: { path: { event_id: eventId } },
       body: { watched_at: iso }
@@ -51,73 +42,160 @@
     }
   }
 
-  async function removeEvent(eventId: string) {
+  async function handleRemoveEvent(eventId: string) {
+    const removed = items.find((i) => i.id === eventId);
     const { response } = await api.DELETE('/api/v1/watch-events/{event_id}', {
       params: { path: { event_id: eventId } }
     });
     if (response.ok) {
       items = items.filter((i) => i.id !== eventId);
+      if (removed) {
+        toast.info(`Removed watch event for ${removed.title}`, {
+          durationMs: 6000,
+          action: {
+            label: 'Undo',
+            onClick: async () => {
+              const res = await api.POST('/api/v1/watch-events', {
+                body: {
+                  media_id: removed.media_id,
+                  season_number: removed.season_number ?? undefined,
+                  episode_number: removed.episode_number ?? undefined,
+                  watched_at: removed.watched_at ?? undefined
+                }
+              });
+              if (res.response.ok) {
+                await loadHistory(true);
+                toast.success(`Restored watch event for ${removed.title}`);
+              } else {
+                toast.error(`Could not restore event (${res.response.status})`);
+              }
+            }
+          }
+        });
+      }
     }
   }
 
-  function hrefForItem(ev: { kind: string; tmdb_id?: number | null; anilist_id?: number | null }): string {
-    if (ev.kind === 'anime' && ev.anilist_id) return `/anime/${ev.anilist_id}`;
-    if (ev.kind === 'movie' && ev.tmdb_id) return `/movies/${ev.tmdb_id}`;
-    if (ev.kind === 'tv' && ev.tmdb_id) return `/tv/${ev.tmdb_id}`;
-    return '/';
+  // ---- Trakt-style day grid + week strip ----
+  function localIso(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function parseIso(iso: string): Date {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
   }
 
-  function formatPoster(p: string | null | undefined): string | null {
-    if (!p) return null;
-    return p.startsWith('http') ? p : `https://image.tmdb.org/t/p/w200${p}`;
+  interface DayBucket {
+    key: string; // YYYY-MM-DD or 'unknown'
+    date: Date | null;
+    events: WatchEventResponse[];
   }
 
-  function getDayKey(dateStr: string | null | undefined): string {
-    if (!dateStr) return 'Unknown Date';
-    try {
-      const d = new Date(dateStr);
-      const today = new Date();
-      const yesterday = new Date();
-      yesterday.setDate(today.getDate() - 1);
+  $: dayBuckets = ((): DayBucket[] => {
+    const map = new Map<string, DayBucket>();
+    for (const ev of filteredItems) {
+      const key = ev.watched_at ? localIso(new Date(ev.watched_at)) : 'unknown';
+      if (!map.has(key)) map.set(key, { key, date: key === 'unknown' ? null : parseIso(key), events: [] });
+      map.get(key)!.events.push(ev);
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.key === 'unknown' ? 1 : b.key === 'unknown' ? -1 : b.key.localeCompare(a.key)
+    );
+  })();
 
-      if (d.toDateString() === today.toDateString()) return 'Today';
-      if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  $: countsByDay = Object.fromEntries(dayBuckets.map((b) => [b.key, b.events.length])) as Record<string, number>;
 
-      return d.toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
-      });
-    } catch {
-      return dateStr.slice(0, 10);
+  // Week strip anchor & scroll sync
+  let weekOffset = 0;
+  let activeDayKey: string | null = null;
+  let suppressScrollSyncUntil = 0;
+  let scrollRaf = 0;
+
+  function sundayOf(d: Date): Date {
+    const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    s.setDate(s.getDate() - s.getDay());
+    return s;
+  }
+
+  $: anchorDate = dayBuckets.find((b) => b.date)?.date ?? new Date();
+  $: {
+    const firstDated = dayBuckets.find((b) => b.date);
+    if (firstDated && (!activeDayKey || !countsByDay[activeDayKey])) {
+      activeDayKey = firstDated.key;
+      weekOffset = 0;
+    }
+  }
+  $: weekStart = (() => {
+    const d = new Date(anchorDate);
+    d.setDate(d.getDate() - d.getDay() + weekOffset * 7);
+    return d;
+  })();
+  $: weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+  $: weekRangeLabel = `${weekDays[0].toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${weekDays[6].toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+
+  const todayKey = localIso(new Date());
+
+  function jumpToDay(key: string) {
+    if (!countsByDay[key]) return;
+    activeDayKey = key;
+    suppressScrollSyncUntil = Date.now() + 700;
+    document.getElementById(`day-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function shiftWeek(delta: -1 | 1) {
+    suppressScrollSyncUntil = Date.now() + 500;
+    weekOffset += delta;
+  }
+
+  function syncDayFromScroll() {
+    if (Date.now() < suppressScrollSyncUntil) return;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('section[id^="day-"]'));
+    if (sections.length === 0) return;
+    let chosen = sections[0];
+    for (const el of sections) {
+      if (el.getBoundingClientRect().top <= 210) {
+        chosen = el;
+      } else {
+        break;
+      }
+    }
+    const key = chosen.id.slice(4);
+    if (!key || key === 'unknown') return;
+    if (key !== activeDayKey) {
+      activeDayKey = key;
+      const diff = Math.round(
+        (sundayOf(parseIso(key)).getTime() - sundayOf(anchorDate).getTime()) / (7 * 86400000)
+      );
+      if (!isNaN(diff)) weekOffset = diff;
     }
   }
 
-  interface ShowGroup {
+  let viewMode: 'grid' | 'list' = 'grid';
+  let expandedHistoryGroups: Record<string, boolean> = {};
+
+  interface HistoryMediaGroup {
     mediaId: string;
     title: string;
-    kind: string;
+    kind: WatchEventResponse['kind'];
     posterPath: string | null;
     tmdbId: number | null;
     anilistId: number | null;
     events: WatchEventResponse[];
   }
 
-  interface DayGroup {
-    day: string;
-    shows: ShowGroup[];
-  }
-
-  $: dayShowGroups = ((): DayGroup[] => {
-    if (groupingMode !== 'day_show') return [];
-    const map = new Map<string, Map<string, ShowGroup>>();
-    for (const ev of items) {
-      const day = getDayKey(ev.watched_at);
-      if (!map.has(day)) map.set(day, new Map());
-      const dayMap = map.get(day)!;
-      if (!dayMap.has(ev.media_id)) {
-        dayMap.set(ev.media_id, {
+  function groupBucketEvents(events: WatchEventResponse[]): HistoryMediaGroup[] {
+    const map = new Map<string, HistoryMediaGroup>();
+    for (const ev of events) {
+      let grp = map.get(ev.media_id);
+      if (!grp) {
+        grp = {
           mediaId: ev.media_id,
           title: ev.title,
           kind: ev.kind,
@@ -125,37 +203,43 @@
           tmdbId: ev.tmdb_id ?? null,
           anilistId: ev.anilist_id ?? null,
           events: []
-        });
+        };
+        map.set(ev.media_id, grp);
       }
-      dayMap.get(ev.media_id)!.events.push(ev);
-    }
-    return Array.from(map.entries()).map(([day, showsMap]) => ({
-      day,
-      shows: Array.from(showsMap.values())
-    }));
-  })();
-
-  $: showGroups = ((): ShowGroup[] => {
-    if (groupingMode !== 'show') return [];
-    const map = new Map<string, ShowGroup>();
-    for (const ev of items) {
-      if (!map.has(ev.media_id)) {
-        map.set(ev.media_id, {
-          mediaId: ev.media_id,
-          title: ev.title,
-          kind: ev.kind,
-          posterPath: ev.poster_path ?? null,
-          tmdbId: ev.tmdb_id ?? null,
-          anilistId: ev.anilist_id ?? null,
-          events: []
-        });
-      }
-      map.get(ev.media_id)!.events.push(ev);
+      grp.events.push(ev);
     }
     return Array.from(map.values());
-  })();
+  }
 
-  onMount(() => loadHistory(true));
+  function toggleHistoryGroup(groupKey: string) {
+    expandedHistoryGroups = {
+      ...expandedHistoryGroups,
+      [groupKey]: !expandedHistoryGroups[groupKey]
+    };
+  }
+
+  $: filteredItems = items.filter((ev) => {
+    if (kindFilter && ev.kind !== kindFilter) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (q && !ev.title.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  onMount(() => {
+    loadHistory(true);
+    const onScroll = () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        syncDayFromScroll();
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    };
+  });
 </script>
 
 <svelte:head>
@@ -164,337 +248,247 @@
 
 <section class="space-y-6">
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight text-white">Watch History</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        Chronological watch events, episode plays, and rewatches.
-      </p>
-    </div>
+    <h1 class="text-2xl font-bold tracking-tight text-white">History</h1>
 
-    <!-- Grouping Mode Switcher -->
-    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto">
-      {#each [
-        { id: 'day_show', label: 'By Day & Show' },
-        { id: 'show', label: 'By Show' },
-        { id: 'chrono', label: 'Chronological' }
-      ] as opt}
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+        {#each [
+          { id: '', label: 'All' },
+          { id: 'anime', label: 'Anime' },
+          { id: 'tv', label: 'Shows' },
+          { id: 'movie', label: 'Movies' }
+        ] as k (k.id)}
+          <button
+            type="button"
+            on:click={() => (kindFilter = k.id as typeof kindFilter)}
+            class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[8px] text-xs font-semibold transition-all {kindFilter === k.id
+              ? 'glass-control-active'
+              : 'text-slate-400 hover:text-white'}"
+          >
+            {k.label}
+          </button>
+        {/each}
+      </div>
+
+      <div class="relative">
+        <input
+          type="text"
+          bind:value={searchQuery}
+          placeholder="Filter by title..."
+          aria-label="Filter history by title"
+          class="glass-input w-44 pl-8"
+        />
+        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+          <Icon name="search" className="w-3.5 h-3.5" />
+        </span>
+      </div>
+
+      <div class="glass-inset p-1 inline-flex items-center gap-1">
         <button
           type="button"
-          on:click={() => (groupingMode = opt.id as any)}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {groupingMode === opt.id
+          aria-label="Grid view"
+          title="Grid view"
+          on:click={() => (viewMode = 'grid')}
+          class="w-7 h-7 rounded-[8px] inline-flex items-center justify-center {viewMode === 'grid'
             ? 'glass-control-active'
             : 'text-slate-400 hover:text-white'}"
         >
-          {opt.label}
+          <Icon name="grid" className="w-4 h-4" />
         </button>
-      {/each}
+        <button
+          type="button"
+          aria-label="List view"
+          title="List view"
+          on:click={() => (viewMode = 'list')}
+          class="w-7 h-7 rounded-[8px] inline-flex items-center justify-center {viewMode === 'list'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
+        >
+          <Icon name="list" className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   </div>
 
   {#if items.length > 0}
-    {#if groupingMode === 'day_show'}
-      <div class="space-y-6">
-        {#each dayShowGroups as group (group.day)}
-          <div class="space-y-3">
-            <h2 class="bento-label text-indigo-400 px-1">
-              {group.day}
-            </h2>
-            <div class="space-y-3">
-              {#each group.shows as show (show.mediaId)}
-                <div class="glass-card p-4 flex flex-col md:flex-row gap-4">
-                  {#if formatPoster(show.posterPath)}
-                    <img
-                      src={formatPoster(show.posterPath)}
-                      alt={show.title}
-                      class="w-14 h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-                      loading="lazy"
-                    />
-                  {:else}
-                    <div class="w-14 h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                      No Pic
-                    </div>
-                  {/if}
+    <!-- Sticky week strip -->
+    <div class="sticky top-16 z-20 glass-card !rounded-[16px] p-2 backdrop-blur-xl">
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label="Previous week"
+          on:click={() => shiftWeek(-1)}
+          class="w-8 h-8 shrink-0 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
+        >
+          <Icon name="chevron-left" className="w-4 h-4" />
+        </button>
+        <div class="grid grid-cols-7 gap-1 flex-1">
+          {#each weekDays as d (d.getTime())}
+            {@const key = localIso(d)}
+            {@const count = countsByDay[key] ?? 0}
+            {@const isActive = key === activeDayKey}
+            <button
+              type="button"
+              disabled={count === 0}
+              on:click={() => jumpToDay(key)}
+              class="rounded-[10px] py-1.5 flex flex-col items-center gap-0.5 transition-colors border {isActive
+                ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300'
+                : count > 0
+                  ? 'border-transparent hover:bg-white/[0.06] text-slate-100'
+                  : 'border-transparent text-slate-600 cursor-default'} {!isActive && key === todayKey ? 'bg-white/[0.05]' : ''}"
+            >
+              <span class="text-[10px] uppercase font-semibold tracking-wider {isActive ? 'text-indigo-300' : 'text-slate-500'}">
+                {d.toLocaleDateString([], { weekday: 'short' })}
+              </span>
+              <span class="text-base font-bold leading-none">{d.getDate()}</span>
+              <span class="h-2 flex items-center gap-0.5">
+                {#each Array(Math.min(count, 3)) as _}
+                  <span class="w-1 h-1 rounded-full bg-indigo-400"></span>
+                {/each}
+                {#if count > 3}
+                  <span class="text-[9px] text-slate-400 ml-0.5">+{count - 3}</span>
+                {/if}
+              </span>
+            </button>
+          {/each}
+        </div>
+        <button
+          type="button"
+          aria-label="Next week"
+          on:click={() => shiftWeek(1)}
+          class="w-8 h-8 shrink-0 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
+        >
+          <Icon name="chevron-right" className="w-4 h-4" />
+        </button>
+      </div>
+      <p class="text-center text-[10px] text-slate-500 mt-1">{weekRangeLabel}</p>
+    </div>
+  {/if}
 
-                  <div class="flex-1 min-w-0 space-y-2">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-                        {show.kind}
-                      </span>
-                      <a href={hrefForItem(show)} class="text-sm font-bold text-white hover:text-indigo-300 truncate">
-                        {show.title}
-                      </a>
-                    </div>
+  {#if filteredItems.length > 0}
+    <div class="space-y-8">
+      {#each dayBuckets as bucket (bucket.key)}
+        <section id="day-{bucket.key}" class="space-y-4 scroll-mt-44">
+          <div class="flex items-center gap-3">
+            <div
+              class="w-11 h-11 rounded-[12px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-lg font-bold text-white"
+            >
+              {bucket.date ? bucket.date.getDate() : '?'}
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-white leading-tight">
+                {bucket.date
+                  ? bucket.key === todayKey
+                    ? 'Today'
+                    : bucket.date.toLocaleDateString([], { weekday: 'long' })
+                  : 'Unknown date'}
+              </p>
+              {#if bucket.date}
+                <p class="text-[11px] text-slate-500">
+                  {bucket.date.toLocaleDateString([], { month: 'long', year: 'numeric' })}
+                </p>
+              {/if}
+            </div>
+            <span class="text-[11px] text-slate-500">
+              {bucket.events.length} {bucket.events.length === 1 ? 'item' : 'items'}
+            </span>
+          </div>
 
-                    <div class="divide-y divide-white/[0.06] border-t border-white/[0.07] pt-1">
-                      {#each show.events as ev (ev.id)}
-                        <div class="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                          <div class="flex items-center gap-2 flex-wrap">
-                            {#if ev.season_number != null && ev.episode_number != null}
-                              <span class="font-mono text-indigo-400 font-semibold">
-                                S{ev.season_number}E{ev.episode_number}
-                              </span>
-                            {:else if ev.episode_number != null}
-                              <span class="font-mono text-indigo-400 font-semibold">
-                                Episode {ev.episode_number}
-                              </span>
-                            {:else}
-                              <span class="text-slate-300 font-medium">Watched</span>
-                            {/if}
-                            {#if ev.play_index > 1}
-                              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
-                                Play #{ev.play_index}
-                              </span>
-                            {/if}
-                            <span class="text-slate-400 font-mono text-[11px]">
-                              {ev.watched_at ? new Date(ev.watched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                            </span>
-                          </div>
-
-                          <div class="flex items-center gap-2">
-                            {#if editingId === ev.id}
-                              <input
-                                type="datetime-local"
-                                bind:value={editDateVal}
-                                aria-label="Watched date and time"
-                                class="glass-input !py-1 !px-2"
-                              />
-                              <button
-                                type="button"
-                                on:click={() => saveDate(ev.id)}
-                                class="btn-primary-action !h-7 !px-2.5 !text-[11px]"
-                              >
-                                Save
-                              </button>
-                              <button
-                                type="button"
-                                on:click={() => (editingId = null)}
-                                class="glass-control !h-7 !px-2.5 !text-[11px]"
-                              >
-                                Cancel
-                              </button>
-                            {:else}
-                              <button
-                                type="button"
-                                on:click={() => startEdit(ev)}
-                                class="glass-control !h-7 !px-2.5 !text-[11px]"
-                              >
-                                Edit Date
-                              </button>
-                              <button
-                                type="button"
-                                on:click={() => removeEvent(ev.id)}
-                                class="glass-control !h-7 !px-2.5 !text-[11px] !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
-                              >
-                                Delete
-                              </button>
-                            {/if}
-                          </div>
-                        </div>
-                      {/each}
-                    </div>
-                  </div>
-                </div>
+          {#if viewMode === 'grid'}
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-5">
+              {#each bucket.events as ev (ev.id)}
+                <HistoryCard
+                  event={ev}
+                  on:saveDate={(e) => handleSaveDate(e.detail.eventId, e.detail.iso)}
+                  on:deleteEvent={(e) => handleRemoveEvent(e.detail)}
+                />
               {/each}
             </div>
-          </div>
-        {/each}
-      </div>
+          {:else}
+            <div class="space-y-2.5">
+              {#each groupBucketEvents(bucket.events) as group (group.mediaId)}
+                {#if group.events.length === 1}
+                  <HistoryEventRow
+                    event={group.events[0]}
+                    showMediaInfo={true}
+                    bind:editingId
+                    on:saveDate={(e) => handleSaveDate(e.detail.eventId, e.detail.iso)}
+                    on:deleteEvent={(e) => handleRemoveEvent(e.detail)}
+                  />
+                {:else}
+                  {@const groupKey = `${bucket.key}:${group.mediaId}`}
+                  {@const isExpanded = Boolean(expandedHistoryGroups[groupKey])}
+                  {@const posterUrl = tmdbImageUrl(group.posterPath, 'w200')}
+                  <div class="glass-card overflow-hidden">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      on:click={() => toggleHistoryGroup(groupKey)}
+                      class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div class="flex items-center gap-3.5 min-w-0">
+                        {#if posterUrl}
+                          <img
+                            src={posterUrl}
+                            alt={group.title}
+                            class="w-11 h-16 rounded-[8px] object-cover border border-white/10 shrink-0 shadow-sm"
+                            loading="lazy"
+                          />
+                        {:else}
+                          <div class="w-11 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
+                            No Pic
+                          </div>
+                        {/if}
 
-    {:else if groupingMode === 'show'}
-      <div class="space-y-4">
-        {#each showGroups as show (show.mediaId)}
-          <div class="glass-card p-4 flex flex-col md:flex-row gap-4">
-            {#if formatPoster(show.posterPath)}
-              <img
-                src={formatPoster(show.posterPath)}
-                alt={show.title}
-                class="w-14 h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-                loading="lazy"
-              />
-            {:else}
-              <div class="w-14 h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                No Pic
-              </div>
-            {/if}
+                        <div class="min-w-0 space-y-1">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
+                              {group.kind}
+                            </span>
+                            <a
+                              href={mediaHref(group)}
+                              on:click|stopPropagation
+                              class="text-sm font-semibold text-white hover:text-indigo-300 truncate"
+                            >
+                              {group.title}
+                            </a>
+                          </div>
+                          <p class="text-xs text-slate-400">
+                            {group.events.length} episodes watched
+                          </p>
+                        </div>
+                      </div>
 
-            <div class="flex-1 min-w-0 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-                    {show.kind}
-                  </span>
-                  <a href={hrefForItem(show)} class="text-sm font-bold text-white hover:text-indigo-300 truncate">
-                    {show.title}
-                  </a>
-                </div>
-                <span class="text-xs text-slate-400 font-mono">
-                  {show.events.length} {show.events.length === 1 ? 'play' : 'plays'}
-                </span>
-              </div>
-
-              <div class="divide-y divide-white/[0.06] border-t border-white/[0.07] pt-1">
-                {#each show.events as ev (ev.id)}
-                  <div class="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      {#if ev.season_number != null && ev.episode_number != null}
-                        <span class="font-mono text-indigo-400 font-semibold">
-                          S{ev.season_number}E{ev.episode_number}
-                        </span>
-                      {:else if ev.episode_number != null}
-                        <span class="font-mono text-indigo-400 font-semibold">
-                          Episode {ev.episode_number}
-                        </span>
-                      {:else}
-                        <span class="text-slate-300 font-medium">Watched</span>
-                      {/if}
-                      {#if ev.play_index > 1}
-                        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
-                          Play #{ev.play_index}
-                        </span>
-                      {/if}
-                      <span class="text-slate-400 font-mono text-[11px]">
-                        {ev.watched_at ? new Date(ev.watched_at).toLocaleString() : 'Unknown date'}
+                      <span class="w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] inline-flex items-center justify-center text-slate-300 shrink-0 transition-transform duration-200 {isExpanded ? 'rotate-180' : ''}">
+                        <Icon name="chevron-down" className="w-4 h-4" />
                       </span>
-                    </div>
+                    </button>
 
-                    <div class="flex items-center gap-2">
-                      {#if editingId === ev.id}
-                        <input
-                          type="datetime-local"
-                          bind:value={editDateVal}
-                          aria-label="Watched date and time"
-                          class="glass-input !py-1 !px-2"
-                        />
-                        <button
-                          type="button"
-                          on:click={() => saveDate(ev.id)}
-                          class="btn-primary-action !h-7 !px-2.5 !text-[11px]"
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          on:click={() => (editingId = null)}
-                          class="glass-control !h-7 !px-2.5 !text-[11px]"
-                        >
-                          Cancel
-                        </button>
-                      {:else}
-                        <button
-                          type="button"
-                          on:click={() => startEdit(ev)}
-                          class="glass-control !h-7 !px-2.5 !text-[11px]"
-                        >
-                          Edit Date
-                        </button>
-                        <button
-                          type="button"
-                          on:click={() => removeEvent(ev.id)}
-                          class="glass-control !h-7 !px-2.5 !text-[11px] !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
-                        >
-                          Delete
-                        </button>
-                      {/if}
-                    </div>
+                    {#if isExpanded}
+                      <div class="px-4 pb-3 pt-1 border-t border-white/[0.07] divide-y divide-white/[0.06]">
+                        {#each group.events as ev (ev.id)}
+                          <HistoryEventRow
+                            event={ev}
+                            timeOnly={true}
+                            bind:editingId
+                            on:saveDate={(e) => handleSaveDate(e.detail.eventId, e.detail.iso)}
+                            on:deleteEvent={(e) => handleRemoveEvent(e.detail)}
+                          />
+                        {/each}
+                      </div>
+                    {/if}
                   </div>
-                {/each}
-              </div>
+                {/if}
+              {/each}
             </div>
-          </div>
-        {/each}
-      </div>
-
-    {:else}
-      <!-- Chronological Flat List -->
-      <div class="space-y-3">
-        {#each items as ev (ev.id)}
-          <div class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-3.5 min-w-0">
-              {#if formatPoster(ev.poster_path)}
-                <img
-                  src={formatPoster(ev.poster_path)}
-                  alt={ev.title}
-                  class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-                  loading="lazy"
-                />
-              {:else}
-                <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                  No Pic
-                </div>
-              {/if}
-
-              <div class="space-y-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-                    {ev.kind}
-                  </span>
-                  <a href={hrefForItem(ev)} class="text-sm font-semibold text-white hover:text-indigo-300 truncate">
-                    {ev.title}
-                  </a>
-                  {#if ev.season_number != null && ev.episode_number != null}
-                    <span class="text-xs text-indigo-400 font-mono font-semibold">
-                      S{ev.season_number}E{ev.episode_number}
-                    </span>
-                  {:else if ev.episode_number != null}
-                    <span class="text-xs text-indigo-400 font-mono font-semibold">
-                      Episode {ev.episode_number}
-                    </span>
-                  {/if}
-                  {#if ev.play_index > 1}
-                    <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
-                      Play #{ev.play_index}
-                    </span>
-                  {/if}
-                </div>
-                <p class="text-xs text-slate-400 font-mono">
-                  {ev.watched_at ? new Date(ev.watched_at).toLocaleString() : 'Unknown date'}
-                </p>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2 shrink-0">
-              {#if editingId === ev.id}
-                <input
-                  type="datetime-local"
-                  bind:value={editDateVal}
-                  aria-label="Watched date and time"
-                  class="glass-input !py-1 !px-2"
-                />
-                <button
-                  type="button"
-                  on:click={() => saveDate(ev.id)}
-                  class="btn-primary-action !h-7 !px-2.5 !text-[11px]"
-                >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  on:click={() => (editingId = null)}
-                  class="glass-control !h-7 !px-2.5 !text-[11px]"
-                >
-                  Cancel
-                </button>
-              {:else}
-                <button
-                  type="button"
-                  on:click={() => startEdit(ev)}
-                  class="glass-control !h-7 !px-2.5 !text-[11px]"
-                >
-                  Edit Date
-                </button>
-                <button
-                  type="button"
-                  on:click={() => removeEvent(ev.id)}
-                  class="glass-control !h-7 !px-2.5 !text-[11px] !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
-                >
-                  Delete
-                </button>
-              {/if}
-            </div>
-          </div>
-        {/each}
-      </div>
-    {/if}
+          {/if}
+        </section>
+      {/each}
+    </div>
+  {:else if items.length > 0}
+    <div class="glass-card p-8 text-center">
+      <p class="text-slate-400 text-sm">No loaded watch events match this filter.</p>
+    </div>
   {:else if !loading}
     <div class="glass-card p-8 text-center">
       <p class="text-slate-400 text-sm">No watch events recorded yet.</p>

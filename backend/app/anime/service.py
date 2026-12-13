@@ -2,20 +2,15 @@
 
 from __future__ import annotations
 
-import base64
-import contextlib
-import dis
-import json
 import logging
-import sys
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 import sqlalchemy as sa
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,10 +19,24 @@ from app.anime.schemas import (
     AnimeCardItem,
     AnimeCatalogResponse,
     AnimeDetailResponse,
+    AnimeScoreSource,
     AnimeSortField,
     AnimeTagItem,
     RelatedAnimeItem,
     SortDirection,
+)
+from app.catalog.anibridge import AniBridgeMapping
+from app.core.datetime_utils import current_anime_season
+from app.core.pagination import (
+    decode_cursor as decode_shared_cursor,
+)
+from app.core.pagination import (
+    encode_cursor as encode_shared_cursor,
+)
+from app.tracking.queries import (
+    build_excluded_library_media_subquery,
+    fetch_user_library_status_maps,
+    is_media_tracked_by_user,
 )
 
 logger = logging.getLogger(__name__)
@@ -69,30 +78,10 @@ anime_view = sa.table(
     sa.column("mal_members", sa.Integer),
     sa.column("mal_url", sa.String),
 )
-anime_view_table = anime_view
-
-library_entries_ref = sa.table(
-    "library_entries",
-    sa.column("user_id", UUID(as_uuid=True)),
-    sa.column("media_id", UUID(as_uuid=True)),
-    sa.column("status", sa.String),
-)
-
 
 def get_current_anime_season(now: datetime | None = None) -> tuple[str, int]:
     """Return (season_name, year) for a UTC timestamp."""
-    dt = now or datetime.now(UTC)
-    month = dt.month
-    if month in (1, 2, 3):
-        return "WINTER", dt.year
-    if month in (4, 5, 6):
-        return "SPRING", dt.year
-    if month in (7, 8, 9):
-        return "SUMMER", dt.year
-    return "FALL", dt.year
-
-
-current_anime_season = get_current_anime_season
+    return current_anime_season(now)
 
 
 def encode_cursor(sort_val: Any, anilist_id: int, extra: Any = None) -> str:
@@ -101,33 +90,34 @@ def encode_cursor(sort_val: Any, anilist_id: int, extra: Any = None) -> str:
     payload: dict[str, Any] = {"v": sort_val, "id": anilist_id}
     if extra is not None:
         payload["e"] = str(extra) if isinstance(extra, Decimal) else extra
-    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-    return base64.urlsafe_b64encode(raw).decode("ascii")
+    return encode_shared_cursor(payload)
 
 
-class DecodedCursor(tuple[Any, ...]):
-    """Cursor tuple supporting unpacking as either 2 items (v, id) or 3 items (v, id, e)."""
+class DecodedCursor:
+    """Decoded keyset pagination cursor with explicit typed attributes."""
 
-    def __new__(cls, v: Any, anilist_id: int, extra: Any = None) -> DecodedCursor:
-        return super().__new__(cls, (v, anilist_id, extra))
+    __slots__ = ("anilist_id", "extra", "value")
+
+    def __init__(self, value: Any, anilist_id: int, extra: Any = None) -> None:
+        self.value = value
+        self.anilist_id = anilist_id
+        self.extra = extra
 
     def __iter__(self) -> Any:
-        with contextlib.suppress(Exception):
-            f = sys._getframe(1)
-            for i in dis.get_instructions(f.f_code):
-                if i.offset >= f.f_lasti:
-                    if i.opname == "UNPACK_SEQUENCE" and i.argval == 2:
-                        return iter((self[0], self[1]))
-                    break
-        return super().__iter__()
+        if self.extra is not None:
+            return iter((self.value, self.anilist_id, self.extra))
+        return iter((self.value, self.anilist_id))
+
+    def __getitem__(self, index: int) -> Any:
+        return (self.value, self.anilist_id, self.extra)[index]
+
+    def __len__(self) -> int:
+        return 3 if self.extra is not None else 2
 
 
 def decode_cursor(cursor: str, *, is_decimal: bool = False) -> DecodedCursor:
     try:
-        raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
-        data = json.loads(raw.decode("utf-8"))
-        if not isinstance(data, dict) or "id" not in data:
-            raise ValueError(f"Missing cursor id: {cursor}")
+        data = decode_shared_cursor(cursor, required_keys=("id",))
         v = data.get("v")
         if is_decimal and v is not None:
             v = Decimal(str(v))
@@ -136,45 +126,82 @@ def decode_cursor(cursor: str, *, is_decimal: bool = False) -> DecodedCursor:
         raise ValueError(f"Invalid pagination cursor: {cursor}") from exc
 
 
+def _coerce_anime_cursor_value(sort_field: str, raw_val: Any) -> Any:
+    if raw_val is None:
+        return None
+    if sort_field == "mal_score":
+        return Decimal(str(raw_val))
+    if sort_field in ("popularity", "anilist_score", "mal_members", "season_year"):
+        return int(raw_val)
+    return str(raw_val)
+
+
+def _apply_anime_keyset(
+    stmt: Any,
+    sort_col: Any,
+    id_col: Any,
+    cursor_val: Any,
+    cursor_id: int,
+    *,
+    sort_dir: Literal["asc", "desc"],
+) -> Any:
+    if cursor_val is None:
+        return stmt.where(sa.and_(sort_col.is_(None), id_col > cursor_id))
+    if sort_dir == "desc":
+        return stmt.where(
+            sa.or_(
+                sort_col < cursor_val,
+                sa.and_(sort_col == cursor_val, id_col > cursor_id),
+                sort_col.is_(None),
+            )
+        )
+    return stmt.where(
+        sa.or_(
+            sort_col > cursor_val,
+            sa.and_(sort_col == cursor_val, id_col > cursor_id),
+            sort_col.is_(None),
+        )
+    )
+
+
+def _resolve_hide_unmapped(
+    hide_unmapped: bool | None,
+    user_preferences: dict[str, Any] | None,
+) -> bool:
+    if hide_unmapped is not None:
+        return bool(hide_unmapped)
+    if not user_preferences:
+        return False
+    return bool(
+        user_preferences.get("hide_unmapped_anime")
+        or (user_preferences.get("anime") or {}).get("hide_unmapped_anime")
+    )
+
+
+def _anibridge_mapped_exists_clause() -> sa.ColumnElement[bool]:
+    return exists(
+        select(1).where(
+            or_(
+                and_(
+                    AniBridgeMapping.source_provider == "anilist",
+                    AniBridgeMapping.source_id == anime_view.c.anilist_id,
+                ),
+                and_(
+                    AniBridgeMapping.target_provider == "anilist",
+                    AniBridgeMapping.target_id == anime_view.c.anilist_id,
+                ),
+            )
+        )
+    )
+
+
 async def _get_user_anime_library_map(
     session: AsyncSession,
     user_id: uuid.UUID | None,
     media_ids: Sequence[uuid.UUID],
 ) -> dict[uuid.UUID, str]:
-    if user_id is None or not media_ids:
-        return {}
-    stmt = select(
-        library_entries_ref.c.media_id,
-        library_entries_ref.c.status,
-    ).where(
-        library_entries_ref.c.user_id == user_id,
-        library_entries_ref.c.media_id.in_(list(media_ids)),
-    )
-    rows = (await session.execute(stmt)).all()
-    out: dict[uuid.UUID, str] = {}
-    for row in rows:
-        if hasattr(row, "_mapping"):
-            m = row._mapping
-            if "media_id" in m and "status" in m:
-                out[m["media_id"]] = str(m["status"])
-        elif isinstance(row, (tuple, list)) and len(row) >= 2:
-            out[row[0]] = str(row[1])
-    return out
-
-
-async def _enrich_anime_cards_with_library_status(
-    session: AsyncSession,
-    user_id: uuid.UUID | None,
-    items: list[AnimeCardItem],
-) -> None:
-    if not user_id or not items:
-        return
-    lib_map = await _get_user_anime_library_map(session, user_id, [it.media_id for it in items])
-    for it in items:
-        status = lib_map.get(it.media_id)
-        if status:
-            it.in_library = True
-            it.library_status = status
+    maps = await fetch_user_library_status_maps(session, user_id, media_ids=media_ids)
+    return dict(maps["by_media_id"])
 
 
 async def _is_media_tracked_by_user(
@@ -183,18 +210,7 @@ async def _is_media_tracked_by_user(
     media_id: uuid.UUID,
 ) -> bool:
     """Return True if the user tracks this media in library (AD-4)."""
-    lib_q = select(library_entries_ref.c.media_id).where(
-        library_entries_ref.c.user_id == user_id,
-        library_entries_ref.c.media_id == media_id,
-    )
-    res = await session.execute(lib_q.limit(1))
-    first_fn = (
-        getattr(res, "first", None)
-        or getattr(res, "fetchone", None)
-        or getattr(res, "scalar", None)
-    )
-    val = first_fn() if first_fn else None
-    return val is not None
+    return await is_media_tracked_by_user(session, user_id, media_id)
 
 
 def _row_to_card(row: Any, lib_map: dict[uuid.UUID, str] | None = None) -> AnimeCardItem:
@@ -245,6 +261,7 @@ async def list_anime(
     excluded_genre: str | Sequence[str] | None = None,
     studio: str | Sequence[str] | None = None,
     min_score: float | None = None,
+    score_source: AnimeScoreSource = "anilist",
     runtime_min: int | None = None,
     runtime_max: int | None = None,
     exclude_status: Sequence[str] | None = None,
@@ -255,6 +272,7 @@ async def list_anime(
     cursor: str | None = None,
     user_id: uuid.UUID | None = None,
     hide_unmapped: bool | None = None,
+    hide_unreleased: bool = False,
     user_preferences: dict[str, Any] | None = None,
 ) -> AnimeCatalogResponse:
     """Query local anime_view with filters and keyset pagination."""
@@ -288,6 +306,12 @@ async def list_anime(
     if eff_status:
         stmt = stmt.where(anime_view.c.status == eff_status.strip().upper())
 
+    if hide_unreleased:
+        stmt = stmt.where(anime_view.c.status.is_distinct_from("NOT_YET_RELEASED"))
+
+    if _resolve_hide_unmapped(hide_unmapped, user_preferences):
+        stmt = stmt.where(_anibridge_mapped_exists_clause())
+
     if genre:
         genres_list = [genre] if isinstance(genre, str) else list(genre)
         for g in genres_list:
@@ -309,8 +333,11 @@ async def list_anime(
                 stmt = stmt.where(anime_view.c.studios.any(s.strip()))
 
     if min_score is not None:
-        min_anilist = round(min_score * 10) if min_score <= 10 else round(min_score)
-        stmt = stmt.where(anime_view.c.anilist_average_score >= min_anilist)
+        if score_source == "mal":
+            stmt = stmt.where(anime_view.c.mal_score >= min_score)
+        else:
+            min_anilist = round(min_score * 10) if min_score <= 10 else round(min_score)
+            stmt = stmt.where(anime_view.c.anilist_average_score >= min_anilist)
 
     if runtime_min is not None:
         stmt = stmt.where(anime_view.c.duration_min >= runtime_min)
@@ -318,14 +345,11 @@ async def list_anime(
         stmt = stmt.where(anime_view.c.duration_min <= runtime_max)
 
     if user_id and exclude_status:
-        ex_sub = (
-            select(library_entries_ref.c.media_id)
-            .where(
-                library_entries_ref.c.user_id == user_id,
-                library_entries_ref.c.status.in_(list(exclude_status)),
+        stmt = stmt.where(
+            anime_view.c.media_id.not_in(
+                build_excluded_library_media_subquery(user_id, exclude_status)
             )
         )
-        stmt = stmt.where(anime_view.c.media_id.not_in(ex_sub))
 
     sort_col_map: dict[AnimeSortField, Any] = {
         "popularity": anime_view.c.anilist_popularity,
@@ -338,35 +362,16 @@ async def list_anime(
     sort_col = sort_col_map[sort]
 
     if cursor:
-        raw_val, c_id, _ = decode_cursor(cursor)
-        if raw_val is not None:
-            if sort == "mal_score":
-                c_val: Any = Decimal(str(raw_val))
-            elif sort in ("popularity", "anilist_score", "mal_members", "season_year"):
-                c_val = int(raw_val)
-            else:
-                c_val = str(raw_val)
-
-            if sort_dir == "desc":
-                stmt = stmt.where(
-                    or_(
-                        sort_col < c_val,
-                        and_(sort_col == c_val, anime_view.c.anilist_id > c_id),
-                        sort_col.is_(None),
-                    )
-                )
-            else:
-                stmt = stmt.where(
-                    or_(
-                        sort_col > c_val,
-                        and_(sort_col == c_val, anime_view.c.anilist_id > c_id),
-                        sort_col.is_(None),
-                    )
-                )
-        else:
-            stmt = stmt.where(
-                and_(sort_col.is_(None), anime_view.c.anilist_id > c_id)
-            )
+        decoded = decode_cursor(cursor)
+        c_val = _coerce_anime_cursor_value(sort, decoded.value)
+        stmt = _apply_anime_keyset(
+            stmt,
+            sort_col,
+            anime_view.c.anilist_id,
+            c_val,
+            decoded.anilist_id,
+            sort_dir=sort_dir,
+        )
 
     order_expr = (
         sort_col.desc().nulls_last()
@@ -400,9 +405,6 @@ async def list_anime(
     return AnimeCatalogResponse(items=items, next_cursor=next_cursor)
 
 
-list_anime_catalog = list_anime
-
-
 async def list_trending_anime(
     session: AsyncSession,
     *,
@@ -416,6 +418,7 @@ async def list_trending_anime(
     now: datetime | None = None,
     hide_unmapped: bool | None = None,
     user_preferences: dict[str, Any] | None = None,
+    hide_unreleased: bool = False,
 ) -> AnimeCatalogResponse:
     """Return current season anime ranked by MAL members with AniList popularity fallback (D-5)."""
     cur_season, cur_year = get_current_anime_season(now)
@@ -430,24 +433,32 @@ async def list_trending_anime(
         anime_view.c.season == eff_season,
         anime_view.c.season_year == eff_year,
         anime_view.c.status.is_distinct_from("NOT_YET_RELEASED"),
-        or_(
-            anime_view.c.start_date.is_(None),
-            anime_view.c.start_date <= today_iso,
-        ),
     )
+    if hide_unreleased:
+        stmt = stmt.where(
+            anime_view.c.start_date.is_not(None),
+            anime_view.c.start_date <= today_iso,
+        )
+    else:
+        stmt = stmt.where(
+            or_(
+                anime_view.c.start_date.is_(None),
+                anime_view.c.start_date <= today_iso,
+            ),
+        )
 
     if not show_adult:
         stmt = stmt.where(anime_view.c.is_adult.is_(False))
 
+    if _resolve_hide_unmapped(hide_unmapped, user_preferences):
+        stmt = stmt.where(_anibridge_mapped_exists_clause())
+
     if user_id and exclude_status:
-        ex_sub = (
-            select(library_entries_ref.c.media_id)
-            .where(
-                library_entries_ref.c.user_id == user_id,
-                library_entries_ref.c.status.in_(list(exclude_status)),
+        stmt = stmt.where(
+            anime_view.c.media_id.not_in(
+                build_excluded_library_media_subquery(user_id, exclude_status)
             )
         )
-        stmt = stmt.where(anime_view.c.media_id.not_in(ex_sub))
 
     if cursor:
         raw_mal, c_id, raw_pop = decode_cursor(cursor)
@@ -497,9 +508,6 @@ async def list_trending_anime(
         season=eff_season,
         season_year=eff_year,
     )
-
-
-list_seasonal_trending_anime = list_trending_anime
 
 
 async def get_anime_detail(
@@ -847,3 +855,56 @@ async def resolve_anime_by_mal_id(
                     }
                 )
     return results
+
+
+async def resolve_anime_by_mal_ids(
+    session: AsyncSession,
+    mal_ids: Sequence[int],
+) -> dict[int, list[dict[str, Any]]]:
+    """Batch-resolve multiple mal_ids in a single query for MAL XML import."""
+    clean_ids = sorted({int(mid) for mid in mal_ids if int(mid) > 0})
+    if not clean_ids:
+        return {}
+    stmt = (
+        select(
+            anime_view.c.media_id,
+            anime_view.c.anilist_id,
+            anime_view.c.mal_id,
+            anime_view.c.display_title,
+            anime_view.c.episodes,
+            anime_view.c.is_adult,
+        )
+        .where(anime_view.c.mal_id.in_(clean_ids))
+        .order_by(anime_view.c.anilist_id.asc())
+    )
+    rows = (await session.execute(stmt)).all()
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for r in rows:
+        row_any: Any = r
+        if hasattr(row_any, "_mapping"):
+            m = row_any._mapping
+            mid_val = int(m["mal_id"])
+            grouped.setdefault(mid_val, []).append(
+                {
+                    "media_id": m["media_id"],
+                    "anilist_id": int(m["anilist_id"]),
+                    "mal_id": mid_val,
+                    "title": str(m.get("display_title") or f"Anime #{m['anilist_id']}"),
+                    "episodes": m.get("episodes"),
+                    "is_adult": bool(m.get("is_adult", False)),
+                }
+            )
+        elif isinstance(row_any, (tuple, list)) and len(row_any) >= 6:
+            mid_val = int(row_any[2])
+            grouped.setdefault(mid_val, []).append(
+                {
+                    "media_id": row_any[0],
+                    "anilist_id": int(row_any[1]),
+                    "mal_id": mid_val,
+                    "title": str(row_any[3] or f"Anime #{row_any[1]}"),
+                    "episodes": row_any[4],
+                    "is_adult": bool(row_any[5]),
+                }
+            )
+    return grouped
+

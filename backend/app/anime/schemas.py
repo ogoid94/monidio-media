@@ -17,6 +17,7 @@ AnimeSortField = Literal[
     "title",
 ]
 SortDirection = Literal["asc", "desc"]
+AnimeScoreSource = Literal["anilist", "mal"]
 MappingCompletenessStatus = Literal["complete", "partial", "unmapped", "conflicting"]
 
 
@@ -56,6 +57,21 @@ class AnimeCatalogResponse(BaseModel):
     next_cursor: str | None = None
     season: str | None = None
     season_year: int | None = None
+
+
+class AnimeRecommendationItem(AnimeCardItem):
+    """Recommended anime card with a short human-readable reason."""
+
+    reason: str
+
+
+class AnimeRecommendationsResponse(BaseModel):
+    """Response for GET /api/v1/anime/for-you."""
+
+    items: list[AnimeRecommendationItem] = Field(default_factory=list)
+    insufficient_history: bool = False
+    min_required: int = 3
+    current_count: int = 0
 
 
 class AnimeTagItem(BaseModel):
@@ -106,7 +122,6 @@ class AnimeDetailResponse(AnimeCardItem):
     tags: list[AnimeTagItem] = Field(default_factory=list)
     relations: list[RelatedAnimeItem] = Field(default_factory=list)
     similar: list[AnimeCardItem] = Field(default_factory=list)
-    trailer_url: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -223,54 +238,6 @@ class AnimeComparisonEntryItem(BaseModel):
     unmapped_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
 
 
-class AlignmentTmdbBlock(BaseModel):
-    """TMDB block in a comparison alignment row."""
-
-    tmdb_id: int
-    season_number: int
-    season_scope: str
-    season_name: str
-    episode_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
-    episode_numbers: list[int] = Field(default_factory=list)
-    episode_count: int = 0
-    is_mapped: bool = True
-
-
-class AlignmentAnimeBlock(BaseModel):
-    """AniList block in a comparison alignment row."""
-
-    anilist_id: int
-    media_id: uuid.UUID | None = None
-    display_title: str
-    format: str | None = None
-    episodes_total: int | None = None
-    cover_image: str | None = None
-    anilist_score: int | None = None
-    mal_id: int | None = None
-    mal_score: float | None = None
-    mal_url: str | None = None
-    anilist_url: str
-    is_focal: bool = False
-    mapping_status: MappingCompletenessStatus = "complete"
-    episode_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
-    episode_numbers: list[int] = Field(default_factory=list)
-    episode_count: int = 0
-    ratio: int | None = None
-    ratio_label: str = "1:1"
-
-
-class ComparisonAlignmentRow(BaseModel):
-    """Contiguous alignment slice between TMDB and AniList."""
-
-    row_id: str
-    kind: Literal["mapped", "unmapped_tmdb", "unmapped_anime", "conflict"]
-    tmdb_block: AlignmentTmdbBlock | None = None
-    anime_blocks: list[AlignmentAnimeBlock] = Field(default_factory=list)
-    ratio_label: str = "1:1"
-    is_conflicting: bool = False
-    conflict_reason: str | None = None
-
-
 class DatasetStatusInfo(BaseModel):
     """Operational state of the local AniBridge dataset."""
 
@@ -316,6 +283,7 @@ class ComparisonSeasonPartItem(BaseModel):
     anilist_score: int | None = None
     mal_url: str | None = None
     anilist_url: str | None = None
+    user_rating: int | None = None
     is_focal: bool = False
     is_conflicting: bool = False
 
@@ -334,15 +302,13 @@ class ComparisonMainSeasonItem(BaseModel):
     imdb_score: float | None = None
     mal_score: float | None = None
     anilist_score: int | None = None
+    user_rating: int | None = None
     is_multi_part: bool = False
     is_conflicting: bool = False
     status_note: str | None = None
     unmapped_ranges: list[EpisodeRangeSpan] = Field(default_factory=list)
     parts: list[ComparisonSeasonPartItem] = Field(default_factory=list)
     episodes: list[TmdbEpisodeComparisonItem] = Field(default_factory=list)
-
-
-ComparisonSeasonItem = ComparisonMainSeasonItem
 
 
 class ComparisonSpecialsSeason(BaseModel):
@@ -396,9 +362,6 @@ class AnimeFranchisePartItem(BaseModel):
     is_current: bool = False
 
 
-FranchisePartItem = AnimeFranchisePartItem
-
-
 class AnimeFranchiseCollection(BaseModel):
     """Connected anime franchise collection (Main Series, Movies, OVAs, Spin-offs)."""
 
@@ -423,4 +386,3 @@ class AnimeTmdbComparisonResponse(BaseModel):
     franchise_collection: AnimeFranchiseCollection | None = None
     tmdb_shows: list[TmdbShowComparisonItem] = Field(default_factory=list)
     anime_entries: list[AnimeComparisonEntryItem] = Field(default_factory=list)
-    alignment_rows: list[ComparisonAlignmentRow] = Field(default_factory=list)

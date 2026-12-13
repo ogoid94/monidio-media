@@ -19,8 +19,9 @@ try:
 except OverflowError:
     csv.field_size_limit(2**31 - 1)
 
-_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_BR_RE = re.compile(r"<br\s*/?>\s*\r?\n?", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+_MULTI_NEWLINE_RE = re.compile(r"\n{2,}")
 
 
 @dataclass(slots=True)
@@ -107,7 +108,7 @@ def clean_description(raw: Any) -> str | None:
         prev = text
         text = _HTML_TAG_RE.sub("", text)
     cleaned_lines = [line.strip() for line in text.splitlines()]
-    result = "\n".join(cleaned_lines).strip()
+    result = _MULTI_NEWLINE_RE.sub("\n\n", "\n".join(cleaned_lines)).strip()
     return result or None
 
 

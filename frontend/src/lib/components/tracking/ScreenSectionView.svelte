@@ -5,27 +5,38 @@
   import {
     api,
     type ScreenCardItem,
-    type LibraryEntryResponse
+    type ScreenRecommendationItem,
+    type LibraryEntryResponse,
+    type ListSummaryResponse
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
+  import TriStateGenreFilter from '$lib/components/tracking/TriStateGenreFilter.svelte';
+  import RatingVotesPresetFilter from '$lib/components/tracking/RatingVotesPresetFilter.svelte';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { getDiscoverState, saveDiscoverState, clearOtherSections } from '$lib/stores/discoverState';
 
   export let section: 'movie' | 'tv';
 
   const sectionTitle = section === 'movie' ? 'Movies' : 'TV Shows';
-  const sectionDesc =
-    section === 'movie'
-      ? 'Browse, track, and discover movies with combined TMDB and IMDb ratings.'
-      : 'Browse, track, and discover television series with combined TMDB and IMDb ratings.';
 
-  let mode: 'library' | 'trending' | 'discover' = 'discover';
+  let mode: 'library' | 'trending' | 'discover' | 'for-you' = 'discover';
+
+  // For You state
+  let forYouItems: ScreenRecommendationItem[] = [];
+  let forYouInsufficient = false;
+  let forYouMinRequired = 3;
+  let forYouCurrentCount = 0;
 
   // Library state
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
+  let librarySortBy: 'updated_at' | 'rating' | 'title' | 'release_year' = 'updated_at';
+  let librarySortDir: 'asc' | 'desc' = 'desc';
   let libraryItems: LibraryEntryResponse[] = [];
+  let userLists: ListSummaryResponse[] = [];
 
   // Shared Trending & Discover filters
   let hiddenStatuses: string[] = [];
@@ -50,15 +61,30 @@
     'Sci-Fi & Fantasy', 'Soap', 'Talk', 'War & Politics', 'Western'
   ];
 
+  const LANGUAGES = [
+    { label: 'English', code: 'en' },
+    { label: 'Hindi', code: 'hi' },
+    { label: 'Punjabi', code: 'pa' },
+    { label: 'Korean', code: 'ko' },
+    { label: 'Japanese', code: 'ja' },
+    { label: 'Spanish', code: 'es' },
+    { label: 'French', code: 'fr' },
+    { label: 'Tamil', code: 'ta' },
+    { label: 'Telugu', code: 'te' },
+    { label: 'Chinese', code: 'zh' }
+  ];
+
   $: availableGenres = section === 'movie' ? MOVIE_GENRES : TV_GENRES;
 
-  const MIN_YEAR = 1970;
+  const MIN_YEAR = 1990;
   const MAX_YEAR = 2027;
 
   // Unified Discover state (either IMDb or TMDB rating filters)
   let items: ScreenCardItem[] = [];
   let selectedGenres: string[] = [];
   let excludedGenres: string[] = [];
+  let selectedLanguages: string[] = [];
+  let excludedLanguages: string[] = [];
   let yearFrom: number = MIN_YEAR;
   let yearTo: number = MAX_YEAR;
   let runtimeMin: number = 0;
@@ -70,7 +96,6 @@
   let minImdbVotes = '';
   let sortBy = 'popularity';
   let sortDir: 'desc' | 'asc' = 'desc';
-  let searchQuery = '';
 
   let nextCursor: string | null = null;
   let loading = false;
@@ -97,17 +122,6 @@
     persistCurrentState();
   }
 
-  function toggleGenre(g: string) {
-    if (selectedGenres.includes(g)) {
-      selectedGenres = selectedGenres.filter((item) => item !== g);
-      excludedGenres = [...excludedGenres, g];
-    } else if (excludedGenres.includes(g)) {
-      excludedGenres = excludedGenres.filter((item) => item !== g);
-    } else {
-      selectedGenres = [...selectedGenres, g];
-    }
-  }
-
   function toggleHideStatus(s: string) {
     if (hiddenStatuses.includes(s)) {
       hiddenStatuses = hiddenStatuses.filter((item) => item !== s);
@@ -121,13 +135,27 @@
     fetchDiscoverOrTrending(true);
   }
 
+  function toggleLanguage(code: string) {
+    if (selectedLanguages.includes(code)) {
+      selectedLanguages = selectedLanguages.filter((item) => item !== code);
+      excludedLanguages = [...excludedLanguages, code];
+    } else if (excludedLanguages.includes(code)) {
+      excludedLanguages = excludedLanguages.filter((item) => item !== code);
+    } else {
+      selectedLanguages = [...selectedLanguages, code];
+    }
+  }
+
   function persistCurrentState() {
+    if (mode === 'for-you' || mode === 'library') return;
     saveDiscoverState(section, {
       mode,
       libraryStatus,
-      query: searchQuery,
+      query: '',
       selectedGenres,
       excludedGenres,
+      selectedLanguages,
+      excludedLanguages,
       yearFrom,
       yearTo,
       runtimeMin,
@@ -142,8 +170,8 @@
       sortBy,
       sortDir,
       items,
-      tmdbItems: items,
-      cursor: nextCursor
+      cursor: nextCursor,
+      appliedQueryParams
     });
   }
 
@@ -151,6 +179,25 @@
     const params = new URLSearchParams();
     if (mode !== 'discover') params.set('tab', mode);
     if (mode === 'library' && libraryStatus) params.set('status', libraryStatus);
+    if (mode === 'discover') {
+      if (selectedGenres.length > 0) params.set('genre', selectedGenres.join(','));
+      if (excludedGenres.length > 0) params.set('xgenre', excludedGenres.join(','));
+      if (selectedLanguages.length > 0) params.set('lang', selectedLanguages.join(','));
+      if (excludedLanguages.length > 0) params.set('xlang', excludedLanguages.join(','));
+      if (yearFrom !== MIN_YEAR) params.set('yfrom', String(yearFrom));
+      if (yearTo !== MAX_YEAR) params.set('yto', String(yearTo));
+      if (runtimeMin !== 0) params.set('rmin', String(runtimeMin));
+      if (runtimeMax !== 300) params.set('rmax', String(runtimeMax));
+      if (ratingSource !== 'imdb') params.set('src', ratingSource);
+      const activeRating = ratingSource === 'imdb' ? minImdbRating : minTmdbRating;
+      const activeVotes = ratingSource === 'imdb' ? minImdbVotes : minTmdbVotes;
+      if (activeRating) params.set('minr', activeRating);
+      if (activeVotes) params.set('minv', activeVotes);
+      if (sortBy !== 'popularity') params.set('sort', sortBy);
+      if (sortDir !== 'desc') params.set('dir', sortDir);
+      if (hideUnreleased) params.set('unrel', '1');
+      if (hiddenStatuses.length > 0) params.set('hide', hiddenStatuses.join(','));
+    }
     const qs = params.toString();
     const newUrl = qs ? `?${qs}` : window.location.pathname;
     if (window.location.search !== (qs ? `?${qs}` : '')) {
@@ -158,9 +205,76 @@
     }
   }
 
+  $: discoverChips = (() => {
+    const chips: { id: string; label: string }[] = [];
+    for (const g of selectedGenres) chips.push({ id: `g:${g}`, label: `+ ${g}` });
+    for (const g of excludedGenres) chips.push({ id: `xg:${g}`, label: `− ${g}` });
+    for (const code of selectedLanguages) {
+      const lbl = LANGUAGES.find((l) => l.code === code)?.label ?? code;
+      chips.push({ id: `l:${code}`, label: `+ ${lbl}` });
+    }
+    for (const code of excludedLanguages) {
+      const lbl = LANGUAGES.find((l) => l.code === code)?.label ?? code;
+      chips.push({ id: `xl:${code}`, label: `− ${lbl}` });
+    }
+    if (yearFrom !== MIN_YEAR || yearTo !== MAX_YEAR) {
+      chips.push({ id: 'year', label: `Year: ${yearFrom}–${yearTo}` });
+    }
+    if (runtimeMin !== 0 || runtimeMax !== 300) {
+      chips.push({ id: 'runtime', label: `Runtime: ${runtimeMin}–${runtimeMax}m` });
+    }
+    const activeRating = ratingSource === 'imdb' ? minImdbRating : minTmdbRating;
+    const activeVotes = ratingSource === 'imdb' ? minImdbVotes : minTmdbVotes;
+    const srcLabel = ratingSource === 'imdb' ? 'IMDb' : 'TMDB';
+    if (activeRating) chips.push({ id: 'minr', label: `${srcLabel} ≥ ${activeRating}★` });
+    if (activeVotes) {
+      const n = Number(activeVotes);
+      const vLabel = n >= 1000 ? `${n / 1000}k+` : `${n}+`;
+      chips.push({ id: 'minv', label: `${srcLabel} ${vLabel} votes` });
+    }
+    if (sortBy !== 'popularity' || sortDir !== 'desc') {
+      chips.push({ id: 'sort', label: `Sort: ${sortBy.replace('_', ' ')} (${sortDir})` });
+    }
+    return chips;
+  })();
+
+  function removeDiscoverChip(chipId: string) {
+    if (chipId.startsWith('g:')) {
+      const g = chipId.slice(2);
+      selectedGenres = selectedGenres.filter((x) => x !== g);
+    } else if (chipId.startsWith('xg:')) {
+      const g = chipId.slice(3);
+      excludedGenres = excludedGenres.filter((x) => x !== g);
+    } else if (chipId.startsWith('l:')) {
+      const c = chipId.slice(2);
+      selectedLanguages = selectedLanguages.filter((x) => x !== c);
+    } else if (chipId.startsWith('xl:')) {
+      const c = chipId.slice(3);
+      excludedLanguages = excludedLanguages.filter((x) => x !== c);
+    } else if (chipId === 'year') {
+      yearFrom = MIN_YEAR;
+      yearTo = MAX_YEAR;
+    } else if (chipId === 'runtime') {
+      runtimeMin = 0;
+      runtimeMax = 300;
+    } else if (chipId === 'minr') {
+      minImdbRating = '';
+      minTmdbRating = '';
+    } else if (chipId === 'minv') {
+      minImdbVotes = '';
+      minTmdbVotes = '';
+    } else if (chipId === 'sort') {
+      sortBy = 'popularity';
+      sortDir = 'desc';
+    }
+    fetchDiscoverOrTrending(true);
+  }
+
   $: activeFiltersCount =
     selectedGenres.length +
     excludedGenres.length +
+    selectedLanguages.length +
+    excludedLanguages.length +
     (yearFrom !== MIN_YEAR || yearTo !== MAX_YEAR ? 1 : 0) +
     (runtimeMin !== 0 || runtimeMax !== 300 ? 1 : 0) +
     (ratingSource === 'imdb'
@@ -196,6 +310,8 @@
         query: {
           kind: section,
           status: libraryStatus || undefined,
+          sort_by: librarySortBy,
+          sort_dir: librarySortDir,
           cursor: reset ? undefined : (nextCursor ?? undefined)
         }
       }
@@ -214,31 +330,20 @@
     }
   }
 
-  async function fetchDiscoverOrTrending(reset = false) {
-    const reqId = ++activeRequestId;
-    loading = reset;
-    loadingMore = !reset;
-    error = null;
-    if (reset) {
-      items = [];
-      nextCursor = null;
-    }
-
-    const trimmedQuery = searchQuery.trim();
-    const effectiveMode =
-      mode === 'trending' ? 'trending' : trimmedQuery ? 'search' : 'discover';
+  function getActiveQueryParams(): Record<string, any> {
+    const effectiveMode = mode === 'trending' ? 'trending' : 'discover';
 
     const queryParams: Record<string, any> = {
       mode: effectiveMode,
-      cursor: reset ? undefined : (nextCursor ?? undefined),
-      q: effectiveMode === 'search' ? trimmedQuery : undefined,
-      exclude_status: hiddenStatuses.length > 0 ? hiddenStatuses : undefined,
+      exclude_status: hiddenStatuses.length > 0 ? [...hiddenStatuses] : undefined,
       hide_unreleased: hideUnreleased || undefined
     };
 
     if (effectiveMode === 'discover') {
-      if (selectedGenres.length > 0) queryParams.genre = selectedGenres;
-      if (excludedGenres.length > 0) queryParams.excluded_genre = excludedGenres;
+      if (selectedGenres.length > 0) queryParams.genre = [...selectedGenres];
+      if (excludedGenres.length > 0) queryParams.excluded_genre = [...excludedGenres];
+      if (selectedLanguages.length > 0) queryParams.language = [...selectedLanguages];
+      if (excludedLanguages.length > 0) queryParams.excluded_language = [...excludedLanguages];
       if (yearFrom !== MIN_YEAR) queryParams.year_from = yearFrom;
       if (yearTo !== MAX_YEAR) queryParams.year_to = yearTo;
       if (runtimeMin !== 0) queryParams.runtime_min = runtimeMin;
@@ -252,6 +357,51 @@
       }
       queryParams.sort_by = buildSortParam();
     }
+    return queryParams;
+  }
+
+  let appliedQueryParams: Record<string, any> | null = null;
+
+  $: pendingFilterSignature = JSON.stringify({
+    selectedGenres,
+    excludedGenres,
+    selectedLanguages,
+    excludedLanguages,
+    yearFrom,
+    yearTo,
+    runtimeMin,
+    runtimeMax,
+    ratingSource,
+    minTmdbRating,
+    minTmdbVotes,
+    minImdbRating,
+    minImdbVotes,
+    sortBy,
+    sortDir
+  });
+  let appliedFilterSignature = '';
+  $: isFilterDirty =
+    mode === 'discover' &&
+    appliedFilterSignature !== '' &&
+    pendingFilterSignature !== appliedFilterSignature;
+
+  async function fetchDiscoverOrTrending(reset = false) {
+    const reqId = ++activeRequestId;
+    loading = reset;
+    loadingMore = !reset;
+    error = null;
+    if (reset || !appliedQueryParams) {
+      items = reset ? [] : items;
+      nextCursor = reset ? null : nextCursor;
+      appliedQueryParams = getActiveQueryParams();
+      appliedFilterSignature = pendingFilterSignature;
+      if (reset) syncUrl();
+    }
+
+    const queryParams: Record<string, any> = {
+      ...appliedQueryParams,
+      cursor: reset ? undefined : (nextCursor ?? undefined)
+    };
 
     const { data, error: apiErr } = await (section === 'movie'
       ? api.GET('/api/v1/movies', { params: { query: queryParams as any } })
@@ -264,14 +414,21 @@
     if (apiErr || !data) {
       error = `Failed to load ${sectionTitle.toLowerCase()}.`;
     } else {
-      items = reset ? data.items : [...items, ...data.items];
+      if (reset) {
+        items = data.items;
+      } else {
+        const seen = new Set(items.map((i) => `${i.kind}:${i.tmdb_id || i.imdb_id}`));
+        const uniqueNew = data.items.filter((i) => !seen.has(`${i.kind}:${i.tmdb_id || i.imdb_id}`));
+        items = [...items, ...uniqueNew];
+      }
       nextCursor = data.next_cursor ?? null;
       persistCurrentState();
       resolveMissingPosters(data.items);
     }
   }
 
-  async function resolveMissingPosters(newItems: ScreenCardItem[]) {
+  async function resolveMissingPosters(newItems: ScreenCardItem[], pruneUnmatched = false) {
+    const reqId = activeRequestId;
     const missing = newItems.filter(
       (it) => it.imdb_id && (!it.poster_path || it.tmdb_vote_average == null || it.tmdb_id === 0)
     );
@@ -288,20 +445,31 @@
             }
           }
         });
+        if (reqId !== activeRequestId) return;
         if (data && data.posters) {
-          items = items.map((it) => {
-            if (it.imdb_id && data.posters[it.imdb_id]) {
-              const p = data.posters[it.imdb_id];
-              return {
-                ...it,
-                poster_path: it.poster_path || p.poster_path,
-                tmdb_id: it.tmdb_id && it.tmdb_id > 0 ? it.tmdb_id : (p.tmdb_id ?? it.tmdb_id),
-                tmdb_vote_average:
-                  it.tmdb_vote_average != null ? it.tmdb_vote_average : (p.tmdb_vote_average ?? null)
-              };
-            }
-            return it;
-          });
+          const postersMap = data.posters;
+          items = items
+            .filter((it) => {
+              if (!it.imdb_id) return true;
+              const p = postersMap[it.imdb_id];
+              if (!p) return true;
+              if (p.is_anime) return false;
+              if (pruneUnmatched && it.tmdb_id === 0 && !p.tmdb_id) return false;
+              return true;
+            })
+            .map((it) => {
+              if (it.imdb_id && postersMap[it.imdb_id]) {
+                const p = postersMap[it.imdb_id];
+                return {
+                  ...it,
+                  poster_path: it.poster_path || p.poster_path,
+                  tmdb_id: it.tmdb_id && it.tmdb_id > 0 ? it.tmdb_id : (p.tmdb_id ?? it.tmdb_id),
+                  tmdb_vote_average:
+                    it.tmdb_vote_average != null ? it.tmdb_vote_average : (p.tmdb_vote_average ?? null)
+                };
+              }
+              return it;
+            });
           persistCurrentState();
         }
       } catch {
@@ -310,7 +478,31 @@
     }
   }
 
-  function handleModeChange(newMode: 'library' | 'trending' | 'discover') {
+  async function fetchForYou() {
+    const reqId = ++activeRequestId;
+    loading = true;
+    loadingMore = false;
+    error = null;
+    forYouInsufficient = false;
+
+    const { data, error: apiErr } = await (section === 'movie'
+      ? api.GET('/api/v1/movies/for-you', { params: { query: { limit: 20 } } })
+      : api.GET('/api/v1/tv/for-you', { params: { query: { limit: 20 } } }));
+
+    if (reqId !== activeRequestId) return;
+    loading = false;
+
+    if (apiErr || !data) {
+      error = `Failed to load personalized ${sectionTitle.toLowerCase()} recommendations.`;
+    } else {
+      forYouItems = data.items ?? [];
+      forYouInsufficient = Boolean(data.insufficient_history);
+      forYouMinRequired = data.min_required ?? 3;
+      forYouCurrentCount = data.current_count ?? 0;
+    }
+  }
+
+  function handleModeChange(newMode: 'library' | 'trending' | 'discover' | 'for-you') {
     if (mode === newMode) return;
     mode = newMode;
     nextCursor = null;
@@ -319,6 +511,8 @@
 
     if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      if (forYouItems.length === 0 && !forYouInsufficient) fetchForYou();
     } else {
       fetchDiscoverOrTrending(true);
     }
@@ -328,6 +522,8 @@
   function resetFilters() {
     selectedGenres = [];
     excludedGenres = [];
+    selectedLanguages = [];
+    excludedLanguages = [];
     yearFrom = MIN_YEAR;
     yearTo = MAX_YEAR;
     runtimeMin = 0;
@@ -346,11 +542,15 @@
 
   onMount(() => {
     clearOtherSections(section);
-    const urlTab = $page.url.searchParams.get('tab');
-    if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
+    void api.GET('/api/v1/lists').then(({ data }) => {
+      if (data) userLists = data;
+    });
+    const sp = $page.url.searchParams;
+    const urlTab = sp.get('tab');
+    if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover' || urlTab === 'for-you') {
       mode = urlTab;
     }
-    const urlStatus = $page.url.searchParams.get('status');
+    const urlStatus = sp.get('status');
     if (
       urlStatus === 'watching' ||
       urlStatus === 'completed' ||
@@ -360,14 +560,56 @@
       libraryStatus = urlStatus;
     }
 
+    const hasUrlFilters = [
+      'genre', 'xgenre', 'lang', 'xlang', 'yfrom', 'yto', 'rmin', 'rmax',
+      'src', 'minr', 'minv', 'sort', 'dir', 'unrel', 'hide'
+    ].some((k) => sp.has(k));
+
+    if (hasUrlFilters && (!urlTab || urlTab === 'discover')) {
+      const splitCsv = (k: string) =>
+        (sp.get(k) ?? '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      selectedGenres = splitCsv('genre');
+      excludedGenres = splitCsv('xgenre');
+      selectedLanguages = splitCsv('lang');
+      excludedLanguages = splitCsv('xlang');
+      const yf = Number(sp.get('yfrom'));
+      if (!Number.isNaN(yf) && yf >= MIN_YEAR) yearFrom = Math.min(MAX_YEAR, yf);
+      const yt = Number(sp.get('yto'));
+      if (!Number.isNaN(yt) && yt >= MIN_YEAR) yearTo = Math.min(MAX_YEAR, yt);
+      const rmin = Number(sp.get('rmin'));
+      if (sp.has('rmin') && !Number.isNaN(rmin)) runtimeMin = Math.max(0, rmin);
+      const rmax = Number(sp.get('rmax'));
+      if (sp.has('rmax') && !Number.isNaN(rmax)) runtimeMax = Math.min(300, rmax);
+      ratingSource = sp.get('src') === 'tmdb' ? 'tmdb' : 'imdb';
+      const minr = sp.get('minr') ?? '';
+      const minv = sp.get('minv') ?? '';
+      if (ratingSource === 'tmdb') {
+        minTmdbRating = minr;
+        minTmdbVotes = minv;
+      } else {
+        minImdbRating = minr;
+        minImdbVotes = minv;
+      }
+      sortBy = sp.get('sort') || 'popularity';
+      sortDir = sp.get('dir') === 'asc' ? 'asc' : 'desc';
+      hideUnreleased = sp.get('unrel') === '1';
+      hiddenStatuses = splitCsv('hide');
+      fetchDiscoverOrTrending(true);
+      return;
+    }
+
     const saved = getDiscoverState(section);
     const canRestoreSaved =
       saved && saved.items && saved.items.length > 0 && (!urlTab || urlTab === saved.mode);
     if (canRestoreSaved) {
       mode = (saved.mode as any) || mode;
-      searchQuery = saved.query || '';
       selectedGenres = saved.selectedGenres || [];
       excludedGenres = saved.excludedGenres || [];
+      selectedLanguages = saved.selectedLanguages || [];
+      excludedLanguages = saved.excludedLanguages || [];
       yearFrom = Math.max(MIN_YEAR, saved.yearFrom ?? MIN_YEAR);
       yearTo = saved.yearTo ?? MAX_YEAR;
       runtimeMin = saved.runtimeMin ?? 0;
@@ -393,10 +635,14 @@
       if (mode === 'library') {
         fetchLibrary(true);
       } else {
-        resolveMissingPosters(items);
+        appliedQueryParams = saved.appliedQueryParams ?? getActiveQueryParams();
+        appliedFilterSignature = pendingFilterSignature;
+        resolveMissingPosters(items, true);
       }
     } else if (mode === 'library') {
       fetchLibrary(true);
+    } else if (mode === 'for-you') {
+      fetchForYou();
     } else {
       fetchDiscoverOrTrending(true);
     }
@@ -412,15 +658,14 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">{sectionTitle}</h1>
-      <p class="text-sm text-slate-400 mt-1">{sectionDesc}</p>
     </div>
 
     <!-- Mode Selector Tabs -->
-    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto">
+    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'discover'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'discover'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -429,7 +674,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'trending'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'trending'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -437,8 +682,17 @@
       </button>
       <button
         type="button"
+        on:click={() => handleModeChange('for-you')}
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'for-you'
+          ? 'glass-control-active'
+          : 'text-slate-400 hover:text-white'}"
+      >
+        For You
+      </button>
+      <button
+        type="button"
         on:click={() => handleModeChange('library')}
-        class="px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {mode === 'library'
+        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -447,102 +701,37 @@
     </div>
   </div>
 
-  <!-- Search Bar (Only shown for Trending and Discover modes) -->
-  {#if mode !== 'library'}
-    <div class="relative">
-      <input
-        type="text"
-        bind:value={searchQuery}
-        on:keydown={(e) => e.key === 'Enter' && fetchDiscoverOrTrending(true)}
-        placeholder="Search {sectionTitle.toLowerCase()} by title..."
-        class="glass-input w-full pl-10 pr-24 py-2.5 text-sm"
-      />
-      <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
-        <Icon name="search" className="w-4 h-4" />
-      </span>
-      {#if searchQuery}
-        <button
-          type="button"
-          on:click={() => {
-            searchQuery = '';
-            fetchDiscoverOrTrending(true);
-          }}
-          class="absolute right-14 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white"
-        >
-          Clear
-        </button>
-      {/if}
-      <button
-        type="button"
-        on:click={() => fetchDiscoverOrTrending(true)}
-        class="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 rounded-[8px] bg-indigo-500/80 hover:bg-indigo-500 text-white text-xs font-medium transition-colors"
-      >
-        Search
-      </button>
-    </div>
-  {/if}
-
-  <!-- Hide Statuses + Hide unreleased bar for Trending & Discover -->
-  {#if mode === 'trending' || mode === 'discover'}
-    <div class="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
-      <div class="flex items-center gap-2 flex-wrap">
-        <span class="text-slate-400 font-medium">Hide from list:</span>
+  <!-- Compact Toolbar (Hide Statuses + Hide Unreleased) for Trending & Discover -->
+  {#if mode === 'discover' || mode === 'trending'}
+    <div class="glass-card p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-slate-400 font-medium mr-0.5">Hide:</span>
         {#each STATUS_PILLS as st}
           {@const isHidden = hiddenStatuses.includes(st.id)}
           <button
             type="button"
             on:click={() => toggleHideStatus(st.id)}
             class="{isHidden
-              ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40 shadow-sm'
-              : 'meta-chip'}"
+              ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[8px] text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/40'
+              : 'meta-chip !text-[11px] !py-1'}"
           >
             {isHidden ? `✕ ${st.label}` : st.label}
           </button>
         {/each}
       </div>
 
-      <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
-        <input
-          type="checkbox"
-          bind:checked={hideUnreleased}
-          on:change={handleToggleHideUnreleased}
-          class="rounded bg-[#080a12] border-white/15 text-indigo-500 focus:ring-0"
-        />
-        <span>Hide unreleased</span>
-      </label>
+      <ToggleSwitch
+        bind:checked={hideUnreleased}
+        label="Hide unreleased"
+        on:change={handleToggleHideUnreleased}
+      />
     </div>
   {/if}
 
   <!-- View Mode Content -->
-  {#if mode === 'library'}
-    <!-- Library Status Tabs -->
-    <div class="glass-inset p-1 inline-flex flex-wrap items-center gap-1">
-      {#each [
-        { id: '', label: 'All' },
-        { id: 'watching', label: 'Watching' },
-        { id: 'completed', label: 'Completed' },
-        { id: 'plan_to_watch', label: 'Plan to Watch' },
-        { id: 'dropped', label: 'Dropped' }
-      ] as tab}
-        <button
-          type="button"
-          on:click={() => {
-            libraryStatus = tab.id as any;
-            syncUrl();
-            fetchLibrary(true);
-          }}
-          class="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap {libraryStatus === tab.id
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          {tab.label}
-        </button>
-      {/each}
-    </div>
-
-    <!-- Library Grid -->
-    {#if loading && libraryItems.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+  {#if mode === 'for-you'}
+    {#if loading && forYouItems.length === 0}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
         {#each Array(10) as _}
           <div class="aspect-[2/3] glass-card"></div>
         {/each}
@@ -550,81 +739,113 @@
     {:else if error}
       <div class="glass-card p-6 text-center">
         <p class="text-sm text-rose-400">{error}</p>
-        <button type="button" on:click={() => fetchLibrary(true)} class="mt-3 glass-control">
+        <button
+          type="button"
+          on:click={() => fetchForYou()}
+          class="mt-3 glass-control"
+        >
           Try Again
         </button>
       </div>
-    {:else if libraryItems.length === 0}
-      <div class="glass-card p-12 text-center text-slate-400">
-        <p class="text-sm font-medium">No {sectionTitle.toLowerCase()} found in this library category.</p>
+    {:else if forYouInsufficient}
+      <div class="glass-card p-10 text-center space-y-3">
+        <p class="text-sm font-medium text-slate-200">
+          Rate or complete at least {forYouMinRequired} {sectionTitle.toLowerCase()} to unlock personalized recommendations
+          ({forYouCurrentCount}/{forYouMinRequired}).
+        </p>
         <button
           type="button"
           on:click={() => handleModeChange('discover')}
-          class="mt-4 btn-primary-action"
+          class="glass-control"
         >
-          Discover {sectionTitle}
+          Browse Discover
         </button>
       </div>
+    {:else if forYouItems.length === 0}
+      <div class="glass-card p-12 text-center text-slate-400">
+        <p class="text-sm font-medium">No personalized {sectionTitle.toLowerCase()} recommendations found yet.</p>
+      </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
-        {#each libraryItems as item (item.media_id)}
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
+        {#each forYouItems as item, idx (item.imdb_id || item.tmdb_id || idx)}
           <MediaCard
-            mediaId={item.media_id}
+            mediaId={null}
             kind={section}
             title={item.title}
             releaseYear={item.release_year ?? null}
+            releaseDate={item.release_date ?? null}
+            isUnreleasedOverride={item.is_unreleased ?? null}
             posterPath={item.poster_path ?? null}
             tmdbId={item.tmdb_id}
-            anilistId={item.anilist_id}
-            rating={item.title_rating ?? null}
-            tmdbRating={(item as any).tmdb_vote_average ?? null}
-            imdbRating={(item as any).imdb_rating ?? null}
-            status={item.status}
-            isAdult={item.is_adult}
-            episodesWatched={item.episodes_watched}
-            totalEpisodes={item.total_episodes}
-            nextEpisode={item.next_episode}
+            tconst={item.imdb_id ?? null}
+            tmdbRating={item.tmdb_vote_average ?? null}
+            imdbRating={item.imdb_rating ?? null}
+            status={item.library_status ?? null}
+            reason={item.reason}
           />
         {/each}
       </div>
-
-      {#if nextCursor}
-        <div class="flex justify-center pt-4">
-          <button
-            type="button"
-            on:click={() => fetchLibrary(false)}
-            disabled={loadingMore}
-            class="glass-control px-5 disabled:opacity-50"
-          >
-            {loadingMore ? 'Loading...' : 'Load More'}
-          </button>
-        </div>
-      {/if}
     {/if}
 
+  {:else if mode === 'library'}
+    <LibraryGridView
+      items={libraryItems}
+      status={libraryStatus}
+      sortBy={librarySortBy}
+      sortDir={librarySortDir}
+      {loading}
+      {loadingMore}
+      {error}
+      {nextCursor}
+      enableBulk={true}
+      enableRandomPick={true}
+      {userLists}
+      emptyMessage="No {sectionTitle.toLowerCase()} found in this library category."
+      emptyActionLabel="Discover {sectionTitle}"
+      on:statusChange={(e) => {
+        libraryStatus = e.detail;
+        syncUrl();
+        fetchLibrary(true);
+      }}
+      on:sortChange={(e) => {
+        librarySortBy = e.detail.sortBy;
+        librarySortDir = e.detail.sortDir;
+        fetchLibrary(true);
+      }}
+      on:bulkComplete={() => fetchLibrary(true)}
+      on:retry={() => fetchLibrary(true)}
+      on:loadMore={() => fetchLibrary(false)}
+      on:emptyAction={() => handleModeChange('discover')}
+    />
   {:else}
     <!-- Trending / Discover Modes -->
-    {#if mode === 'discover' && !searchQuery.trim()}
+    {#if mode === 'discover'}
       <!-- Filter Panel for Discover Mode -->
       <FilterPanel
         activeCount={activeFiltersCount}
+        chips={discoverChips}
+        hasPendingChanges={isFilterDirty}
+        on:removeChip={(e) => removeDiscoverChip(e.detail)}
         on:apply={() => fetchDiscoverOrTrending(true)}
         on:reset={resetFilters}
       >
         <div class="space-y-4">
           <!-- Tri-State Genre Pills -->
+          <TriStateGenreFilter genres={availableGenres} bind:selectedGenres bind:excludedGenres />
+
+          <!-- Language Filter (Include / Exclude) -->
           <div>
             <div class="flex items-center justify-between mb-2">
-              <span class="bento-label">Genres (Include / Exclude)</span>
+              <span class="bento-label">Original Language (Include / Exclude)</span>
               <span class="text-[10px] text-slate-400">Click to include (+), click again to exclude (−)</span>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              {#each availableGenres as g}
-                {@const isIncluded = selectedGenres.includes(g)}
-                {@const isExcluded = excludedGenres.includes(g)}
+              {#each LANGUAGES as lang (lang.code)}
+                {@const isIncluded = selectedLanguages.includes(lang.code)}
+                {@const isExcluded = excludedLanguages.includes(lang.code)}
                 <button
                   type="button"
-                  on:click={() => toggleGenre(g)}
+                  on:click={() => toggleLanguage(lang.code)}
                   class="{isIncluded
                     ? 'meta-chip bg-indigo-600/30 text-indigo-200 border-indigo-500/50 font-semibold shadow-sm'
                     : isExcluded
@@ -632,7 +853,7 @@
                       : 'meta-chip'}"
                   title={isIncluded ? 'Click to exclude' : isExcluded ? 'Click to clear' : 'Click to include'}
                 >
-                  {#if isIncluded}+ {g}{:else if isExcluded}− {g}{:else}{g}{/if}
+                  {#if isIncluded}+ {lang.label}{:else if isExcluded}− {lang.label}{:else}{lang.label}{/if}
                 </button>
               {/each}
             </div>
@@ -659,176 +880,14 @@
           </div>
 
           <!-- Rating Source Filter Header & Toggle -->
-          <div class="pt-2">
-            <div class="flex items-center justify-between mb-2">
-              <span class="bento-label">Rating Source</span>
-              <div class="flex items-center rounded-lg bg-black/40 p-0.5 border border-white/10">
-                <button
-                  type="button"
-                  on:click={() => switchRatingSource('imdb')}
-                  class="flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs font-semibold transition-all {ratingSource === 'imdb'
-                    ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'}"
-                >
-                  <Icon name="imdb" className="w-5 h-3 object-left" />
-                  <span>IMDb</span>
-                </button>
-                <button
-                  type="button"
-                  on:click={() => switchRatingSource('tmdb')}
-                  class="flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs font-semibold transition-all {ratingSource === 'tmdb'
-                    ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'}"
-                >
-                  <Icon name="tmdb" className="w-5 h-3 object-left" />
-                  <span>TMDB</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Conditional Rating & Votes Clickable Preset Bars -->
-            {#if ratingSource === 'imdb'}
-              <!-- IMDb Presets -->
-              <div class="space-y-3 p-3.5 rounded-[14px] bg-amber-500/[0.03] border border-amber-500/15">
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-                      <Icon name="imdb" className="w-6 h-3 object-left" />
-                      <span>IMDb Minimum Rating</span>
-                    </span>
-                    {#if minImdbRating}
-                      <span class="text-[11px] font-mono text-amber-400 font-bold">{minImdbRating}★+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '5', label: '5+' },
-                      { val: '6', label: '6+' },
-                      { val: '6.5', label: '6.5+' },
-                      { val: '7', label: '7+' },
-                      { val: '7.5', label: '7.5+' },
-                      { val: '8', label: '8+' },
-                      { val: '8.5', label: '8.5+' }
-                    ] as r}
-                      {@const active = minImdbRating === r.val}
-                      <button
-                        type="button"
-                        on:click={() => { minImdbRating = active && r.val ? '' : r.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {r.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-amber-300/90">IMDb Minimum Votes</span>
-                    {#if minImdbVotes}
-                      <span class="text-[11px] font-mono text-amber-400 font-bold">{Number(minImdbVotes).toLocaleString()}+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '100', label: '100+' },
-                      { val: '500', label: '500+' },
-                      { val: '1000', label: '1k+' },
-                      { val: '5000', label: '5k+' },
-                      { val: '10000', label: '10k+' },
-                      { val: '25000', label: '25k+' },
-                      { val: '50000', label: '50k+' },
-                      { val: '100000', label: '100k+' }
-                    ] as v}
-                      {@const active = minImdbVotes === v.val}
-                      <button
-                        type="button"
-                        on:click={() => { minImdbVotes = active && v.val ? '' : v.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {v.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-              </div>
-            {:else}
-              <!-- TMDB Presets -->
-              <div class="space-y-3 p-3.5 rounded-[14px] bg-cyan-500/[0.03] border border-cyan-500/15">
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
-                      <Icon name="tmdb" className="w-6 h-3 object-left" />
-                      <span>TMDB Minimum Rating</span>
-                    </span>
-                    {#if minTmdbRating}
-                      <span class="text-[11px] font-mono text-cyan-400 font-bold">{minTmdbRating}★+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '5', label: '5+' },
-                      { val: '6', label: '6+' },
-                      { val: '6.5', label: '6.5+' },
-                      { val: '7', label: '7+' },
-                      { val: '7.5', label: '7.5+' },
-                      { val: '8', label: '8+' },
-                      { val: '8.5', label: '8.5+' }
-                    ] as r}
-                      {@const active = minTmdbRating === r.val}
-                      <button
-                        type="button"
-                        on:click={() => { minTmdbRating = active && r.val ? '' : r.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {r.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-cyan-300/90">TMDB Minimum Votes</span>
-                    {#if minTmdbVotes}
-                      <span class="text-[11px] font-mono text-cyan-400 font-bold">{Number(minTmdbVotes).toLocaleString()}+</span>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    {#each [
-                      { val: '', label: 'Any' },
-                      { val: '100', label: '100+' },
-                      { val: '500', label: '500+' },
-                      { val: '1000', label: '1k+' },
-                      { val: '5000', label: '5k+' },
-                      { val: '10000', label: '10k+' },
-                      { val: '25000', label: '25k+' }
-                    ] as v}
-                      {@const active = minTmdbVotes === v.val}
-                      <button
-                        type="button"
-                        on:click={() => { minTmdbVotes = active && v.val ? '' : v.val; }}
-                        class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-medium transition-all {active
-                          ? 'bg-cyan-400/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-sm'
-                          : 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'}"
-                      >
-                        {v.label}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
-              </div>
-            {/if}
-          </div>
+          <RatingVotesPresetFilter
+            {ratingSource}
+            bind:minImdbRating
+            bind:minImdbVotes
+            bind:minTmdbRating
+            bind:minTmdbVotes
+            on:sourceChange={(e) => switchRatingSource(e.detail)}
+          />
 
           <!-- Sort Controls -->
           <div class="pt-2">
@@ -869,7 +928,7 @@
 
     <!-- Items Grid -->
     {#if loading && items.length === 0}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5 animate-pulse">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">
         {#each Array(10) as _}
           <div class="aspect-[2/3] glass-card"></div>
         {/each}
@@ -897,7 +956,7 @@
         </button>
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-5">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
         {#each items as item, idx (item.imdb_id || item.tmdb_id || idx)}
           <MediaCard
             mediaId={null}

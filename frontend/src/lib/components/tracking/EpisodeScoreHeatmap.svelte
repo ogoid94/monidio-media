@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { EpisodeItem } from '$lib/api';
+  import { isAirDateReleased } from '$lib/utils/dates';
 
   export let episodes: EpisodeItem[] = [];
   export let defaultSource: 'tmdb' | 'imdb' | 'avg' = 'avg';
@@ -9,12 +10,7 @@
 
   let source: 'tmdb' | 'imdb' | 'avg' = defaultSource;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-
-  function isReleased(airDate: string | null | undefined): boolean {
-    if (!airDate) return false;
-    return airDate <= todayStr;
-  }
+  const isReleased = (airDate: string | null | undefined) => isAirDateReleased(airDate, true);
 
   function getScore(ep: EpisodeItem, src: 'tmdb' | 'imdb' | 'avg'): number | null {
     if (src === 'tmdb') return ep.tmdb_vote_average ?? null;
@@ -103,7 +99,7 @@
           type="button"
           on:click={() => dispatch('select', ep.episode_number)}
           title={`E${ep.episode_number}: ${ep.name} — ${!released ? `Unreleased (Airs ${ep.air_date ?? 'TBA'})` : score != null ? `${score.toFixed(1)}/10` : 'No score'}`}
-          class="p-2 rounded-[12px] border backdrop-blur-sm flex flex-col items-center justify-center gap-1 transition-all duration-150 hover:scale-105 hover:z-10 focus:outline-none focus:ring-2 focus:ring-indigo-400/50 {getScoreColorClass(score, released)}"
+          class="p-2 rounded-[12px] border flex flex-col items-center justify-center gap-1 transition-all duration-150 hover:scale-105 hover:z-10 focus:outline-none focus:ring-2 focus:ring-indigo-400/50 {getScoreColorClass(score, released)}"
         >
           <span class="text-[10px] font-mono opacity-80">E{ep.episode_number}</span>
           <span class="text-xs font-bold font-mono tracking-tight">

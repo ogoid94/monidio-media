@@ -19,12 +19,12 @@ filtering. Personal project, runs on a home mini PC.
 | U-5 | Admins are the emails listed in `ADMIN_EMAILS`. Admin can disable or delete users (delete removes all their data; if Access still allows the email, a new empty user is created on next login). The delete confirmation dialog warns that deletion is permanent and cannot be undone. Who may log in is managed in the Access policy. |
 | U-6 | All user data is private. |
 | U-7 | Users never influence each other's trending lists. |
-| U-8 | Dev only: `DEV_AUTH_EMAIL` bypass, refused when `ENV=production`. |
+| U-8 | Dev only: `DEV_AUTH_EMAIL` env var or `X-Dev-Auth-Email` header bypass, refused when `ENV=production`. |
 
 ## 3. Structure
 
-Three sections: **Anime**, **Movies**, **TV**. Each has Library, Trending,
-Discover. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, Admin, About.
+Three sections: **Anime**, **Movies**, **TV**. Each has Discover, Trending, For You,
+Library. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, Admin, About.
 
 ## 4. Data sources
 
@@ -34,6 +34,7 @@ Discover. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, 
 | IMDb ratings (movies, shows, **episodes**) + IMDb catalog for Discover | IMDb Non-Commercial Datasets: title.ratings, title.basics, title.episode | Only titles with ≥ 100 votes kept. Downloaded on demand by admin. Personal, non-commercial use only. |
 | Anime (all formats incl. anime movies & airing schedule) | **AniList Kaggle dataset (initial seed) + AniList GraphQL API (daily sync)** | Initial baseline from Kaggle CSV; seasons, non-seasonal formats, and airing entries synced daily via GraphQL. |
 | Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
+| Extra Movie/TV ratings | **MDBList API** (optional, `MDBLIST_API_KEY`) | Detail-page only (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert). Cached in-process; toggleable per user via `show_mdblist_ratings`. |
 
 All data is written directly to Postgres (INGESTION.md).
 
@@ -75,7 +76,7 @@ All data is written directly to Postgres (INGESTION.md).
 | T-10 | Anime titles in **English**, fallback romaji. |
 | T-11 | 18+ handled per §4.2 (default hidden). |
 | T-12 | Anime pages show MAL and AniList scores, plus links to both. |
-| T-13 | Movies, shows and **episodes** show the IMDb rating and vote count next to TMDB when available. |
+| T-13 | Movies, shows and **episodes** show the IMDb rating and vote count next to TMDB when available. Movies and shows optionally show extra MDBList ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert) when `MDBLIST_API_KEY` is configured and enabled in user settings. |
 | T-14 | Logging a watch or a rating for a title not in the library adds it (Completed for movies, Watching otherwise). |
 
 ## 6. Imports
@@ -97,10 +98,11 @@ All data is written directly to Postgres (INGESTION.md).
 | ID | Requirement |
 |---|---|
 | D-5 | **Trending** — Anime: current season ranked by MAL members (fallback AniList popularity). Movies/TV: TMDB weekly trending, anime excluded. |
-| D-6 | **Discover** — Movies/TV: unified Discover backed by TMDB discover + IMDb enrichment (`imdb_titles`), supporting dual rating/vote thresholds (TMDB + IMDb), unified sorting (including IMDb rating, votes, and weighted rating), and a `Hide unreleased` filter. Anime: local catalog with prominent season/year filtering, hide unreleased toggle, and optional user setting to hide AniList entries without a TMDB AniBridge mapping (`hide_unmapped_anime`). |
+| D-6 | **Discover** — Movies/TV: unified Discover backed by TMDB discover + IMDb enrichment (`imdb_titles`), supporting dual rating/vote thresholds (TMDB + IMDb), unified sorting (including IMDb rating, votes, and weighted rating), and a `Hide unreleased` filter. Anime: local catalog with prominent season/year filtering, hide unreleased toggle, a Min Score filter with an **AniList / MAL source toggle** (`score_source`; the chosen source also restricts the provider-specific sorts: AniList → popularity, AniList score; MAL → MAL members, MAL score; release year and title always available), and optional user setting to hide AniList entries without a TMDB AniBridge mapping (`hide_unmapped_anime`). |
 | D-8 | **IMDb Discover & Enrichment** (local `imdb_titles`): Movies = movie, tvMovie, short, tvSpecial; TV = tvSeries, tvMiniSeries. Filters: year range, genres, min TMDB/IMDb rating, min TMDB/IMDb votes, title type, runtime range, title text, hide unreleased, and hidden library statuses. Sorts: popularity, release date, TMDB rating/votes, IMDb rating/votes, and **IMDb weighted rating** (asc/desc). 18+ per §4.2. |
 | D-9 | Weighted rating: WR = (v/(v+m))·R + (m/(v+m))·C, with v = votes, R = rating, m = 1 000 (config), C = mean rating of the section. Precomputed at each IMDb refresh. |
-| D-10 | IMDb results show posters fetched from TMDB for the visible page only (loaded after the list). Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind (movie/TV) counts. Titles without such a match, or detected as anime, can't be added (clear message). "No match" is re-checked after 30 days. Some anime may appear in IMDb results (accepted). |
+| D-10 | IMDb Discover resolves TMDB `/find` mappings server-side before returning a page (cached in `imdb_tmdb_map`), excluding confirmed anime (AN-SEG-1/2/3 + AniBridge) and titles without a matching TMDB entry of the same kind (movie/TV), while degrading gracefully without posters if TMDB `/find` transiently fails. "No match" entries are re-checked after 30 days. Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind counts, and unmatched or anime titles can't be added (clear message). |
+| D-11 | **For You** — Per-section on-the-fly hybrid recommendations (**Anime**, **Movies**, **TV**) combining positive seeds (high ratings `>= 7`, Favourites, completed titles) and taste profile (genres, studios/tags) with negative penalties (dropped / ratings `<= 4`). Excludes all tracked titles, enforces anime segregation (AN-SEG-1/2/3 + AniBridge) and adult content rules (§4.2), hides anime sequels whose prequel is not tracked, attaches a short `"Because you liked X"` or `"Matches your taste: ..."` reason per card, and shows a prompt when `< 3` rated/completed/favourited titles exist in that section. Cached in-process (`for_you_recs`). |
 
 ## 8. Calendar
 
@@ -113,7 +115,8 @@ All data is written directly to Postgres (INGESTION.md).
 
 ## 9. Statistics
 
-- Watch time per section; totals by week / month / year
+- Watch time per section; totals by week / month / year; This Month vs All Time activity summary
+- Screen Time (7-day and 30-day rolling daily breakdown, daily average, peak hours, waking hours)
 - Breakdowns by genre, studio, network, decade, country
 - Rating distribution; user average vs MAL / AniList / TMDB / IMDb
 - Completion and drop rates
@@ -138,9 +141,9 @@ Stats count every stored watch event (no de-duplication in stats).
 | ID | Requirement |
 |---|---|
 | NF-1 | Docker Compose on an i5 / 16 GB shared mini PC: app + worker + Postgres + backup under ~2.6 GB RAM (limits set); all in-memory caches size-bounded. |
-| NF-2 | Responsive web UI; online only. |
+| NF-2 | Responsive, mobile-first web UI; installable as an online-only PWA (Web App Manifest, standalone display, safe-area support, minimal network-only service worker; no offline caching). |
 | NF-3 | p95 < 300 ms for local data. |
-| NF-4 | Every request authenticated via CF Access JWT; app port not published on the host. |
+| NF-4 | Every request authenticated via CF Access JWT; `app` publishes port `8000:8000` on the host for local access/tunnel (`R60`), while `db`, `worker`, and `backup` publish no host ports. |
 | NF-5 | About page: TMDB attribution and _"Information courtesy of IMDb (https://www.imdb.com). Used with permission."_ The app is never made public (IMDb licence). |
 | NF-6 | Nightly `pg_dump` of user data (catalog tables schema-only), 14 days kept, on a local volume; every attempt recorded in the database. Restore tested from M0. Off-site copy is out of scope. |
 | NF-9 | Schema migrations run once, in a dedicated step, before the app and worker start. |
@@ -149,8 +152,8 @@ Stats count every stored watch event (no de-duplication in stats).
 
 ## 12. Out of scope (v1)
 
-Social, notifications, LLMs/embeddings, recommendations, streaming availability, offline, native apps,
+Social, notifications, LLMs/embeddings, streaming availability, offline, native apps,
 push-back sync, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,
-HTML scraping, TMDB `/changes`-based refresh, TMDB↔IMDb genre mapping, adult TMDB results.
+HTML scraping, TMDB `/changes`-based refresh, adult TMDB results.

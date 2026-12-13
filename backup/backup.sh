@@ -97,6 +97,7 @@ perform_backup() {
         --exclude-table-data=movies \
         --exclude-table-data=shows \
         --exclude-table-data=anime_entries \
+        --exclude-table-data=jobs \
         --exclude-table-data="seasons" \
         --exclude-table-data="episodes" \
         --exclude-table-data="anime_tags" \
@@ -106,7 +107,6 @@ perform_backup() {
         --exclude-table-data="anibridge_mappings" \
         --exclude-table-data="mal_stats" \
         --exclude-table-data="imdb_*" \
-        --exclude-table-data="imdb_tmdb_map" \
         --exclude-table-data="tmdb_external" \
         -f "${dump_filepath}" 2>"${stderr_file}"
     pg_dump_exit=$?

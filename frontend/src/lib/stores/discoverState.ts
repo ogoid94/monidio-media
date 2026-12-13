@@ -3,7 +3,9 @@ import { browser } from '$app/environment';
 // Clear sessionStorage caches on hard browser refresh so F5 always fetches fresh data
 if (browser) {
   try {
-    const navEntries = performance.getEntriesByType?.('navigation') as PerformanceNavigationTiming[] | undefined;
+    const navEntries = performance.getEntriesByType?.('navigation') as
+      | PerformanceNavigationTiming[]
+      | undefined;
     if (navEntries?.[0]?.type === 'reload') {
       for (const s of ['movie', 'tv', 'anime']) {
         sessionStorage.removeItem(`discover_state_${s}`);
@@ -19,6 +21,8 @@ export interface DiscoverState {
   query: string;
   selectedGenres: string[];
   excludedGenres?: string[];
+  selectedLanguages?: string[];
+  excludedLanguages?: string[];
   yearFrom: number | null;
   yearTo: number | null;
   runtimeMin: number | null;
@@ -28,17 +32,15 @@ export interface DiscoverState {
   minImdbRating?: number | null;
   minImdbVotes?: number | null;
   ratingSource?: 'imdb' | 'tmdb';
+  animeScoreSource?: 'anilist' | 'mal';
   hiddenStatuses: string[];
   sortBy: string;
   sortDir: 'asc' | 'desc';
   items: any[];
   cursor: string | null;
-  totalLoaded?: number;
-  discoverSource?: 'tmdb' | 'imdb';
   libraryStatus?: string;
-  tmdbItems?: any[];
-  imdbItems?: any[];
   hideUnreleased?: boolean;
+  appliedQueryParams?: Record<string, any> | null;
 }
 
 const memoryStore: Record<string, DiscoverState> = {};
@@ -96,26 +98,32 @@ export function syncMediaStatusInDiscoverState(opts: {
               ? opts.status
               : item.status,
           in_library: opts.status !== undefined ? opts.status !== null : item.in_library,
-          imdb_rating: opts.imdbRating !== undefined && opts.imdbRating !== null ? opts.imdbRating : item.imdb_rating,
+          imdb_rating:
+            opts.imdbRating !== undefined && opts.imdbRating !== null
+              ? opts.imdbRating
+              : item.imdb_rating,
           tmdb_vote_average:
-            opts.tmdbRating !== undefined && opts.tmdbRating !== null ? opts.tmdbRating : item.tmdb_vote_average
+            opts.tmdbRating !== undefined && opts.tmdbRating !== null
+              ? opts.tmdbRating
+              : item.tmdb_vote_average
         };
       }
       return item;
     };
 
     const filterHidden = (list: any[]) =>
-      list
-        .map(matchAndUpdate)
-        .filter((it) => !(opts.status && state.hiddenStatuses?.includes(opts.status) && (
-          (opts.mediaId && it.media_id === opts.mediaId) ||
-          (opts.tmdbId != null && it.tmdb_id === opts.tmdbId) ||
-          (opts.anilistId != null && it.anilist_id === opts.anilistId)
-        )));
+      list.map(matchAndUpdate).filter(
+        (it) =>
+          !(
+            opts.status &&
+            state.hiddenStatuses?.includes(opts.status) &&
+            ((opts.mediaId && it.media_id === opts.mediaId) ||
+              (opts.tmdbId != null && it.tmdb_id === opts.tmdbId) ||
+              (opts.anilistId != null && it.anilist_id === opts.anilistId))
+          )
+      );
 
     if (Array.isArray(state.items)) state.items = filterHidden(state.items);
-    if (Array.isArray(state.tmdbItems)) state.tmdbItems = filterHidden(state.tmdbItems);
-    if (Array.isArray(state.imdbItems)) state.imdbItems = filterHidden(state.imdbItems);
 
     saveDiscoverState(sec, state);
   }

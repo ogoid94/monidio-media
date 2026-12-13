@@ -6,9 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.comparison import build_anime_tmdb_comparison
+from app.anime.recommendations import get_anime_recommendations
 from app.anime.schemas import (
     AnimeCatalogResponse,
     AnimeDetailResponse,
+    AnimeRecommendationsResponse,
+    AnimeScoreSource,
     AnimeSortField,
     AnimeTmdbComparisonResponse,
     SortDirection,
@@ -29,6 +32,7 @@ async def get_anime_trending(
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
     hide_unmapped: bool | None = Query(default=None),
+    hide_unreleased: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> AnimeCatalogResponse:
@@ -46,6 +50,7 @@ async def get_anime_trending(
             cursor=cursor,
             user_id=current_user.id,
             hide_unmapped=hide_unmapped,
+            hide_unreleased=hide_unreleased,
             user_preferences=user_prefs,
         )
     except ValueError as exc:
@@ -68,6 +73,7 @@ async def get_anime_catalog(
     excluded_genre: list[str] | None = Query(default=None),
     studio: str | None = Query(default=None),
     min_score: float | None = Query(default=None, ge=0.0, le=10.0),
+    score_source: AnimeScoreSource = Query(default="anilist"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
     exclude_status: list[str] | None = Query(default=None),
@@ -76,6 +82,7 @@ async def get_anime_catalog(
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
     hide_unmapped: bool | None = Query(default=None),
+    hide_unreleased: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> AnimeCatalogResponse:
@@ -97,6 +104,7 @@ async def get_anime_catalog(
             excluded_genre=excluded_genre,
             studio=studio,
             min_score=min_score,
+            score_source=score_source,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
             exclude_status=exclude_status,
@@ -106,6 +114,7 @@ async def get_anime_catalog(
             cursor=cursor,
             user_id=current_user.id,
             hide_unmapped=hide_unmapped,
+            hide_unreleased=hide_unreleased,
             user_preferences=user_prefs,
         )
     except ValueError as exc:
@@ -113,6 +122,26 @@ async def get_anime_catalog(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+@router.get("/for-you", response_model=AnimeRecommendationsResponse)
+async def get_anime_for_you(
+    limit: int = Query(default=24, ge=1, le=50),
+    hide_unmapped: bool | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> AnimeRecommendationsResponse:
+    """Return personalized hybrid anime recommendations for the current user (D-11)."""
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
+    user_prefs = (current_user.settings.preferences or {}) if current_user.settings else None
+    return await get_anime_recommendations(
+        session,
+        user_id=current_user.id,
+        show_adult=show_adult,
+        hide_unmapped=hide_unmapped,
+        user_preferences=user_prefs,
+        limit=limit,
+    )
 
 
 @router.get("/{anilist_id}", response_model=AnimeDetailResponse)

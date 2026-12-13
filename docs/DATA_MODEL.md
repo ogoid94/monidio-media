@@ -12,10 +12,8 @@ and add/remove with a migration.
 
 ```
 users(id, email UNIQUE, cf_sub text NULL, display_name, is_disabled,
-      data_version bigint not null default 1, created_at, last_seen_at)
+      created_at, last_seen_at)
 user_settings(user_id PK, show_adult bool default false, timezone default 'Europe/Zurich',
-              theme text default 'system' -- unused since R64 (dark-only UI),
-              default_page text default '/anime',
               preferences jsonb not null default '{}')
 jobs(id, type, payload jsonb, status[queued|running|done|failed], attempts,
      run_after, started_at, heartbeat_at, lease_token uuid NULL, finished_at, error,
@@ -30,9 +28,6 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
 
 - Users are identified by `email`; `cf_sub` is stored and updated on each login.
 - `is_admin` is **not stored**: it is `email ∈ ADMIN_EMAILS`.
-- `data_version` is incremented by every write to the user's library entries, watch events,
-  or ratings (app and worker), in the same transaction. **List and
-  list-item writes don't increment it.**
 - `jobs.lease_token` is set to a new UUID on every claim and cleared when the reaper requeues
   the job. Heartbeat and finish updates must match it (ARCHITECTURE §5). The lane is stored
   in `jobs.lane` (derived from `type` in code at enqueue).
@@ -46,7 +41,7 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
 
 ```
 media(id uuid PK, kind[movie|tv|anime], title, release_year, tmdb_id int NULL,
-      imdb_id NULL, anilist_id int NULL, mal_id int NULL, data_version, created_at,
+      imdb_id NULL, anilist_id int NULL, mal_id int NULL, created_at,
       CHECK ((kind = 'anime') = (anilist_id IS NOT NULL)),
       CHECK ((kind <> 'anime') = (tmdb_id IS NOT NULL)),
       UNIQUE(kind, tmdb_id), UNIQUE(anilist_id))
@@ -66,7 +61,7 @@ media(id uuid PK, kind[movie|tv|anime], title, release_year, tmdb_id int NULL,
 movies(media_id PK → media, tmdb_id UNIQUE, imdb_id (indexed), title, original_language,
        overview, release_date, runtime, genres text[], keywords text[], countries text[],
        poster_path, backdrop_path, vote_average, vote_count, credits jsonb, fetched_at)
-shows(media_id PK → media, tmdb_id UNIQUE, imdb_id (indexed), tvdb_id, name,
+shows(media_id PK → media, tmdb_id UNIQUE, imdb_id (indexed), tvdb_id (indexed), name,
       original_language, origin_country text[], overview, first_air_date, last_air_date,
       status, networks text[], genres text[], keywords text[], poster_path,
       vote_average, vote_count, credits jsonb, next_episode_air_date, fetched_at)
@@ -97,7 +92,7 @@ anime_entries(media_id PK → media, anilist_id UNIQUE, mal_id NULL (indexed), a
               INDEX(anilist_average_score DESC NULLS LAST, anilist_id),
               INDEX(anilist_popularity DESC NULLS LAST, anilist_id),
               GIN(genres), GIN(studios),
-              trigram INDEX(title_english), trigram INDEX(title_romaji))
+              trigram INDEX(title_english), trigram INDEX(title_romaji), trigram INDEX(title_native))
 anime_tags(anilist_id, tag, category, rank, is_spoiler, PK(anilist_id, tag))
 anime_relations(anilist_id, related_anilist_id, relation_type, PK(...))
 anime_recommendations(anilist_id, rec_anilist_id, rating, PK(...))
@@ -128,11 +123,13 @@ imdb_titles(tconst PK → imdb_ratings, section[movie|tv], title_type, primary_t
             rating numeric(3,1), votes int, wr numeric(4,2),   -- denormalized for sorting
             INDEX(section, start_year, tconst), INDEX(section, wr DESC, tconst),
             INDEX(section, votes DESC, tconst), INDEX(section, rating DESC, tconst),
-            GIN(genres), trigram INDEX(primary_title))
+            INDEX(section, runtime_min, tconst), INDEX(section, primary_title, tconst),
+            GIN(genres), trigram INDEX(primary_title), trigram INDEX(original_title))
 imdb_episodes(tconst PK, parent_tconst, season int, episode int,
               INDEX(parent_tconst, season, episode))
 imdb_tmdb_map(tconst PK, tmdb_id NULL, tmdb_kind[movie|tv] NULL, poster_path NULL,
-              is_anime bool, checked_at)       -- cache of TMDB /find; NULL tmdb_id = no match
+              tmdb_vote_average numeric(3,1) NULL, is_anime bool, checked_at,
+              INDEX(tmdb_kind, tmdb_id) WHERE tmdb_id IS NOT NULL) -- cache of TMDB /find; NULL tmdb_id = no match
 ingestion_runs(id, source[anilist|mal|imdb|anibridge], started_at, finished_at,
                status[running|done|failed], counts jsonb, log_tail text, started_by)
 ```
@@ -175,7 +172,8 @@ ratings(id, user_id, media_id, season_number NULL, episode_number NULL,
         UNIQUE NULLS NOT DISTINCT (user_id, media_id, season_number, episode_number))
 lists(id, user_id, name, description, kind[custom|favourites], created_at,
       UNIQUE(user_id) WHERE kind = 'favourites')
-list_items(list_id, media_id, position, added_at, PK(list_id, media_id))
+list_items(list_id, media_id, position, added_at, PK(list_id, media_id),
+           INDEX(list_id, position, media_id))
 import_runs(id, user_id, source[trakt|mal], file_name, started_at, finished_at,
             counts jsonb, report jsonb, status)
 user_source_sync(user_id, source, last_import_at, PK(user_id, source))

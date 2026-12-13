@@ -230,7 +230,7 @@ class ListItem(Base):
     __tablename__ = "list_items"
     __table_args__ = (
         PrimaryKeyConstraint("list_id", "media_id", name="pk_list_items"),
-        Index("ix_list_items_list_position", "list_id", "position", "added_at"),
+        Index("ix_list_items_list_position", "list_id", "position", "media_id"),
     )
 
     list_id: Mapped[uuid.UUID] = mapped_column(

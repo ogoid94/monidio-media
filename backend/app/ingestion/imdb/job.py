@@ -144,7 +144,7 @@ async def _run_postgres_load_and_swap(
                     start_year INTEGER NULL,
                     end_year INTEGER NULL,
                     runtime_min INTEGER NULL,
-                    genres TEXT[] NOT NULL DEFAULT '{}'::text[],
+                    genres VARCHAR[] NOT NULL DEFAULT '{}'::varchar[],
                     is_adult BOOLEAN NOT NULL DEFAULT false,
                     rating NUMERIC(3, 1) NOT NULL,
                     votes INTEGER NOT NULL,
@@ -368,6 +368,12 @@ async def _run_postgres_load_and_swap(
         )
         await session.execute(
             text(
+                "CREATE INDEX ix_imdb_titles_new_orig_title_trgm "
+                "ON imdb_titles_new USING gin (original_title gin_trgm_ops)"
+            )
+        )
+        await session.execute(
+            text(
                 "CREATE INDEX ix_imdb_episodes_new_parent "
                 "ON imdb_episodes_new (parent_tconst, season, episode)"
             )
@@ -407,6 +413,12 @@ async def _run_postgres_load_and_swap(
         )
         await session.execute(
             text("ALTER INDEX pk_imdb_episodes_new RENAME TO imdb_episodes_pkey")
+        )
+        await session.execute(
+            text(
+                "ALTER TABLE imdb_titles "
+                "RENAME CONSTRAINT fk_imdb_titles_new_ratings TO imdb_titles_tconst_fkey"
+            )
         )
         await session.execute(
             text(
@@ -454,6 +466,12 @@ async def _run_postgres_load_and_swap(
             text(
                 "ALTER INDEX ix_imdb_titles_new_title_trgm "
                 "RENAME TO ix_imdb_titles_primary_title_trgm"
+            )
+        )
+        await session.execute(
+            text(
+                "ALTER INDEX ix_imdb_titles_new_orig_title_trgm "
+                "RENAME TO ix_imdb_titles_original_title_trgm"
             )
         )
         await session.execute(
@@ -561,11 +579,14 @@ async def run_imdb_refresh(
     *,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     http_client: httpx.AsyncClient | None = None,
+    started_by: uuid.UUID | None = None,
 ) -> dict[str, int]:
     """Execute the imdb_refresh bulk job safely and idempotently."""
     settings = get_settings()
     payload = payload or {}
     factory = session_factory or async_session_maker
+    if not started_by and payload.get("started_by"):
+        started_by = uuid.UUID(str(payload["started_by"]))
 
     raw_downloads = (
         payload.get("downloads_dir")
@@ -586,7 +607,9 @@ async def run_imdb_refresh(
     await asyncio.to_thread(_clean_imdb_downloads, downloads_dir)
 
     async with factory() as session:
-        run_record = await start_ingestion_run(session, source="imdb")
+        run_record = await start_ingestion_run(
+            session, source="imdb", started_by=started_by
+        )
         run_id = run_record.id
         await session.commit()
 

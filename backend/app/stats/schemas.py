@@ -191,6 +191,71 @@ class YearlyRecapStats(BaseModel):
     top_titles: list[RecapTopTitleItem] = Field(default_factory=list)
 
 
+class PeriodActivitySummary(BaseModel):
+    """Activity counts and watch duration for a summary period (This Month or All Time)."""
+
+    minutes: int = 0
+    hours: float = 0.0
+    plays: int = 0
+    movies: int = 0
+    shows: int = 0
+    anime: int = 0
+    episodes: int = 0
+    ratings: int = 0
+
+
+class ActivitySummaryStats(BaseModel):
+    """This Month and All Time activity summary panels (PRD §9)."""
+
+    this_month: PeriodActivitySummary
+    all_time: PeriodActivitySummary
+
+
+class ScreenTimeDayBucket(BaseModel):
+    """Single day bucket for the Screen Time daily breakdown."""
+
+    date: date
+    weekday: str
+    minutes: int = 0
+    event_count: int = 0
+
+
+class ScreenTimeHourBucket(BaseModel):
+    """Single hour-of-day bucket (0..23) for Screen Time peak hours."""
+
+    hour: int = Field(..., ge=0, le=23)
+    minutes: int = 0
+    event_count: int = 0
+
+
+class ScreenTimePeriodStats(BaseModel):
+    """Screen Time metrics and period-over-period comparisons for a rolling window."""
+
+    days: int
+    start_date: date
+    end_date: date
+    total_minutes: int = 0
+    previous_total_minutes: int = 0
+    total_change_pct: float | None = None
+    daily_average_minutes: float = 0.0
+    previous_daily_average_minutes: float = 0.0
+    daily_average_change_pct: float | None = None
+    waking_hours_pct: float = 0.0
+    previous_waking_hours_pct: float = 0.0
+    waking_hours_change_pct: float = 0.0
+    peak_hour_start: int | None = None
+    peak_hour_end: int | None = None
+    daily_breakdown: list[ScreenTimeDayBucket] = Field(default_factory=list)
+    hourly_breakdown: list[ScreenTimeHourBucket] = Field(default_factory=list)
+
+
+class ScreenTimeStats(BaseModel):
+    """Rolling 7-day and 30-day Screen Time analytics (PRD §9)."""
+
+    last_7_days: ScreenTimePeriodStats
+    last_30_days: ScreenTimePeriodStats
+
+
 class StatsResponse(BaseModel):
     """Complete payload for GET /api/v1/stats (M8, PRD §9)."""
 
@@ -202,3 +267,5 @@ class StatsResponse(BaseModel):
     streaks: StreakAndHeatmapStats
     people: PeopleStats
     recap: YearlyRecapStats
+    activity_summary: ActivitySummaryStats
+    screen_time: ScreenTimeStats

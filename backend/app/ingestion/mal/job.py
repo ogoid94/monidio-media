@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.datetime_utils import current_anime_season
 from app.core.db import async_session_maker
 from app.ingestion.mal.client import SEASONS, MalScraperClient
 from app.ingestion.models import mal_stats_table
@@ -27,29 +28,22 @@ def compute_target_seasons(
 ) -> list[tuple[int, str]]:
     """Compute list of (year, season) pairs from current_year - 1 (or 1965) to next season."""
     current = now or datetime.now(UTC)
-    month = current.month
-    if month in (1, 2, 3):
-        current_season_idx = 0  # winter
-    elif month in (4, 5, 6):
-        current_season_idx = 1  # spring
-    elif month in (7, 8, 9):
-        current_season_idx = 2  # summer
-    else:
-        current_season_idx = 3  # fall
+    current_season_str, current_year = current_anime_season(current)
+    current_season_idx = SEASONS.index(current_season_str.lower())
 
-    start_year = 1965 if full_history else (current.year - 1)
+    start_year = 1965 if full_history else (current_year - 1)
     pairs: list[tuple[int, str]] = []
 
-    for year in range(start_year, current.year):
+    for year in range(start_year, current_year):
         for s in SEASONS:
             pairs.append((year, s))
 
     # Current year up to current season + 1 (next season)
     for idx in range(0, min(current_season_idx + 2, 4)):
-        pairs.append((current.year, SEASONS[idx]))
+        pairs.append((current_year, SEASONS[idx]))
 
     if current_season_idx == 3:
-        pairs.append((current.year + 1, SEASONS[0]))
+        pairs.append((current_year + 1, SEASONS[0]))
 
     return pairs
 
@@ -85,12 +79,15 @@ async def run_mal_sync(
     *,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     mal_client: MalScraperClient | None = None,
+    started_by: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     """Execute the MAL seasonal HTML scraper sync job."""
     maker = session_factory or async_session_maker
+    if not started_by and payload and payload.get("started_by"):
+        started_by = uuid.UUID(str(payload["started_by"]))
 
     async with maker() as session:
-        run = await start_ingestion_run(session, source="mal")
+        run = await start_ingestion_run(session, source="mal", started_by=started_by)
         run_id = run.id
         await session.commit()
 

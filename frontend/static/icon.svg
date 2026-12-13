@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04" />
+    </linearGradient>
+    <linearGradient id="cardBack" x1="88" y1="150" x2="152" y2="362" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b983ff" />
+      <stop offset="55%" stop-color="#7c3aed" />
+      <stop offset="100%" stop-color="#4c1d95" />
+    </linearGradient>
+    <linearGradient id="cardMid" x1="136" y1="122" x2="206" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c490ff" />
+      <stop offset="52%" stop-color="#7f45fb" />
+      <stop offset="100%" stop-color="#3b1d8c" />
+    </linearGradient>
+    <linearGradient id="cardFront" x1="186" y1="96" x2="416" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c896ff" />
+      <stop offset="45%" stop-color="#7c3aed" />
+      <stop offset="82%" stop-color="#371f9e" />
+      <stop offset="100%" stop-color="#1c1464" />
+    </linearGradient>
+    <linearGradient id="frontEdge" x1="186" y1="96" x2="416" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3e8ff" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.15" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.45" />
+      <stop offset="65%" stop-color="#6d28d9" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#080814" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="#080814" />
+  <rect x="4" y="4" width="504" height="504" rx="112" stroke="url(#rim)" stroke-width="8" />
+  <circle cx="242" cy="256" r="210" fill="url(#glow)" />
+
+  <!-- Back card -->
+  <path
+    d="M110 156 L146 146 Q160 142 160 158 L160 354 Q160 370 146 366 L110 356 Q94 351 94 334 L94 178 Q94 161 110 156 Z"
+    fill="url(#cardBack)"
+  />
+
+  <!-- Middle card -->
+  <path
+    d="M160 124 L204 110 Q218 106 218 122 L218 390 Q218 406 204 402 L160 388 Q142 382 142 362 L142 150 Q142 130 160 124 Z"
+    fill="url(#cardMid)"
+  />
+
+  <!-- Front perspective play card -->
+  <path
+    d="M214 96 L396 146 Q418 152 418 176 L418 336 Q418 360 396 366 L214 416 Q190 422 190 396 L190 116 Q190 90 214 96 Z"
+    fill="url(#cardFront)"
+    stroke="url(#frontEdge)"
+    stroke-width="3"
+  />
+
+  <!-- Rounded white play triangle -->
+  <path
+    d="M286 206 Q286 196 296 201 L362 248 Q372 256 362 264 L296 311 Q286 316 286 306 Z"
+    fill="#ffffff"
+  />
+</svg>

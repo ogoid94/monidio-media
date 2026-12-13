@@ -45,12 +45,12 @@ flowchart LR
 | Service | Mem limit | Volumes |
 |---|---|---|
 | `migrate` (same image, cmd `alembic upgrade head`, `restart: "no"`) | 256 MB | — |
-| `app` | 512 MB | `uploads` |
+| `app` (cmd `uvicorn app.main:app --workers 1`) | 512 MB | `uploads` |
 | `worker` (cmd `python -m app.worker`) | 1 GB | `uploads`, `downloads` (temp: Kaggle + IMDb files; `KAGGLEHUB_CACHE` points here) |
 | `db` (`postgres:16`, `shared_buffers=256MB`, `maintenance_work_mem=256MB`) | 1 GB | `pgdata` |
 | `backup` (`postgres:16` image, shell loop) | 64 MB | `backups` |
 
-`app` publishes no host port.
+`app` publishes host port `8000:8000` (R60); `db`, `worker` and `backup` publish no host ports. `app` runs a single Uvicorn worker (`--workers 1`) so in-process `TTLCache` instances and cache stats stay coherent.
 
 **Start order:** `db` (healthcheck `pg_isready`) → `migrate` runs once and exits →
 `app`, `worker` and `backup` start with
@@ -60,15 +60,15 @@ the DB revision equals the code's Alembic head and exit with an error otherwise.
 
 Secrets/config in `.env`: `TMDB_API_KEY`, `DATABASE_URL`,
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
-`IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev only),
-optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required).
+`IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev/test only, alongside `X-Dev-Auth-Email` header; refused when `ENV=production`),
+optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required), optional `MDBLIST_API_KEY` (detail-page extra ratings).
 
 ### Backup
 
 Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
-`--exclude-table-data` for rebuildable catalog tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
+`--exclude-table-data` for rebuildable catalog and transient tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
 `anime_relations`, `anime_recommendations`, `mal_stats`, `imdb_*`,
-`imdb_tmdb_map`, `tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `jobs`). Files older than 14 days are deleted. Restore =
+`tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `jobs`). Files older than 14 days are deleted. Restore =
 `pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, AniBridge (`anibridge_sync`), and TMDB library refresh (`tmdb_refresh_library`).
 
 **Status reporting:** the backup script records every attempt in the `backup_runs` table
@@ -101,7 +101,6 @@ mediatracker/
       anime/             # anime catalog queries
       tracking/          # library, watch events, ratings, lists (incl. Favourites), follow
       imports/           # trakt, mal parsers + reconciler
-      discovery/         # trending, discover
       calendar/
       stats/
       admin/
@@ -206,10 +205,14 @@ The server returns only final, fully filtered cards; the frontend never removes 
    item (never skip unresolved items).
 
 Since nothing is ever removed after rendering, a card that appears is final.
-- **IMDb Discover** queries `imdb_titles` locally (keyset-paginated, indexed).
-  Posters: `/api/v1/imdb/posters?tconst=…` for the visible page (≤ 50 IDs), answered from
-  `imdb_tmdb_map`; TMDB `/find` only for unknown IDs or expired negatives (concurrency-limited),
-  result stored.
+- **IMDb Discover** (`execute_imdb_discovery`) queries `imdb_titles` locally (keyset-paginated,
+  indexed), pre-excluding fresh negative/wrong-kind and known anime entries in `imdb_tmdb_map`,
+  then resolves TMDB `/find` mappings server-side in bounded batches (≤ 5 batches / 4.5 s deadline)
+  via `resolve_imdb_posters_with_status()`, dropping confirmed anime (AN-SEG-1/2/3 + AniBridge) and
+  confirmed unmatched (`tmdb_id IS NULL`) entries while keeping entries when TMDB `/find` fails
+  transiently. `/api/v1/imdb/posters?tconst=…` remains available for lazy poster backfill/detail
+  tconst resolution (≤ 50 IDs), answered from `imdb_tmdb_map` with TMDB `/find` only for unknown
+  IDs or expired negatives (concurrency-limited), result stored.
 - **IMDb → TMDB mapping rules** (`imdb_tmdb_map`):
   - Only a `/find` result of the kind matching the IMDb section counts
     (`movie_results` for section movie, `tv_results` for section tv). If that list is
@@ -230,6 +233,8 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | TMDB trending | 6 h | 50 |
 | TMDB search / discover | 1 h | 500 |
 | TMDB details (non-stored) | 1 day | 2 000 |
+| MDBList ratings (detail-only) | 1 day | 2 000 |
+| For You recommendations (`for_you_recs`) | 15 min | 200 |
 | CF Access keys | 1 h | 1 |
 
 The admin page shows entry count, maxsize and hit rate per cache.
@@ -250,19 +255,19 @@ One policy for all sources:
 
 | Section | Community ratings |
 |---|---|
-| Movies, TV shows | TMDB + IMDb (rating and votes) |
+| Movies, TV shows | TMDB + IMDb (rating and votes); optional MDBList extra ratings (RT, Metacritic, Letterboxd, Trakt, Roger Ebert) on detail pages |
 | TV episodes | TMDB + IMDb (if ≥ 100 votes and numbering matches) |
 | Anime | AniList + MAL (score and members) |
 
 ## 8. Frontend routes
 
 ```
-/anime /movies /tv   -> tabs: Library | Trending | Discover
+/anime /movies /tv   -> tabs: Discover | Trending | For You | Library
 /movies/[id]  /tv/[id]  /tv/[id]/season/[n]  /anime/[anilistId]  /actors/[id]
 /library  /calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
 ```
 
-Mobile-first; bottom nav on mobile, side nav on desktop.
+Mobile-first; bottom nav on mobile, side nav on desktop. Ships as an online-only installable PWA (`manifest.webmanifest`, `sw.js`, home-screen icons, safe-area inset handling, mobile search overlay, viewport-clamped popovers).
 
 ## 10. Observability
 

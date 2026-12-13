@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Get Ingestion Runs
-         * @description Return recent catalog ingestion runs (AniList, MAL, IMDb, AniList Airing).
+         * @description Return recent catalog ingestion runs.
          */
         get: operations["get_ingestion_runs_api_v1_admin_ingestion_runs_get"];
         put?: never;
@@ -96,11 +96,28 @@ export interface paths {
         /**
          * Trigger Job
          * @description Enqueue a background job from administrative trigger.
-         *
-         *     Returns 201 Created if enqueued.
-         *     Returns 409 Conflict if an active job of this type is already queued or running (AC-11).
          */
         post: operations["trigger_job_api_v1_admin_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/jobs/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job Failures
+         * @description Inspect recent failed jobs and lost-lease counts.
+         */
+        get: operations["get_job_failures_api_v1_admin_jobs_failures_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -171,6 +188,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Users
+         * @description List all registered user accounts (U-5).
+         */
+        get: operations["get_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete User
+         * @description Permanently delete a user account and all cascading data (U-5).
+         */
+        delete: operations["delete_user_api_v1_admin_users__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update User Status
+         * @description Enable or disable a user account (U-5).
+         */
+        patch: operations["update_user_status_api_v1_admin_users__user_id__patch"];
+        trace?: never;
+    };
     "/api/v1/anime": {
         parameters: {
             query?: never;
@@ -183,6 +244,26 @@ export interface paths {
          * @description Browse and search the local AniList + MAL anime catalog.
          */
         get: operations["get_anime_catalog_api_v1_anime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/anime/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Anime For You
+         * @description Return personalized hybrid anime recommendations for the current user (D-11).
+         */
+        get: operations["get_anime_for_you_api_v1_anime_for_you_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -271,46 +352,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/favourites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Post Favourite
-         * @description Add a media item to the built-in Favourites list.
-         */
-        post: operations["post_favourite_api_v1_favourites_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/favourites/{media_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove Favourite
-         * @description Remove a media item from the built-in Favourites list.
-         */
-        delete: operations["remove_favourite_api_v1_favourites__media_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/imdb/posters": {
         parameters: {
             query?: never;
@@ -325,46 +366,6 @@ export interface paths {
         get: operations["get_imdb_posters_batch_api_v1_imdb_posters_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imdb/{section}/discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Imdb Discover
-         * @description Query local IMDb catalog with weighted rating and keyset pagination (D-8, D-9).
-         */
-        get: operations["get_imdb_discover_api_v1_imdb__section__discover_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imdb/{tconst}/library": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Post Imdb To Library
-         * @description Resolve an IMDb title via TMDB /find and add it to the user's library (D-10).
-         */
-        post: operations["post_imdb_to_library_api_v1_imdb__tconst__library_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -440,7 +441,7 @@ export interface paths {
         };
         /**
          * Get Library
-         * @description List current user's library entries with keyset pagination.
+         * @description List current user's library entries with pagination and sorting.
          */
         get: operations["get_library_api_v1_library_get"];
         /**
@@ -449,6 +450,46 @@ export interface paths {
          */
         put: operations["put_library_entry_api_v1_library_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Library Bulk Action
+         * @description Apply a batch action (set_status, delete, add_to_list) across multiple library entries.
+         */
+        post: operations["apply_library_bulk_action_api_v1_library_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/quick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quick Add Library Entry
+         * @description Quick-add or update a library entry by media_id, tmdb_id, or anilist_id.
+         */
+        post: operations["quick_add_library_entry_api_v1_library_quick_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -547,6 +588,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lists/{list_id}/items/bulk-remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Remove From List
+         * @description Remove multiple media items from a list in one request.
+         */
+        post: operations["bulk_remove_from_list_api_v1_lists__list_id__items_bulk_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lists/{list_id}/items/{media_id}": {
         parameters: {
             query?: never;
@@ -607,6 +668,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete My Data
+         * @description Delete all tracking, rating, watch event, and import data for the current user.
+         */
+        delete: operations["delete_my_data_api_v1_me_data_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export My Tracking Data
+         * @description Download the current user's tracking data as JSON or library CSV.
+         */
+        get: operations["export_my_tracking_data_api_v1_me_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/settings": {
         parameters: {
             query?: never;
@@ -622,7 +723,7 @@ export interface paths {
         head?: never;
         /**
          * Update My Settings
-         * @description Update settings for the currently authenticated user and increment data_version.
+         * @description Update settings for the currently authenticated user.
          */
         patch: operations["update_my_settings_api_v1_me_settings_patch"];
         trace?: never;
@@ -639,6 +740,26 @@ export interface paths {
          * @description Return a server-assembled page of up to 20 non-anime Movies with IMDb ratings.
          */
         get: operations["list_movies_api_v1_movies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/movies/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Movies For You
+         * @description Return personalized hybrid movie recommendations for the current user (D-11).
+         */
+        get: operations["get_movies_for_you_api_v1_movies_for_you_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -759,6 +880,26 @@ export interface paths {
          * @description Return a server-assembled page of up to 20 non-anime TV Shows with IMDb ratings.
          */
         get: operations["list_tv_shows_api_v1_tv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tv For You
+         * @description Return personalized hybrid TV show recommendations for the current user (D-11).
+         */
+        get: operations["get_tv_for_you_api_v1_tv_for_you_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -940,6 +1081,14 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ActivitySummaryStats
+         * @description This Month and All Time activity summary panels (PRD §9).
+         */
+        ActivitySummaryStats: {
+            all_time: components["schemas"]["PeriodActivitySummary"];
+            this_month: components["schemas"]["PeriodActivitySummary"];
+        };
+        /**
          * ActorCreditItem
          * @description Movie or TV credit for a person/actor.
          */
@@ -991,87 +1140,46 @@ export interface components {
             tmdb_vote_count?: number | null;
         };
         /**
-         * AlignmentAnimeBlock
-         * @description AniList block in a comparison alignment row.
+         * AdminUserItem
+         * @description Serialized user record for administrative user management (U-5).
          */
-        AlignmentAnimeBlock: {
-            /** Anilist Id */
-            anilist_id: number;
-            /** Anilist Score */
-            anilist_score?: number | null;
-            /** Anilist Url */
-            anilist_url: string;
-            /** Cover Image */
-            cover_image?: string | null;
-            /** Display Title */
-            display_title: string;
+        AdminUserItem: {
             /**
-             * Episode Count
-             * @default 0
+             * Created At
+             * Format: date-time
              */
-            episode_count: number;
-            /** Episode Numbers */
-            episode_numbers?: number[];
-            /** Episode Ranges */
-            episode_ranges?: components["schemas"]["EpisodeRangeSpan"][];
-            /** Episodes Total */
-            episodes_total?: number | null;
-            /** Format */
-            format?: string | null;
+            created_at: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email: string;
             /**
-             * Is Focal
-             * @default false
+             * Id
+             * Format: uuid
              */
-            is_focal: boolean;
-            /** Mal Id */
-            mal_id?: number | null;
-            /** Mal Score */
-            mal_score?: number | null;
-            /** Mal Url */
-            mal_url?: string | null;
-            /**
-             * Mapping Status
-             * @default complete
-             * @enum {string}
-             */
-            mapping_status: "complete" | "partial" | "unmapped" | "conflicting";
-            /** Media Id */
-            media_id?: string | null;
-            /** Ratio */
-            ratio?: number | null;
-            /**
-             * Ratio Label
-             * @default 1:1
-             */
-            ratio_label: string;
+            id: string;
+            /** Is Admin */
+            is_admin: boolean;
+            /** Is Disabled */
+            is_disabled: boolean;
+            /** Last Seen At */
+            last_seen_at?: string | null;
         };
         /**
-         * AlignmentTmdbBlock
-         * @description TMDB block in a comparison alignment row.
+         * AdminUserUpdate
+         * @description Payload schema for updating a user's administrative status.
          */
-        AlignmentTmdbBlock: {
-            /**
-             * Episode Count
-             * @default 0
-             */
-            episode_count: number;
-            /** Episode Numbers */
-            episode_numbers?: number[];
-            /** Episode Ranges */
-            episode_ranges?: components["schemas"]["EpisodeRangeSpan"][];
-            /**
-             * Is Mapped
-             * @default true
-             */
-            is_mapped: boolean;
-            /** Season Name */
-            season_name: string;
-            /** Season Number */
-            season_number: number;
-            /** Season Scope */
-            season_scope: string;
-            /** Tmdb Id */
-            tmdb_id: number;
+        AdminUserUpdate: {
+            /** Is Disabled */
+            is_disabled: boolean;
+        };
+        /**
+         * AdminUsersResponse
+         * @description Response schema for administrative user listing.
+         */
+        AdminUsersResponse: {
+            /** Items */
+            items: components["schemas"]["AdminUserItem"][];
         };
         /**
          * AnimeCardItem
@@ -1300,8 +1408,6 @@ export interface components {
             title_native?: string | null;
             /** Title Romaji */
             title_romaji?: string | null;
-            /** Trailer Url */
-            trailer_url?: string | null;
         };
         /**
          * AnimeFranchiseCollection
@@ -1357,6 +1463,94 @@ export interface components {
             start_date?: string | null;
         };
         /**
+         * AnimeRecommendationItem
+         * @description Recommended anime card with a short human-readable reason.
+         */
+        AnimeRecommendationItem: {
+            /** Anilist Average Score */
+            anilist_average_score?: number | null;
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Popularity */
+            anilist_popularity?: number | null;
+            /** Anilist Url */
+            anilist_url: string;
+            /** Cover Color */
+            cover_color?: string | null;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title: string;
+            /** Episodes */
+            episodes?: number | null;
+            /** Format */
+            format?: string | null;
+            /** Genres */
+            genres?: string[];
+            /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /** Library Status */
+            library_status?: string | null;
+            /** Mal Id */
+            mal_id?: number | null;
+            /** Mal Members */
+            mal_members?: number | null;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Mal Url */
+            mal_url?: string | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Reason */
+            reason: string;
+            /** Season */
+            season?: string | null;
+            /** Season Year */
+            season_year?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Studios */
+            studios?: string[];
+            /** Title English */
+            title_english?: string | null;
+            /** Title Romaji */
+            title_romaji?: string | null;
+        };
+        /**
+         * AnimeRecommendationsResponse
+         * @description Response for GET /api/v1/anime/for-you.
+         */
+        AnimeRecommendationsResponse: {
+            /**
+             * Current Count
+             * @default 0
+             */
+            current_count: number;
+            /**
+             * Insufficient History
+             * @default false
+             */
+            insufficient_history: boolean;
+            /** Items */
+            items?: components["schemas"]["AnimeRecommendationItem"][];
+            /**
+             * Min Required
+             * @default 3
+             */
+            min_required: number;
+        };
+        /**
          * AnimeTagItem
          * @description Tag entry attached to an anime detail response.
          */
@@ -1378,8 +1572,6 @@ export interface components {
          * @description Full response for /api/v1/anime/{anilist_id}/tmdb-comparison.
          */
         AnimeTmdbComparisonResponse: {
-            /** Alignment Rows */
-            alignment_rows?: components["schemas"]["ComparisonAlignmentRow"][];
             /** Anime Entries */
             anime_entries?: components["schemas"]["AnimeComparisonEntryItem"][];
             /** Candidate Tmdb Ids */
@@ -1507,6 +1699,21 @@ export interface components {
             title_count: number;
         };
         /**
+         * BulkActionResponse
+         * @description Summary counts from a bulk library or list mutation.
+         */
+        BulkActionResponse: {
+            /** Errors */
+            errors?: string[];
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /** Updated */
+            updated: number;
+        };
+        /**
          * CacheMetrics
          * @description Pydantic model representing operational cache metrics.
          */
@@ -1564,11 +1771,6 @@ export interface components {
             episode_title?: string | null;
             /** Id */
             id: string;
-            /**
-             * Is Estimated
-             * @default false
-             */
-            is_estimated: boolean;
             /**
              * Kind
              * @enum {string}
@@ -1653,6 +1855,8 @@ export interface components {
         CollectionMovieItem: {
             /** Backdrop Path */
             backdrop_path?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
             /** Overview */
             overview?: string | null;
             /** Poster Path */
@@ -1667,34 +1871,6 @@ export interface components {
             tmdb_id: number;
             /** Tmdb Vote Average */
             tmdb_vote_average?: number | null;
-        };
-        /**
-         * ComparisonAlignmentRow
-         * @description Contiguous alignment slice between TMDB and AniList.
-         */
-        ComparisonAlignmentRow: {
-            /** Anime Blocks */
-            anime_blocks?: components["schemas"]["AlignmentAnimeBlock"][];
-            /** Conflict Reason */
-            conflict_reason?: string | null;
-            /**
-             * Is Conflicting
-             * @default false
-             */
-            is_conflicting: boolean;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "mapped" | "unmapped_tmdb" | "unmapped_anime" | "conflict";
-            /**
-             * Ratio Label
-             * @default 1:1
-             */
-            ratio_label: string;
-            /** Row Id */
-            row_id: string;
-            tmdb_block?: components["schemas"]["AlignmentTmdbBlock"] | null;
         };
         /**
          * ComparisonMainSeasonItem
@@ -1747,6 +1923,8 @@ export interface components {
             tmdb_score?: number | null;
             /** Unmapped Ranges */
             unmapped_ranges?: components["schemas"]["EpisodeRangeSpan"][];
+            /** User Rating */
+            user_rating?: number | null;
         };
         /**
          * ComparisonSeasonPartItem
@@ -1798,6 +1976,8 @@ export interface components {
             part_label: string;
             /** Tmdb Episode Spans */
             tmdb_episode_spans?: components["schemas"]["EpisodeRangeSpan"][];
+            /** User Rating */
+            user_rating?: number | null;
         };
         /**
          * ComparisonShowMetadata
@@ -1995,6 +2175,50 @@ export interface components {
             /** Start */
             start: number;
         };
+        /**
+         * ExternalRatingItem
+         * @description Normalized external rating badge sourced from MDBList.
+         */
+        ExternalRatingItem: {
+            /** Label */
+            label: string;
+            /** Source */
+            source: string;
+            /** Url */
+            url?: string | null;
+            /** Value */
+            value: number;
+            /** Votes */
+            votes?: number | null;
+        };
+        /**
+         * FailedJobItem
+         * @description Serialized failed background job item for administrative observability.
+         */
+        FailedJobItem: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lane */
+            lane?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Type */
+            type: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2032,88 +2256,6 @@ export interface components {
              * @default 0
              */
             minutes: number;
-        };
-        /**
-         * ImdbAddToLibraryRequest
-         * @description Request body for adding an IMDb Discover item to the user's library via TMDB mapping.
-         */
-        ImdbAddToLibraryRequest: {
-            /** Section */
-            section?: ("movie" | "tv") | null;
-            /**
-             * Status
-             * @default plan_to_watch
-             * @enum {string}
-             */
-            status: "watching" | "completed" | "plan_to_watch" | "dropped";
-        };
-        /**
-         * ImdbDiscoverCardItem
-         * @description Single item in IMDb Discover results (PRD D-8, D-9, D-10).
-         */
-        ImdbDiscoverCardItem: {
-            /** End Year */
-            end_year?: number | null;
-            /** Genres */
-            genres?: string[];
-            /** Imdb Url */
-            imdb_url: string;
-            /**
-             * In Library
-             * @default false
-             */
-            in_library: boolean;
-            /**
-             * Is Adult
-             * @default false
-             */
-            is_adult: boolean;
-            /**
-             * Is Dismissed
-             * @default false
-             */
-            is_dismissed: boolean;
-            /** Library Status */
-            library_status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
-            /** Original Title */
-            original_title?: string | null;
-            /** Poster Path */
-            poster_path?: string | null;
-            /** Primary Title */
-            primary_title: string;
-            /** Rating */
-            rating: number;
-            /** Runtime Min */
-            runtime_min?: number | null;
-            /**
-             * Section
-             * @enum {string}
-             */
-            section: "movie" | "tv";
-            /** Start Year */
-            start_year?: number | null;
-            /** Tconst */
-            tconst: string;
-            /** Title Type */
-            title_type: string;
-            /** Tmdb Id */
-            tmdb_id?: number | null;
-            /** Tmdb Vote Average */
-            tmdb_vote_average?: number | null;
-            /** Votes */
-            votes: number;
-            /** Wr */
-            wr?: number | null;
-        };
-        /**
-         * ImdbDiscoverPageResponse
-         * @description Keyset-paginated IMDb Discover response.
-         */
-        ImdbDiscoverPageResponse: {
-            /** Items */
-            items: components["schemas"]["ImdbDiscoverCardItem"][];
-            /** Next Cursor */
-            next_cursor?: string | null;
         };
         /**
          * ImdbPosterItem
@@ -2315,6 +2457,18 @@ export interface components {
             items: components["schemas"]["IngestionRunItem"][];
         };
         /**
+         * JobFailuresResponse
+         * @description Response schema for failed jobs and lost-lease observability.
+         */
+        JobFailuresResponse: {
+            /** Failed Count */
+            failed_count: number;
+            /** Items */
+            items?: components["schemas"]["FailedJobItem"][];
+            /** Lost Leases Count */
+            lost_leases_count: number;
+        };
+        /**
          * LaneJobItem
          * @description Operational item representation for an active job in a lane.
          */
@@ -2365,6 +2519,23 @@ export interface components {
         LanesStatusResponse: {
             bulk: components["schemas"]["LaneStatusItem"];
             other: components["schemas"]["LaneStatusItem"];
+        };
+        /**
+         * LibraryBulkActionRequest
+         * @description Batch mutation payload for multiple library entries.
+         */
+        LibraryBulkActionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "set_status" | "delete" | "add_to_list";
+            /** List Id */
+            list_id?: string | null;
+            /** Media Ids */
+            media_ids: string[];
+            /** Status */
+            status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
         };
         /**
          * LibraryEntryResponse
@@ -2469,6 +2640,36 @@ export interface components {
             items: components["schemas"]["LibraryEntryResponse"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * LibraryQuickUpsertRequest
+         * @description Quick-add or status-update payload accepting media_id or external ID.
+         */
+        LibraryQuickUpsertRequest: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /** Media Id */
+            media_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "watching" | "completed" | "plan_to_watch" | "dropped";
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+        };
+        /**
+         * ListBulkRemoveRequest
+         * @description Batch removal payload for list items.
+         */
+        ListBulkRemoveRequest: {
+            /** Media Ids */
+            media_ids: string[];
         };
         /**
          * ListCreateRequest
@@ -2683,6 +2884,8 @@ export interface components {
             countries?: string[];
             /** Directors */
             directors?: components["schemas"]["CrewMemberItem"][];
+            /** External Ratings */
+            external_ratings?: components["schemas"]["ExternalRatingItem"][];
             /** Genres */
             genres?: string[];
             /**
@@ -2843,6 +3046,52 @@ export interface components {
             actors?: components["schemas"]["PersonStatItem"][];
             /** Directors */
             directors?: components["schemas"]["PersonStatItem"][];
+        };
+        /**
+         * PeriodActivitySummary
+         * @description Activity counts and watch duration for a summary period (This Month or All Time).
+         */
+        PeriodActivitySummary: {
+            /**
+             * Anime
+             * @default 0
+             */
+            anime: number;
+            /**
+             * Episodes
+             * @default 0
+             */
+            episodes: number;
+            /**
+             * Hours
+             * @default 0
+             */
+            hours: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /**
+             * Movies
+             * @default 0
+             */
+            movies: number;
+            /**
+             * Plays
+             * @default 0
+             */
+            plays: number;
+            /**
+             * Ratings
+             * @default 0
+             */
+            ratings: number;
+            /**
+             * Shows
+             * @default 0
+             */
+            shows: number;
         };
         /**
          * PersonDetailResponse
@@ -3210,6 +3459,194 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * ScreenRecommendationItem
+         * @description Recommended Movie or TV card with a short human-readable reason.
+         */
+        ScreenRecommendationItem: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Genres */
+            genres?: string[];
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
+             * Is Unreleased
+             * @default false
+             */
+            is_unreleased: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv";
+            /** Library Status */
+            library_status?: string | null;
+            /** Overview */
+            overview?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Reason */
+            reason: string;
+            /** Release Date */
+            release_date?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+            /** Tmdb Vote Count */
+            tmdb_vote_count?: number | null;
+        };
+        /**
+         * ScreenRecommendationsResponse
+         * @description Response for GET /api/v1/movies/for-you and GET /api/v1/tv/for-you.
+         */
+        ScreenRecommendationsResponse: {
+            /**
+             * Current Count
+             * @default 0
+             */
+            current_count: number;
+            /**
+             * Insufficient History
+             * @default false
+             */
+            insufficient_history: boolean;
+            /** Items */
+            items?: components["schemas"]["ScreenRecommendationItem"][];
+            /**
+             * Min Required
+             * @default 3
+             */
+            min_required: number;
+        };
+        /**
+         * ScreenTimeDayBucket
+         * @description Single day bucket for the Screen Time daily breakdown.
+         */
+        ScreenTimeDayBucket: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /** Weekday */
+            weekday: string;
+        };
+        /**
+         * ScreenTimeHourBucket
+         * @description Single hour-of-day bucket (0..23) for Screen Time peak hours.
+         */
+        ScreenTimeHourBucket: {
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /** Hour */
+            hour: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+        };
+        /**
+         * ScreenTimePeriodStats
+         * @description Screen Time metrics and period-over-period comparisons for a rolling window.
+         */
+        ScreenTimePeriodStats: {
+            /** Daily Average Change Pct */
+            daily_average_change_pct?: number | null;
+            /**
+             * Daily Average Minutes
+             * @default 0
+             */
+            daily_average_minutes: number;
+            /** Daily Breakdown */
+            daily_breakdown?: components["schemas"]["ScreenTimeDayBucket"][];
+            /** Days */
+            days: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Hourly Breakdown */
+            hourly_breakdown?: components["schemas"]["ScreenTimeHourBucket"][];
+            /** Peak Hour End */
+            peak_hour_end?: number | null;
+            /** Peak Hour Start */
+            peak_hour_start?: number | null;
+            /**
+             * Previous Daily Average Minutes
+             * @default 0
+             */
+            previous_daily_average_minutes: number;
+            /**
+             * Previous Total Minutes
+             * @default 0
+             */
+            previous_total_minutes: number;
+            /**
+             * Previous Waking Hours Pct
+             * @default 0
+             */
+            previous_waking_hours_pct: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Total Change Pct */
+            total_change_pct?: number | null;
+            /**
+             * Total Minutes
+             * @default 0
+             */
+            total_minutes: number;
+            /**
+             * Waking Hours Change Pct
+             * @default 0
+             */
+            waking_hours_change_pct: number;
+            /**
+             * Waking Hours Pct
+             * @default 0
+             */
+            waking_hours_pct: number;
+        };
+        /**
+         * ScreenTimeStats
+         * @description Rolling 7-day and 30-day Screen Time analytics (PRD §9).
+         */
+        ScreenTimeStats: {
+            last_30_days: components["schemas"]["ScreenTimePeriodStats"];
+            last_7_days: components["schemas"]["ScreenTimePeriodStats"];
+        };
+        /**
          * SeasonDetailResponse
          * @description TV Season detail response with episode-level TMDB and IMDb ratings.
          */
@@ -3353,6 +3790,8 @@ export interface components {
             creators?: components["schemas"]["CrewMemberItem"][];
             /** Episode Run Time */
             episode_run_time?: number[];
+            /** External Ratings */
+            external_ratings?: components["schemas"]["ExternalRatingItem"][];
             /** First Air Date */
             first_air_date?: string | null;
             /** Genres */
@@ -3452,12 +3891,14 @@ export interface components {
          * @description Complete payload for GET /api/v1/stats (M8, PRD §9).
          */
         StatsResponse: {
+            activity_summary: components["schemas"]["ActivitySummaryStats"];
             breakdowns: components["schemas"]["StatsBreakdowns"];
             /** Completion */
             completion?: components["schemas"]["SectionCompletionItem"][];
             people: components["schemas"]["PeopleStats"];
             ratings: components["schemas"]["RatingsStats"];
             recap: components["schemas"]["YearlyRecapStats"];
+            screen_time: components["schemas"]["ScreenTimeStats"];
             streaks: components["schemas"]["StreakAndHeatmapStats"];
             /** Timezone */
             timezone: string;
@@ -3693,11 +4134,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /**
-             * Data Version
-             * @default 1
-             */
-            data_version: number;
             /** Display Name */
             display_name?: string | null;
             /** Email */
@@ -3731,11 +4167,6 @@ export interface components {
          * @description Serialized representation of user settings and preferences.
          */
         UserSettingsResponse: {
-            /**
-             * Default Page
-             * @default /anime
-             */
-            default_page: string;
             /** Preferences */
             preferences?: {
                 [key: string]: unknown;
@@ -3745,11 +4176,6 @@ export interface components {
              * @default false
              */
             show_adult: boolean;
-            /**
-             * Theme
-             * @default system
-             */
-            theme: string;
             /**
              * Timezone
              * @default Europe/Zurich
@@ -3761,16 +4187,12 @@ export interface components {
          * @description Payload for PATCH /api/v1/me/settings.
          */
         UserSettingsUpdate: {
-            /** Default Page */
-            default_page?: string | null;
             /** Preferences */
             preferences?: {
                 [key: string]: unknown;
             } | null;
             /** Show Adult */
             show_adult?: boolean | null;
-            /** Theme */
-            theme?: ("system" | "dark" | "light") | null;
             /** Timezone */
             timezone?: string | null;
         };
@@ -4206,6 +4628,37 @@ export interface operations {
             };
         };
     };
+    get_job_failures_api_v1_admin_jobs_failures_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobFailuresResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_job_lanes_status_api_v1_admin_jobs_lanes_get: {
         parameters: {
             query?: never;
@@ -4309,6 +4762,90 @@ export interface operations {
             };
         };
     };
+    get_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUsersResponse"];
+                };
+            };
+        };
+    };
+    delete_user_api_v1_admin_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_status_api_v1_admin_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_anime_catalog_api_v1_anime_get: {
         parameters: {
             query?: {
@@ -4323,6 +4860,7 @@ export interface operations {
                 excluded_genre?: string[] | null;
                 studio?: string | null;
                 min_score?: number | null;
+                score_source?: "anilist" | "mal";
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 exclude_status?: string[] | null;
@@ -4331,6 +4869,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 hide_unmapped?: boolean | null;
+                hide_unreleased?: boolean;
             };
             header?: never;
             path?: never;
@@ -4358,6 +4897,38 @@ export interface operations {
             };
         };
     };
+    get_anime_for_you_api_v1_anime_for_you_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                hide_unmapped?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeRecommendationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_anime_trending_api_v1_anime_trending_get: {
         parameters: {
             query?: {
@@ -4367,6 +4938,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string | null;
                 hide_unmapped?: boolean | null;
+                hide_unreleased?: boolean;
             };
             header?: never;
             path?: never;
@@ -4493,68 +5065,6 @@ export interface operations {
             };
         };
     };
-    post_favourite_api_v1_favourites_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ListItemAddRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListItemResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_favourite_api_v1_favourites__media_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_imdb_posters_batch_api_v1_imdb_posters_get: {
         parameters: {
             query: {
@@ -4574,88 +5084,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImdbPostersResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_imdb_discover_api_v1_imdb__section__discover_get: {
-        parameters: {
-            query?: {
-                q?: string | null;
-                title_type?: string | null;
-                year_from?: number | null;
-                year_to?: number | null;
-                genre?: string[] | null;
-                min_rating?: number | null;
-                min_votes?: number | null;
-                runtime_min?: number | null;
-                runtime_max?: number | null;
-                hide_tracked?: boolean;
-                exclude_status?: string[] | null;
-                sort?: "wr" | "votes" | "rating" | "year" | "title" | "runtime";
-                sort_dir?: "asc" | "desc";
-                limit?: number;
-                cursor?: string | null;
-            };
-            header?: never;
-            path: {
-                section: "movie" | "tv";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImdbDiscoverPageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_imdb_to_library_api_v1_imdb__tconst__library_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tconst: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ImdbAddToLibraryRequest"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryEntryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4773,6 +5201,8 @@ export interface operations {
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
                 q?: string | null;
+                sort_by?: "updated_at" | "last_watched" | "created_at" | "rating" | "title" | "release_year";
+                sort_dir?: "asc" | "desc";
                 limit?: number;
                 cursor?: string | null;
             };
@@ -4812,6 +5242,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LibraryEntryUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_library_bulk_action_api_v1_library_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryBulkActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_add_library_entry_api_v1_library_quick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryQuickUpsertRequest"];
             };
         };
         responses: {
@@ -5050,6 +5546,41 @@ export interface operations {
             };
         };
     };
+    bulk_remove_from_list_api_v1_lists__list_id__items_bulk_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListBulkRemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_list_item_api_v1_lists__list_id__items__media_id__delete: {
         parameters: {
             query?: never;
@@ -5135,6 +5666,55 @@ export interface operations {
             };
         };
     };
+    delete_my_data_api_v1_me_data_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    export_my_tracking_data_api_v1_me_export_get: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_my_settings_api_v1_me_settings_patch: {
         parameters: {
             query?: never;
@@ -5178,6 +5758,10 @@ export interface operations {
                 genre?: string[] | null;
                 /** @description TMDB genre name(s) or ID(s) to exclude */
                 excluded_genre?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) */
+                language?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) to exclude */
+                excluded_language?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
@@ -5186,6 +5770,8 @@ export interface operations {
                 min_imdb_rating?: number | null;
                 /** @description Min IMDb vote count */
                 min_imdb_votes?: number | null;
+                /** @description IMDb title type filter */
+                title_type?: string | null;
                 /** @description Hide unreleased titles */
                 hide_unreleased?: boolean;
                 runtime_min?: number | null;
@@ -5207,6 +5793,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScreenPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_movies_for_you_api_v1_movies_for_you_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenRecommendationsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5389,6 +6006,10 @@ export interface operations {
                 genre?: string[] | null;
                 /** @description TMDB genre name(s) or ID(s) to exclude */
                 excluded_genre?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) */
+                language?: string[] | null;
+                /** @description Original language ISO 639-1 code(s) to exclude */
+                excluded_language?: string[] | null;
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
@@ -5397,6 +6018,8 @@ export interface operations {
                 min_imdb_rating?: number | null;
                 /** @description Min IMDb vote count */
                 min_imdb_votes?: number | null;
+                /** @description IMDb title type filter */
+                title_type?: string | null;
                 /** @description Hide unreleased titles */
                 hide_unreleased?: boolean;
                 runtime_min?: number | null;
@@ -5418,6 +6041,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScreenPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tv_for_you_api_v1_tv_for_you_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenRecommendationsResponse"];
                 };
             };
             /** @description Validation Error */

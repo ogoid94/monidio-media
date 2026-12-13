@@ -1,4 +1,4 @@
-"""User domain service managing auto-provisioning, settings updates, and data versioning."""
+"""User domain service managing auto-provisioning and settings updates."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -57,7 +57,7 @@ async def get_or_create_user(
 
     - Normalizes email to lowercase.
     - If user exists: checks disabled state, updates cf_sub if changed, updates last_seen_at.
-    - If user does not exist: atomically creates User(data_version=1), UserSettings, and
+    - If user does not exist: atomically creates User, UserSettings, and
       built-in Favourites list in a single database transaction.
     - Handles concurrent insertion race conditions via IntegrityError rollback and recovery.
     """
@@ -105,7 +105,6 @@ async def get_or_create_user(
             cf_sub=cf_sub,
             display_name=display_name,
             is_disabled=False,
-            data_version=1,
             created_at=datetime.now(UTC),
             last_seen_at=datetime.now(UTC),
         )
@@ -115,8 +114,6 @@ async def get_or_create_user(
         new_settings = UserSettings(
             user_id=new_user.id,
             timezone="Europe/Zurich",
-            theme="system",
-            default_page="/anime",
             show_adult=False,
             preferences=UserPreferences().model_dump(),
         )
@@ -160,25 +157,18 @@ async def update_user_settings(
     user: User,
     update_data: UserSettingsUpdate,
 ) -> UserSettings:
-    """Update settings for the specified user and atomically increment data_version."""
+    """Update settings for the specified user."""
     if user.settings is None:
         user_with_settings = await get_user_by_id(session, user.id, load_settings=True)
         if user_with_settings is None or user_with_settings.settings is None:
             raise UserNotFoundError(f"Settings not found for user {user.id}")
         settings = user_with_settings.settings
-        user = user_with_settings
     else:
         settings = user.settings
 
     modified = False
     if update_data.timezone is not None:
         settings.timezone = update_data.timezone
-        modified = True
-    if update_data.theme is not None:
-        settings.theme = update_data.theme
-        modified = True
-    if update_data.default_page is not None:
-        settings.default_page = update_data.default_page
         modified = True
     if update_data.show_adult is not None:
         settings.show_adult = update_data.show_adult
@@ -192,26 +182,10 @@ async def update_user_settings(
         modified = True
 
     if modified:
-        user.data_version += 1
         await session.commit()
         await session.refresh(settings)
 
     return settings
-
-
-async def bump_user_data_version(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-) -> int:
-    """Atomically increment users.data_version in DB and return the new version."""
-    stmt = (
-        update(User)
-        .where(User.id == user_id)
-        .values(data_version=User.data_version + 1)
-        .returning(User.data_version)
-    )
-    result = await session.execute(stmt)
-    return int(result.scalar_one())
 
 
 async def get_user_favourites_list(
@@ -225,3 +199,18 @@ async def get_user_favourites_list(
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def delete_current_user_data(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Delete all user tracking, ratings, watch history, custom lists, and imports."""
+    for stmt in (
+        "DELETE FROM watch_events WHERE user_id = :uid",
+        "DELETE FROM ratings WHERE user_id = :uid",
+        "DELETE FROM library_entries WHERE user_id = :uid",
+        "DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE user_id = :uid)",
+        "DELETE FROM lists WHERE user_id = :uid AND kind = 'custom'",
+        "DELETE FROM import_runs WHERE user_id = :uid",
+        "DELETE FROM user_source_sync WHERE user_id = :uid",
+    ):
+        await session.execute(text(stmt), {"uid": user_id})
+    await session.commit()

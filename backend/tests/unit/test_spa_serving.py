@@ -52,6 +52,11 @@ async def test_spa_dynamic_client_route_falls_back_to_index() -> None:
         assert "text/html" in res_anime.headers.get("content-type", "")
         assert "Monidio Media" in res_anime.text
 
+        res_list = await client.get("/lists/00000000-0000-0000-0000-000000000001")
+        assert res_list.status_code == 200
+        assert "text/html" in res_list.headers.get("content-type", "")
+        assert "Monidio Media" in res_list.text
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
@@ -180,6 +185,29 @@ async def test_existing_static_asset_serves_file() -> None:
         res = await client.get("/favicon.png")
         assert res.status_code == 200
         assert "image/png" in res.headers.get("content-type", "")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("asset_path", "expected_mime_prefix"),
+    [
+        ("/manifest.webmanifest", "application/manifest+json"),
+        ("/sw.js", "javascript"),
+        ("/icon.svg", "image/svg+xml"),
+        ("/logo-mark.png", "image/png"),
+        ("/apple-touch-icon.png", "image/png"),
+        ("/icon-192.png", "image/png"),
+        ("/icon-512.png", "image/png"),
+        ("/icon-maskable-512.png", "image/png"),
+    ],
+)
+async def test_pwa_manifest_and_assets_served(asset_path: str, expected_mime_prefix: str) -> None:
+    """Verify PWA manifest, service worker, and icon assets serve 200 with valid MIME types."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get(asset_path)
+        assert res.status_code == 200
+        assert expected_mime_prefix in res.headers.get("content-type", "")
 
 
 @pytest.mark.asyncio

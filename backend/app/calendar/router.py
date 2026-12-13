@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -10,8 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.calendar.schemas import CalendarResponse, CalendarViewLiteral
 from app.calendar.service import get_user_calendar
 from app.core.db import get_db_session
+from app.screen.client import get_tmdb_client
 from app.users.dependencies import get_current_user
 from app.users.models import User
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
@@ -44,9 +48,21 @@ async def get_calendar(
             start_date=start_date,
             end_date=end_date,
             user_timezone=user_tz,
+            tmdb_client=get_tmdb_client(),
         )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+    except Exception as exc:
+        logger.exception(
+            "Failed to load user calendar for user_id=%s: %s",
+            getattr(current_user, "id", None),
+            exc,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate calendar view.",
+        ) from exc
+

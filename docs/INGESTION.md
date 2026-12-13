@@ -90,12 +90,15 @@ show *"Information courtesy of IMDb (https://www.imdb.com). Used with permission
 + season + episode. Numbering differences (specials, absolute numbering) or < 100 votes →
 no IMDb rating for that episode.
 
-**IMDb titles in Discover** (PRD D-8): `imdb_titles` has no posters, synopses or anime flag.
-Posters come from TMDB `/find/{tconst}?external_source=imdb_id` for the results on screen
-only, stored in `imdb_tmdb_map`:
+**IMDb titles in Discover** (PRD D-8, D-10): `imdb_titles` has no posters, synopses or anime flag.
+Discover queries resolve TMDB `/find/{tconst}?external_source=imdb_id` mappings server-side in
+bounded batches and store results in `imdb_tmdb_map`:
 
 - Only results of the kind matching the IMDb section count (`movie_results` for movie,
   `tv_results` for tv); first result of that kind wins. No result of that kind → "no match".
+- Confirmed anime (AN-SEG-1/2/3 + AniBridge) and confirmed "no match" rows (`tmdb_id IS NULL`)
+  are excluded from IMDb Discover results; transient TMDB `/find` failures degrade gracefully
+  without caching a negative row.
 - "No match" is re-checked after 30 days; positive matches are kept.
 
 Adding an IMDb result to a library resolves the TMDB title via the same map / `/find` and then
@@ -119,8 +122,7 @@ the limits and storage rules in ARCHITECTURE §11; the input file is deleted whe
 reaches `done` or `failed`.
 
 Titles are resolved to a `media_id` via `catalog.service.get_or_create()`, and Movies/TV are
-stored via `screen.service.ensure_stored()`. Writes to library entries, watch events and
-ratings increment `users.data_version`; list writes don't.
+stored via `screen.service.ensure_stored()`.
 Watch-event de-duplication follows DATA_MODEL §8 (±1 h, any source). Reconciliation
 transactions take the per-user advisory lock (DATA_MODEL §8, Concurrency), so two imports for
 the same user never run their duplicate checks at the same time.

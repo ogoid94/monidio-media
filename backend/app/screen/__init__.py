@@ -3,7 +3,6 @@
 from app.screen.router import router as screen_router
 from app.screen.service import (
     assemble_live_page,
-    ensure_dismissal_media,
     ensure_stored,
     filter_anime,
     find_tmdb_by_external_id,
@@ -19,7 +18,6 @@ from app.screen.service import (
 
 __all__ = [
     "assemble_live_page",
-    "ensure_dismissal_media",
     "ensure_stored",
     "filter_anime",
     "find_tmdb_by_external_id",

@@ -38,6 +38,21 @@ class ScreenPageResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class ScreenRecommendationItem(ScreenCardItem):
+    """Recommended Movie or TV card with a short human-readable reason."""
+
+    reason: str
+
+
+class ScreenRecommendationsResponse(BaseModel):
+    """Response for GET /api/v1/movies/for-you and GET /api/v1/tv/for-you."""
+
+    items: list[ScreenRecommendationItem] = Field(default_factory=list)
+    insufficient_history: bool = False
+    min_required: int = 3
+    current_count: int = 0
+
+
 class CastMemberItem(BaseModel):
     """Cast member summary."""
 
@@ -75,6 +90,7 @@ class CollectionMovieItem(BaseModel):
     backdrop_path: str | None = None
     overview: str | None = None
     tmdb_vote_average: float | None = None
+    imdb_rating: float | None = None
 
 
 class MovieCollectionItem(BaseModel):
@@ -86,6 +102,16 @@ class MovieCollectionItem(BaseModel):
     poster_path: str | None = None
     backdrop_path: str | None = None
     parts: list[CollectionMovieItem] = Field(default_factory=list)
+
+
+class ExternalRatingItem(BaseModel):
+    """Normalized external rating badge sourced from MDBList."""
+
+    source: str
+    label: str
+    value: float
+    votes: int | None = None
+    url: str | None = None
 
 
 class MovieDetailResponse(BaseModel):
@@ -123,6 +149,7 @@ class MovieDetailResponse(BaseModel):
     imdb_votes: int | None = None
     tmdb_url: str
     imdb_url: str | None = None
+    external_ratings: list[ExternalRatingItem] = Field(default_factory=list)
     trailer_url: str | None = None
     cast: list[CastMemberItem] = Field(default_factory=list)
     directors: list[CrewMemberItem] = Field(default_factory=list)
@@ -194,6 +221,7 @@ class ShowDetailResponse(BaseModel):
     next_episode_air_date: str | None = None
     tmdb_url: str
     imdb_url: str | None = None
+    external_ratings: list[ExternalRatingItem] = Field(default_factory=list)
     trailer_url: str | None = None
     seasons: list[SeasonSummaryItem] = Field(default_factory=list)
     cast: list[CastMemberItem] = Field(default_factory=list)
@@ -285,3 +313,24 @@ class TmdbOverridesResponse(BaseModel):
     """List of TMDB anime overrides."""
 
     items: list[TmdbOverrideItem]
+
+
+ImdbSectionLiteral = Literal["movie", "tv"]
+
+
+class ImdbPosterItem(BaseModel):
+    """Resolved TMDB poster and mapping metadata for a single IMDb tconst."""
+
+    tconst: str
+    tmdb_id: int | None = None
+    tmdb_kind: ImdbSectionLiteral | None = None
+    poster_path: str | None = None
+    is_anime: bool = False
+    tmdb_vote_average: float | None = None
+
+
+class ImdbPostersResponse(BaseModel):
+    """Batch response for /api/v1/imdb/posters."""
+
+    posters: dict[str, ImdbPosterItem]
+

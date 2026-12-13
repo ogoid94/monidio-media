@@ -6,11 +6,47 @@ None open.
 
 ## Decisions log
 
+### 2026-12-13 — Lightweight "For You" recommendations
+
+| ID | Topic | Decision |
+|---|---|---|
+| R70 | Re-scope lightweight For You recommendations | Supersedes R61 and amends PRD §3, §7, §12 and ARCHITECTURE §6, §8. Re-scoped lightweight, on-the-fly hybrid seed + taste profile recommendations per section (`GET /api/v1/anime/for-you`, `GET /api/v1/movies/for-you`, `GET /api/v1/tv/for-you`), exposed as a **"For You"** tab (`?tab=for-you`) alongside Discover, Trending, and My Library on `/anime`, `/movies`, and `/tv`. Seeds combine high-rated (`>= 7`), favourited, and completed titles; dropped and low-rated (`<= 4`) titles penalize matching genres/tags/studios; all tracked titles are excluded; anime/adult segregation and sequel-prequel rules are enforced; cards include a short `"Because you liked X"` (or `"Matches your taste: ..."`) reason; users with `< 3` rated/completed/favourited titles in a section see an empty-state prompt. Cached in-process (`for_you_recs`, `maxsize=200, ttl=900`). Keeps no dismissals table, no DB migrations, no LLMs/embeddings, and no precomputed recommendation tables. |
+
+### 2026-12-13 — Light / Dark / System theme mode
+
+| ID | Topic | Decision |
+|---|---|---|
+| R69 | Light / Dark / System theme mode | Supersedes the dark-only restriction from R64/R65. Added user-selectable **System / Light / Dark** appearance mode (`frontend/src/lib/stores/theme.ts`, header quick toggle + Settings Appearance selector), persisted client-side in browser `localStorage` (`monidio_theme`) with `prefers-color-scheme` system default and no-FOUC inline `<script>` in `app.html`. Kept frontend-only (no `user_settings.theme` DB column restored). |
+
+### 2026-12-13 — Optional MDBList detail-page ratings
+
+| ID | Topic | Decision |
+|---|---|---|
+| R68 | Optional MDBList ratings on Movie/TV detail pages | Added optional `MDBLIST_API_KEY` config in `.env` and `MdblistClient` (`app/screen/mdblist.py`) with a 24 h `mdblist_ratings` `BoundedTTLCache` (`maxsize=2000`). Enriches only Movie (`/movies/[id]`) and TV Show (`/tv/[id]`) main detail pages with non-duplicate critic/community ratings (Rotten Tomatoes, RT Audience, Metacritic, MC User, Letterboxd, Trakt, Roger Ebert), degrading gracefully to `[]` on missing key, timeout, or upstream errors. Excluded from TV season pages, Anime pages, Discover, Trending, Search, and bulk ingestion. Added per-user `show_mdblist_ratings` preference (default `true`) in `user_settings.preferences` and `/settings`. |
+
+### 2026-11-22 — branding, mobile header & IMDb Discover filtering
+
+| ID | Topic | Decision |
+|---|---|---|
+| R67 | Monidio Media branding, mobile header & IMDb Discover filtering | Replaced placeholder sparkle icons and PWA assets (`logo-mark.png`, `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon.png`) with the Monidio Media stacked-play logo. Simplified `<Header />` to display only the logo mark + `"Monidio Media"` wordmark (removing redundant section breadcrumbs) and added mobile-only auto-hide on scroll down / reveal on scroll up. Amended PRD **D-10**: `execute_imdb_discovery()` now resolves TMDB `/find` mappings server-side in bounded batches before returning a page, filtering out confirmed anime (AN-SEG-1/2/3 + AniBridge) and confirmed unmatched (`tmdb_id IS NULL`) entries (such as unmatched anime like `tt38268282`), with 30-day negative re-check and graceful fallback when TMDB `/find` transiently fails. |
+
+### 2026-11-22 — mobile UX & online-only PWA
+
+| ID | Topic | Decision |
+|---|---|---|
+| R66 | Mobile UX & online-only PWA | App is installable as an **online-only PWA** (`manifest.webmanifest`, `sw.js` network-only pass-through, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `icon.svg`, `favicon.png`, `viewport-fit=cover`, `crossorigin="use-credentials"` manifest link). No offline caching of HTML or `/api/` responses (preserving PRD NF-2, PRD §12, and Cloudflare Access JWT safety). Mobile UX enhancements: `16px` input font size below `sm` (`.glass-input` `text-base sm:text-xs`), safe-area insets on header/dock/drawer, active indicator on MobileNav `More` button + drawer scroll lock, inline mobile `SpotlightSearch` overlay, viewport-clamped `StatusPicker`/`RatingInput`/`ListPicker` popovers (`computePopoverOffset`), touch-disabled `use:tilt`, horizontal-scroll tab strips, and mobile layout cleanup across detail heroes, episode cards, sliders, filter headers, lists, history, settings, and admin. |
+
+### 2026-10-29 — schema & architecture cleanup
+
+| ID | Topic | Decision |
+|---|---|---|---|
+| R65 | Schema & contract cleanup | Forward migration `0011_schema_cleanup` drops unused columns `users.data_version`, `media.data_version`, `user_settings.theme`, and `user_settings.default_page` (superseding R5, R39, R55, and the unused-column retention note in R64), updates `ix_list_items_list_position` to `(list_id, position, media_id)`, and adds missing lookup/trigram indexes (`ix_shows_tvdb_id`, `ix_imdb_tmdb_map_tmdb_lookup`, `ix_anime_entries_title_native_trgm`, `ix_imdb_titles_original_title_trgm`) for zero ORM/Alembic drift. `backup.sh` excludes transient `jobs` rows (`--exclude-table-data=jobs`); `app` explicitly runs `--workers 1`; `X-Dev-Auth-Email` is documented alongside `DEV_AUTH_EMAIL` for non-production auth bypass; Unified Discover retains `TMDB_TO_IMDB_GENRE_MAP` (removing `TMDB↔IMDb genre mapping` from PRD §12). Superseded routes `GET /api/v1/imdb/{section}/discover`, `POST /api/v1/imdb/{tconst}/library`, and `POST/DELETE /api/v1/favourites` are retired (while keeping `GET /api/v1/imdb/posters`). |
+
 ### 2026-10-22 — UI revamp
 
 | ID | Topic | Decision |
 |---|---|---|
-| R64 | Spatial glass UI revamp | Frontend restyled per `docs/UI_REVAMP_SPEC.md` (4 phases, frontend only, no API changes). App is **dark-only**: Settings theme picker removed and `user_settings.theme` no longer applied by the frontend (column kept, unused). **System fonts only** (no web-font downloads or bundled fonts). Tilt effect respects `prefers-reduced-motion`; rating popover is keyboard operable |
+| R64 | Spatial glass UI revamp | Frontend restyled per `docs/UI_REVAMP_SPEC.md` (4 phases, frontend only, no API changes). App is **dark-only**: Settings theme picker removed and `user_settings.theme` no longer applied by the frontend (column subsequently dropped in R65). **System fonts only** (no web-font downloads or bundled fonts). Tilt effect respects `prefers-reduced-motion`; rating popover is keyboard operable |
 
 ### 2026-10-12 — code-review decisions pass
 

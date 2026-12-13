@@ -26,14 +26,11 @@ logger = logging.getLogger(__name__)
 
 # Single-flight lock and minimum refresh interval to prevent JWKS fetch stampedes and DoS
 _jwks_refresh_lock = asyncio.Lock()
-_last_jwks_refresh_time: float = 0.0
 MIN_JWKS_REFRESH_INTERVAL_SECONDS = 10.0
 
 
 def reset_jwks_refresh_state() -> None:
     """Reset the JWKS refresh timestamp and caches (used in tests)."""
-    global _last_jwks_refresh_time
-    _last_jwks_refresh_time = 0.0
     cf_access_keys_cache.clear()
     cf_unknown_kids_cache.clear()
 

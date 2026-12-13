@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import logging
 import signal
 import uuid
@@ -51,6 +52,7 @@ from app.ingestion.anibridge.job import run_anibridge_sync
 from app.ingestion.anilist.job import run_anilist_ingest
 from app.ingestion.imdb.job import run_imdb_refresh
 from app.ingestion.mal.job import run_mal_sync
+from app.screen.client import TmdbApiClient
 from app.screen.service import run_tmdb_refresh_library
 
 logger = logging.getLogger(__name__)
@@ -237,6 +239,7 @@ async def execute_job(
     job_type: str,
     payload: dict[str, Any],
     abort_event: asyncio.Event,
+    started_by: uuid.UUID | None = None,
 ) -> None:
     """Execute the registered handler for the job, offloading CPU work when needed (FT-3)."""
     if abort_event.is_set():
@@ -246,14 +249,19 @@ async def execute_job(
         raise RuntimeError(f"No handler registered for job type '{job_type}'")
 
     handler = JOB_HANDLERS[job_type]
+    kwargs: dict[str, Any] = {}
+    with contextlib.suppress(ValueError, TypeError):
+        sig = inspect.signature(handler)
+        if "started_by" in sig.parameters and started_by is not None:
+            kwargs["started_by"] = started_by
 
     if asyncio.iscoroutinefunction(handler):
-        coro = handler(job_id, payload)
+        coro = handler(job_id, payload, **kwargs)
         if asyncio.iscoroutine(coro):
             await coro
     else:
         # Offload synchronous/CPU-bound handler to thread pool so event loop can heartbeat (FT-3)
-        await asyncio.to_thread(handler, job_id, payload)
+        await asyncio.to_thread(handler, job_id, payload, **kwargs)
 
 
 async def run_job_lifecycle(
@@ -263,6 +271,7 @@ async def run_job_lifecycle(
     lease_token: uuid.UUID,
     session_factory: SessionFactory,
     heartbeat_interval: float = HEARTBEAT_INTERVAL_SECONDS,
+    started_by: uuid.UUID | None = None,
 ) -> None:
     """Run job execution alongside concurrent heartbeat monitoring."""
     stop_heartbeat = asyncio.Event()
@@ -280,7 +289,7 @@ async def run_job_lifecycle(
     )
 
     exec_task = asyncio.create_task(
-        execute_job(job_id, job_type, payload, abort_event)
+        execute_job(job_id, job_type, payload, abort_event, started_by=started_by)
     )
     abort_watcher_task = asyncio.create_task(abort_event.wait())
 
@@ -418,7 +427,10 @@ async def run_lane_worker(
                     await session.commit()
                     job_id = job.id
                     job_type = job.type
-                    job_payload = job.payload
+                    job_payload = dict(job.payload or {})
+                    started_by = job.created_by
+                    if started_by is not None and "started_by" not in job_payload:
+                        job_payload["started_by"] = str(started_by)
                     lease_token = job.lease_token
                     assert lease_token is not None
 
@@ -429,6 +441,7 @@ async def run_lane_worker(
                             payload=job_payload,
                             lease_token=lease_token,
                             session_factory=session_factory,
+                            started_by=started_by,
                         )
                     )
                     running_tasks.add(task)
@@ -557,6 +570,8 @@ async def run_worker(
     finally:
         if scheduler.running:
             scheduler.shutdown()
+        with contextlib.suppress(Exception):
+            await TmdbApiClient.close_shared_client()
         logger.info("Worker process exited cleanly.")
 
 

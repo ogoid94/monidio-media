@@ -1,6 +1,23 @@
 {
   "components": {
     "schemas": {
+      "ActivitySummaryStats": {
+        "description": "This Month and All Time activity summary panels (PRD \u00a79).",
+        "properties": {
+          "all_time": {
+            "$ref": "#/components/schemas/PeriodActivitySummary"
+          },
+          "this_month": {
+            "$ref": "#/components/schemas/PeriodActivitySummary"
+          }
+        },
+        "required": [
+          "this_month",
+          "all_time"
+        ],
+        "title": "ActivitySummaryStats",
+        "type": "object"
+      },
       "ActorCreditItem": {
         "description": "Movie or TV credit for a person/actor.",
         "properties": {
@@ -178,29 +195,15 @@
         "title": "ActorCreditItem",
         "type": "object"
       },
-      "AlignmentAnimeBlock": {
-        "description": "AniList block in a comparison alignment row.",
+      "AdminUserItem": {
+        "description": "Serialized user record for administrative user management (U-5).",
         "properties": {
-          "anilist_id": {
-            "title": "Anilist Id",
-            "type": "integer"
-          },
-          "anilist_score": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Anilist Score"
-          },
-          "anilist_url": {
-            "title": "Anilist Url",
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
             "type": "string"
           },
-          "cover_image": {
+          "display_name": {
             "anyOf": [
               {
                 "type": "string"
@@ -209,190 +212,78 @@
                 "type": "null"
               }
             ],
-            "title": "Cover Image"
+            "title": "Display Name"
           },
-          "display_title": {
-            "title": "Display Title",
+          "email": {
+            "title": "Email",
             "type": "string"
           },
-          "episode_count": {
-            "default": 0,
-            "title": "Episode Count",
-            "type": "integer"
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
           },
-          "episode_numbers": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Episode Numbers",
-            "type": "array"
-          },
-          "episode_ranges": {
-            "items": {
-              "$ref": "#/components/schemas/EpisodeRangeSpan"
-            },
-            "title": "Episode Ranges",
-            "type": "array"
-          },
-          "episodes_total": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Episodes Total"
-          },
-          "format": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Format"
-          },
-          "is_focal": {
-            "default": false,
-            "title": "Is Focal",
+          "is_admin": {
+            "title": "Is Admin",
             "type": "boolean"
           },
-          "mal_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mal Id"
+          "is_disabled": {
+            "title": "Is Disabled",
+            "type": "boolean"
           },
-          "mal_score": {
+          "last_seen_at": {
             "anyOf": [
               {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mal Score"
-          },
-          "mal_url": {
-            "anyOf": [
-              {
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Mal Url"
-          },
-          "mapping_status": {
-            "default": "complete",
-            "enum": [
-              "complete",
-              "partial",
-              "unmapped",
-              "conflicting"
-            ],
-            "title": "Mapping Status",
-            "type": "string"
-          },
-          "media_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Media Id"
-          },
-          "ratio": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ratio"
-          },
-          "ratio_label": {
-            "default": "1:1",
-            "title": "Ratio Label",
-            "type": "string"
+            "title": "Last Seen At"
           }
         },
         "required": [
-          "anilist_id",
-          "display_title",
-          "anilist_url"
+          "id",
+          "email",
+          "is_disabled",
+          "is_admin",
+          "created_at"
         ],
-        "title": "AlignmentAnimeBlock",
+        "title": "AdminUserItem",
         "type": "object"
       },
-      "AlignmentTmdbBlock": {
-        "description": "TMDB block in a comparison alignment row.",
+      "AdminUserUpdate": {
+        "additionalProperties": false,
+        "description": "Payload schema for updating a user's administrative status.",
         "properties": {
-          "episode_count": {
-            "default": 0,
-            "title": "Episode Count",
-            "type": "integer"
-          },
-          "episode_numbers": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Episode Numbers",
-            "type": "array"
-          },
-          "episode_ranges": {
-            "items": {
-              "$ref": "#/components/schemas/EpisodeRangeSpan"
-            },
-            "title": "Episode Ranges",
-            "type": "array"
-          },
-          "is_mapped": {
-            "default": true,
-            "title": "Is Mapped",
+          "is_disabled": {
+            "title": "Is Disabled",
             "type": "boolean"
-          },
-          "season_name": {
-            "title": "Season Name",
-            "type": "string"
-          },
-          "season_number": {
-            "title": "Season Number",
-            "type": "integer"
-          },
-          "season_scope": {
-            "title": "Season Scope",
-            "type": "string"
-          },
-          "tmdb_id": {
-            "title": "Tmdb Id",
-            "type": "integer"
           }
         },
         "required": [
-          "tmdb_id",
-          "season_number",
-          "season_scope",
-          "season_name"
+          "is_disabled"
         ],
-        "title": "AlignmentTmdbBlock",
+        "title": "AdminUserUpdate",
+        "type": "object"
+      },
+      "AdminUsersResponse": {
+        "description": "Response schema for administrative user listing.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AdminUsersResponse",
         "type": "object"
       },
       "AnimeCardItem": {
@@ -1247,17 +1138,6 @@
               }
             ],
             "title": "Title Romaji"
-          },
-          "trailer_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trailer Url"
           }
         },
         "required": [
@@ -1424,6 +1304,270 @@
         "title": "AnimeFranchisePartItem",
         "type": "object"
       },
+      "AnimeRecommendationItem": {
+        "description": "Recommended anime card with a short human-readable reason.",
+        "properties": {
+          "anilist_average_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Average Score"
+          },
+          "anilist_id": {
+            "title": "Anilist Id",
+            "type": "integer"
+          },
+          "anilist_popularity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Popularity"
+          },
+          "anilist_url": {
+            "title": "Anilist Url",
+            "type": "string"
+          },
+          "cover_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Color"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "display_title": {
+            "title": "Display Title",
+            "type": "string"
+          },
+          "episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodes"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
+          "is_adult": {
+            "default": false,
+            "title": "Is Adult",
+            "type": "boolean"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
+          },
+          "mal_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Id"
+          },
+          "mal_members": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Members"
+          },
+          "mal_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Score"
+          },
+          "mal_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Url"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "season_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Year"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "studios": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Studios",
+            "type": "array"
+          },
+          "title_english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title English"
+          },
+          "title_romaji": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Romaji"
+          }
+        },
+        "required": [
+          "media_id",
+          "anilist_id",
+          "display_title",
+          "anilist_url",
+          "reason"
+        ],
+        "title": "AnimeRecommendationItem",
+        "type": "object"
+      },
+      "AnimeRecommendationsResponse": {
+        "description": "Response for GET /api/v1/anime/for-you.",
+        "properties": {
+          "current_count": {
+            "default": 0,
+            "title": "Current Count",
+            "type": "integer"
+          },
+          "insufficient_history": {
+            "default": false,
+            "title": "Insufficient History",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnimeRecommendationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "min_required": {
+            "default": 3,
+            "title": "Min Required",
+            "type": "integer"
+          }
+        },
+        "title": "AnimeRecommendationsResponse",
+        "type": "object"
+      },
       "AnimeTagItem": {
         "description": "Tag entry attached to an anime detail response.",
         "properties": {
@@ -1468,13 +1612,6 @@
       "AnimeTmdbComparisonResponse": {
         "description": "Full response for /api/v1/anime/{anilist_id}/tmdb-comparison.",
         "properties": {
-          "alignment_rows": {
-            "items": {
-              "$ref": "#/components/schemas/ComparisonAlignmentRow"
-            },
-            "title": "Alignment Rows",
-            "type": "array"
-          },
           "anime_entries": {
             "items": {
               "$ref": "#/components/schemas/AnimeComparisonEntryItem"
@@ -1807,6 +1944,32 @@
         "title": "BreakdownItem",
         "type": "object"
       },
+      "BulkActionResponse": {
+        "description": "Summary counts from a bulk library or list mutation.",
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "BulkActionResponse",
+        "type": "object"
+      },
       "CacheMetrics": {
         "description": "Pydantic model representing operational cache metrics.",
         "properties": {
@@ -1928,11 +2091,6 @@
           "id": {
             "title": "Id",
             "type": "string"
-          },
-          "is_estimated": {
-            "default": false,
-            "title": "Is Estimated",
-            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -2141,6 +2299,17 @@
             ],
             "title": "Backdrop Path"
           },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
           "overview": {
             "anyOf": [
               {
@@ -2210,69 +2379,6 @@
           "title"
         ],
         "title": "CollectionMovieItem",
-        "type": "object"
-      },
-      "ComparisonAlignmentRow": {
-        "description": "Contiguous alignment slice between TMDB and AniList.",
-        "properties": {
-          "anime_blocks": {
-            "items": {
-              "$ref": "#/components/schemas/AlignmentAnimeBlock"
-            },
-            "title": "Anime Blocks",
-            "type": "array"
-          },
-          "conflict_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Conflict Reason"
-          },
-          "is_conflicting": {
-            "default": false,
-            "title": "Is Conflicting",
-            "type": "boolean"
-          },
-          "kind": {
-            "enum": [
-              "mapped",
-              "unmapped_tmdb",
-              "unmapped_anime",
-              "conflict"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "ratio_label": {
-            "default": "1:1",
-            "title": "Ratio Label",
-            "type": "string"
-          },
-          "row_id": {
-            "title": "Row Id",
-            "type": "string"
-          },
-          "tmdb_block": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AlignmentTmdbBlock"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "row_id",
-          "kind"
-        ],
-        "title": "ComparisonAlignmentRow",
         "type": "object"
       },
       "ComparisonMainSeasonItem": {
@@ -2407,6 +2513,17 @@
             },
             "title": "Unmapped Ranges",
             "type": "array"
+          },
+          "user_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Rating"
           }
         },
         "required": [
@@ -2533,6 +2650,17 @@
             },
             "title": "Tmdb Episode Spans",
             "type": "array"
+          },
+          "user_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Rating"
           }
         },
         "required": [
@@ -3086,6 +3214,129 @@
         "title": "EpisodeRangeSpan",
         "type": "object"
       },
+      "ExternalRatingItem": {
+        "description": "Normalized external rating badge sourced from MDBList.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Votes"
+          }
+        },
+        "required": [
+          "source",
+          "label",
+          "value"
+        ],
+        "title": "ExternalRatingItem",
+        "type": "object"
+      },
+      "FailedJobItem": {
+        "description": "Serialized failed background job item for administrative observability.",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "attempts",
+          "created_at"
+        ],
+        "title": "FailedJobItem",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3146,243 +3397,6 @@
           "date"
         ],
         "title": "HeatmapDayItem",
-        "type": "object"
-      },
-      "ImdbAddToLibraryRequest": {
-        "additionalProperties": false,
-        "description": "Request body for adding an IMDb Discover item to the user's library via TMDB mapping.",
-        "properties": {
-          "section": {
-            "anyOf": [
-              {
-                "enum": [
-                  "movie",
-                  "tv"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Section"
-          },
-          "status": {
-            "default": "plan_to_watch",
-            "enum": [
-              "watching",
-              "completed",
-              "plan_to_watch",
-              "dropped"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "title": "ImdbAddToLibraryRequest",
-        "type": "object"
-      },
-      "ImdbDiscoverCardItem": {
-        "description": "Single item in IMDb Discover results (PRD D-8, D-9, D-10).",
-        "properties": {
-          "end_year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End Year"
-          },
-          "genres": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Genres",
-            "type": "array"
-          },
-          "imdb_url": {
-            "title": "Imdb Url",
-            "type": "string"
-          },
-          "in_library": {
-            "default": false,
-            "title": "In Library",
-            "type": "boolean"
-          },
-          "is_adult": {
-            "default": false,
-            "title": "Is Adult",
-            "type": "boolean"
-          },
-          "is_dismissed": {
-            "default": false,
-            "title": "Is Dismissed",
-            "type": "boolean"
-          },
-          "library_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "watching",
-                  "completed",
-                  "plan_to_watch",
-                  "dropped"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Library Status"
-          },
-          "original_title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Original Title"
-          },
-          "poster_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Poster Path"
-          },
-          "primary_title": {
-            "title": "Primary Title",
-            "type": "string"
-          },
-          "rating": {
-            "title": "Rating",
-            "type": "number"
-          },
-          "runtime_min": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Runtime Min"
-          },
-          "section": {
-            "enum": [
-              "movie",
-              "tv"
-            ],
-            "title": "Section",
-            "type": "string"
-          },
-          "start_year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start Year"
-          },
-          "tconst": {
-            "title": "Tconst",
-            "type": "string"
-          },
-          "title_type": {
-            "title": "Title Type",
-            "type": "string"
-          },
-          "tmdb_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tmdb Id"
-          },
-          "tmdb_vote_average": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tmdb Vote Average"
-          },
-          "votes": {
-            "title": "Votes",
-            "type": "integer"
-          },
-          "wr": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Wr"
-          }
-        },
-        "required": [
-          "tconst",
-          "section",
-          "title_type",
-          "primary_title",
-          "rating",
-          "votes",
-          "imdb_url"
-        ],
-        "title": "ImdbDiscoverCardItem",
-        "type": "object"
-      },
-      "ImdbDiscoverPageResponse": {
-        "description": "Keyset-paginated IMDb Discover response.",
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ImdbDiscoverCardItem"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "ImdbDiscoverPageResponse",
         "type": "object"
       },
       "ImdbPosterItem": {
@@ -3818,6 +3832,32 @@
         "title": "IngestionRunsResponse",
         "type": "object"
       },
+      "JobFailuresResponse": {
+        "description": "Response schema for failed jobs and lost-lease observability.",
+        "properties": {
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FailedJobItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lost_leases_count": {
+            "title": "Lost Leases Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lost_leases_count",
+          "failed_count"
+        ],
+        "title": "JobFailuresResponse",
+        "type": "object"
+      },
       "LaneJobItem": {
         "description": "Operational item representation for an active job in a lane.",
         "properties": {
@@ -3933,6 +3973,66 @@
           "other"
         ],
         "title": "LanesStatusResponse",
+        "type": "object"
+      },
+      "LibraryBulkActionRequest": {
+        "additionalProperties": false,
+        "description": "Batch mutation payload for multiple library entries.",
+        "properties": {
+          "action": {
+            "enum": [
+              "set_status",
+              "delete",
+              "add_to_list"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Media Ids",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "watching",
+                  "completed",
+                  "plan_to_watch",
+                  "dropped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "media_ids",
+          "action"
+        ],
+        "title": "LibraryBulkActionRequest",
         "type": "object"
       },
       "LibraryEntryResponse": {
@@ -4202,6 +4302,94 @@
           "items"
         ],
         "title": "LibraryPageResponse",
+        "type": "object"
+      },
+      "LibraryQuickUpsertRequest": {
+        "additionalProperties": false,
+        "description": "Quick-add or status-update payload accepting media_id or external ID.",
+        "properties": {
+          "anilist_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Id"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "status": {
+            "enum": [
+              "watching",
+              "completed",
+              "plan_to_watch",
+              "dropped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Id"
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "title": "LibraryQuickUpsertRequest",
+        "type": "object"
+      },
+      "ListBulkRemoveRequest": {
+        "additionalProperties": false,
+        "description": "Batch removal payload for list items.",
+        "properties": {
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Media Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "media_ids"
+        ],
+        "title": "ListBulkRemoveRequest",
         "type": "object"
       },
       "ListCreateRequest": {
@@ -4747,6 +4935,13 @@
             "title": "Directors",
             "type": "array"
           },
+          "external_ratings": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalRatingItem"
+            },
+            "title": "External Ratings",
+            "type": "array"
+          },
           "genres": {
             "items": {
               "type": "string"
@@ -5249,6 +5444,53 @@
           }
         },
         "title": "PeopleStats",
+        "type": "object"
+      },
+      "PeriodActivitySummary": {
+        "description": "Activity counts and watch duration for a summary period (This Month or All Time).",
+        "properties": {
+          "anime": {
+            "default": 0,
+            "title": "Anime",
+            "type": "integer"
+          },
+          "episodes": {
+            "default": 0,
+            "title": "Episodes",
+            "type": "integer"
+          },
+          "hours": {
+            "default": 0.0,
+            "title": "Hours",
+            "type": "number"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "movies": {
+            "default": 0,
+            "title": "Movies",
+            "type": "integer"
+          },
+          "plays": {
+            "default": 0,
+            "title": "Plays",
+            "type": "integer"
+          },
+          "ratings": {
+            "default": 0,
+            "title": "Ratings",
+            "type": "integer"
+          },
+          "shows": {
+            "default": 0,
+            "title": "Shows",
+            "type": "integer"
+          }
+        },
+        "title": "PeriodActivitySummary",
         "type": "object"
       },
       "PersonDetailResponse": {
@@ -6208,6 +6450,398 @@
         "title": "ScreenPageResponse",
         "type": "object"
       },
+      "ScreenRecommendationItem": {
+        "description": "Recommended Movie or TV card with a short human-readable reason.",
+        "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "imdb_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Id"
+          },
+          "imdb_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Rating"
+          },
+          "imdb_votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb Votes"
+          },
+          "in_library": {
+            "default": false,
+            "title": "In Library",
+            "type": "boolean"
+          },
+          "is_unreleased": {
+            "default": false,
+            "title": "Is Unreleased",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "tmdb_vote_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Average"
+          },
+          "tmdb_vote_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Vote Count"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdb_id",
+          "title",
+          "reason"
+        ],
+        "title": "ScreenRecommendationItem",
+        "type": "object"
+      },
+      "ScreenRecommendationsResponse": {
+        "description": "Response for GET /api/v1/movies/for-you and GET /api/v1/tv/for-you.",
+        "properties": {
+          "current_count": {
+            "default": 0,
+            "title": "Current Count",
+            "type": "integer"
+          },
+          "insufficient_history": {
+            "default": false,
+            "title": "Insufficient History",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenRecommendationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "min_required": {
+            "default": 3,
+            "title": "Min Required",
+            "type": "integer"
+          }
+        },
+        "title": "ScreenRecommendationsResponse",
+        "type": "object"
+      },
+      "ScreenTimeDayBucket": {
+        "description": "Single day bucket for the Screen Time daily breakdown.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "weekday"
+        ],
+        "title": "ScreenTimeDayBucket",
+        "type": "object"
+      },
+      "ScreenTimeHourBucket": {
+        "description": "Single hour-of-day bucket (0..23) for Screen Time peak hours.",
+        "properties": {
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "hour": {
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hour"
+        ],
+        "title": "ScreenTimeHourBucket",
+        "type": "object"
+      },
+      "ScreenTimePeriodStats": {
+        "description": "Screen Time metrics and period-over-period comparisons for a rolling window.",
+        "properties": {
+          "daily_average_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Average Change Pct"
+          },
+          "daily_average_minutes": {
+            "default": 0.0,
+            "title": "Daily Average Minutes",
+            "type": "number"
+          },
+          "daily_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenTimeDayBucket"
+            },
+            "title": "Daily Breakdown",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "hourly_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenTimeHourBucket"
+            },
+            "title": "Hourly Breakdown",
+            "type": "array"
+          },
+          "peak_hour_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Hour End"
+          },
+          "peak_hour_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Hour Start"
+          },
+          "previous_daily_average_minutes": {
+            "default": 0.0,
+            "title": "Previous Daily Average Minutes",
+            "type": "number"
+          },
+          "previous_total_minutes": {
+            "default": 0,
+            "title": "Previous Total Minutes",
+            "type": "integer"
+          },
+          "previous_waking_hours_pct": {
+            "default": 0.0,
+            "title": "Previous Waking Hours Pct",
+            "type": "number"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "total_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Change Pct"
+          },
+          "total_minutes": {
+            "default": 0,
+            "title": "Total Minutes",
+            "type": "integer"
+          },
+          "waking_hours_change_pct": {
+            "default": 0.0,
+            "title": "Waking Hours Change Pct",
+            "type": "number"
+          },
+          "waking_hours_pct": {
+            "default": 0.0,
+            "title": "Waking Hours Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "days",
+          "start_date",
+          "end_date"
+        ],
+        "title": "ScreenTimePeriodStats",
+        "type": "object"
+      },
+      "ScreenTimeStats": {
+        "description": "Rolling 7-day and 30-day Screen Time analytics (PRD \u00a79).",
+        "properties": {
+          "last_30_days": {
+            "$ref": "#/components/schemas/ScreenTimePeriodStats"
+          },
+          "last_7_days": {
+            "$ref": "#/components/schemas/ScreenTimePeriodStats"
+          }
+        },
+        "required": [
+          "last_7_days",
+          "last_30_days"
+        ],
+        "title": "ScreenTimeStats",
+        "type": "object"
+      },
       "SeasonDetailResponse": {
         "description": "TV Season detail response with episode-level TMDB and IMDb ratings.",
         "properties": {
@@ -6500,6 +7134,13 @@
               "type": "integer"
             },
             "title": "Episode Run Time",
+            "type": "array"
+          },
+          "external_ratings": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalRatingItem"
+            },
+            "title": "External Ratings",
             "type": "array"
           },
           "first_air_date": {
@@ -6878,6 +7519,9 @@
       "StatsResponse": {
         "description": "Complete payload for GET /api/v1/stats (M8, PRD \u00a79).",
         "properties": {
+          "activity_summary": {
+            "$ref": "#/components/schemas/ActivitySummaryStats"
+          },
           "breakdowns": {
             "$ref": "#/components/schemas/StatsBreakdowns"
           },
@@ -6897,6 +7541,9 @@
           "recap": {
             "$ref": "#/components/schemas/YearlyRecapStats"
           },
+          "screen_time": {
+            "$ref": "#/components/schemas/ScreenTimeStats"
+          },
           "streaks": {
             "$ref": "#/components/schemas/StreakAndHeatmapStats"
           },
@@ -6915,7 +7562,9 @@
           "ratings",
           "streaks",
           "people",
-          "recap"
+          "recap",
+          "activity_summary",
+          "screen_time"
         ],
         "title": "StatsResponse",
         "type": "object"
@@ -7451,11 +8100,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "data_version": {
-            "default": 1,
-            "title": "Data Version",
-            "type": "integer"
-          },
           "display_name": {
             "anyOf": [
               {
@@ -7519,11 +8163,6 @@
       "UserSettingsResponse": {
         "description": "Serialized representation of user settings and preferences.",
         "properties": {
-          "default_page": {
-            "default": "/anime",
-            "title": "Default Page",
-            "type": "string"
-          },
           "preferences": {
             "additionalProperties": true,
             "title": "Preferences",
@@ -7533,11 +8172,6 @@
             "default": false,
             "title": "Show Adult",
             "type": "boolean"
-          },
-          "theme": {
-            "default": "system",
-            "title": "Theme",
-            "type": "string"
           },
           "timezone": {
             "default": "Europe/Zurich",
@@ -7552,17 +8186,6 @@
         "additionalProperties": false,
         "description": "Payload for PATCH /api/v1/me/settings.",
         "properties": {
-          "default_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Page"
-          },
           "preferences": {
             "anyOf": [
               {
@@ -7585,22 +8208,6 @@
               }
             ],
             "title": "Show Adult"
-          },
-          "theme": {
-            "anyOf": [
-              {
-                "enum": [
-                  "system",
-                  "dark",
-                  "light"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Theme"
           },
           "timezone": {
             "anyOf": [
@@ -8351,7 +8958,7 @@
     },
     "/api/v1/admin/ingestion-runs": {
       "get": {
-        "description": "Return recent catalog ingestion runs (AniList, MAL, IMDb, AniList Airing).",
+        "description": "Return recent catalog ingestion runs.",
         "operationId": "get_ingestion_runs_api_v1_admin_ingestion_runs_get",
         "parameters": [
           {
@@ -8397,7 +9004,7 @@
     },
     "/api/v1/admin/jobs": {
       "post": {
-        "description": "Enqueue a background job from administrative trigger.\n\nReturns 201 Created if enqueued.\nReturns 409 Conflict if an active job of this type is already queued or running (AC-11).",
+        "description": "Enqueue a background job from administrative trigger.",
         "operationId": "trigger_job_api_v1_admin_jobs_post",
         "requestBody": {
           "content": {
@@ -8432,6 +9039,52 @@
           }
         },
         "summary": "Trigger Job",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/jobs/failures": {
+      "get": {
+        "description": "Inspect recent failed jobs and lost-lease counts.",
+        "operationId": "get_job_failures_api_v1_admin_jobs_failures_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobFailuresResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job Failures",
         "tags": [
           "admin"
         ]
@@ -8565,6 +9218,117 @@
           }
         },
         "summary": "Delete Tmdb Override",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "description": "List all registered user accounts (U-5).",
+        "operationId": "get_users_api_v1_admin_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUsersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Users",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}": {
+      "delete": {
+        "description": "Permanently delete a user account and all cascading data (U-5).",
+        "operationId": "delete_user_api_v1_admin_users__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete User",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Enable or disable a user account (U-5).",
+        "operationId": "update_user_status_api_v1_admin_users__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update User Status",
         "tags": [
           "admin"
         ]
@@ -8768,6 +9532,20 @@
           },
           {
             "in": "query",
+            "name": "score_source",
+            "required": false,
+            "schema": {
+              "default": "anilist",
+              "enum": [
+                "anilist",
+                "mal"
+              ],
+              "title": "Score Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "runtime_min",
             "required": false,
             "schema": {
@@ -8894,6 +9672,16 @@
               ],
               "title": "Hide Unmapped"
             }
+          },
+          {
+            "in": "query",
+            "name": "hide_unreleased",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Hide Unreleased",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -8919,6 +9707,68 @@
           }
         },
         "summary": "Get Anime Catalog",
+        "tags": [
+          "anime"
+        ]
+      }
+    },
+    "/api/v1/anime/for-you": {
+      "get": {
+        "description": "Return personalized hybrid anime recommendations for the current user (D-11).",
+        "operationId": "get_anime_for_you_api_v1_anime_for_you_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hide_unmapped",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hide Unmapped"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnimeRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Anime For You",
         "tags": [
           "anime"
         ]
@@ -9024,6 +9874,16 @@
                 }
               ],
               "title": "Hide Unmapped"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hide_unreleased",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Hide Unreleased",
+              "type": "boolean"
             }
           }
         ],
@@ -9260,85 +10120,6 @@
         ]
       }
     },
-    "/api/v1/favourites": {
-      "post": {
-        "description": "Add a media item to the built-in Favourites list.",
-        "operationId": "post_favourite_api_v1_favourites_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ListItemAddRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListItemResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Post Favourite",
-        "tags": [
-          "tracking"
-        ]
-      }
-    },
-    "/api/v1/favourites/{media_id}": {
-      "delete": {
-        "description": "Remove a media item from the built-in Favourites list.",
-        "operationId": "remove_favourite_api_v1_favourites__media_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "media_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Media Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Remove Favourite",
-        "tags": [
-          "tracking"
-        ]
-      }
-    },
     "/api/v1/imdb/posters": {
       "get": {
         "description": "Resolve TMDB posters for up to 50 visible IMDb tconsts (D-10).",
@@ -9402,359 +10183,7 @@
         },
         "summary": "Get Imdb Posters Batch",
         "tags": [
-          "discovery"
-        ]
-      }
-    },
-    "/api/v1/imdb/{section}/discover": {
-      "get": {
-        "description": "Query local IMDb catalog with weighted rating and keyset pagination (D-8, D-9).",
-        "operationId": "get_imdb_discover_api_v1_imdb__section__discover_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "section",
-            "required": true,
-            "schema": {
-              "enum": [
-                "movie",
-                "tv"
-              ],
-              "title": "Section",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
-            "in": "query",
-            "name": "title_type",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Title Type"
-            }
-          },
-          {
-            "in": "query",
-            "name": "year_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 2100,
-                  "minimum": 1888,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Year From"
-            }
-          },
-          {
-            "in": "query",
-            "name": "year_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 2100,
-                  "minimum": 1888,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Year To"
-            }
-          },
-          {
-            "in": "query",
-            "name": "genre",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Genre"
-            }
-          },
-          {
-            "in": "query",
-            "name": "min_rating",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 10.0,
-                  "minimum": 0.0,
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Min Rating"
-            }
-          },
-          {
-            "in": "query",
-            "name": "min_votes",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Min Votes"
-            }
-          },
-          {
-            "in": "query",
-            "name": "runtime_min",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Runtime Min"
-            }
-          },
-          {
-            "in": "query",
-            "name": "runtime_max",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Runtime Max"
-            }
-          },
-          {
-            "in": "query",
-            "name": "hide_tracked",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Hide Tracked",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exclude_status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Exclude Status"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "default": "wr",
-              "enum": [
-                "wr",
-                "votes",
-                "rating",
-                "year",
-                "title",
-                "runtime"
-              ],
-              "title": "Sort",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sort_dir",
-            "required": false,
-            "schema": {
-              "default": "desc",
-              "enum": [
-                "asc",
-                "desc"
-              ],
-              "title": "Sort Dir",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 24,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImdbDiscoverPageResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Imdb Discover",
-        "tags": [
-          "discovery"
-        ]
-      }
-    },
-    "/api/v1/imdb/{tconst}/library": {
-      "post": {
-        "description": "Resolve an IMDb title via TMDB /find and add it to the user's library (D-10).",
-        "operationId": "post_imdb_to_library_api_v1_imdb__tconst__library_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tconst",
-            "required": true,
-            "schema": {
-              "title": "Tconst",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/ImdbAddToLibraryRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Payload"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LibraryEntryResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Post Imdb To Library",
-        "tags": [
-          "discovery"
+          "screen"
         ]
       }
     },
@@ -9907,7 +10336,7 @@
     },
     "/api/v1/library": {
       "get": {
-        "description": "List current user's library entries with keyset pagination.",
+        "description": "List current user's library entries with pagination and sorting.",
         "operationId": "get_library_api_v1_library_get",
         "parameters": [
           {
@@ -9983,6 +10412,38 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "default": "updated_at",
+              "enum": [
+                "updated_at",
+                "last_watched",
+                "created_at",
+                "rating",
+                "title",
+                "release_year"
+              ],
+              "title": "Sort By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_dir",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Sort Dir",
+              "type": "string"
             }
           },
           {
@@ -10077,6 +10538,90 @@
           }
         },
         "summary": "Put Library Entry",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/library/bulk": {
+      "post": {
+        "description": "Apply a batch action (set_status, delete, add_to_list) across multiple library entries.",
+        "operationId": "apply_library_bulk_action_api_v1_library_bulk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryBulkActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Library Bulk Action",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/library/quick": {
+      "post": {
+        "description": "Quick-add or update a library entry by media_id, tmdb_id, or anilist_id.",
+        "operationId": "quick_add_library_entry_api_v1_library_quick_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryQuickUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryEntryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quick Add Library Entry",
         "tags": [
           "tracking"
         ]
@@ -10398,6 +10943,60 @@
         ]
       }
     },
+    "/api/v1/lists/{list_id}/items/bulk-remove": {
+      "post": {
+        "description": "Remove multiple media items from a list in one request.",
+        "operationId": "bulk_remove_from_list_api_v1_lists__list_id__items_bulk_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListBulkRemoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk Remove From List",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
     "/api/v1/lists/{list_id}/items/{media_id}": {
       "delete": {
         "description": "Remove a media item from a list.",
@@ -10525,9 +11124,70 @@
         ]
       }
     },
+    "/api/v1/me/data": {
+      "delete": {
+        "description": "Delete all tracking, rating, watch event, and import data for the current user.",
+        "operationId": "delete_my_data_api_v1_me_data_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete My Data",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/export": {
+      "get": {
+        "description": "Download the current user's tracking data as JSON or library CSV.",
+        "operationId": "export_my_tracking_data_api_v1_me_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export My Tracking Data",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
     "/api/v1/me/settings": {
       "patch": {
-        "description": "Update settings for the currently authenticated user and increment data_version.",
+        "description": "Update settings for the currently authenticated user.",
         "operationId": "update_my_settings_api_v1_me_settings_patch",
         "requestBody": {
           "content": {
@@ -10648,6 +11308,48 @@
             }
           },
           {
+            "description": "Original language ISO 639-1 code(s)",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s)",
+              "title": "Language"
+            }
+          },
+          {
+            "description": "Original language ISO 639-1 code(s) to exclude",
+            "in": "query",
+            "name": "excluded_language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s) to exclude",
+              "title": "Excluded Language"
+            }
+          },
+          {
             "in": "query",
             "name": "year_from",
             "required": false,
@@ -10755,6 +11457,24 @@
               ],
               "description": "Min IMDb vote count",
               "title": "Min Imdb Votes"
+            }
+          },
+          {
+            "description": "IMDb title type filter",
+            "in": "query",
+            "name": "title_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IMDb title type filter",
+              "title": "Title Type"
             }
           },
           {
@@ -10878,6 +11598,52 @@
           }
         },
         "summary": "List Movies",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/v1/movies/for-you": {
+      "get": {
+        "description": "Return personalized hybrid movie recommendations for the current user (D-11).",
+        "operationId": "get_movies_for_you_api_v1_movies_for_you_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Movies For You",
         "tags": [
           "screen"
         ]
@@ -11218,6 +11984,48 @@
             }
           },
           {
+            "description": "Original language ISO 639-1 code(s)",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s)",
+              "title": "Language"
+            }
+          },
+          {
+            "description": "Original language ISO 639-1 code(s) to exclude",
+            "in": "query",
+            "name": "excluded_language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Original language ISO 639-1 code(s) to exclude",
+              "title": "Excluded Language"
+            }
+          },
+          {
             "in": "query",
             "name": "year_from",
             "required": false,
@@ -11325,6 +12133,24 @@
               ],
               "description": "Min IMDb vote count",
               "title": "Min Imdb Votes"
+            }
+          },
+          {
+            "description": "IMDb title type filter",
+            "in": "query",
+            "name": "title_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IMDb title type filter",
+              "title": "Title Type"
             }
           },
           {
@@ -11448,6 +12274,52 @@
           }
         },
         "summary": "List Tv Shows",
+        "tags": [
+          "screen"
+        ]
+      }
+    },
+    "/api/v1/tv/for-you": {
+      "get": {
+        "description": "Return personalized hybrid TV show recommendations for the current user (D-11).",
+        "operationId": "get_tv_for_you_api_v1_tv_for_you_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tv For You",
         "tags": [
           "screen"
         ]

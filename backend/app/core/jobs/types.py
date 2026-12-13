@@ -50,16 +50,3 @@ JOB_TYPE_TO_LANE: dict[JobType, Lane] = {
     JobType.TMDB_REFRESH_LIBRARY: Lane.OTHER,
     JobType.IMPORT_FILE: Lane.OTHER,
 }
-
-LANE_TO_JOB_TYPES: dict[Lane, list[JobType]] = {
-    Lane.BULK: [
-        JobType.ANILIST_INGEST,
-        JobType.MAL_SYNC,
-        JobType.IMDB_REFRESH,
-        JobType.ANIBRIDGE_SYNC,
-    ],
-    Lane.OTHER: [
-        JobType.TMDB_REFRESH_LIBRARY,
-        JobType.IMPORT_FILE,
-    ],
-}

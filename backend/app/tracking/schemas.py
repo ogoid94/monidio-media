@@ -10,6 +10,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 LibraryStatus = Literal["watching", "completed", "plan_to_watch", "dropped"]
 MediaKindLiteral = Literal["movie", "tv", "anime"]
+LibrarySortBy = Literal[
+    "updated_at",
+    "last_watched",
+    "created_at",
+    "rating",
+    "title",
+    "release_year",
+]
+SortDir = Literal["asc", "desc"]
 
 
 class EpisodePosition(BaseModel):
@@ -271,3 +280,42 @@ class MediaTrackingStateResponse(BaseModel):
     watch_events: list[WatchEventResponse] = Field(default_factory=list)
     watched_counts: list[PositionWatchCount] = Field(default_factory=list)
     list_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class LibraryQuickUpsertRequest(BaseModel):
+    """Quick-add or status-update payload accepting media_id or external ID."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: MediaKindLiteral
+    media_id: uuid.UUID | None = None
+    tmdb_id: int | None = Field(default=None, gt=0)
+    anilist_id: int | None = Field(default=None, gt=0)
+    status: LibraryStatus
+
+
+class LibraryBulkActionRequest(BaseModel):
+    """Batch mutation payload for multiple library entries."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    media_ids: list[uuid.UUID] = Field(..., min_length=1, max_length=100)
+    action: Literal["set_status", "delete", "add_to_list"]
+    status: LibraryStatus | None = None
+    list_id: uuid.UUID | None = None
+
+
+class ListBulkRemoveRequest(BaseModel):
+    """Batch removal payload for list items."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    media_ids: list[uuid.UUID] = Field(..., min_length=1, max_length=100)
+
+
+class BulkActionResponse(BaseModel):
+    """Summary counts from a bulk library or list mutation."""
+
+    updated: int
+    failed: int = 0
+    errors: list[str] = Field(default_factory=list)

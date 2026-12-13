@@ -8,15 +8,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from app.catalog.anibridge import (
+    ParsedRangeSegment,
+    parse_single_range,
+)
+from app.catalog.anibridge import (
+    parse_range_spec as parse_target_range_spec,
+)
+
 _DESCRIPTOR_RE = re.compile(
     r"^(?P<provider>[a-z0-9_]+):(?P<id>\d+)(?::(?P<scope>[a-z0-9_]+))?$",
     re.IGNORECASE,
 )
 _SEASON_SCOPE_RE = re.compile(r"^s(?P<season>\d+)$", re.IGNORECASE)
-_RANGE_SEGMENT_RE = re.compile(
-    r"^\s*e?(?P<start>\d+)(?:\s*-\s*e?(?P<end>\d+)?)?\s*$",
-    re.IGNORECASE,
-)
 
 SUPPORTED_PROVIDERS = frozenset({"anilist", "tmdb_show"})
 
@@ -36,17 +40,6 @@ class ParsedDescriptor:
             return None
         match = _SEASON_SCOPE_RE.match(self.scope)
         return int(match.group("season")) if match else None
-
-
-@dataclass(frozen=True, slots=True)
-class ParsedRangeSegment:
-    """1-based inclusive episode range segment (`end=None` means open-ended)."""
-
-    start: int
-    end: int | None
-
-    def to_dict(self) -> dict[str, int | None]:
-        return {"start": self.start, "end": self.end}
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,79 +110,6 @@ def parse_descriptor(raw: str) -> ParsedDescriptor | None:
         scope=scope,
         raw=canonical,
     )
-
-
-def parse_single_range(raw: str) -> ParsedRangeSegment | None:
-    """Parse a single source range (`1`, `1-12`, `13-`, `e1-e12`)."""
-    if not isinstance(raw, str):
-        return None
-    cleaned = raw.strip()
-    if not cleaned:
-        return None
-    has_hyphen = "-" in cleaned
-    match = _RANGE_SEGMENT_RE.match(cleaned)
-    if not match:
-        return None
-
-    start = int(match.group("start"))
-    if start < 1:
-        return None
-
-    end_str = match.group("end")
-    if end_str is not None:
-        end = int(end_str)
-        if end < start:
-            return None
-        return ParsedRangeSegment(start=start, end=end)
-
-    if has_hyphen:
-        return ParsedRangeSegment(start=start, end=None)
-
-    return ParsedRangeSegment(start=start, end=start)
-
-
-def parse_target_range_spec(
-    raw: str,
-) -> tuple[list[ParsedRangeSegment], int | None] | None:
-    """Parse target range specification with optional non-contiguous segments and `|ratio`."""
-    if not isinstance(raw, str):
-        return None
-    cleaned = raw.strip()
-    if not cleaned:
-        return None
-
-    ratio: int | None = None
-    if "|" in cleaned:
-        parts = cleaned.split("|")
-        if len(parts) != 2:
-            return None
-        range_part, ratio_part = parts[0].strip(), parts[1].strip()
-        if not ratio_part:
-            return None
-        try:
-            ratio = int(ratio_part)
-        except ValueError:
-            return None
-        if ratio == 0:
-            return None
-    else:
-        range_part = cleaned
-
-    raw_segments = [seg.strip() for seg in range_part.split(",")]
-    if not raw_segments or any(not s for s in raw_segments):
-        return None
-
-    segments: list[ParsedRangeSegment] = []
-    for idx, seg_str in enumerate(raw_segments):
-        parsed_seg = parse_single_range(seg_str)
-        if parsed_seg is None:
-            return None
-        # Only the final segment in a multi-segment target range may be open-ended
-        if parsed_seg.end is None and idx < len(raw_segments) - 1:
-            return None
-        segments.append(parsed_seg)
-
-    return segments, ratio
 
 
 def validate_ratio_segment_length(

@@ -19,6 +19,7 @@
   let searchQuery = '';
   let isSearchFocused = false;
   let isSearching = false;
+  let activeIndex = -1;
   let shortcutLabel = '⌘K';
   let searchResults: Array<{
     id: string | number;
@@ -110,8 +111,10 @@
       }));
 
       searchResults = [...movies, ...shows, ...anime].slice(0, 8);
+      activeIndex = -1;
     } catch {
       searchResults = [];
+      activeIndex = -1;
     } finally {
       isSearching = false;
     }
@@ -135,8 +138,41 @@
 
   function closeSearch() {
     isSearchFocused = false;
+    activeIndex = -1;
     searchInput?.blur();
     if (mobileOpen) dispatch('close');
+  }
+
+  function selectResult(url: string) {
+    isSearchFocused = false;
+    activeIndex = -1;
+    searchQuery = '';
+    searchResults = [];
+    if (mobileOpen) dispatch('close');
+    goto(url);
+  }
+
+  function handleInputKeydown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown') {
+      if (searchResults.length === 0) return;
+      e.preventDefault();
+      isSearchFocused = true;
+      activeIndex = activeIndex < searchResults.length - 1 ? activeIndex + 1 : 0;
+    } else if (e.key === 'ArrowUp') {
+      if (searchResults.length === 0) return;
+      e.preventDefault();
+      isSearchFocused = true;
+      activeIndex = activeIndex > 0 ? activeIndex - 1 : searchResults.length - 1;
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (activeIndex >= 0 && activeIndex < searchResults.length) {
+        selectResult(searchResults[activeIndex].url);
+      } else {
+        submitSearch();
+      }
+    } else if (e.key === 'Escape') {
+      closeSearch();
+    }
   }
 
   function handleWindowPointerDown(e: PointerEvent) {
@@ -176,10 +212,7 @@
       bind:value={searchQuery}
       on:input={handleSearchInput}
       on:focus={() => (isSearchFocused = true)}
-      on:keydown={(e) => {
-        if (e.key === 'Enter') submitSearch();
-        if (e.key === 'Escape') closeSearch();
-      }}
+      on:keydown={handleInputKeydown}
       placeholder="Search movies, TV shows, anime..."
       class="flex-1 min-w-0 bg-transparent border-none text-base sm:text-xs text-slate-100 placeholder-slate-500 px-3 focus:outline-none"
     />
@@ -230,16 +263,20 @@
             No results found for "{searchQuery}".
           </div>
         {:else}
-          {#each searchResults as item (item.kind + ':' + item.id)}
+          {#each searchResults as item, idx (item.kind + ':' + item.id)}
             <a
               href={item.url}
+              on:mouseenter={() => (activeIndex = idx)}
               on:click={() => {
                 isSearchFocused = false;
+                activeIndex = -1;
                 searchQuery = '';
                 searchResults = [];
                 if (mobileOpen) dispatch('close');
               }}
-              class="group flex items-center gap-3 p-2 rounded-[10px] hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none transition-colors"
+              class="group flex items-center gap-3 p-2 rounded-[8px] outline-none transition-colors {activeIndex === idx
+                ? 'bg-indigo-500/20 text-white'
+                : 'hover:bg-white/[0.06] focus-visible:bg-white/[0.06]'}"
             >
               <div class="w-8 h-11 rounded-[6px] overflow-hidden shrink-0 bg-[#080a12] border border-white/10">
                 {#if item.poster}

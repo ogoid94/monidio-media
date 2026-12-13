@@ -54,10 +54,7 @@
 <section class="space-y-8">
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-white">Statistics & Insights</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        Personal watch time, rating comparisons, streaks, and yearly recap.
-      </p>
+      <h1 class="text-2xl font-bold tracking-tight text-white">Statistics</h1>
     </div>
 
     <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">

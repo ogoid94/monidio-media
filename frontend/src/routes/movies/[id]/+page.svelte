@@ -208,12 +208,14 @@
           <div class="flex items-center gap-2 flex-wrap">
             {#if movie.has_during_credits}
               <span class="meta-chip !border-amber-400/35 !bg-amber-500/15 !text-amber-200">
-                <span>🎬</span> Mid-Credits Scene
+                <Icon name="film" className="w-3.5 h-3.5" />
+                <span>Mid-Credits Scene</span>
               </span>
             {/if}
             {#if movie.has_after_credits}
               <span class="meta-chip !border-indigo-400/35 !bg-indigo-500/15 !text-indigo-200">
-                <span>✨</span> Post-Credits Scene
+                <Icon name="sparkles" className="w-3.5 h-3.5" />
+                <span>Post-Credits Scene</span>
               </span>
             {/if}
           </div>

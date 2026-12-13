@@ -93,14 +93,6 @@
       <Icon name="search" className="w-4 h-4 text-indigo-400" />
     </button>
 
-    {#if $isAdmin}
-      <span
-        class="hidden lg:inline-flex items-center px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-[6px] bg-amber-500/15 text-amber-300 border border-amber-400/30"
-      >
-        Admin
-      </span>
-    {/if}
-
     <a
       href="/settings"
       class="hidden lg:inline-flex glass-control max-w-[220px]"

@@ -17,10 +17,10 @@
 </script>
 
 <div class="relative min-h-screen text-[#f3f5f8] flex flex-col antialiased">
-  <!-- Ambient light blooms (fixed, non-interactive, zero runtime blur filter) -->
+  <!-- Subtle ambient surface shading (fixed, non-interactive, zero runtime blur filter) -->
   <div
     class="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-    style="contain: strict; background: radial-gradient(circle 420px at 10% 5%, rgba(99, 102, 241, 0.08), transparent 70%), radial-gradient(circle 400px at 92% 40%, rgba(14, 165, 233, 0.06), transparent 70%), radial-gradient(circle 460px at 38% 95%, rgba(168, 85, 247, 0.06), transparent 70%);"
+    style="contain: strict; background: radial-gradient(circle 460px at 10% 5%, rgba(99, 102, 241, 0.035), transparent 70%), radial-gradient(circle 420px at 92% 40%, rgba(14, 165, 233, 0.03), transparent 70%), radial-gradient(circle 460px at 38% 95%, rgba(168, 85, 247, 0.03), transparent 70%);"
     aria-hidden="true"
   ></div>
 

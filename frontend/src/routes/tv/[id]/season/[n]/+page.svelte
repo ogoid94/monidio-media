@@ -276,7 +276,7 @@
               class={isAllReleasedWatched ? 'glass-control' : 'btn-primary-action'}
             >
               {#if markingSeason}
-                <span class="animate-spin text-xs">⟳</span>
+                <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
                 <span>Marking...</span>
               {:else if isAllWatched}
                 <span class="text-emerald-400 font-bold">✓</span>

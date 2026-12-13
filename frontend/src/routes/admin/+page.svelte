@@ -322,9 +322,6 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Administration</h1>
-      <p class="text-sm text-slate-400 mt-1">
-        System health, background job execution lanes, cache stats, backups, and users.
-      </p>
     </div>
     {#if $isAdmin}
       <div class="flex items-center gap-2.5">

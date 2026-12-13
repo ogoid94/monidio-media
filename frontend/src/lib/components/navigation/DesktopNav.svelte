@@ -49,34 +49,24 @@
         {collapsed}
         tone="admin"
         active={isPathActive(item.path, pathname)}
-      >
-        <span
-          slot="trailing"
-          class="ml-auto text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px] bg-amber-500/15 text-amber-300 border border-amber-400/30"
-        >
-          Admin
-        </span>
-      </DockLink>
+      />
     {/each}
 
     {#each footerItems as item (item.path)}
       <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
     {/each}
 
-    <button
-      type="button"
-      on:click={toggleSidebar}
-      class="mt-0.5 h-10 w-full inline-flex items-center gap-3 rounded-[13px] text-[13px] font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] transition-colors {collapsed
-        ? 'justify-center px-0'
-        : 'px-3'}"
-      aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      aria-expanded={!collapsed}
-      title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-    >
-      <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} className="w-[18px] h-[18px] shrink-0" />
-      {#if !collapsed}
-        <span class="truncate">Collapse</span>
-      {/if}
-    </button>
+    <div class="pt-1 flex {collapsed ? 'justify-center' : 'justify-end px-1'}">
+      <button
+        type="button"
+        on:click={toggleSidebar}
+        class="h-8 w-8 inline-flex items-center justify-center rounded-[8px] text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] transition-colors"
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!collapsed}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      >
+        <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} className="w-4 h-4 shrink-0" />
+      </button>
+    </div>
   </nav>
 </aside>

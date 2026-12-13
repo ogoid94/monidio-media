@@ -61,14 +61,14 @@
       href={item.path}
       on:click={closeDrawer}
       aria-current={active ? 'page' : undefined}
-      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[14px] touch-manipulation transition-colors {active
-        ? 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 text-white'
+      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[10px] touch-manipulation transition-colors {active
+        ? 'bg-indigo-500/15 text-white'
         : 'text-slate-400 hover:text-slate-200'}"
     >
       <Icon name={item.icon} className="w-5 h-5 mb-0.5 {active ? 'text-indigo-300' : 'text-slate-400'}" />
       <span class="text-[10px] font-medium leading-tight">{item.label}</span>
       {#if active}
-        <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400 shadow-[0_0_8px_#818cf8]" aria-hidden="true"></span>
+        <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
       {/if}
     </a>
   {/each}
@@ -77,10 +77,10 @@
   <button
     type="button"
     on:click={toggleDrawer}
-    class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[14px] touch-manipulation transition-colors {isDrawerOpen
+    class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[10px] touch-manipulation transition-colors {isDrawerOpen
       ? 'bg-white/[0.08] text-white'
       : isMoreActive
-        ? 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 text-white'
+        ? 'bg-indigo-500/15 text-white'
         : 'text-slate-400 hover:text-slate-200'}"
     aria-label="Toggle navigation drawer"
     aria-expanded={isDrawerOpen}
@@ -91,7 +91,7 @@
     />
     <span class="text-[10px] font-medium leading-tight">More</span>
     {#if isMoreActive && !isDrawerOpen}
-      <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400 shadow-[0_0_8px_#818cf8]" aria-hidden="true"></span>
+      <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
     {/if}
   </button>
 </nav>
@@ -142,8 +142,8 @@
             href={item.path}
             on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[12px] text-xs font-medium border transition-colors {active
-              ? 'bg-gradient-to-br from-indigo-500/25 to-purple-500/15 border-indigo-400/35 text-white'
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[10px] text-xs font-medium border transition-colors {active
+              ? 'bg-indigo-500/15 border-indigo-400/30 text-white'
               : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.07]'}"
           >
             <Icon name={item.icon} className="w-4 h-4 {active ? 'text-indigo-300' : 'text-slate-400'}" />

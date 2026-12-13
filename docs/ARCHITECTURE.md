@@ -205,10 +205,14 @@ The server returns only final, fully filtered cards; the frontend never removes 
    item (never skip unresolved items).
 
 Since nothing is ever removed after rendering, a card that appears is final.
-- **IMDb Discover** queries `imdb_titles` locally (keyset-paginated, indexed).
-  Posters: `/api/v1/imdb/posters?tconst=…` for the visible page (≤ 50 IDs), answered from
-  `imdb_tmdb_map`; TMDB `/find` only for unknown IDs or expired negatives (concurrency-limited),
-  result stored.
+- **IMDb Discover** (`execute_imdb_discovery`) queries `imdb_titles` locally (keyset-paginated,
+  indexed), pre-excluding fresh negative/wrong-kind and known anime entries in `imdb_tmdb_map`,
+  then resolves TMDB `/find` mappings server-side in bounded batches (≤ 5 batches / 4.5 s deadline)
+  via `resolve_imdb_posters_with_status()`, dropping confirmed anime (AN-SEG-1/2/3 + AniBridge) and
+  confirmed unmatched (`tmdb_id IS NULL`) entries while keeping entries when TMDB `/find` fails
+  transiently. `/api/v1/imdb/posters?tconst=…` remains available for lazy poster backfill/detail
+  tconst resolution (≤ 50 IDs), answered from `imdb_tmdb_map` with TMDB `/find` only for unknown
+  IDs or expired negatives (concurrency-limited), result stored.
 - **IMDb → TMDB mapping rules** (`imdb_tmdb_map`):
   - Only a `/find` result of the kind matching the IMDb section counts
     (`movie_results` for section movie, `tv_results` for section tv). If that list is
@@ -261,7 +265,7 @@ One policy for all sources:
 /library  /calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
 ```
 
-Mobile-first; bottom nav on mobile, side nav on desktop.
+Mobile-first; bottom nav on mobile, side nav on desktop. Ships as an online-only installable PWA (`manifest.webmanifest`, `sw.js`, home-screen icons, safe-area inset handling, mobile search overlay, viewport-clamped popovers).
 
 ## 10. Observability
 

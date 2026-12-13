@@ -68,7 +68,7 @@ Every card, control, popover and chip across all routes uses these tokens:
 | `.btn-primary-action` | Primary CTA — indigo→violet gradient |
 | `.meta-chip` | Genres, studios, companies, languages — 8px radius |
 | `.bento-label` | Bento card section heading (11px uppercase, tracked) |
-| `.glass-input` | Form inputs, selects, textareas (`#080a12` dark fill, `color-scheme: dark`, border/shadow-only transition to prevent backdrop-filter focus flash) |
+| `.glass-input` | Form inputs, selects, textareas (`#080a12` dark fill, `color-scheme: dark`, `text-base sm:text-xs` to prevent iOS Safari focus zoom, border/shadow-only transition to prevent backdrop-filter focus flash) |
 
 The exact values live in `frontend/src/app.css` (source of truth once implemented).
 
@@ -82,7 +82,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Creates a `[data-tilt-glare]` child if absent (absolute, `pointer-events: none`,
   `border-radius: inherit`), fading in a radial white gradient that follows the cursor.
 - Resets smoothly on `mouseleave`.
-- Does nothing when `prefers-reduced-motion: reduce` matches.
+- Does nothing when `prefers-reduced-motion: reduce` or `(hover: none), (pointer: coarse)` matches (preventing stuck tilt after touch taps).
 - `update(options)` and `destroy()` supported; listeners removed on destroy.
 
 ## 4. App Shell & Navigation
@@ -113,26 +113,30 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.3 Mobile Navigation (`MobileNav.svelte`)
 
-- Floating bar: `md:hidden fixed bottom-3 left-3 right-3 h-16 glass-dock rounded-[22px] z-40`.
-- "More" drawer sheet: `.glass-popover rounded-t-[24px]`.
-- `<main>` bottom padding clears the floating bar.
+- Floating bar: `md:hidden fixed safe-bottom-dock left-3 right-3 h-16 glass-dock !rounded-[22px] z-40`.
+- "More" drawer sheet: `.glass-popover !rounded-t-[24px] !rounded-b-none` with `safe-pb-drawer`.
+- "More" button renders the active gradient pill + indicator when a secondary route (including `/actors/...`, `/lists`, `/library`, `/history`, `/calendar`, `/stats`, `/settings`, `/admin`, `/about`, `/continue-watching`) is active; body scroll locks while the drawer is open.
+- `<main>` bottom padding (`safe-pb-main md:pb-8`) clears the floating bar and `env(safe-area-inset-bottom)`.
 
 ### 4.4 Header & Spotlight Search (`Header.svelte`)
 
-- Full-width sticky bar: `w-full sticky top-0 z-40 h-16 px-4 md:px-6 bg-[#06070b]/80
-  backdrop-blur-xl border-b border-white/[0.06]`.
-- Left cluster: Monidio brand icon (`w-9 h-9 rounded-[11px] bg-gradient-to-br from-indigo-500
-  to-purple-600`) followed by the contextual breadcrumb (`Movies`, `Movies / Details`,
-  `TV Shows / Details / Season 1`, etc.).
+- Full-width sticky bar: `w-full sticky top-0 z-40 safe-top-header px-4 md:px-6 bg-[#06070b]/80
+  backdrop-blur-xl border-b border-white/[0.06]`. On mobile (`< md`), the header auto-hides on
+  scroll down past `56px` (`-translate-y-full md:translate-y-0`) and reveals on scroll up or route
+  navigation, staying visible whenever `mobileSearchOpen` is active (with no CSS transform applied
+  while visible so `SpotlightSearch`'s fixed overlay remains viewport-anchored).
+- Left cluster: Monidio Media brand logo mark (`/logo-mark.png`, `w-9 h-9`) paired with the
+  `"Monidio Media"` wordmark linking home (`/`), without duplicate section/page breadcrumbs since
+  each view renders its own `<h1>`.
 - Centre search shell (`bind:this={searchContainerEl}`): `h-10 max-w-xl rounded-[12px]
   bg-[#0c0f1a]/90 border-white/12`, indigo search icon, placeholder
   "Search movies, TV shows, anime...", keycap `<kbd>` showing `ESC` when focused and `⌘K` /
   `Ctrl K` otherwise. `⌘K` / `Ctrl+K` focuses the input; a window `pointerdown` listener closes
-  and blurs the search input whenever clicking outside `searchContainerEl`.
+  and blurs the search input whenever clicking outside `searchContainerEl`. On `< sm` viewports, the header search button opens `SpotlightSearch` as an inline full-width mobile search overlay (`mobileOpen`).
 - Live dropdown (`.glass-popover mt-2 rounded-[14px]`): poster thumb (`w-8 h-11
   rounded-[6px]`), title, `★ score`, glowing library status dot if tracked, right-aligned
   monospace `{year ?? 'TBA'} · {KIND}`.
-- Right cluster: mobile search shortcut (`sm:hidden`), Admin badge (if `$isAdmin`), user
+- Right cluster: mobile search trigger (`sm:hidden`), Admin badge (if `$isAdmin`), user
   profile/settings pill (`href="/settings"`), and Cloudflare Access Sign Out icon button
   (`$currentUser?.logout_url ?? '/cdn-cgi/access/logout'`).
 
@@ -155,7 +159,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   `change` event; adds optional `compact = false`.
 - Trigger `.glass-control` (or `h-7 px-2.5 text-[11px]` when compact): gold star,
   `{label}:`, amber mono `{rating} / 10` or `Unrated`, chevron.
-- Popover `.glass-popover w-[280px] p-3.5 z-50`: header (mono uppercase label left; amber
+- Popover `.glass-popover w-[280px] p-3.5 z-50`: horizontal offset clamped to the viewport via `computePopoverOffset()` so it never clips off narrow mobile screens; header (mono uppercase label left; amber
   `{hoverRating ?? rating} / 10` right), divider, 10 star buttons. Hover `N` lights `1..N`;
   click `N` → `PUT /api/v1/ratings` with `rating: N`, closes. `Clear rating` footer when
   rated → `DELETE /api/v1/ratings/{media_id}`.
@@ -163,8 +167,9 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.3 `ListPicker.svelte` & `FollowToggle.svelte`
 
-- Triggers `.glass-control`, active `.glass-control-active`; ListPicker menu
-  `.glass-popover w-60 p-2 mt-2 z-50`.
+- Triggers `.glass-control`, active `.glass-control-active`; `StatusPicker` (`w-52`) and `ListPicker`
+  (`.glass-popover w-60 p-2 mt-2 z-50`) also clamp their horizontal offset to the viewport via
+  `computePopoverOffset()` on mobile and desktop.
 
 ### 5.4 `MediaCard.svelte`
 
@@ -172,12 +177,13 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
 - Overlaid badges: `bg-[#06070b]/85 border-white/15` pills (and `bg-rose-600/90` for 18+).
-- Uniform height: Title `<h3>` has `min-h-[2.75em] leading-snug line-clamp-2`.
+- Uniform height: Title `<h3>` has `min-h-[2.75em] leading-snug line-clamp-2`; body padding `p-2.5 sm:p-3.5` for clean 2-column phone grids.
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 
-- FilterPanel `.glass-card`, Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
+- FilterPanel `.glass-card` (header wraps cleanly on 375 px), Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
   `.meta-chip` / `.glass-control-active` when selected.
+- RangeSlider uses `touch-none` on the track and larger thumbs (`w-5 h-5 sm:w-4 sm:h-4`) on touch screens.
 - ProgressBar track `bg-white/[0.08] border-white/[0.05] rounded-full`; fill indigo→purple
   gradient (watching) or emerald-400 (completed).
 - NotesEditor textarea `.glass-input`, Save `.glass-control`.
@@ -190,20 +196,21 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
 `tv/[id]/season/[n]`, `anime/[anilistId]/season/[n]`.
 
-### 6.1 Hero Card (`glass-card relative z-20 overflow-visible p-6 md:p-7`)
+### 6.1 Hero Card (`glass-card relative z-20 overflow-visible p-4 sm:p-6 md:p-7`)
 
 1. **Backdrop** (`backdrop_path` / `banner_image`) inside the card (`absolute inset-0
    rounded-[20px] overflow-hidden pointer-events-none z-0`), right-aligned image
    (`md:w-[72%] opacity-45`) faded by a horizontal and a bottom gradient into `#0b0e18`.
-2. **Tilt poster**: `w-48 md:w-[230px] aspect-[2/3] rounded-[16px] border-white/15
-   shadow-2xl relative` with `use:tilt`. No overlay buttons on the poster.
+2. **Tilt poster**: `w-36 sm:w-44 md:w-[230px]` (or `w-28 sm:w-36 md:w-44` when compact)
+   `aspect-[2/3] rounded-[16px] border-white/15 shadow-2xl relative` with `use:tilt`
+   (disabled on touch/coarse pointers). No overlay buttons on the poster.
 3. **Tracker bar** `.glass-inset p-2.5 relative z-30 flex flex-wrap gap-2.5`: StatusPicker,
    FollowToggle, RatingInput, ListPicker, and the primary `Mark Watched` / `+ Rewatch`
-   (`.btn-primary-action`, `sm:ml-auto`). On season detail pages (`tv/[id]/season/[n]` and
+   (`.btn-primary-action`, `w-full sm:w-auto sm:ml-auto` wrapper with `flex-1 sm:flex-initial`). On season detail pages (`tv/[id]/season/[n]` and
    `anime/[anilistId]/season/[n]`), the Reddit season discussion link is a compact icon-only
    `.glass-control !w-9 !px-0` button (`sm:ml-auto`), and watched episode badges (`✓ Watched` /
    `✓ {count}×`) sit in the episode's top header row next to the title rather than between the
-   action buttons.
+   action buttons. Episode rows (`EpisodeRowCard`) hide the empty still placeholder on `< md`.
 4. **Community ratings row**: only rating badges (TMDB + IMDb for Movies/TV, MAL + AniList
    for Anime) as `.glass-control` links. Trailer and Reddit move to §6.2 card 3.
 5. **Genres** as `.meta-chip`; synopsis below.

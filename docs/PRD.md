@@ -97,10 +97,10 @@ All data is written directly to Postgres (INGESTION.md).
 | ID | Requirement |
 |---|---|
 | D-5 | **Trending** — Anime: current season ranked by MAL members (fallback AniList popularity). Movies/TV: TMDB weekly trending, anime excluded. |
-| D-6 | **Discover** — Movies/TV: unified Discover backed by TMDB discover + IMDb enrichment (`imdb_titles`), supporting dual rating/vote thresholds (TMDB + IMDb), unified sorting (including IMDb rating, votes, and weighted rating), and a `Hide unreleased` filter. Anime: local catalog with prominent season/year filtering, hide unreleased toggle, and optional user setting to hide AniList entries without a TMDB AniBridge mapping (`hide_unmapped_anime`). |
+| D-6 | **Discover** — Movies/TV: unified Discover backed by TMDB discover + IMDb enrichment (`imdb_titles`), supporting dual rating/vote thresholds (TMDB + IMDb), unified sorting (including IMDb rating, votes, and weighted rating), and a `Hide unreleased` filter. Anime: local catalog with prominent season/year filtering, hide unreleased toggle, a Min Score filter with an **AniList / MAL source toggle** (`score_source`; the chosen source also restricts the provider-specific sorts: AniList → popularity, AniList score; MAL → MAL members, MAL score; release year and title always available), and optional user setting to hide AniList entries without a TMDB AniBridge mapping (`hide_unmapped_anime`). |
 | D-8 | **IMDb Discover & Enrichment** (local `imdb_titles`): Movies = movie, tvMovie, short, tvSpecial; TV = tvSeries, tvMiniSeries. Filters: year range, genres, min TMDB/IMDb rating, min TMDB/IMDb votes, title type, runtime range, title text, hide unreleased, and hidden library statuses. Sorts: popularity, release date, TMDB rating/votes, IMDb rating/votes, and **IMDb weighted rating** (asc/desc). 18+ per §4.2. |
 | D-9 | Weighted rating: WR = (v/(v+m))·R + (m/(v+m))·C, with v = votes, R = rating, m = 1 000 (config), C = mean rating of the section. Precomputed at each IMDb refresh. |
-| D-10 | IMDb results show posters fetched from TMDB for the visible page only (loaded after the list). Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind (movie/TV) counts. Titles without such a match, or detected as anime, can't be added (clear message). "No match" is re-checked after 30 days. Some anime may appear in IMDb results (accepted). |
+| D-10 | IMDb Discover resolves TMDB `/find` mappings server-side before returning a page (cached in `imdb_tmdb_map`), excluding confirmed anime (AN-SEG-1/2/3 + AniBridge) and titles without a matching TMDB entry of the same kind (movie/TV), while degrading gracefully without posters if TMDB `/find` transiently fails. "No match" entries are re-checked after 30 days. Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind counts, and unmatched or anime titles can't be added (clear message). |
 
 ## 8. Calendar
 
@@ -138,7 +138,7 @@ Stats count every stored watch event (no de-duplication in stats).
 | ID | Requirement |
 |---|---|
 | NF-1 | Docker Compose on an i5 / 16 GB shared mini PC: app + worker + Postgres + backup under ~2.6 GB RAM (limits set); all in-memory caches size-bounded. |
-| NF-2 | Responsive web UI; online only. |
+| NF-2 | Responsive, mobile-first web UI; installable as an online-only PWA (Web App Manifest, standalone display, safe-area support, minimal network-only service worker; no offline caching). |
 | NF-3 | p95 < 300 ms for local data. |
 | NF-4 | Every request authenticated via CF Access JWT; `app` publishes port `8000:8000` on the host for local access/tunnel (`R60`), while `db`, `worker`, and `backup` publish no host ports. |
 | NF-5 | About page: TMDB attribution and _"Information courtesy of IMDb (https://www.imdb.com). Used with permission."_ The app is never made public (IMDb licence). |

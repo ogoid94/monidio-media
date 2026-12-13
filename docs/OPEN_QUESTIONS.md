@@ -6,6 +6,18 @@ None open.
 
 ## Decisions log
 
+### 2026-11-22 — branding, mobile header & IMDb Discover filtering
+
+| ID | Topic | Decision |
+|---|---|---|
+| R67 | Monidio Media branding, mobile header & IMDb Discover filtering | Replaced placeholder sparkle icons and PWA assets (`logo-mark.png`, `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon.png`) with the Monidio Media stacked-play logo. Simplified `<Header />` to display only the logo mark + `"Monidio Media"` wordmark (removing redundant section breadcrumbs) and added mobile-only auto-hide on scroll down / reveal on scroll up. Amended PRD **D-10**: `execute_imdb_discovery()` now resolves TMDB `/find` mappings server-side in bounded batches before returning a page, filtering out confirmed anime (AN-SEG-1/2/3 + AniBridge) and confirmed unmatched (`tmdb_id IS NULL`) entries (such as unmatched anime like `tt38268282`), with 30-day negative re-check and graceful fallback when TMDB `/find` transiently fails. |
+
+### 2026-11-22 — mobile UX & online-only PWA
+
+| ID | Topic | Decision |
+|---|---|---|
+| R66 | Mobile UX & online-only PWA | App is installable as an **online-only PWA** (`manifest.webmanifest`, `sw.js` network-only pass-through, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `icon.svg`, `favicon.png`, `viewport-fit=cover`, `crossorigin="use-credentials"` manifest link). No offline caching of HTML or `/api/` responses (preserving PRD NF-2, PRD §12, and Cloudflare Access JWT safety). Mobile UX enhancements: `16px` input font size below `sm` (`.glass-input` `text-base sm:text-xs`), safe-area insets on header/dock/drawer, active indicator on MobileNav `More` button + drawer scroll lock, inline mobile `SpotlightSearch` overlay, viewport-clamped `StatusPicker`/`RatingInput`/`ListPicker` popovers (`computePopoverOffset`), touch-disabled `use:tilt`, horizontal-scroll tab strips, and mobile layout cleanup across detail heroes, episode cards, sliders, filter headers, lists, history, settings, and admin. |
+
 ### 2026-10-29 — schema & architecture cleanup
 
 | ID | Topic | Decision |

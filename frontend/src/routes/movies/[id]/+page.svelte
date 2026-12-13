@@ -17,6 +17,7 @@
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
+  import { hideSpoilers } from '$lib/stores/preferences';
   import { formatIsoDateLong, formatUsdCurrency } from '$lib/utils/dates';
   import { tmdbImageUrl } from '$lib/utils/media';
 
@@ -190,6 +191,7 @@
       genres={movie.genres ?? []}
       directorsOrCreators={movie.directors ?? []}
       directorsOrCreatorsLabel="Directed by:"
+      blurOverview={$hideSpoilers && watchCount === 0}
     >
       <svelte:fragment slot="meta-top">
         <p class="text-xs text-slate-400 mt-2 flex items-center gap-2 flex-wrap">
@@ -246,7 +248,14 @@
               on:click={logMovieWatch}
               class="flex-1 sm:flex-initial {watchCount > 0 ? 'glass-control' : 'btn-primary-action'}"
             >
-              {loggingWatch ? '...' : watchCount > 0 ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
+              {#if loggingWatch}
+                <span>...</span>
+              {:else if watchCount > 0}
+                <span>+ Rewatch ({watchCount}×)</span>
+              {:else}
+                <Icon name="check" className="w-4 h-4 shrink-0" />
+                <span>Mark Watched</span>
+              {/if}
             </button>
             {#if watchCount > 0}
               <button

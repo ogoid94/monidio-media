@@ -16,6 +16,14 @@
   export let directorsOrCreatorsLabel = 'Directed by:';
   export let compactPoster = false;
   export let posterFallback = 'No Poster';
+  export let blurOverview = false;
+
+  let overviewRevealed = false;
+  let lastTitle = '';
+  $: if (title !== lastTitle) {
+    lastTitle = title;
+    overviewRevealed = false;
+  }
 
   $: backdropUrl = tmdbImageUrl(backdropPath, 'original');
   $: posterUrl = tmdbImageUrl(posterPath, compactPoster ? 'w300' : 'w500');
@@ -128,9 +136,27 @@
       {/if}
 
       {#if cleanedOverview}
-        <p class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl whitespace-pre-line">
-          {cleanedOverview}
-        </p>
+        {#if blurOverview && !overviewRevealed}
+          <div class="pt-1 max-w-4xl">
+            <button
+              type="button"
+              on:click={() => (overviewRevealed = true)}
+              title="Click to reveal description"
+              class="text-left block w-full group"
+            >
+              <p class="text-sm text-slate-300 leading-relaxed whitespace-pre-line blur-sm select-none group-hover:opacity-85 transition-all">
+                {cleanedOverview}
+              </p>
+              <span class="inline-block mt-1.5 meta-chip !text-[11px] text-indigo-300">
+                Spoiler hidden — click to reveal
+              </span>
+            </button>
+          </div>
+        {:else}
+          <p class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl whitespace-pre-line">
+            {cleanedOverview}
+          </p>
+        {/if}
       {/if}
 
       {#if directorsOrCreators && directorsOrCreators.length > 0}

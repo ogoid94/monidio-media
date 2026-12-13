@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
+  import { hideSpoilers } from '$lib/stores/preferences';
   import { tmdbImageUrl } from '$lib/utils/media';
 
   export let episodeNumber: number;
@@ -31,6 +32,18 @@
   }>();
 
   $: stillUrl = tmdbImageUrl(stillPath, 'w300');
+
+  let revealed = false;
+  let lastEpKey = '';
+  $: epKey = `${mediaId ?? ''}:${seasonNumber ?? ''}:${episodeNumber}`;
+  $: if (epKey !== lastEpKey) {
+    lastEpKey = epKey;
+    revealed = false;
+  }
+  $: if (isWatched) {
+    revealed = false;
+  }
+  $: spoilerHidden = $hideSpoilers && !isWatched && !revealed;
 </script>
 
 <div
@@ -45,8 +58,8 @@
     <div class="relative w-full md:w-52 aspect-video rounded-[12px] overflow-hidden border border-white/10 shrink-0 bg-[#080a12]">
       <img
         src={stillUrl}
-        alt={name}
-        class="w-full h-full object-cover {isReleased ? '' : 'filter grayscale opacity-60'}"
+        alt={spoilerHidden ? `Episode ${episodeNumber}` : name}
+        class="w-full h-full object-cover transition-all duration-200 {isReleased ? '' : 'filter grayscale opacity-60'} {spoilerHidden ? 'blur-md scale-105' : ''}"
       />
       {#if !isReleased}
         <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -54,6 +67,18 @@
             Unreleased
           </span>
         </div>
+      {:else if spoilerHidden}
+        <button
+          type="button"
+          data-on-dark
+          on:click={() => (revealed = true)}
+          class="absolute inset-0 bg-black/35 hover:bg-black/45 flex items-center justify-center transition-colors"
+          aria-label="Reveal episode {episodeNumber} still"
+        >
+          <span class="px-2.5 py-1 rounded-full bg-black/75 border border-white/20 text-[10px] font-semibold text-white">
+            Click to reveal
+          </span>
+        </button>
       {/if}
     </div>
   {:else}
@@ -67,7 +92,19 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold {isReleased ? 'text-white' : 'text-slate-400'}">
-            <span class="text-indigo-300 font-mono">E{episodeNumber}</span> · {name}
+            <span class="text-indigo-300 font-mono">E{episodeNumber}</span> ·
+            {#if spoilerHidden}
+              <button
+                type="button"
+                on:click={() => (revealed = true)}
+                title="Click to reveal episode title"
+                class="inline text-left blur-sm select-none hover:opacity-80 transition-all"
+              >
+                {name}
+              </button>
+            {:else}
+              {name}
+            {/if}
           </h3>
 
           {#if isWatched}
@@ -123,9 +160,20 @@
       </p>
 
       {#if overview}
-        <p class="text-xs text-slate-300 leading-relaxed line-clamp-3 md:line-clamp-none">
-          {overview}
-        </p>
+        {#if spoilerHidden}
+          <button
+            type="button"
+            on:click={() => (revealed = true)}
+            title="Click to reveal episode summary"
+            class="block text-left text-xs text-slate-300 leading-relaxed line-clamp-3 md:line-clamp-none blur-sm select-none hover:opacity-85 transition-all"
+          >
+            {overview}
+          </button>
+        {:else}
+          <p class="text-xs text-slate-300 leading-relaxed line-clamp-3 md:line-clamp-none">
+            {overview}
+          </p>
+        {/if}
       {/if}
     </div>
 
@@ -140,7 +188,14 @@
               on:click={() => dispatch('logWatch', episodeNumber)}
               class={isWatched ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
             >
-              {busy ? '...' : isWatched ? `+ Rewatch (${watchCount}×)` : 'Mark Watched'}
+              {#if busy}
+                <span>...</span>
+              {:else if isWatched}
+                <span>+ Rewatch ({watchCount}×)</span>
+              {:else}
+                <Icon name="check" className="w-3.5 h-3.5 shrink-0" />
+                <span>Mark Watched</span>
+              {/if}
             </button>
 
             {#if isWatched}

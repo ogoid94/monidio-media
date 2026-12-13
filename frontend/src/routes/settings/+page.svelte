@@ -5,6 +5,7 @@
   import { clearDiscoverState } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
   import { themePreference, setTheme } from '$lib/stores/theme';
+  import { hideSpoilers, setHideSpoilers } from '$lib/stores/preferences';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 
@@ -139,6 +140,15 @@
     );
     showMdblistRatings =
       typeof prefs?.show_mdblist_ratings === 'boolean' ? prefs.show_mdblist_ratings : true;
+    if (typeof prefs?.hide_spoilers === 'boolean' && typeof window !== 'undefined') {
+      try {
+        if (window.localStorage.getItem('monidio_hide_spoilers') === null) {
+          setHideSpoilers(prefs.hide_spoilers);
+        }
+      } catch {
+        setHideSpoilers(prefs.hide_spoilers);
+      }
+    }
   }
 
   async function saveSettings() {
@@ -159,6 +169,7 @@
           ...existingPrefs,
           hide_unmapped_anime: hideUnmappedAnime,
           show_mdblist_ratings: showMdblistRatings,
+          hide_spoilers: $hideSpoilers,
           anime: {
             ...existingAnimePrefs,
             hide_unmapped_anime: hideUnmappedAnime
@@ -368,6 +379,22 @@
         </label>
         <p class="text-xs text-slate-400 mt-0.5">
           Displays Rotten Tomatoes, Metacritic, Letterboxd, and Trakt ratings on Movie and TV Show detail pages when an MDBList API key is configured.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-start gap-3 pt-2">
+      <ToggleSwitch
+        id="hide-spoilers"
+        checked={$hideSpoilers}
+        on:change={(e) => setHideSpoilers(e.detail)}
+      />
+      <div>
+        <label for="hide-spoilers" class="text-sm font-medium text-white cursor-pointer">
+          Hide spoilers
+        </label>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Blurs unwatched episode thumbnails, titles, and summaries (click to reveal), and blurs unwatched movie descriptions.
         </p>
       </div>
     </div>

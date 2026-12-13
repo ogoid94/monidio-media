@@ -80,32 +80,33 @@ async def reconcile_trakt_export(
             return cached  # type: ignore[return-value]
 
         tmdb_id = ref.tmdb_id
-        if tmdb_id is None:
-            tmdb_id = await find_tmdb_by_external_id(
-                session,
-                ref.kind,
-                imdb_id=ref.imdb_id,
-                tvdb_id=ref.tvdb_id,
-                tmdb_client=effective_client,
-            )
-
-        if tmdb_id is None:
-            resolved_cache[key] = "unmatched"
-            unmatched_reasons[key] = "Could not resolve TMDB ID for Trakt item"
-            counts.unmatched += 1
-            report.unmatched.append(
-                ImportDecisionEntry(
-                    title=ref.title,
-                    external_id=ref.imdb_id or ref.tvdb_id,
-                    reason="Could not resolve TMDB ID for Trakt item",
-                )
-            )
-            return None
-
         try:
-            media_id = await ensure_stored(
-                session, ref.kind, tmdb_id, tmdb_client=effective_client, reject_anime=True
-            )
+            async with session.begin_nested():
+                if tmdb_id is None:
+                    tmdb_id = await find_tmdb_by_external_id(
+                        session,
+                        ref.kind,
+                        imdb_id=ref.imdb_id,
+                        tvdb_id=ref.tvdb_id,
+                        tmdb_client=effective_client,
+                    )
+
+                if tmdb_id is None:
+                    resolved_cache[key] = "unmatched"
+                    unmatched_reasons[key] = "Could not resolve TMDB ID for Trakt item"
+                    counts.unmatched += 1
+                    report.unmatched.append(
+                        ImportDecisionEntry(
+                            title=ref.title,
+                            external_id=ref.imdb_id or ref.tvdb_id,
+                            reason="Could not resolve TMDB ID for Trakt item",
+                        )
+                    )
+                    return None
+
+                media_id = await ensure_stored(
+                    session, ref.kind, tmdb_id, tmdb_client=effective_client, reject_anime=True
+                )
             resolved_cache[key] = media_id
             return media_id
         except AnimeSegregationError:
@@ -123,14 +124,13 @@ async def reconcile_trakt_export(
             )
             return None
         except Exception as exc:
-            await session.rollback()
             resolved_cache[key] = "unmatched"
             unmatched_reasons[key] = f"Failed to fetch TMDB details: {exc}"
             counts.unmatched += 1
             report.unmatched.append(
                 ImportDecisionEntry(
                     title=ref.title,
-                    external_id=tmdb_id,
+                    external_id=tmdb_id or ref.imdb_id or ref.tvdb_id,
                     reason=f"Failed to fetch TMDB details: {exc}",
                 )
             )

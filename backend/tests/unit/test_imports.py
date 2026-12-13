@@ -1790,3 +1790,113 @@ async def test_mal_completed_zero_watched_episodes_fallback_to_catalog(
         ).scalars().all()
         assert len(events) == 2
 
+
+@pytest.mark.asyncio
+async def test_trakt_import_failed_tmdb_lookup_preserves_prior_resolved_media(
+    db_session_maker: Any,
+    tmp_path: Path,
+) -> None:
+    """A TMDB failure for one Trakt item must not roll back earlier stored Media rows."""
+
+    class PartialFailureTmdbClient(FakeTmdbClient):
+        async def fetch_details(
+            self,
+            kind: str,
+            tmdb_id: int,
+            *,
+            append_to_response: str = "credits,keywords,external_ids",
+            use_cache: bool = True,
+        ) -> dict[str, Any]:
+            if tmdb_id == 404404:
+                raise RuntimeError("TMDB 404 Not Found")
+            return await super().fetch_details(
+                kind,
+                tmdb_id,
+                append_to_response=append_to_response,
+                use_cache=use_cache,
+            )
+
+    async with db_session_maker() as session:
+        user = await get_or_create_user(session, email="traktpartialfail@example.com")
+        user_id = user.id
+        await session.commit()
+
+    trakt_zip = tmp_path / "trakt_partial_fail.zip"
+    with zipfile.ZipFile(trakt_zip, "w") as zf:
+        zf.writestr(
+            "history.json",
+            json.dumps(
+                [
+                    {
+                        "watched_at": "2026-11-26T23:35:00Z",
+                        "show": {"title": "Show #700", "ids": {"tmdb": 700}},
+                        "episode": {"season": 1, "number": 1},
+                    },
+                    {
+                        "watched_at": "2026-11-27T01:00:00Z",
+                        "show": {"title": "Missing Show", "ids": {"tmdb": 404404}},
+                        "episode": {"season": 1, "number": 1},
+                    },
+                ]
+            ),
+        )
+
+    async with db_session_maker() as session:
+        run_row = ImportRun(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            source="trakt",
+            file_name="trakt_partial_fail.zip",
+            status="queued",
+        )
+        session.add(run_row)
+        await session.commit()
+        run_id = run_row.id
+
+    from contextlib import asynccontextmanager
+
+    rollback_calls = 0
+
+    @asynccontextmanager
+    async def tracked_session_maker() -> Any:
+        async with db_session_maker() as s:
+            orig_rollback = s.rollback
+
+            async def _tracked_rollback() -> None:
+                nonlocal rollback_calls
+                rollback_calls += 1
+                await orig_rollback()
+
+            s.rollback = _tracked_rollback  # type: ignore[method-assign]
+            yield s
+
+    counts = await run_import_file_job(
+        uuid.uuid4(),
+        {
+            "import_run_id": str(run_id),
+            "user_id": str(user_id),
+            "source": "trakt",
+            "stored_path": str(trakt_zip),
+            "file_name": "trakt_partial_fail.zip",
+        },
+        session_factory=tracked_session_maker,
+        tmdb_client=PartialFailureTmdbClient(),
+    )
+
+    assert rollback_calls == 0
+    assert counts["unmatched"] == 1
+    assert counts["imported"] >= 1
+
+    async with db_session_maker() as session:
+        events = (
+            await session.execute(select(WatchEvent).where(WatchEvent.user_id == user_id))
+        ).scalars().all()
+        assert len(events) == 1
+        assert events[0].source == "trakt"
+        show_row = (
+            await session.execute(select(Show).where(Show.media_id == events[0].media_id))
+        ).scalar_one_or_none()
+        assert show_row is not None
+        assert show_row.tmdb_id == 700
+
+

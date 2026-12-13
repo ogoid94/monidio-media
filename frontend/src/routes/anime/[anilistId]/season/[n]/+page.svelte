@@ -563,10 +563,10 @@
 </svelte:head>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-  <div class="flex flex-wrap items-center gap-3">
+  <div class="back-pill !gap-2.5 flex-wrap">
     <a
       href="/anime"
-      class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+      class="inline-flex items-center gap-1 hover:text-white transition-colors"
     >
       <Icon name="chevron-left" className="w-4 h-4" />
       Anime
@@ -592,7 +592,7 @@
   {#if !loading && (prevSeason || nextSeason)}
     <nav
       aria-label="Season navigation"
-      class="inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
+      class="relative z-30 backdrop-blur-md inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
     >
       {#if prevSeason}
         <a

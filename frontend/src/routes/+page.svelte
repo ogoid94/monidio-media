@@ -195,14 +195,15 @@
     <div class="space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <h2 class="text-lg font-bold text-white tracking-tight">Continue Watching</h2>
+          <h2>
+            <a href="/continue-watching" class="section-link">
+              Continue Watching <Icon name="chevron-right" className="section-link-arrow" />
+            </a>
+          </h2>
           <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
             {watchingItems.length}
           </span>
         </div>
-        <a href="/continue-watching" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
-          View all watching →
-        </a>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -221,7 +222,11 @@
   <!-- Trending Movies This Week -->
   <div class="space-y-4">
     <div class="flex items-center justify-between gap-3">
-      <h2 class="text-lg font-bold text-white tracking-tight">Trending Movies This Week</h2>
+      <h2>
+        <a href="/movies?tab=trending" class="section-link">
+          Trending Movies <Icon name="chevron-right" className="section-link-arrow" />
+        </a>
+      </h2>
       <div class="flex items-center gap-2">
         <div class="hidden md:flex items-center gap-1">
           <button
@@ -241,9 +246,6 @@
             <Icon name="chevron-right" className="w-4 h-4" />
           </button>
         </div>
-        <a href="/movies?tab=trending" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
-          View all movies →
-        </a>
       </div>
     </div>
 
@@ -281,7 +283,11 @@
   <!-- Trending TV Shows This Week -->
   <div class="space-y-4">
     <div class="flex items-center justify-between gap-3">
-      <h2 class="text-lg font-bold text-white tracking-tight">Trending Shows This Week</h2>
+      <h2>
+        <a href="/tv?tab=trending" class="section-link">
+          Trending Shows <Icon name="chevron-right" className="section-link-arrow" />
+        </a>
+      </h2>
       <div class="flex items-center gap-2">
         <div class="hidden md:flex items-center gap-1">
           <button
@@ -301,9 +307,6 @@
             <Icon name="chevron-right" className="w-4 h-4" />
           </button>
         </div>
-        <a href="/tv?tab=trending" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
-          View all shows →
-        </a>
       </div>
     </div>
 
@@ -341,7 +344,11 @@
   <!-- Trending Animes This Week -->
   <div class="space-y-4">
     <div class="flex items-center justify-between gap-3">
-      <h2 class="text-lg font-bold text-white tracking-tight">Trending Animes This Week</h2>
+      <h2>
+        <a href="/anime?tab=trending" class="section-link">
+          Trending Anime <Icon name="chevron-right" className="section-link-arrow" />
+        </a>
+      </h2>
       <div class="flex items-center gap-2">
         <div class="hidden md:flex items-center gap-1">
           <button
@@ -361,9 +368,6 @@
             <Icon name="chevron-right" className="w-4 h-4" />
           </button>
         </div>
-        <a href="/anime?tab=trending" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
-          View all animes →
-        </a>
       </div>
     </div>
 
@@ -404,13 +408,11 @@
     <!-- Recent Activity Timeline (with posters & links) -->
     <div class="glass-card p-6 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <Icon name="history" className="w-4 h-4 text-indigo-400" />
-          <span>Recent Activity</span>
+        <h3>
+          <a href="/history" class="section-link !text-base">
+            Recent Activity <Icon name="chevron-right" className="section-link-arrow" />
+          </a>
         </h3>
-        <a href="/history" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
-          View full history →
-        </a>
       </div>
 
       {#if recentEvents.length === 0}
@@ -462,13 +464,11 @@
     <!-- Upcoming Releases This Week -->
     <div class="glass-card p-6 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <Icon name="calendar" className="w-4 h-4 text-indigo-400" />
-          <span>Upcoming Releases This Week</span>
+        <h3>
+          <a href="/calendar" class="section-link !text-base">
+            Upcoming This Week <Icon name="chevron-right" className="section-link-arrow" />
+          </a>
         </h3>
-        <a href="/calendar" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
-          View full calendar →
-        </a>
       </div>
 
       {#if calendarLoading}

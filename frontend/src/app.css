@@ -132,6 +132,49 @@
     @apply opacity-50 cursor-not-allowed;
   }
 
+  /* 6b. Back / breadcrumb pill (readable above full-bleed hero backdrops) */
+  .back-pill {
+    @apply relative z-30 inline-flex items-center gap-1 h-8 pl-2 pr-3.5 rounded-full text-xs font-medium text-slate-200 backdrop-blur-md transition-colors;
+    background: rgba(6, 7, 11, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  a.back-pill:hover {
+    @apply text-white;
+    background: rgba(6, 7, 11, 0.75);
+  }
+  html.light .back-pill {
+    color: #334155;
+    background: rgba(255, 255, 255, 0.8);
+    border-color: rgba(15, 23, 42, 0.1);
+  }
+  html.light a.back-pill:hover {
+    color: #0f172a;
+    background: #ffffff;
+  }
+
+  /* 6c. Section title link with arrow (Trakt-style "Title >") */
+  .section-link {
+    @apply inline-flex items-center gap-1 text-lg font-bold tracking-tight text-white transition-colors;
+  }
+  .section-link .section-link-arrow {
+    @apply w-5 h-5 text-slate-500 transition-transform duration-200;
+  }
+  .section-link:hover .section-link-arrow {
+    @apply translate-x-0.5 text-indigo-400;
+  }
+  .section-link:hover {
+    @apply text-indigo-300;
+  }
+  html.light .section-link {
+    color: #0f172a;
+  }
+  html.light .section-link:hover {
+    color: #4338ca;
+  }
+  html.light .section-link:hover .section-link-arrow {
+    color: #4f46e5;
+  }
+
   /* 7. Metadata chips (genres, studios, companies, languages) */
   .meta-chip {
     @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium text-slate-200/90 transition-colors;

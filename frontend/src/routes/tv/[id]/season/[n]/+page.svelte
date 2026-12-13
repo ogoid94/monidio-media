@@ -240,7 +240,7 @@
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
   <a
     href="/tv/{tmdbId}"
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+    class="back-pill"
   >
     <Icon name="chevron-left" className="w-4 h-4" />
     Back to {season ? season.show_name : 'Series'}
@@ -249,7 +249,7 @@
   {#if !loading && (prevSeason || nextSeason)}
     <nav
       aria-label="Season navigation"
-      class="inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
+      class="relative z-30 backdrop-blur-md inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
     >
       {#if prevSeason}
         <a

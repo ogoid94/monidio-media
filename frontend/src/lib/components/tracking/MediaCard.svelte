@@ -53,6 +53,19 @@
 
   let quickMenuOpen = false;
   let savingQuick = false;
+  let quickMenuEl: HTMLDivElement | null = null;
+
+  function handleWindowPointerDown(e: PointerEvent) {
+    if (quickMenuOpen && quickMenuEl && !quickMenuEl.contains(e.target as Node)) {
+      quickMenuOpen = false;
+    }
+  }
+
+  function handleWindowKeydown(e: KeyboardEvent) {
+    if (quickMenuOpen && e.key === 'Escape') {
+      quickMenuOpen = false;
+    }
+  }
 
   $: isUnreleased =
     isUnreleasedOverride != null
@@ -127,6 +140,8 @@
     }
   }
 </script>
+
+<svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
 
 <div class="relative flex flex-col flex-1 group">
   <a
@@ -280,7 +295,7 @@
   </a>
 
   {#if canQuickAdd}
-    <div class="absolute top-2.5 right-2.5 z-20">
+    <div bind:this={quickMenuEl} class="absolute top-2.5 right-2.5 z-20">
       <button
         type="button"
         disabled={savingQuick}

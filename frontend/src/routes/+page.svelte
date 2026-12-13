@@ -14,7 +14,7 @@
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { toast } from '$lib/stores/toast';
-  import { hideFutureContinueWatching } from '$lib/stores/preferences';
+  import { hideFutureContinueWatching, continueWatchingSort } from '$lib/stores/preferences';
   import { formatTimeAgo } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
   import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
@@ -65,7 +65,9 @@
     const corePromise = (async () => {
       try {
         const [watchRes, movieRes, tvRes, animeRes, histRes] = await Promise.all([
-          api.GET('/api/v1/library', { params: { query: { status: 'watching', limit: 20 } } }),
+          api.GET('/api/v1/library', {
+            params: { query: { status: 'watching', sort_by: $continueWatchingSort, sort_dir: 'desc', limit: 20 } }
+          }),
           api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
           api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
           api.GET('/api/v1/anime/trending', { params: { query: { limit: 14 } } }),

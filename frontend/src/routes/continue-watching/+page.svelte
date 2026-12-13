@@ -7,13 +7,18 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { toast } from '$lib/stores/toast';
-  import { hideFutureContinueWatching, setHideFutureContinueWatching } from '$lib/stores/preferences';
+  import {
+    hideFutureContinueWatching,
+    setHideFutureContinueWatching,
+    continueWatchingSort
+  } from '$lib/stores/preferences';
   import { epCode } from '$lib/utils/episodes';
 
   let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
   let searchQuery = '';
   let followedOnly = false;
-  let sortBy: 'updated_at' | 'rating' | 'title' | 'release_year' = 'updated_at';
+  let sortBy: 'last_watched' | 'created_at' | 'updated_at' | 'rating' | 'title' | 'release_year' =
+    $continueWatchingSort;
   let sortDir: 'asc' | 'desc' = 'desc';
   let viewMode: 'grid' | 'list' = 'grid';
 
@@ -178,7 +183,9 @@
           }}
           class="glass-input !py-1.5 !text-xs"
         >
-          <option value="updated_at">Recently Watched</option>
+          <option value="last_watched">Last Episode Watched</option>
+          <option value="created_at">Last Added</option>
+          <option value="updated_at">Recently Updated</option>
           <option value="title">Title</option>
           <option value="rating">Your Rating</option>
           <option value="release_year">Release Year</option>

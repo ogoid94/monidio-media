@@ -252,6 +252,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/anime/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Anime For You
+         * @description Return personalized hybrid anime recommendations for the current user (D-11).
+         */
+        get: operations["get_anime_for_you_api_v1_anime_for_you_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/anime/trending": {
         parameters: {
             query?: never;
@@ -728,6 +748,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/movies/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Movies For You
+         * @description Return personalized hybrid movie recommendations for the current user (D-11).
+         */
+        get: operations["get_movies_for_you_api_v1_movies_for_you_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/movies/{tmdb_id}": {
         parameters: {
             query?: never;
@@ -840,6 +880,26 @@ export interface paths {
          * @description Return a server-assembled page of up to 20 non-anime TV Shows with IMDb ratings.
          */
         get: operations["list_tv_shows_api_v1_tv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/for-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tv For You
+         * @description Return personalized hybrid TV show recommendations for the current user (D-11).
+         */
+        get: operations["get_tv_for_you_api_v1_tv_for_you_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1401,6 +1461,94 @@ export interface components {
             season_year?: number | null;
             /** Start Date */
             start_date?: string | null;
+        };
+        /**
+         * AnimeRecommendationItem
+         * @description Recommended anime card with a short human-readable reason.
+         */
+        AnimeRecommendationItem: {
+            /** Anilist Average Score */
+            anilist_average_score?: number | null;
+            /** Anilist Id */
+            anilist_id: number;
+            /** Anilist Popularity */
+            anilist_popularity?: number | null;
+            /** Anilist Url */
+            anilist_url: string;
+            /** Cover Color */
+            cover_color?: string | null;
+            /** Cover Image */
+            cover_image?: string | null;
+            /** Display Title */
+            display_title: string;
+            /** Episodes */
+            episodes?: number | null;
+            /** Format */
+            format?: string | null;
+            /** Genres */
+            genres?: string[];
+            /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
+             * Is Adult
+             * @default false
+             */
+            is_adult: boolean;
+            /** Library Status */
+            library_status?: string | null;
+            /** Mal Id */
+            mal_id?: number | null;
+            /** Mal Members */
+            mal_members?: number | null;
+            /** Mal Score */
+            mal_score?: number | null;
+            /** Mal Url */
+            mal_url?: string | null;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Reason */
+            reason: string;
+            /** Season */
+            season?: string | null;
+            /** Season Year */
+            season_year?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Studios */
+            studios?: string[];
+            /** Title English */
+            title_english?: string | null;
+            /** Title Romaji */
+            title_romaji?: string | null;
+        };
+        /**
+         * AnimeRecommendationsResponse
+         * @description Response for GET /api/v1/anime/for-you.
+         */
+        AnimeRecommendationsResponse: {
+            /**
+             * Current Count
+             * @default 0
+             */
+            current_count: number;
+            /**
+             * Insufficient History
+             * @default false
+             */
+            insufficient_history: boolean;
+            /** Items */
+            items?: components["schemas"]["AnimeRecommendationItem"][];
+            /**
+             * Min Required
+             * @default 3
+             */
+            min_required: number;
         };
         /**
          * AnimeTagItem
@@ -3311,6 +3459,80 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * ScreenRecommendationItem
+         * @description Recommended Movie or TV card with a short human-readable reason.
+         */
+        ScreenRecommendationItem: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Genres */
+            genres?: string[];
+            /** Imdb Id */
+            imdb_id?: string | null;
+            /** Imdb Rating */
+            imdb_rating?: number | null;
+            /** Imdb Votes */
+            imdb_votes?: number | null;
+            /**
+             * In Library
+             * @default false
+             */
+            in_library: boolean;
+            /**
+             * Is Unreleased
+             * @default false
+             */
+            is_unreleased: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv";
+            /** Library Status */
+            library_status?: string | null;
+            /** Overview */
+            overview?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Reason */
+            reason: string;
+            /** Release Date */
+            release_date?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Tmdb Vote Average */
+            tmdb_vote_average?: number | null;
+            /** Tmdb Vote Count */
+            tmdb_vote_count?: number | null;
+        };
+        /**
+         * ScreenRecommendationsResponse
+         * @description Response for GET /api/v1/movies/for-you and GET /api/v1/tv/for-you.
+         */
+        ScreenRecommendationsResponse: {
+            /**
+             * Current Count
+             * @default 0
+             */
+            current_count: number;
+            /**
+             * Insufficient History
+             * @default false
+             */
+            insufficient_history: boolean;
+            /** Items */
+            items?: components["schemas"]["ScreenRecommendationItem"][];
+            /**
+             * Min Required
+             * @default 3
+             */
+            min_required: number;
+        };
+        /**
          * ScreenTimeDayBucket
          * @description Single day bucket for the Screen Time daily breakdown.
          */
@@ -4675,6 +4897,38 @@ export interface operations {
             };
         };
     };
+    get_anime_for_you_api_v1_anime_for_you_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                hide_unmapped?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeRecommendationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_anime_trending_api_v1_anime_trending_get: {
         parameters: {
             query?: {
@@ -4947,7 +5201,7 @@ export interface operations {
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
                 q?: string | null;
-                sort_by?: "updated_at" | "rating" | "title" | "release_year";
+                sort_by?: "updated_at" | "last_watched" | "created_at" | "rating" | "title" | "release_year";
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 cursor?: string | null;
@@ -5552,6 +5806,37 @@ export interface operations {
             };
         };
     };
+    get_movies_for_you_api_v1_movies_for_you_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenRecommendationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_movie_entry_api_v1_movies__tmdb_id__get: {
         parameters: {
             query?: never;
@@ -5756,6 +6041,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScreenPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tv_for_you_api_v1_tv_for_you_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenRecommendationsResponse"];
                 };
             };
             /** @description Validation Error */

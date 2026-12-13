@@ -10,7 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 LibraryStatus = Literal["watching", "completed", "plan_to_watch", "dropped"]
 MediaKindLiteral = Literal["movie", "tv", "anime"]
-LibrarySortBy = Literal["updated_at", "rating", "title", "release_year"]
+LibrarySortBy = Literal[
+    "updated_at",
+    "last_watched",
+    "created_at",
+    "rating",
+    "title",
+    "release_year",
+]
 SortDir = Literal["asc", "desc"]
 
 

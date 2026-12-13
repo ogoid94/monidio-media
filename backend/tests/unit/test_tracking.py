@@ -1027,3 +1027,73 @@ def test_regression_6_anime_position_validation() -> None:
     validate_position("anime", None, 5, target_type="watch_event")
     validate_position("tv", 1, 5, target_type="watch_event")
 
+
+@pytest.mark.asyncio
+async def test_list_library_entries_sort_last_watched_and_created_at(
+    db_session: AsyncSession,
+    sample_user: User,
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    """list_library_entries supports sort_by='last_watched' and 'created_at'."""
+    tv = sample_catalog_media["tv"]
+    anime = sample_catalog_media["anime"]
+
+    # Add TV first, Anime second (so Anime has newer created_at)
+    e_tv = await upsert_library_entry(
+        db_session,
+        user_id=sample_user.id,
+        req=LibraryEntryUpsertRequest(media_id=tv.id, status="watching"),
+    )
+    e_anime = await upsert_library_entry(
+        db_session,
+        user_id=sample_user.id,
+        req=LibraryEntryUpsertRequest(media_id=anime.id, status="watching"),
+    )
+    t_old = datetime(2026, 1, 1, tzinfo=UTC)
+    t_new = datetime(2026, 6, 1, tzinfo=UTC)
+    e_tv.created_at = t_old
+    e_anime.created_at = t_new
+
+    # Watch Anime earlier, TV later -> TV should come first for last_watched desc
+    db_session.add_all(
+        [
+            WatchEvent(
+                user_id=sample_user.id,
+                media_id=anime.id,
+                episode_number=1,
+                watched_at=datetime(2026, 5, 1, tzinfo=UTC),
+                play_index=1,
+                source="app",
+            ),
+            WatchEvent(
+                user_id=sample_user.id,
+                media_id=tv.id,
+                season_number=1,
+                episode_number=1,
+                watched_at=datetime(2026, 7, 1, tzinfo=UTC),
+                play_index=1,
+                source="app",
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    by_last_watched = await list_library_entries(
+        db_session,
+        user_id=sample_user.id,
+        status="watching",
+        sort_by="last_watched",
+        sort_dir="desc",
+    )
+    assert [it.media_id for it in by_last_watched.items] == [tv.id, anime.id]
+
+    by_created = await list_library_entries(
+        db_session,
+        user_id=sample_user.id,
+        status="watching",
+        sort_by="created_at",
+        sort_dir="desc",
+    )
+    assert [it.media_id for it in by_created.items] == [anime.id, tv.id]
+
+

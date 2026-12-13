@@ -13,7 +13,10 @@
     calendarLookaheadDays,
     setCalendarLookaheadDays,
     CALENDAR_LOOKAHEAD_OPTIONS,
-    normalizeLookaheadDays
+    normalizeLookaheadDays,
+    continueWatchingSort,
+    setContinueWatchingSort,
+    normalizeContinueWatchingSort
   } from '$lib/stores/preferences';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
@@ -176,6 +179,15 @@
         setCalendarLookaheadDays(normalizeLookaheadDays(prefs.calendar_lookahead_days));
       }
     }
+    if (prefs?.continue_watching_sort != null && typeof window !== 'undefined') {
+      try {
+        if (window.localStorage.getItem('monidio_cw_sort') === null) {
+          setContinueWatchingSort(normalizeContinueWatchingSort(prefs.continue_watching_sort));
+        }
+      } catch {
+        setContinueWatchingSort(normalizeContinueWatchingSort(prefs.continue_watching_sort));
+      }
+    }
   }
 
   async function saveSettings() {
@@ -199,6 +211,7 @@
           hide_spoilers: $hideSpoilers,
           hide_future_continue_watching: $hideFutureContinueWatching,
           calendar_lookahead_days: $calendarLookaheadDays,
+          continue_watching_sort: $continueWatchingSort,
           anime: {
             ...existingAnimePrefs,
             hide_unmapped_anime: hideUnmappedAnime
@@ -462,6 +475,30 @@
           {/each}
         </div>
         <span class="text-[11px] text-slate-500">Default window in Calendar list view (up to 90 days).</span>
+      </div>
+    </div>
+
+    <div class="pt-2 space-y-1.5">
+      <span class="block text-xs font-medium text-slate-300">Continue Watching default sort</span>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="glass-inset p-1 inline-flex items-center gap-1" role="group" aria-label="Continue Watching default sort">
+          {#each [
+            { id: 'last_watched', label: 'Last episode watched' },
+            { id: 'created_at', label: 'Last added' }
+          ] as opt (opt.id)}
+            <button
+              type="button"
+              aria-pressed={$continueWatchingSort === opt.id}
+              on:click={() => setContinueWatchingSort(opt.id as 'last_watched' | 'created_at')}
+              class="px-3 py-1.5 rounded-full text-xs font-semibold transition-colors {$continueWatchingSort === opt.id
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-white'}"
+            >
+              {opt.label}
+            </button>
+          {/each}
+        </div>
+        <span class="text-[11px] text-slate-500">Used on Discover and Continue Watching.</span>
       </div>
     </div>
 

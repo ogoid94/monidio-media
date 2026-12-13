@@ -606,6 +606,39 @@ async def list_library_entries(
                 LibraryEntry.updated_at.desc(),
                 LibraryEntry.id.desc(),
             )
+        elif sort_by == "last_watched":
+            last_watch_sq = (
+                select(
+                    WatchEvent.media_id.label("lw_media_id"),
+                    func.max(
+                        func.coalesce(WatchEvent.watched_at, WatchEvent.created_at)
+                    ).label("last_watched_at"),
+                )
+                .where(WatchEvent.user_id == user_id)
+                .group_by(WatchEvent.media_id)
+                .subquery()
+            )
+            stmt = stmt.outerjoin(
+                last_watch_sq,
+                last_watch_sq.c.lw_media_id == LibraryEntry.media_id,
+            )
+            lw_col = (
+                last_watch_sq.c.last_watched_at.asc().nullslast()
+                if sort_dir == "asc"
+                else last_watch_sq.c.last_watched_at.desc().nullslast()
+            )
+            stmt = stmt.order_by(
+                lw_col,
+                LibraryEntry.updated_at.desc(),
+                LibraryEntry.id.desc(),
+            )
+        elif sort_by == "created_at":
+            created_col = (
+                LibraryEntry.created_at.asc()
+                if sort_dir == "asc"
+                else LibraryEntry.created_at.desc()
+            )
+            stmt = stmt.order_by(created_col, LibraryEntry.id.desc())
         else:
             stmt = stmt.order_by(LibraryEntry.updated_at.asc(), LibraryEntry.id.asc())
 

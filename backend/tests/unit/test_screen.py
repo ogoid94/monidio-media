@@ -1654,6 +1654,7 @@ class InMemoryM5Database:
         self.lists: list[List] = []
         self.tmdb_external: dict[tuple[str, int], TmdbExternal] = {}
         self.overrides: dict[tuple[str, int], TmdbOverride] = {}
+        self.anibridge_mappings: list[dict[str, Any]] = []
 
 
 class InMemoryM5Session:
@@ -1763,12 +1764,14 @@ class InMemoryM5Session:
                 poster_path = p.get("poster_path")
                 is_anime = bool(p.get("is_anime", False))
                 checked_at = p.get("checked_at", datetime.now(UTC))
+                tmdb_vote_average = p.get("tmdb_vote_average")
                 entry = ImdbTmdbMap(
                     tconst=tc,
                     tmdb_id=tmdb_id,
                     tmdb_kind=tmdb_kind,
                     poster_path=poster_path,
                     is_anime=is_anime,
+                    tmdb_vote_average=tmdb_vote_average,
                     checked_at=checked_at,
                 )
                 self.db.imdb_tmdb_map[tc] = entry
@@ -1926,6 +1929,77 @@ class InMemoryM5Session:
             if excluded_tc:
                 titles = [t for t in titles if t.tconst not in excluded_tc]
 
+            # Subquery exclusions matching execute_imdb_discovery
+            if "FROM imdb_tmdb_map" in sql_str:
+                neg_cutoff = next(
+                    (v for k, v in p.items() if "checked_at" in k and isinstance(v, datetime)),
+                    None,
+                )
+                force_show_ids = {
+                    tid
+                    for (k, tid), ov in self.db.overrides.items()
+                    if (not sec_val or k == sec_val) and ov.action == "force_show"
+                }
+                force_hide_ids = {
+                    tid
+                    for (k, tid), ov in self.db.overrides.items()
+                    if (not sec_val or k == sec_val) and ov.action == "force_hide"
+                }
+                ab_show_ids: set[int] = set()
+                if sec_val == "tv":
+                    for m_ab in self.db.anibridge_mappings:
+                        if m_ab.get("source_provider") == "tmdb_show":
+                            ab_show_ids.add(int(m_ab["source_id"]))
+                        elif m_ab.get("target_provider") == "tmdb_show":
+                            ab_show_ids.add(int(m_ab["target_id"]))
+
+                def _is_excluded_by_map(tc: str) -> bool:
+                    m_row = self.db.imdb_tmdb_map.get(tc)
+                    if m_row is None:
+                        return False
+                    if m_row.is_anime and (
+                        m_row.tmdb_id is None or m_row.tmdb_id not in force_show_ids
+                    ):
+                        return True
+                    if m_row.tmdb_id is None and neg_cutoff is not None:
+                        chk = (
+                            m_row.checked_at
+                            if m_row.checked_at.tzinfo
+                            else m_row.checked_at.replace(tzinfo=UTC)
+                        )
+                        if chk >= neg_cutoff:
+                            return True
+                    if m_row.tmdb_id is not None and sec_val and m_row.tmdb_kind != sec_val:
+                        return True
+                    if m_row.tmdb_id is not None and m_row.tmdb_kind == sec_val:
+                        if m_row.tmdb_id in force_hide_ids:
+                            return True
+                        if (
+                            sec_val == "tv"
+                            and m_row.tmdb_id in ab_show_ids
+                            and m_row.tmdb_id not in force_show_ids
+                        ):
+                            return True
+                    return False
+
+                titles = [t for t in titles if not _is_excluded_by_map(t.tconst)]
+
+            if "FROM tmdb_external" in sql_str:
+                force_show_ids = {
+                    tid
+                    for (k, tid), ov in self.db.overrides.items()
+                    if (not sec_val or k == sec_val) and ov.action == "force_show"
+                }
+                anime_ext_iids = {
+                    ext.imdb_id
+                    for ext in self.db.tmdb_external.values()
+                    if ext.has_anime_keyword
+                    and (not sec_val or ext.kind == sec_val)
+                    and ext.imdb_id is not None
+                    and ext.tmdb_id not in force_show_ids
+                }
+                titles = [t for t in titles if t.tconst not in anime_ext_iids]
+
             # Single tconst lookup
             if "imdb_titles.tconst =" in sql_str:
                 exact_tc = next(
@@ -1945,9 +2019,16 @@ class InMemoryM5Session:
                         t.tconst,
                     )
                 )
+            elif "ORDER BY imdb_titles.wr DESC" in sql_str or "wr DESC" in sql_str:
+                titles.sort(
+                    key=lambda t: (
+                        0 if t.wr is not None else 1,
+                        -t.wr if t.wr is not None else Decimal("0"),
+                        t.tconst,
+                    )
+                )
 
-            # Keyset condition on runtime DESC NULLS LAST
-            cur_param_val = next((v for k, v in p.items() if "runtime_min_1" in k), None)
+            # Keyset condition on runtime / wr DESC NULLS LAST
             cur_tc = next(
                 (
                     v
@@ -1956,8 +2037,11 @@ class InMemoryM5Session:
                 ),
                 None,
             )
-            if cur_param_val is not None and cur_tc is not None:
-                c_val = int(cur_param_val) if cur_param_val is not None else None
+            cur_runtime_val = next((v for k, v in p.items() if "runtime_min_" in k), None)
+            cur_wr_val = next((v for k, v in p.items() if k.startswith("wr_")), None)
+
+            if cur_runtime_val is not None and cur_tc is not None:
+                c_val = int(cur_runtime_val)
                 titles = [
                     t for t in titles
                     if (
@@ -1966,10 +2050,25 @@ class InMemoryM5Session:
                         or (t.runtime_min is None)
                     )
                 ]
+            elif cur_wr_val is not None and cur_tc is not None:
+                c_wr = Decimal(str(cur_wr_val))
+                titles = [
+                    t for t in titles
+                    if (
+                        (t.wr is not None and t.wr < c_wr)
+                        or (t.wr == c_wr and t.tconst > str(cur_tc))
+                        or (t.wr is None)
+                    )
+                ]
             elif cur_tc is not None and "runtime_min IS NULL" in sql_str:
                 titles = [
                     t for t in titles
                     if t.runtime_min is None and t.tconst > str(cur_tc)
+                ]
+            elif cur_tc is not None and "wr IS NULL" in sql_str:
+                titles = [
+                    t for t in titles
+                    if t.wr is None and t.tconst > str(cur_tc)
                 ]
 
             if hasattr(stmt, "_limit") and stmt._limit is not None:
@@ -2101,8 +2200,36 @@ class InMemoryM5Session:
             p = compiled.params
             kind = p.get("kind_1")
             tid = p.get("tmdb_id_1")
+            if isinstance(tid, (list, tuple, set)):
+                matched = [
+                    obj
+                    for (k, t_id), obj in self.db.tmdb_external.items()
+                    if (not kind or k == kind) and t_id in tid
+                ]
+                return InMemoryResult(matched)
             ext = self.db.tmdb_external.get((kind, tid)) if (kind and tid) else None
             return InMemoryResult([ext] if ext else [])
+
+        # 9b. anibridge_mappings
+        if "FROM anibridge_mappings" in sql_str:
+            compiled = stmt.compile()
+            p_vals: set[str] = set()
+            for v in compiled.params.values():
+                if isinstance(v, (list, tuple, set)):
+                    p_vals.update(str(x) for x in v)
+                else:
+                    p_vals.add(str(v))
+            ab_rows: list[tuple[str]] = []
+            for m_ab in self.db.anibridge_mappings:
+                s_id = str(m_ab.get("source_id", ""))
+                t_id = str(m_ab.get("target_id", ""))
+                if p_vals and not (s_id in p_vals or t_id in p_vals):
+                    continue
+                if m_ab.get("source_provider") == "tmdb_show":
+                    ab_rows.append((s_id,))
+                elif m_ab.get("target_provider") == "tmdb_show":
+                    ab_rows.append((t_id,))
+            return InMemoryResult(ab_rows)
 
         # 10. movies & shows
         if "FROM movies" in sql_str:
@@ -3350,3 +3477,449 @@ async def test_regression_5_untracked_media_id_usable_by_tracking() -> None:
         created_id = await screen_svc.ensure_stored(mock_session, "movie", 550)
         assert created_id == expected_media_id
         assert isinstance(created_id, uuid.UUID)
+
+
+# ===========================================================================
+# Section: IMDb Discover Server-Side Resolution & Anime/Unmatched Filtering (R67)
+# ===========================================================================
+
+
+@pytest.mark.asyncio
+async def test_imdb_discover_excludes_unmatched_and_anime_server_side(
+    m5_session: AsyncSession,
+) -> None:
+    """R67/D-10: execute_imdb_discovery resolves /find server-side and filters out
+    confirmed unmatched entries (e.g. tt38268282) and anime while caching results.
+    """
+    m5_session.add_all(
+        [
+            ImdbRating(tconst="tt0903747", rating=Decimal("9.5"), votes=2700000),
+            ImdbRating(tconst="tt7366338", rating=Decimal("9.3"), votes=1070000),
+            ImdbRating(tconst="tt38268282", rating=Decimal("9.3"), votes=32477),
+            ImdbRating(tconst="tt2560140", rating=Decimal("9.1"), votes=761534),
+            ImdbTitle(
+                tconst="tt0903747",
+                section="tv",
+                title_type="tvSeries",
+                primary_title="Breaking Bad",
+                start_year=2008,
+                genres=["Crime", "Drama"],
+                is_adult=False,
+                rating=Decimal("9.5"),
+                votes=2700000,
+                wr=Decimal("9.50"),
+            ),
+            ImdbTitle(
+                tconst="tt7366338",
+                section="tv",
+                title_type="tvMiniSeries",
+                primary_title="Chernobyl",
+                start_year=2019,
+                genres=["Drama", "History"],
+                is_adult=False,
+                rating=Decimal("9.3"),
+                votes=1070000,
+                wr=Decimal("9.30"),
+            ),
+            ImdbTitle(
+                tconst="tt38268282",
+                section="tv",
+                title_type="tvSeries",
+                primary_title="Steel Ball Run: JoJo's Bizarre Adventure",
+                start_year=2026,
+                genres=["Action", "Adventure", "Animation"],
+                is_adult=False,
+                rating=Decimal("9.3"),
+                votes=32477,
+                wr=Decimal("9.23"),
+            ),
+            ImdbTitle(
+                tconst="tt2560140",
+                section="tv",
+                title_type="tvSeries",
+                primary_title="Attack on Titan",
+                start_year=2013,
+                genres=["Action", "Adventure", "Animation"],
+                is_adult=False,
+                rating=Decimal("9.1"),
+                votes=761534,
+                wr=Decimal("9.10"),
+            ),
+        ]
+    )
+    await m5_session.commit()
+
+    fake_client = FakeTmdbClient(
+        find_responses={
+            "tt0903747": {
+                "movie_results": [],
+                "tv_results": [
+                    {
+                        "id": 1396,
+                        "name": "Breaking Bad",
+                        "original_language": "en",
+                        "genre_ids": [18, 80],
+                        "poster_path": "/bb.jpg",
+                        "vote_average": 8.9,
+                    }
+                ],
+            },
+            "tt7366338": {
+                "movie_results": [],
+                "tv_results": [
+                    {
+                        "id": 87108,
+                        "name": "Chernobyl",
+                        "original_language": "en",
+                        "genre_ids": [18],
+                        "poster_path": "/ch.jpg",
+                        "vote_average": 8.7,
+                    }
+                ],
+            },
+            "tt38268282": {"movie_results": [], "tv_results": []},
+            "tt2560140": {
+                "movie_results": [],
+                "tv_results": [
+                    {
+                        "id": 1429,
+                        "name": "Attack on Titan",
+                        "original_language": "ja",
+                        "origin_country": ["JP"],
+                        "genre_ids": [16, 10759],
+                        "poster_path": "/aot.jpg",
+                        "vote_average": 8.7,
+                    }
+                ],
+            },
+        }
+    )
+
+    page1 = await execute_imdb_discovery(
+        m5_session,
+        kind="tv",
+        show_adult=False,
+        title_type=None,
+        query=None,
+        year_from=None,
+        year_to=None,
+        hide_unreleased=False,
+        genre=None,
+        excluded_genre=None,
+        min_imdb_rating=None,
+        min_imdb_votes=None,
+        runtime_min=None,
+        runtime_max=None,
+        sort_by="imdb_wr.desc",
+        cursor=None,
+        user_id=None,
+        excluded_tmdb_ids=set(),
+        excluded_imdb_ids=set(),
+        tmdb_client=fake_client,  # type: ignore[arg-type]
+    )
+
+    assert [c.imdb_id for c in page1.items] == ["tt0903747", "tt7366338"]
+    assert [c.tmdb_id for c in page1.items] == [1396, 87108]
+    assert [c.poster_path for c in page1.items] == ["/bb.jpg", "/ch.jpg"]
+
+    # Confirm imdb_tmdb_map cached both negative and anime rows
+    cached_neg = (
+        await m5_session.execute(select(ImdbTmdbMap).where(ImdbTmdbMap.tconst == "tt38268282"))
+    ).scalar_one_or_none()
+    assert cached_neg is not None
+    assert cached_neg.tmdb_id is None
+
+    cached_anime = (
+        await m5_session.execute(select(ImdbTmdbMap).where(ImdbTmdbMap.tconst == "tt2560140"))
+    ).scalar_one_or_none()
+    assert cached_anime is not None
+    assert cached_anime.is_anime is True
+
+    # Second call uses cached imdb_tmdb_map & SQL exclusions with 0 TMDB /find calls
+    fake_client.find_calls.clear()
+    page2 = await execute_imdb_discovery(
+        m5_session,
+        kind="tv",
+        show_adult=False,
+        title_type=None,
+        query=None,
+        year_from=None,
+        year_to=None,
+        hide_unreleased=False,
+        genre=None,
+        excluded_genre=None,
+        min_imdb_rating=None,
+        min_imdb_votes=None,
+        runtime_min=None,
+        runtime_max=None,
+        sort_by="imdb_wr.desc",
+        cursor=None,
+        user_id=None,
+        excluded_tmdb_ids=set(),
+        excluded_imdb_ids=set(),
+        tmdb_client=fake_client,  # type: ignore[arg-type]
+    )
+    assert fake_client.find_calls == []
+    assert [c.imdb_id for c in page2.items] == ["tt0903747", "tt7366338"]
+
+
+@pytest.mark.asyncio
+async def test_imdb_discover_rechecks_expired_negative_after_30_days(
+    m5_session: AsyncSession,
+) -> None:
+    """Expired negative rows (checked_at > 30 days ago) are re-checked and promoted if matched."""
+    old_time = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
+    recheck_now = old_time + timedelta(days=31)
+
+    m5_session.add(ImdbRating(tconst="tt38268282", rating=Decimal("9.3"), votes=32477))
+    m5_session.add(
+        ImdbTitle(
+            tconst="tt38268282",
+            section="tv",
+            title_type="tvSeries",
+            primary_title="Newly Added Show",
+            start_year=2026,
+            genres=["Drama"],
+            is_adult=False,
+            rating=Decimal("9.3"),
+            votes=32477,
+            wr=Decimal("9.23"),
+        )
+    )
+    m5_session.add(
+        ImdbTmdbMap(
+            tconst="tt38268282",
+            tmdb_id=None,
+            tmdb_kind=None,
+            poster_path=None,
+            is_anime=False,
+            checked_at=old_time,
+        )
+    )
+    await m5_session.commit()
+
+    client_with_match = FakeTmdbClient(
+        find_responses={
+            "tt38268282": {
+                "movie_results": [],
+                "tv_results": [
+                    {
+                        "id": 99001,
+                        "name": "Newly Added Show",
+                        "original_language": "en",
+                        "genre_ids": [18],
+                        "poster_path": "/promoted.jpg",
+                        "vote_average": 8.4,
+                    }
+                ],
+            }
+        }
+    )
+
+    page = await execute_imdb_discovery(
+        m5_session,
+        kind="tv",
+        show_adult=False,
+        title_type=None,
+        query=None,
+        year_from=None,
+        year_to=None,
+        hide_unreleased=False,
+        genre=None,
+        excluded_genre=None,
+        min_imdb_rating=None,
+        min_imdb_votes=None,
+        runtime_min=None,
+        runtime_max=None,
+        sort_by="imdb_wr.desc",
+        cursor=None,
+        user_id=None,
+        excluded_tmdb_ids=set(),
+        excluded_imdb_ids=set(),
+        tmdb_client=client_with_match,  # type: ignore[arg-type]
+        now=recheck_now,
+    )
+
+    assert client_with_match.find_calls == ["tt38268282"]
+    assert len(page.items) == 1
+    assert page.items[0].imdb_id == "tt38268282"
+    assert page.items[0].tmdb_id == 99001
+    assert page.items[0].poster_path == "/promoted.jpg"
+
+
+@pytest.mark.asyncio
+async def test_imdb_discover_graceful_fallback_on_tmdb_find_failure(
+    m5_session: AsyncSession,
+) -> None:
+    """Transient TMDB /find errors keep titles without posters and never write negative cache."""
+    m5_session.add(ImdbRating(tconst="tt0903747", rating=Decimal("9.5"), votes=2700000))
+    m5_session.add(
+        ImdbTitle(
+            tconst="tt0903747",
+            section="tv",
+            title_type="tvSeries",
+            primary_title="Breaking Bad",
+            start_year=2008,
+            genres=["Crime", "Drama"],
+            is_adult=False,
+            rating=Decimal("9.5"),
+            votes=2700000,
+            wr=Decimal("9.50"),
+        )
+    )
+    await m5_session.commit()
+
+    failing_client = FakeTmdbClient(fail_find=True)
+    page = await execute_imdb_discovery(
+        m5_session,
+        kind="tv",
+        show_adult=False,
+        title_type=None,
+        query=None,
+        year_from=None,
+        year_to=None,
+        hide_unreleased=False,
+        genre=None,
+        excluded_genre=None,
+        min_imdb_rating=None,
+        min_imdb_votes=None,
+        runtime_min=None,
+        runtime_max=None,
+        sort_by="imdb_wr.desc",
+        cursor=None,
+        user_id=None,
+        excluded_tmdb_ids=set(),
+        excluded_imdb_ids=set(),
+        tmdb_client=failing_client,  # type: ignore[arg-type]
+    )
+
+    assert len(page.items) == 1
+    assert page.items[0].imdb_id == "tt0903747"
+    assert page.items[0].tmdb_id == 0
+    assert page.items[0].poster_path is None
+
+    cached = (
+        await m5_session.execute(select(ImdbTmdbMap).where(ImdbTmdbMap.tconst == "tt0903747"))
+    ).scalar_one_or_none()
+    assert cached is None
+
+
+@pytest.mark.asyncio
+async def test_imdb_discover_backfills_full_page_across_batches_with_accurate_cursor(
+    m5_session: AsyncSession,
+) -> None:
+    """Backfills a full 24-card page across multiple batches and paginates with zero skips/dupes."""
+    find_responses: dict[str, dict[str, Any]] = {}
+    expected_valid_tconsts: list[str] = []
+
+    for idx in range(1, 61):
+        tc = f"tt100{idx:04d}"
+        wr_val = Decimal(f"{9.99 - (idx * 0.02):.2f}")
+        m5_session.add(ImdbRating(tconst=tc, rating=Decimal("9.0"), votes=50000))
+        m5_session.add(
+            ImdbTitle(
+                tconst=tc,
+                section="tv",
+                title_type="tvSeries",
+                primary_title=f"Show {idx}",
+                start_year=2020,
+                genres=["Drama"],
+                is_adult=False,
+                rating=Decimal("9.0"),
+                votes=50000,
+                wr=wr_val,
+            )
+        )
+        # First 45 entries: odd indices are anime or unmatched (23 excluded, 22 valid);
+        # Last 15 entries: indices 46..53 valid (8 valid),
+        # 54..60 unmatched (7 excluded) -> 30 valid total.
+        if (idx <= 45 and idx % 2 == 1) or idx >= 54:
+            if idx % 4 == 1:
+                find_responses[tc] = {
+                    "movie_results": [],
+                    "tv_results": [
+                        {
+                            "id": 50000 + idx,
+                            "name": f"Anime {idx}",
+                            "original_language": "ja",
+                            "genre_ids": [16],
+                            "poster_path": f"/anime_{idx}.jpg",
+                            "vote_average": 8.2,
+                        }
+                    ],
+                }
+            else:
+                find_responses[tc] = {"movie_results": [], "tv_results": []}
+        else:
+            expected_valid_tconsts.append(tc)
+            find_responses[tc] = {
+                "movie_results": [],
+                "tv_results": [
+                    {
+                        "id": 60000 + idx,
+                        "name": f"Show {idx}",
+                        "original_language": "en",
+                        "genre_ids": [18],
+                        "poster_path": f"/show_{idx}.jpg",
+                        "vote_average": 8.5,
+                    }
+                ],
+            }
+    await m5_session.commit()
+
+    client = FakeTmdbClient(find_responses=find_responses)
+
+    page1 = await execute_imdb_discovery(
+        m5_session,
+        kind="tv",
+        show_adult=False,
+        title_type=None,
+        query=None,
+        year_from=None,
+        year_to=None,
+        hide_unreleased=False,
+        genre=None,
+        excluded_genre=None,
+        min_imdb_rating=None,
+        min_imdb_votes=None,
+        runtime_min=None,
+        runtime_max=None,
+        sort_by="imdb_wr.desc",
+        cursor=None,
+        user_id=None,
+        excluded_tmdb_ids=set(),
+        excluded_imdb_ids=set(),
+        tmdb_client=client,  # type: ignore[arg-type]
+    )
+    assert len(page1.items) == 24
+    assert all(c.tmdb_id > 0 for c in page1.items)
+    assert page1.next_cursor is not None
+
+    page2 = await execute_imdb_discovery(
+        m5_session,
+        kind="tv",
+        show_adult=False,
+        title_type=None,
+        query=None,
+        year_from=None,
+        year_to=None,
+        hide_unreleased=False,
+        genre=None,
+        excluded_genre=None,
+        min_imdb_rating=None,
+        min_imdb_votes=None,
+        runtime_min=None,
+        runtime_max=None,
+        sort_by="imdb_wr.desc",
+        cursor=page1.next_cursor,
+        user_id=None,
+        excluded_tmdb_ids=set(),
+        excluded_imdb_ids=set(),
+        tmdb_client=client,  # type: ignore[arg-type]
+    )
+    assert len(page2.items) == 6
+    assert page2.next_cursor is None
+
+    combined = [c.imdb_id for c in page1.items + page2.items]
+    assert len(combined) == len(set(combined)) == 30
+    assert combined == expected_valid_tconsts

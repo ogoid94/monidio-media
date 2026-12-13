@@ -135,8 +135,16 @@ def _build_tmdb_discover_params(
     hide_unreleased: bool = False,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {}
-    if sort_by and not sort_by.startswith("imdb_"):
-        params["sort_by"] = sort_by
+    if sort_by:
+        if not sort_by.startswith("imdb_"):
+            params["sort_by"] = sort_by
+        else:
+            direction = "asc" if sort_by.endswith(".asc") else "desc"
+            if "imdb_votes" in sort_by:
+                params["sort_by"] = f"vote_count.{direction}"
+            elif "imdb_rating" in sort_by or "imdb_wr" in sort_by:
+                params["sort_by"] = f"vote_average.{direction}"
+                params.setdefault("vote_count.gte", 200)
     if language:
         langs_list = [language] if isinstance(language, str) else list(language)
         clean_langs = [

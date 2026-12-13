@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, cast
 
@@ -13,9 +14,10 @@ import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.anibridge import AniBridgeMapping, get_anibridge_mapped_show_ids
+from app.catalog.anibridge import AniBridgeMapping
 from app.core.errors import ValidationError
 from app.core.pagination import decode_cursor, encode_cursor
+from app.screen.client import TmdbApiClient
 from app.screen.models import (
     ImdbTitle,
     ImdbTmdbMap,
@@ -23,7 +25,9 @@ from app.screen.models import (
     Show,
     TmdbExternal,
 )
+from app.screen.posters import NEGATIVE_CACHE_TTL_DAYS, resolve_imdb_posters_with_status
 from app.screen.schemas import (
+    ImdbPosterItem,
     ScreenCardItem,
     ScreenPageResponse,
 )
@@ -33,6 +37,9 @@ from app.tracking.queries import fetch_user_library_status_maps
 logger = logging.getLogger(__name__)
 
 LIVE_PAGE_SIZE = 24
+IMDB_BATCH_SIZE = 32
+MAX_IMDB_BATCHES = 5
+DEFAULT_IMDB_DEADLINE_SECONDS = 4.5
 
 
 def encode_imdb_cursor(
@@ -133,8 +140,15 @@ async def execute_imdb_discovery(
     user_id: uuid.UUID | None,
     excluded_tmdb_ids: set[int],
     excluded_imdb_ids: set[str],
+    tmdb_client: TmdbApiClient | None = None,
+    deadline_seconds: float = DEFAULT_IMDB_DEADLINE_SECONDS,
+    now: datetime | None = None,
 ) -> ScreenPageResponse:
     """Execute local SQL-based discovery against imdb_titles with keyset pagination."""
+    start_monotonic = time.monotonic()
+    current_time = now or datetime.now(UTC)
+    neg_cutoff = current_time - timedelta(days=NEGATIVE_CACHE_TTL_DAYS)
+
     stmt_imdb = select(ImdbTitle).where(ImdbTitle.section == kind)
     if not show_adult:
         stmt_imdb = stmt_imdb.where(ImdbTitle.is_adult.is_(False))
@@ -153,7 +167,7 @@ async def execute_imdb_discovery(
     if year_to is not None:
         stmt_imdb = stmt_imdb.where(ImdbTitle.start_year <= year_to)
     if hide_unreleased:
-        cur_yr = datetime.now(UTC).year
+        cur_yr = current_time.year
         stmt_imdb = stmt_imdb.where(
             ImdbTitle.start_year.is_not(None), ImdbTitle.start_year <= cur_yr
         )
@@ -204,9 +218,14 @@ async def execute_imdb_discovery(
     force_show_tmdb_ids = {tid for tid, act in ov_map.items() if act == "force_show"}
     force_hide_tmdb_ids = {tid for tid, act in ov_map.items() if act == "force_hide"}
 
-    anime_tmdb_crit = [ImdbTmdbMap.is_anime.is_(True)]
+    anime_tmdb_crit: list[Any] = [ImdbTmdbMap.is_anime.is_(True)]
     if force_show_tmdb_ids:
-        anime_tmdb_crit.append(~ImdbTmdbMap.tmdb_id.in_(list(force_show_tmdb_ids)))
+        anime_tmdb_crit.append(
+            sa.or_(
+                ImdbTmdbMap.tmdb_id.is_(None),
+                ~ImdbTmdbMap.tmdb_id.in_(list(force_show_tmdb_ids)),
+            )
+        )
     stmt_imdb = stmt_imdb.where(
         ~ImdbTitle.tconst.in_(select(ImdbTmdbMap.tconst).where(sa.and_(*anime_tmdb_crit)))
     )
@@ -242,7 +261,8 @@ async def execute_imdb_discovery(
         stmt_imdb = stmt_imdb.where(
             ~ImdbTitle.tconst.in_(
                 select(ImdbTmdbMap.tconst).where(
-                    ImdbTmdbMap.tmdb_id.in_(anibridge_show_ids_subq)
+                    ImdbTmdbMap.tmdb_kind == kind,
+                    ImdbTmdbMap.tmdb_id.in_(anibridge_show_ids_subq),
                 )
             )
         )
@@ -251,10 +271,28 @@ async def execute_imdb_discovery(
         stmt_imdb = stmt_imdb.where(
             ~ImdbTitle.tconst.in_(
                 select(ImdbTmdbMap.tconst).where(
-                    ImdbTmdbMap.tmdb_id.in_(list(force_hide_tmdb_ids))
+                    ImdbTmdbMap.tmdb_kind == kind,
+                    ImdbTmdbMap.tmdb_id.in_(list(force_hide_tmdb_ids)),
                 )
             )
         )
+
+    stmt_imdb = stmt_imdb.where(
+        ~ImdbTitle.tconst.in_(
+            select(ImdbTmdbMap.tconst).where(
+                sa.or_(
+                    sa.and_(
+                        ImdbTmdbMap.tmdb_id.is_(None),
+                        ImdbTmdbMap.checked_at >= neg_cutoff,
+                    ),
+                    sa.and_(
+                        ImdbTmdbMap.tmdb_id.is_not(None),
+                        ImdbTmdbMap.tmdb_kind != kind,
+                    ),
+                )
+            )
+        )
+    )
 
     sort_fld = "wr"
     sort_dir = "desc"
@@ -297,7 +335,18 @@ async def execute_imdb_discovery(
         "runtime": ImdbTitle.runtime_min,
     }
     sort_c = col_map.get(sort_fld, ImdbTitle.wr)
+    attr_name = {
+        "wr": "wr",
+        "votes": "votes",
+        "rating": "rating",
+        "year": "start_year",
+        "title": "primary_title",
+        "runtime": "runtime_min",
+    }.get(sort_fld, "wr")
 
+    has_cursor = False
+    current_cursor_val: Any = None
+    current_cursor_tconst = ""
     if cursor:
         c_sort, c_dir, raw_val, c_tconst = decode_imdb_cursor(cursor)
         if c_sort != sort_fld or c_dir != sort_dir:
@@ -305,115 +354,143 @@ async def execute_imdb_discovery(
                 "IMDb pagination cursor sort does not match request sort.",
                 status_code=400,
             )
-        coerced_val = _coerce_imdb_cursor_value(sort_fld, raw_val)
-        stmt_imdb = _apply_imdb_keyset(
-            stmt_imdb,
-            sort_c,
-            coerced_val,
-            c_tconst,
-            sort_dir=cast(Literal["asc", "desc"], sort_dir),
+        has_cursor = True
+        current_cursor_val = _coerce_imdb_cursor_value(sort_fld, raw_val)
+        current_cursor_tconst = c_tconst
+
+    kept_rows: list[tuple[ImdbTitle, ImdbPosterItem]] = []
+    batches_fetched = 0
+    exhausted = False
+    last_consumed_row: ImdbTitle | None = None
+
+    while len(kept_rows) < LIVE_PAGE_SIZE and batches_fetched < MAX_IMDB_BATCHES:
+        batch_stmt = stmt_imdb
+        if has_cursor:
+            batch_stmt = _apply_imdb_keyset(
+                batch_stmt,
+                sort_c,
+                current_cursor_val,
+                current_cursor_tconst,
+                sort_dir=cast(Literal["asc", "desc"], sort_dir),
+            )
+
+        if sort_dir == "asc":
+            batch_stmt = batch_stmt.order_by(sort_c.asc().nulls_last(), ImdbTitle.tconst.asc())
+        else:
+            batch_stmt = batch_stmt.order_by(sort_c.desc().nulls_last(), ImdbTitle.tconst.asc())
+
+        batch_stmt = batch_stmt.limit(IMDB_BATCH_SIZE + 1)
+        raw_res = list((await session.execute(batch_stmt)).scalars().all())
+        batches_fetched += 1
+        if not raw_res:
+            exhausted = True
+            break
+
+        batch_has_more = len(raw_res) > IMDB_BATCH_SIZE
+        batch = raw_res[:IMDB_BATCH_SIZE]
+
+        resolved_map, failed_tconsts = await resolve_imdb_posters_with_status(
+            session,
+            [r.tconst for r in batch],
+            section=kind,
+            tmdb_client=tmdb_client,
+            now=current_time,
         )
 
-    if sort_dir == "asc":
-        stmt_imdb = stmt_imdb.order_by(sort_c.asc().nulls_last(), ImdbTitle.tconst.asc())
-    else:
-        stmt_imdb = stmt_imdb.order_by(sort_c.desc().nulls_last(), ImdbTitle.tconst.asc())
+        for idx, row in enumerate(batch):
+            last_consumed_row = row
+            poster_info = resolved_map.get(row.tconst)
+            lookup_failed = row.tconst in failed_tconsts
 
-    stmt_imdb = stmt_imdb.limit(LIVE_PAGE_SIZE + 1)
-    raw_res = list((await session.execute(stmt_imdb)).scalars().all())
-    has_more = len(raw_res) > LIVE_PAGE_SIZE
-    res_imdb = raw_res[:LIVE_PAGE_SIZE]
+            if poster_info is not None and poster_info.is_anime:
+                continue
+            if (poster_info is None or poster_info.tmdb_id is None) and not lookup_failed:
+                continue
+            if (
+                poster_info is not None
+                and poster_info.tmdb_id is not None
+                and (
+                    poster_info.tmdb_id in excluded_tmdb_ids
+                    or ov_map.get(poster_info.tmdb_id) == "force_hide"
+                )
+            ):
+                continue
 
-    if kind == "tv" and res_imdb:
-        tconsts_check = [r.tconst for r in res_imdb]
-        map_res = (
-            await session.execute(
-                select(ImdbTmdbMap).where(ImdbTmdbMap.tconst.in_(tconsts_check))
-            )
-        ).scalars().all()
-        mapped_tids = [m.tmdb_id for m in map_res if m.tmdb_id is not None]
-        if mapped_tids:
-            ab_show_ids = await get_anibridge_mapped_show_ids(session, mapped_tids)
-            if ab_show_ids:
-                tv_ovs = await get_overrides_map(session, "tv")
-                anime_tconsts = {
-                    m.tconst
-                    for m in map_res
-                    if m.tmdb_id in ab_show_ids
-                    and tv_ovs.get(m.tmdb_id) != "force_show"
-                }
-                res_imdb = [r for r in res_imdb if r.tconst not in anime_tconsts]
+            kept_rows.append((row, poster_info or ImdbPosterItem(tconst=row.tconst)))
+            if len(kept_rows) >= LIVE_PAGE_SIZE:
+                if idx + 1 >= len(batch) and not batch_has_more:
+                    exhausted = True
+                break
+
+        if len(kept_rows) >= LIVE_PAGE_SIZE:
+            break
+        if not batch_has_more:
+            exhausted = True
+            break
+
+        assert last_consumed_row is not None
+        has_cursor = True
+        current_cursor_val = getattr(last_consumed_row, attr_name)
+        current_cursor_tconst = last_consumed_row.tconst
+
+        if deadline_seconds > 0 and (time.monotonic() - start_monotonic) >= deadline_seconds:
+            break
+
+    next_cursor: str | None = None
+    if not exhausted and last_consumed_row is not None:
+        last_val = getattr(last_consumed_row, attr_name)
+        next_cursor = encode_imdb_cursor(
+            sort_fld, sort_dir, last_val, last_consumed_row.tconst
+        )
 
     imdb_cards: list[ScreenCardItem] = []
-    next_cursor = None
-    if res_imdb:
-        tconsts = [r.tconst for r in res_imdb]
-        map_res = (
-            await session.execute(
-                select(ImdbTmdbMap).where(ImdbTmdbMap.tconst.in_(tconsts))
-            )
-        ).scalars().all()
-        map_by_tc = {m.tconst: m for m in map_res}
-
+    if kept_rows:
+        tconsts = [row.tconst for row, _ in kept_rows]
         stored_tmdb_scores: dict[str, float] = {}
-        try:
-            if kind == "movie":
-                score_rows = (
-                    await session.execute(
-                        select(Movie.imdb_id, Movie.vote_average).where(
-                            Movie.imdb_id.in_(tconsts), Movie.vote_average.is_not(None)
+        if any(p.tmdb_vote_average is None for _, p in kept_rows):
+            try:
+                if kind == "movie":
+                    score_rows = (
+                        await session.execute(
+                            select(Movie.imdb_id, Movie.vote_average).where(
+                                Movie.imdb_id.in_(tconsts), Movie.vote_average.is_not(None)
+                            )
                         )
-                    )
-                ).all()
-            else:
-                score_rows = (
-                    await session.execute(
-                        select(Show.imdb_id, Show.vote_average).where(
-                            Show.imdb_id.in_(tconsts), Show.vote_average.is_not(None)
+                    ).all()
+                else:
+                    score_rows = (
+                        await session.execute(
+                            select(Show.imdb_id, Show.vote_average).where(
+                                Show.imdb_id.in_(tconsts), Show.vote_average.is_not(None)
+                            )
                         )
-                    )
-                ).all()
-            stored_tmdb_scores = {
-                str(r[0]): float(r[1]) for r in score_rows if r[0] and r[1] is not None
-            }
-        except Exception as exc:
-            logger.debug("Failed querying stored scores for imdb cards: %s", exc)
+                    ).all()
+                stored_tmdb_scores = {
+                    str(r[0]): float(r[1]) for r in score_rows if r[0] and r[1] is not None
+                }
+            except Exception as exc:
+                logger.debug("Failed querying stored scores for imdb cards: %s", exc)
 
-        if has_more and res_imdb:
-            last_row = res_imdb[-1]
-            attr_name = {
-                "wr": "wr",
-                "votes": "votes",
-                "rating": "rating",
-                "year": "start_year",
-                "title": "primary_title",
-                "runtime": "runtime_min",
-            }.get(sort_fld, "wr")
-            last_val = getattr(last_row, attr_name)
-            next_cursor = encode_imdb_cursor(sort_fld, sort_dir, last_val, last_row.tconst)
-
-        for row in res_imdb:
-            m_entry = map_by_tc.get(row.tconst)
+        cur_year = current_time.year
+        for row, poster_info in kept_rows:
             tmdb_vote_avg = (
-                float(m_entry.tmdb_vote_average)
-                if m_entry and m_entry.tmdb_vote_average is not None
+                poster_info.tmdb_vote_average
+                if poster_info.tmdb_vote_average is not None
                 else stored_tmdb_scores.get(row.tconst)
             )
             imdb_cards.append(
                 ScreenCardItem(
                     kind=kind,
-                    tmdb_id=m_entry.tmdb_id if m_entry and m_entry.tmdb_id else 0,
+                    tmdb_id=poster_info.tmdb_id if poster_info.tmdb_id else 0,
                     imdb_id=row.tconst,
                     title=row.primary_title,
                     release_year=row.start_year,
                     release_date=(
                         f"{row.start_year}-01-01" if row.start_year else None
                     ),
-                    is_unreleased=bool(
-                        row.start_year and row.start_year > datetime.now(UTC).year
-                    ),
+                    is_unreleased=bool(row.start_year and row.start_year > cur_year),
                     overview=None,
-                    poster_path=m_entry.poster_path if m_entry else None,
+                    poster_path=poster_info.poster_path,
                     backdrop_path=None,
                     genres=list(row.genres or []),
                     tmdb_vote_average=tmdb_vote_avg,

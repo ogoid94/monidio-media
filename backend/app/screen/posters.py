@@ -31,16 +31,18 @@ from app.screen.schemas import (
     ImdbSectionLiteral,
 )
 from app.screen.segregation import (
+    batch_upsert_tmdb_externals,
+    clean_imdb_id,
+    extract_keywords_from_details,
     get_overrides_map,
     is_an_seg_2_fallback_anime,
-    resolve_tmdb_external,
 )
 
 logger = logging.getLogger(__name__)
 
 NEGATIVE_CACHE_TTL_DAYS = 30
 MAX_POSTER_BATCH = 50
-FIND_CONCURRENCY_LIMIT = 5
+FIND_CONCURRENCY_LIMIT = 8
 
 
 def is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
@@ -138,20 +140,20 @@ async def upsert_imdb_tmdb_map(
     )
 
 
-async def resolve_imdb_posters(
+async def resolve_imdb_posters_with_status(
     session: AsyncSession,
     tconsts: Sequence[str],
     *,
     section: ImdbSectionLiteral | None = None,
     tmdb_client: TmdbApiClient | None = None,
     now: datetime | None = None,
-) -> dict[str, ImdbPosterItem]:
-    """Resolve posters for up to 50 visible IMDb tconsts (ARCHITECTURE §6, D-10)."""
+) -> tuple[dict[str, ImdbPosterItem], set[str]]:
+    """Resolve posters for up to 50 IMDb tconsts and report transient /find failures."""
     clean_ids = list(dict.fromkeys(tc.strip() for tc in tconsts if tc and tc.strip()))[
         :MAX_POSTER_BATCH
     ]
     if not clean_ids:
-        return {}
+        return {}, set()
 
     current_time = now or datetime.now(UTC)
 
@@ -213,8 +215,24 @@ async def resolve_imdb_posters(
     movie_overrides = await get_overrides_map(session, "movie")
     tv_overrides = await get_overrides_map(session, "tv")
 
+    cached_tv_ids = [
+        cached.tmdb_id
+        for tc in clean_ids
+        if (cached := existing_map.get(tc)) is not None
+        and is_map_entry_fresh(cached, current_time)
+        and cached.tmdb_id is not None
+        and section_by_tconst.get(tc, section or "movie") == "tv"
+        and cached.tmdb_kind == "tv"
+    ]
+    cached_ab_ids: set[int] = (
+        await get_anibridge_mapped_show_ids(session, list(dict.fromkeys(cached_tv_ids)))
+        if cached_tv_ids
+        else set()
+    )
+
     out: dict[str, ImdbPosterItem] = {}
     to_fetch: list[tuple[str, ImdbSectionLiteral]] = []
+    has_writes = False
 
     for tc in clean_ids:
         sec = section_by_tconst.get(tc, section or "movie")
@@ -230,7 +248,15 @@ async def resolve_imdb_posters(
                 elif ov_action == "force_hide":
                     effective_is_anime = True
                 else:
-                    effective_is_anime = bool(cached.is_anime)
+                    is_ab = bool(
+                        sec == "tv"
+                        and cached.tmdb_id is not None
+                        and cached.tmdb_id in cached_ab_ids
+                    )
+                    effective_is_anime = bool(cached.is_anime or is_ab)
+                    if is_ab and not cached.is_anime:
+                        cached.is_anime = True
+                        has_writes = True
                 out[tc] = ImdbPosterItem(
                     tconst=cached.tconst,
                     tmdb_id=cached.tmdb_id,
@@ -247,21 +273,29 @@ async def resolve_imdb_posters(
             to_fetch.append((tc, sec))
 
     if not to_fetch:
-        return out
+        if has_writes:
+            await session.commit()
+        return out, set()
 
     client = tmdb_client or get_tmdb_client()
     sem = asyncio.Semaphore(FIND_CONCURRENCY_LIMIT)
 
-    async def _fetch_find(tc: str) -> tuple[str, dict[str, Any] | None]:
+    async def _fetch_find(tc: str) -> tuple[str, dict[str, Any] | None, bool]:
         async with sem:
             try:
                 data = await client.find_by_external_id(tc, external_source="imdb_id")
-                return tc, data
+                return tc, data, False
             except Exception as exc:
                 logger.warning("TMDB /find error for %s: %s", tc, exc)
-                return tc, None
+                return tc, None, True
 
-    find_results = dict(await asyncio.gather(*(_fetch_find(tc) for tc, _ in to_fetch)))
+    find_raw = await asyncio.gather(*(_fetch_find(tc) for tc, _ in to_fetch))
+    find_results: dict[str, dict[str, Any] | None] = {}
+    failed_tconsts: set[str] = set()
+    for tc, data, failed in find_raw:
+        find_results[tc] = data
+        if failed:
+            failed_tconsts.add(tc)
 
     valid_candidates: list[tuple[str, ImdbSectionLiteral, dict[str, Any], int]] = []
     for tc, sec in to_fetch:
@@ -282,6 +316,7 @@ async def resolve_imdb_posters(
                 is_anime=False,
                 now=current_time,
             )
+            has_writes = True
             continue
 
         first = candidates[0]
@@ -295,12 +330,15 @@ async def resolve_imdb_posters(
                 is_anime=False,
                 now=current_time,
             )
+            has_writes = True
             continue
 
         valid_candidates.append((tc, sec, first, int(first["id"])))
 
-    candidate_tmdb_ids = [tmdb_id for _, _, _, tmdb_id in valid_candidates]
-    tv_tmdb_ids = [tmdb_id for _, sec, _, tmdb_id in valid_candidates if sec == "tv"]
+    candidate_tmdb_ids = list(dict.fromkeys(tmdb_id for _, _, _, tmdb_id in valid_candidates))
+    tv_tmdb_ids = list(
+        dict.fromkeys(tmdb_id for _, sec, _, tmdb_id in valid_candidates if sec == "tv")
+    )
 
     ab_mapped_ids: set[int] = set()
     if tv_tmdb_ids:
@@ -321,6 +359,62 @@ async def resolve_imdb_posters(
             if checked_ts >= cutoff and r.has_anime_keyword is not None:
                 cached_externals[(r.kind, r.tmdb_id)] = (r.imdb_id, bool(r.has_anime_keyword))
 
+    # Determine which candidates need concurrent TMDB external/keyword checks
+    need_ext: dict[tuple[ImdbSectionLiteral, int], None] = {}
+    for _, sec, first, tmdb_id in valid_candidates:
+        ov_action = tv_overrides.get(tmdb_id) if sec == "tv" else movie_overrides.get(tmdb_id)
+        if ov_action in ("force_show", "force_hide"):
+            continue
+        if is_an_seg_2_fallback_anime(first):
+            continue
+        if sec == "tv" and tmdb_id in ab_mapped_ids:
+            continue
+        if (sec, tmdb_id) in cached_externals:
+            continue
+        need_ext[(sec, tmdb_id)] = None
+
+    fetched_externals: dict[tuple[ImdbSectionLiteral, int], tuple[str | None, bool]] = {}
+    if need_ext:
+        async def _fetch_ext(
+            sec: ImdbSectionLiteral,
+            tid: int,
+        ) -> tuple[ImdbSectionLiteral, int, str | None, bool] | None:
+            async with sem:
+                try:
+                    details = await client.fetch_details(
+                        sec,
+                        tid,
+                        append_to_response="external_ids,keywords",
+                    )
+                    ext_ids = details.get("external_ids") or {}
+                    ext_imdb_id = clean_imdb_id(
+                        ext_ids.get("imdb_id") or details.get("imdb_id")
+                    )
+                    _, has_anime_kw = extract_keywords_from_details(details)
+                    return sec, tid, ext_imdb_id, has_anime_kw
+                except Exception as exc:
+                    logger.debug("Failed checking external anime keywords for %s: %s", tid, exc)
+                    return None
+
+        ext_results = await asyncio.gather(
+            *(_fetch_ext(sec, tid) for sec, tid in need_ext)
+        )
+        newly_resolved_by_kind: dict[ImdbSectionLiteral, list[tuple[int, str | None, bool]]] = {
+            "movie": [],
+            "tv": [],
+        }
+        for ext_res in ext_results:
+            if ext_res is None:
+                continue
+            r_sec, r_tid, r_imdb, r_has_kw = ext_res
+            fetched_externals[(r_sec, r_tid)] = (r_imdb, r_has_kw)
+            newly_resolved_by_kind[r_sec].append((r_tid, r_imdb, r_has_kw))
+
+        for kind_key, items_to_upsert in newly_resolved_by_kind.items():
+            if items_to_upsert:
+                await batch_upsert_tmdb_externals(session, kind_key, items_to_upsert)
+                has_writes = True
+
     for tc, sec, first, tmdb_id in valid_candidates:
         poster_path = (
             str(first["poster_path"])
@@ -333,31 +427,22 @@ async def resolve_imdb_posters(
             else stored_scores.get(tmdb_id)
         )
 
-        has_anime_kw = False
-        if (sec, tmdb_id) in cached_externals:
-            _, has_anime_kw = cached_externals[(sec, tmdb_id)]
-        else:
-            try:
-                _, has_anime_kw = await resolve_tmdb_external(
-                    session,
-                    sec,
-                    tmdb_id,
-                    tmdb_client=client,
-                )
-            except Exception as exc:
-                logger.debug("Failed checking external anime keywords for %s: %s", tmdb_id, exc)
-
         ov_action = tv_overrides.get(tmdb_id) if sec == "tv" else movie_overrides.get(tmdb_id)
         if ov_action == "force_show":
             is_anime = False
-        elif ov_action == "force_hide":
+        elif (
+            ov_action == "force_hide"
+            or is_an_seg_2_fallback_anime(first)
+            or (sec == "tv" and tmdb_id in ab_mapped_ids)
+        ):
             is_anime = True
         else:
-            is_anime = bool(
-                has_anime_kw
-                or is_an_seg_2_fallback_anime(first)
-                or (sec == "tv" and tmdb_id in ab_mapped_ids)
-            )
+            has_anime_kw = False
+            if (sec, tmdb_id) in cached_externals:
+                _, has_anime_kw = cached_externals[(sec, tmdb_id)]
+            elif (sec, tmdb_id) in fetched_externals:
+                _, has_anime_kw = fetched_externals[(sec, tmdb_id)]
+            is_anime = bool(has_anime_kw)
 
         upserted = await upsert_imdb_tmdb_map(
             session,
@@ -370,9 +455,30 @@ async def resolve_imdb_posters(
             now=current_time,
         )
         out[tc] = upserted
+        has_writes = True
 
-    await session.commit()
-    return out
+    if has_writes:
+        await session.commit()
+    return out, failed_tconsts
+
+
+async def resolve_imdb_posters(
+    session: AsyncSession,
+    tconsts: Sequence[str],
+    *,
+    section: ImdbSectionLiteral | None = None,
+    tmdb_client: TmdbApiClient | None = None,
+    now: datetime | None = None,
+) -> dict[str, ImdbPosterItem]:
+    """Resolve posters for up to 50 visible IMDb tconsts (ARCHITECTURE §6, D-10)."""
+    posters, _ = await resolve_imdb_posters_with_status(
+        session,
+        tconsts,
+        section=section,
+        tmdb_client=tmdb_client,
+        now=now,
+    )
+    return posters
 
 
 # Aliases for backwards compatibility

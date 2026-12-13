@@ -131,6 +131,8 @@ async def assemble_live_page(
             user_id=user_id,
             excluded_tmdb_ids=excluded_tmdb_ids,
             excluded_imdb_ids=excluded_imdb_ids,
+            tmdb_client=tmdb_client,
+            deadline_seconds=deadline_seconds,
         )
 
     start_page, start_idx = decode_live_cursor(cursor)
@@ -142,6 +144,12 @@ async def assemble_live_page(
 
     def remaining_time() -> float:
         return deadline_seconds - (time.monotonic() - start_monotonic)
+
+    has_imdb_threshold = (
+        min_imdb_rating is not None and min_imdb_rating > 0
+    ) or (min_imdb_votes is not None and min_imdb_votes > 0)
+    page_imdb_lookup: dict[str, tuple[float, int]] = {}
+    page_title_year_lookup: dict[int, tuple[str, float, int]] = {}
 
     kept_raw: list[tuple[dict[str, Any], str | None]] = []
     seen_tmdb_ids: set[int] = set()
@@ -315,6 +323,7 @@ async def assemble_live_page(
         timed_out_in_page = False
         page_completed = True
         newly_resolved: list[tuple[int, str | None, bool]] = []
+        batch_kept: list[tuple[int, dict[str, Any], str | None]] = []
 
         try:
             for idx_in_page, item in slice_items:
@@ -413,16 +422,19 @@ async def assemble_live_page(
                     continue
 
                 seen_tmdb_ids.add(tmdb_id)
-                kept_raw.append((item, imdb_id))
-                if len(kept_raw) >= LIVE_PAGE_SIZE:
-                    if current_idx < len(results):
-                        next_cursor = encode_live_cursor(current_page, current_idx)
-                    elif current_page < total_pages:
-                        next_cursor = encode_live_cursor(current_page + 1, 0)
-                    else:
-                        next_cursor = None
-                    page_completed = False
-                    break
+                if has_imdb_threshold:
+                    batch_kept.append((idx_in_page, item, imdb_id))
+                else:
+                    kept_raw.append((item, imdb_id))
+                    if len(kept_raw) >= LIVE_PAGE_SIZE:
+                        if current_idx < len(results):
+                            next_cursor = encode_live_cursor(current_page, current_idx)
+                        elif current_page < total_pages:
+                            next_cursor = encode_live_cursor(current_page + 1, 0)
+                        else:
+                            next_cursor = None
+                        page_completed = False
+                        break
         finally:
             for t in http_tasks.values():
                 if not t.done():
@@ -432,6 +444,61 @@ async def assemble_live_page(
             if newly_resolved:
                 await batch_upsert_tmdb_externals(session, kind, newly_resolved)
                 await session.commit()
+
+        if has_imdb_threshold and batch_kept:
+            batch_imdb_ids = [
+                iid for _, _, iid in batch_kept if iid and iid not in page_imdb_lookup
+            ]
+            if batch_imdb_ids:
+                try:
+                    fetched_imdb = await screen_service.get_imdb_ratings_by_tconsts(
+                        session, batch_imdb_ids
+                    )
+                    page_imdb_lookup.update(fetched_imdb)
+                except Exception as exc:
+                    logger.warning("Failed get_imdb_ratings_by_tconsts: %s", exc)
+
+            unmatched_batch = [
+                it for _, it, iid in batch_kept if not iid or iid not in page_imdb_lookup
+            ]
+            if unmatched_batch:
+                try:
+                    fetched_ty = await match_imdb_ratings_by_title_and_year(
+                        session, kind, unmatched_batch
+                    )
+                    page_title_year_lookup.update(fetched_ty)
+                except Exception as exc:
+                    logger.warning("Failed match_imdb_ratings_by_title_and_year: %s", exc)
+
+            for b_idx, b_item, b_imdb_id in batch_kept:
+                b_tid = int(b_item["id"])
+                b_info = page_imdb_lookup.get(b_imdb_id) if b_imdb_id else None
+                if b_info is None and b_tid in page_title_year_lookup:
+                    fb_tc, fb_r, fb_v = page_title_year_lookup[b_tid]
+                    b_imdb_id = b_imdb_id or fb_tc
+                    b_info = (fb_r, fb_v)
+                b_rat = b_info[0] if b_info else None
+                b_vts = b_info[1] if b_info else None
+                if min_imdb_rating is not None and (
+                    b_rat is None or b_rat < min_imdb_rating
+                ):
+                    continue
+                if min_imdb_votes is not None and (
+                    b_vts is None or b_vts < min_imdb_votes
+                ):
+                    continue
+                kept_raw.append((b_item, b_imdb_id))
+                if len(kept_raw) >= LIVE_PAGE_SIZE:
+                    if not timed_out_in_page:
+                        next_idx = b_idx + 1
+                        if next_idx < len(results):
+                            next_cursor = encode_live_cursor(current_page, next_idx)
+                        elif current_page < total_pages:
+                            next_cursor = encode_live_cursor(current_page + 1, 0)
+                        else:
+                            next_cursor = None
+                        page_completed = False
+                    break
 
         if timed_out_in_page or len(kept_raw) >= LIVE_PAGE_SIZE:
             break
@@ -446,25 +513,32 @@ async def assemble_live_page(
                 next_cursor = encode_live_cursor(current_page, 0)
                 break
 
-    imdb_ids = [imdb_id for _, imdb_id in kept_raw if imdb_id]
-    imdb_lookup: dict[str, tuple[float, int]] = {}
+    imdb_ids = [
+        imdb_id for _, imdb_id in kept_raw if imdb_id and imdb_id not in page_imdb_lookup
+    ]
+    imdb_lookup: dict[str, tuple[float, int]] = dict(page_imdb_lookup)
     if imdb_ids:
         try:
-            imdb_lookup = await screen_service.get_imdb_ratings_by_tconsts(session, imdb_ids)
+            fetched_rem = await screen_service.get_imdb_ratings_by_tconsts(session, imdb_ids)
+            imdb_lookup.update(fetched_rem)
         except Exception as exc:
             logger.warning("Failed get_imdb_ratings_by_tconsts: %s", exc)
-            imdb_lookup = {}
 
-    unmatched_raw_items = [it for it, iid in kept_raw if not iid or iid not in imdb_lookup]
-    title_year_lookup: dict[int, tuple[str, float, int]] = {}
+    unmatched_raw_items = [
+        it
+        for it, iid in kept_raw
+        if (not iid or iid not in imdb_lookup)
+        and int(it["id"]) not in page_title_year_lookup
+    ]
+    title_year_lookup: dict[int, tuple[str, float, int]] = dict(page_title_year_lookup)
     if unmatched_raw_items:
         try:
-            title_year_lookup = await match_imdb_ratings_by_title_and_year(
+            fetched_rem_ty = await match_imdb_ratings_by_title_and_year(
                 session, kind, unmatched_raw_items
             )
+            title_year_lookup.update(fetched_rem_ty)
         except Exception as exc:
             logger.warning("Failed match_imdb_ratings_by_title_and_year: %s", exc)
-            title_year_lookup = {}
 
     cards: list[ScreenCardItem] = []
     for item, imdb_id in kept_raw:

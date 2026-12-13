@@ -75,6 +75,7 @@ from app.screen.posters import (
     _is_map_entry_fresh,
     is_map_entry_fresh,
     resolve_imdb_posters,
+    resolve_imdb_posters_with_status,
 )
 from app.screen.segregation import (
     _batch_upsert_tmdb_externals,
@@ -165,6 +166,7 @@ __all__ = [
     "is_talk_show",
     "map_tmdb_genre_to_imdb",
     "resolve_imdb_posters",
+    "resolve_imdb_posters_with_status",
     "resolve_tmdb_external",
     "run_tmdb_refresh_library",
 ]

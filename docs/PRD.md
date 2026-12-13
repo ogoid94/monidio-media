@@ -114,7 +114,8 @@ All data is written directly to Postgres (INGESTION.md).
 
 ## 9. Statistics
 
-- Watch time per section; totals by week / month / year
+- Watch time per section; totals by week / month / year; This Month vs All Time activity summary
+- Screen Time (7-day and 30-day rolling daily breakdown, daily average, peak hours, waking hours)
 - Breakdowns by genre, studio, network, decade, country
 - Rating distribution; user average vs MAL / AniList / TMDB / IMDb
 - Completion and drop rates

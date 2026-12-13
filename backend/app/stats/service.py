@@ -14,6 +14,7 @@ from app.stats.aggregators import (
     BreakdownAccumulator,
     PersonAccumulator,
     build_period_series,
+    compute_screen_time_period,
     compute_streaks,
     extract_credits_people_with_ids,
     finalize_breakdowns,
@@ -30,11 +31,14 @@ from app.stats.queries import (
 )
 from app.stats.recap import compute_yearly_recap
 from app.stats.schemas import (
+    ActivitySummaryStats,
     HeatmapDayItem,
     PeopleStats,
+    PeriodActivitySummary,
     ProviderRatingComparison,
     RatingBucketItem,
     RatingsStats,
+    ScreenTimeStats,
     SectionCompletionItem,
     SectionWatchTime,
     StatsBreakdowns,
@@ -112,6 +116,15 @@ async def get_user_stats(
     daily_activity: dict[date, dict[str, int]] = defaultdict(
         lambda: {"events": 0, "minutes": 0}
     )
+    dated_events: list[tuple[date, int, int]] = []
+    this_month_minutes = 0
+    this_month_plays = 0
+    this_month_episodes = 0
+    this_month_titles: dict[StatsSectionLiteral, set[str]] = {
+        "movie": set(),
+        "tv": set(),
+        "anime": set(),
+    }
     available_years_set: set[int] = {today_local.year}
 
     genre_acc: dict[str, BreakdownAccumulator] = defaultdict(BreakdownAccumulator)
@@ -165,7 +178,15 @@ async def get_user_stats(
 
             daily_activity[local_date]["events"] += 1
             daily_activity[local_date]["minutes"] += dur
+            dated_events.append((local_date, local_dt.hour, dur))
             available_years_set.add(local_date.year)
+
+            if mo_key == current_month_key:
+                this_month_minutes += dur
+                this_month_plays += 1
+                if sec in ("tv", "anime"):
+                    this_month_episodes += 1
+                this_month_titles[sec].add(mid_str)
 
         for g in row["genres"] or []:
             g_clean = str(g).strip()
@@ -326,6 +347,7 @@ async def get_user_stats(
     title_r_count = 0
     season_r_count = 0
     episode_r_count = 0
+    this_month_ratings = 0
     all_scores: list[int] = []
 
     comp_pairs: dict[str, list[tuple[float, float]]] = {
@@ -356,6 +378,17 @@ async def get_user_stats(
             season_r_count += 1
         else:
             episode_r_count += 1
+
+        rated_at: datetime | None = r_row["rated_at"]
+        if rated_at is not None:
+            r_utc = ensure_utc(rated_at)
+            assert r_utc is not None
+            r_local_date = r_utc.astimezone(user_tz).date()
+            if (
+                r_local_date.year == today_local.year
+                and r_local_date.month == today_local.month
+            ):
+                this_month_ratings += 1
 
         if kind == "anime" and is_title_level:
             if r_row["mal_score"] is not None:
@@ -506,6 +539,39 @@ async def get_user_stats(
         user_tz=user_tz,
     )
 
+    # 8. Activity Summary (This Month vs All Time) & Screen Time
+    activity_summary = ActivitySummaryStats(
+        this_month=PeriodActivitySummary(
+            minutes=this_month_minutes,
+            hours=round_hours(this_month_minutes),
+            plays=this_month_plays,
+            movies=len(this_month_titles["movie"]),
+            shows=len(this_month_titles["tv"]),
+            anime=len(this_month_titles["anime"]),
+            episodes=this_month_episodes,
+            ratings=this_month_ratings,
+        ),
+        all_time=PeriodActivitySummary(
+            minutes=total_minutes,
+            hours=round_hours(total_minutes),
+            plays=total_events,
+            movies=len(section_titles["movie"]),
+            shows=len(section_titles["tv"]),
+            anime=len(section_titles["anime"]),
+            episodes=section_events["tv"] + section_events["anime"],
+            ratings=len(all_scores),
+        ),
+    )
+
+    screen_time = ScreenTimeStats(
+        last_7_days=compute_screen_time_period(
+            daily_activity, dated_events, today_local, days=7
+        ),
+        last_30_days=compute_screen_time_period(
+            daily_activity, dated_events, today_local, days=30
+        ),
+    )
+
     return StatsResponse(
         timezone=canonical_tz,
         watch_time=watch_time_totals,
@@ -515,6 +581,8 @@ async def get_user_stats(
         streaks=streaks_stats,
         people=people_stats,
         recap=recap_stats,
+        activity_summary=activity_summary,
+        screen_time=screen_time,
     )
 
 

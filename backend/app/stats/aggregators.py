@@ -10,6 +10,9 @@ from typing import Any
 from app.stats.schemas import (
     BreakdownItem,
     PersonStatItem,
+    ScreenTimeDayBucket,
+    ScreenTimeHourBucket,
+    ScreenTimePeriodStats,
     TimePeriodBucket,
 )
 
@@ -236,3 +239,104 @@ def build_period_series(
         )
         for k in sorted_keys
     ]
+
+
+def compute_change_pct(current: float, previous: float) -> float | None:
+    """Return percentage delta vs previous period, or None when previous is zero."""
+    if previous <= 0:
+        return None
+    return round(((current - previous) / previous) * 100.0, 1)
+
+
+def compute_screen_time_period(
+    daily_activity: dict[date, dict[str, int]],
+    dated_events: list[tuple[date, int, int]],
+    today_local: date,
+    days: int,
+) -> ScreenTimePeriodStats:
+    """Compute Screen Time metrics and comparisons for a rolling `days` window."""
+    start_date = today_local - timedelta(days=days - 1)
+    end_date = today_local
+    prev_start_date = start_date - timedelta(days=days)
+
+    daily_breakdown: list[ScreenTimeDayBucket] = []
+    total_minutes = 0
+    for offset in range(days):
+        cur_day = start_date + timedelta(days=offset)
+        info = daily_activity.get(cur_day)
+        day_mins = info["minutes"] if info else 0
+        day_events = info["events"] if info else 0
+        total_minutes += day_mins
+        daily_breakdown.append(
+            ScreenTimeDayBucket(
+                date=cur_day,
+                weekday=cur_day.strftime("%a"),
+                minutes=day_mins,
+                event_count=day_events,
+            )
+        )
+
+    previous_total_minutes = 0
+    for offset in range(days):
+        prev_day = prev_start_date + timedelta(days=offset)
+        prev_info = daily_activity.get(prev_day)
+        if prev_info:
+            previous_total_minutes += prev_info["minutes"]
+
+    hour_minutes = [0] * 24
+    hour_events = [0] * 24
+    for ev_date, ev_hour, ev_mins in dated_events:
+        if start_date <= ev_date <= end_date and 0 <= ev_hour < 24:
+            hour_minutes[ev_hour] += ev_mins
+            hour_events[ev_hour] += 1
+
+    hourly_breakdown = [
+        ScreenTimeHourBucket(hour=h, minutes=hour_minutes[h], event_count=hour_events[h])
+        for h in range(24)
+    ]
+
+    peak_hour_start: int | None = None
+    peak_hour_end: int | None = None
+    if sum(hour_events) > 0:
+        best_key = (-1, -1, -24)
+        best_start = 0
+        for h in range(24):
+            w_mins = hour_minutes[h] + hour_minutes[(h + 1) % 24] + hour_minutes[(h + 2) % 24]
+            w_events = hour_events[h] + hour_events[(h + 1) % 24] + hour_events[(h + 2) % 24]
+            cand_key = (w_mins, w_events, -h)
+            if cand_key > best_key:
+                best_key = cand_key
+                best_start = h
+        peak_hour_start = best_start
+        peak_hour_end = (best_start + 3) % 24
+
+    daily_average_minutes = round(total_minutes / days, 1)
+    previous_daily_average_minutes = round(previous_total_minutes / days, 1)
+
+    waking_denom = float(days * 16 * 60)
+    waking_hours_pct = round(min(100.0, (total_minutes / waking_denom) * 100.0), 1)
+    previous_waking_hours_pct = round(
+        min(100.0, (previous_total_minutes / waking_denom) * 100.0), 1
+    )
+    waking_hours_change_pct = round(waking_hours_pct - previous_waking_hours_pct, 1)
+
+    return ScreenTimePeriodStats(
+        days=days,
+        start_date=start_date,
+        end_date=end_date,
+        total_minutes=total_minutes,
+        previous_total_minutes=previous_total_minutes,
+        total_change_pct=compute_change_pct(float(total_minutes), float(previous_total_minutes)),
+        daily_average_minutes=daily_average_minutes,
+        previous_daily_average_minutes=previous_daily_average_minutes,
+        daily_average_change_pct=compute_change_pct(
+            daily_average_minutes, previous_daily_average_minutes
+        ),
+        waking_hours_pct=waking_hours_pct,
+        previous_waking_hours_pct=previous_waking_hours_pct,
+        waking_hours_change_pct=waking_hours_change_pct,
+        peak_hour_start=peak_hour_start,
+        peak_hour_end=peak_hour_end,
+        daily_breakdown=daily_breakdown,
+        hourly_breakdown=hourly_breakdown,
+    )

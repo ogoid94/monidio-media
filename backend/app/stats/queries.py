@@ -111,6 +111,7 @@ async def fetch_ratings_with_provider_scores(
             r.season_number,
             r.episode_number,
             r.rating,
+            r.rated_at,
             m.kind,
             mv.vote_average AS movie_tmdb_score,
             sh.vote_average AS show_tmdb_score,

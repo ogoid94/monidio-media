@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.anime.models import AnimeEntry, MalStat
 from app.catalog.service import get_or_create
 from app.screen.models import Episode, ImdbEpisode, ImdbRating, Movie, Show
+from app.stats.aggregators import compute_screen_time_period
 from app.stats.service import get_user_stats
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.users.service import get_or_create_user
@@ -244,16 +245,32 @@ async def _seed_user_stats_fixture(session: AsyncSession) -> tuple[str, str]:
     # - Frieren: user=10 (AniList 9.0, MAL 9.1)
     session.add_all(
         [
-            Rating(user_id=user_a.id, media_id=movie_media.id, rating=9),
-            Rating(user_id=user_a.id, media_id=tv_media.id, rating=8),
+            Rating(
+                user_id=user_a.id,
+                media_id=movie_media.id,
+                rating=9,
+                rated_at=datetime(2025, 10, 15, 22, 0, tzinfo=UTC),
+            ),
+            Rating(
+                user_id=user_a.id,
+                media_id=tv_media.id,
+                rating=8,
+                rated_at=datetime(2026, 10, 18, 21, 0, tzinfo=UTC),
+            ),
             Rating(
                 user_id=user_a.id,
                 media_id=tv_media.id,
                 season_number=1,
                 episode_number=1,
                 rating=10,
+                rated_at=datetime(2026, 10, 19, 21, 0, tzinfo=UTC),
             ),
-            Rating(user_id=user_a.id, media_id=anime_media.id, rating=10),
+            Rating(
+                user_id=user_a.id,
+                media_id=anime_media.id,
+                rating=10,
+                rated_at=datetime(2026, 10, 20, 22, 0, tzinfo=UTC),
+            ),
         ]
     )
 
@@ -342,6 +359,41 @@ async def test_stats_watch_time_breakdowns_and_comparisons(
     assert recap_2025.recap.total_minutes == 120
     assert recap_2025.recap.movies_watched == 1
 
+    # Activity summary (All Time vs This Month in Oct 2026)
+    assert res.activity_summary.all_time.movies == 1
+    assert res.activity_summary.all_time.shows == 1
+    assert res.activity_summary.all_time.anime == 1
+    assert res.activity_summary.all_time.episodes == 3
+    assert res.activity_summary.all_time.plays == 5
+    assert res.activity_summary.all_time.minutes == 364
+    assert res.activity_summary.all_time.ratings == 4
+
+    assert res.activity_summary.this_month.movies == 1
+    assert res.activity_summary.this_month.shows == 1
+    assert res.activity_summary.this_month.anime == 1
+    assert res.activity_summary.this_month.episodes == 3
+    assert res.activity_summary.this_month.plays == 4
+    assert res.activity_summary.this_month.minutes == 244
+    assert res.activity_summary.this_month.ratings == 3
+
+    # Screen Time (Last 7 Days & Last 30 Days)
+    # Note: user timezone defaults to Europe/Zurich (UTC+2 in Oct -> hours 22/23 local)
+    st_7 = res.screen_time.last_7_days
+    assert st_7.days == 7
+    assert len(st_7.daily_breakdown) == 7
+    assert len(st_7.hourly_breakdown) == 24
+    assert st_7.total_minutes == 244
+    assert st_7.previous_total_minutes == 0
+    assert st_7.total_change_pct is None
+    assert st_7.peak_hour_start is not None
+    assert st_7.peak_hour_end == (st_7.peak_hour_start + 3) % 24
+    assert st_7.waking_hours_pct == round((244 / (7 * 16 * 60)) * 100.0, 1)
+
+    st_30 = res.screen_time.last_30_days
+    assert st_30.days == 30
+    assert len(st_30.daily_breakdown) == 30
+    assert st_30.total_minutes == 244
+
 
 @pytest.mark.asyncio
 async def test_stats_endpoint_and_user_isolation(
@@ -370,3 +422,33 @@ async def test_stats_endpoint_and_user_isolation(
     assert data_b["watch_time"]["total_events"] == 0
     assert data_b["ratings"]["total_ratings"] == 0
     assert data_b["people"]["actors"] == []
+    assert data_b["activity_summary"]["all_time"]["plays"] == 0
+    assert data_b["screen_time"]["last_7_days"]["total_minutes"] == 0
+    assert data_b["screen_time"]["last_7_days"]["peak_hour_start"] is None
+    assert data_b["screen_time"]["last_7_days"]["total_change_pct"] is None
+    assert data_b["screen_time"]["last_7_days"]["waking_hours_pct"] == 0.0
+
+
+def test_compute_screen_time_period_deltas_and_peak_wrap() -> None:
+    """Verify previous-period percentage deltas and circular 24h peak window calculation."""
+    today = date(2026, 12, 13)
+    daily_activity = {
+        date(2026, 12, 5): {"events": 1, "minutes": 100},  # previous 7d window (Nov 30..Dec 6)
+        date(2026, 12, 12): {"events": 2, "minutes": 90},  # current 7d window (Dec 7..Dec 13)
+        date(2026, 12, 13): {"events": 1, "minutes": 60},  # current 7d window
+    }
+    dated_events = [
+        (date(2026, 12, 12), 23, 60),
+        (date(2026, 12, 12), 0, 30),
+        (date(2026, 12, 13), 1, 60),
+    ]
+    res = compute_screen_time_period(daily_activity, dated_events, today, days=7)
+    assert res.total_minutes == 150
+    assert res.previous_total_minutes == 100
+    assert res.total_change_pct == 50.0
+    assert res.daily_average_minutes == round(150 / 7, 1)
+    assert res.previous_daily_average_minutes == round(100 / 7, 1)
+    assert res.daily_average_change_pct == 49.7
+    assert res.peak_hour_start == 23
+    assert res.peak_hour_end == 2
+    assert res.waking_hours_pct == round((150 / (7 * 16 * 60)) * 100.0, 1)

@@ -88,5 +88,11 @@ export type {
   PeopleStats,
   PersonStatItem,
   YearlyRecapStats,
-  RecapTopTitleItem
+  RecapTopTitleItem,
+  PeriodActivitySummary,
+  ActivitySummaryStats,
+  ScreenTimeDayBucket,
+  ScreenTimeHourBucket,
+  ScreenTimePeriodStats,
+  ScreenTimeStats
 } from './client';

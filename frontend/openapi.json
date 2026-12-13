@@ -1,6 +1,23 @@
 {
   "components": {
     "schemas": {
+      "ActivitySummaryStats": {
+        "description": "This Month and All Time activity summary panels (PRD \u00a79).",
+        "properties": {
+          "all_time": {
+            "$ref": "#/components/schemas/PeriodActivitySummary"
+          },
+          "this_month": {
+            "$ref": "#/components/schemas/PeriodActivitySummary"
+          }
+        },
+        "required": [
+          "this_month",
+          "all_time"
+        ],
+        "title": "ActivitySummaryStats",
+        "type": "object"
+      },
       "ActorCreditItem": {
         "description": "Movie or TV credit for a person/actor.",
         "properties": {
@@ -5165,6 +5182,53 @@
         "title": "PeopleStats",
         "type": "object"
       },
+      "PeriodActivitySummary": {
+        "description": "Activity counts and watch duration for a summary period (This Month or All Time).",
+        "properties": {
+          "anime": {
+            "default": 0,
+            "title": "Anime",
+            "type": "integer"
+          },
+          "episodes": {
+            "default": 0,
+            "title": "Episodes",
+            "type": "integer"
+          },
+          "hours": {
+            "default": 0.0,
+            "title": "Hours",
+            "type": "number"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "movies": {
+            "default": 0,
+            "title": "Movies",
+            "type": "integer"
+          },
+          "plays": {
+            "default": 0,
+            "title": "Plays",
+            "type": "integer"
+          },
+          "ratings": {
+            "default": 0,
+            "title": "Ratings",
+            "type": "integer"
+          },
+          "shows": {
+            "default": 0,
+            "title": "Shows",
+            "type": "integer"
+          }
+        },
+        "title": "PeriodActivitySummary",
+        "type": "object"
+      },
       "PersonDetailResponse": {
         "description": "Actor / person biography, metadata, and starred media credits.",
         "properties": {
@@ -6122,6 +6186,198 @@
         "title": "ScreenPageResponse",
         "type": "object"
       },
+      "ScreenTimeDayBucket": {
+        "description": "Single day bucket for the Screen Time daily breakdown.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "weekday"
+        ],
+        "title": "ScreenTimeDayBucket",
+        "type": "object"
+      },
+      "ScreenTimeHourBucket": {
+        "description": "Single hour-of-day bucket (0..23) for Screen Time peak hours.",
+        "properties": {
+          "event_count": {
+            "default": 0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "hour": {
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hour"
+        ],
+        "title": "ScreenTimeHourBucket",
+        "type": "object"
+      },
+      "ScreenTimePeriodStats": {
+        "description": "Screen Time metrics and period-over-period comparisons for a rolling window.",
+        "properties": {
+          "daily_average_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Average Change Pct"
+          },
+          "daily_average_minutes": {
+            "default": 0.0,
+            "title": "Daily Average Minutes",
+            "type": "number"
+          },
+          "daily_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenTimeDayBucket"
+            },
+            "title": "Daily Breakdown",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "hourly_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenTimeHourBucket"
+            },
+            "title": "Hourly Breakdown",
+            "type": "array"
+          },
+          "peak_hour_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Hour End"
+          },
+          "peak_hour_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Hour Start"
+          },
+          "previous_daily_average_minutes": {
+            "default": 0.0,
+            "title": "Previous Daily Average Minutes",
+            "type": "number"
+          },
+          "previous_total_minutes": {
+            "default": 0,
+            "title": "Previous Total Minutes",
+            "type": "integer"
+          },
+          "previous_waking_hours_pct": {
+            "default": 0.0,
+            "title": "Previous Waking Hours Pct",
+            "type": "number"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "total_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Change Pct"
+          },
+          "total_minutes": {
+            "default": 0,
+            "title": "Total Minutes",
+            "type": "integer"
+          },
+          "waking_hours_change_pct": {
+            "default": 0.0,
+            "title": "Waking Hours Change Pct",
+            "type": "number"
+          },
+          "waking_hours_pct": {
+            "default": 0.0,
+            "title": "Waking Hours Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "days",
+          "start_date",
+          "end_date"
+        ],
+        "title": "ScreenTimePeriodStats",
+        "type": "object"
+      },
+      "ScreenTimeStats": {
+        "description": "Rolling 7-day and 30-day Screen Time analytics (PRD \u00a79).",
+        "properties": {
+          "last_30_days": {
+            "$ref": "#/components/schemas/ScreenTimePeriodStats"
+          },
+          "last_7_days": {
+            "$ref": "#/components/schemas/ScreenTimePeriodStats"
+          }
+        },
+        "required": [
+          "last_7_days",
+          "last_30_days"
+        ],
+        "title": "ScreenTimeStats",
+        "type": "object"
+      },
       "SeasonDetailResponse": {
         "description": "TV Season detail response with episode-level TMDB and IMDb ratings.",
         "properties": {
@@ -6799,6 +7055,9 @@
       "StatsResponse": {
         "description": "Complete payload for GET /api/v1/stats (M8, PRD \u00a79).",
         "properties": {
+          "activity_summary": {
+            "$ref": "#/components/schemas/ActivitySummaryStats"
+          },
           "breakdowns": {
             "$ref": "#/components/schemas/StatsBreakdowns"
           },
@@ -6818,6 +7077,9 @@
           "recap": {
             "$ref": "#/components/schemas/YearlyRecapStats"
           },
+          "screen_time": {
+            "$ref": "#/components/schemas/ScreenTimeStats"
+          },
           "streaks": {
             "$ref": "#/components/schemas/StreakAndHeatmapStats"
           },
@@ -6836,7 +7098,9 @@
           "ratings",
           "streaks",
           "people",
-          "recap"
+          "recap",
+          "activity_summary",
+          "screen_time"
         ],
         "title": "StatsResponse",
         "type": "object"

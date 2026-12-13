@@ -1021,6 +1021,14 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ActivitySummaryStats
+         * @description This Month and All Time activity summary panels (PRD §9).
+         */
+        ActivitySummaryStats: {
+            all_time: components["schemas"]["PeriodActivitySummary"];
+            this_month: components["schemas"]["PeriodActivitySummary"];
+        };
+        /**
          * ActorCreditItem
          * @description Movie or TV credit for a person/actor.
          */
@@ -2892,6 +2900,52 @@ export interface components {
             directors?: components["schemas"]["PersonStatItem"][];
         };
         /**
+         * PeriodActivitySummary
+         * @description Activity counts and watch duration for a summary period (This Month or All Time).
+         */
+        PeriodActivitySummary: {
+            /**
+             * Anime
+             * @default 0
+             */
+            anime: number;
+            /**
+             * Episodes
+             * @default 0
+             */
+            episodes: number;
+            /**
+             * Hours
+             * @default 0
+             */
+            hours: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /**
+             * Movies
+             * @default 0
+             */
+            movies: number;
+            /**
+             * Plays
+             * @default 0
+             */
+            plays: number;
+            /**
+             * Ratings
+             * @default 0
+             */
+            ratings: number;
+            /**
+             * Shows
+             * @default 0
+             */
+            shows: number;
+        };
+        /**
          * PersonDetailResponse
          * @description Actor / person biography, metadata, and starred media credits.
          */
@@ -3257,6 +3311,120 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * ScreenTimeDayBucket
+         * @description Single day bucket for the Screen Time daily breakdown.
+         */
+        ScreenTimeDayBucket: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /** Weekday */
+            weekday: string;
+        };
+        /**
+         * ScreenTimeHourBucket
+         * @description Single hour-of-day bucket (0..23) for Screen Time peak hours.
+         */
+        ScreenTimeHourBucket: {
+            /**
+             * Event Count
+             * @default 0
+             */
+            event_count: number;
+            /** Hour */
+            hour: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+        };
+        /**
+         * ScreenTimePeriodStats
+         * @description Screen Time metrics and period-over-period comparisons for a rolling window.
+         */
+        ScreenTimePeriodStats: {
+            /** Daily Average Change Pct */
+            daily_average_change_pct?: number | null;
+            /**
+             * Daily Average Minutes
+             * @default 0
+             */
+            daily_average_minutes: number;
+            /** Daily Breakdown */
+            daily_breakdown?: components["schemas"]["ScreenTimeDayBucket"][];
+            /** Days */
+            days: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Hourly Breakdown */
+            hourly_breakdown?: components["schemas"]["ScreenTimeHourBucket"][];
+            /** Peak Hour End */
+            peak_hour_end?: number | null;
+            /** Peak Hour Start */
+            peak_hour_start?: number | null;
+            /**
+             * Previous Daily Average Minutes
+             * @default 0
+             */
+            previous_daily_average_minutes: number;
+            /**
+             * Previous Total Minutes
+             * @default 0
+             */
+            previous_total_minutes: number;
+            /**
+             * Previous Waking Hours Pct
+             * @default 0
+             */
+            previous_waking_hours_pct: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Total Change Pct */
+            total_change_pct?: number | null;
+            /**
+             * Total Minutes
+             * @default 0
+             */
+            total_minutes: number;
+            /**
+             * Waking Hours Change Pct
+             * @default 0
+             */
+            waking_hours_change_pct: number;
+            /**
+             * Waking Hours Pct
+             * @default 0
+             */
+            waking_hours_pct: number;
+        };
+        /**
+         * ScreenTimeStats
+         * @description Rolling 7-day and 30-day Screen Time analytics (PRD §9).
+         */
+        ScreenTimeStats: {
+            last_30_days: components["schemas"]["ScreenTimePeriodStats"];
+            last_7_days: components["schemas"]["ScreenTimePeriodStats"];
+        };
+        /**
          * SeasonDetailResponse
          * @description TV Season detail response with episode-level TMDB and IMDb ratings.
          */
@@ -3501,12 +3669,14 @@ export interface components {
          * @description Complete payload for GET /api/v1/stats (M8, PRD §9).
          */
         StatsResponse: {
+            activity_summary: components["schemas"]["ActivitySummaryStats"];
             breakdowns: components["schemas"]["StatsBreakdowns"];
             /** Completion */
             completion?: components["schemas"]["SectionCompletionItem"][];
             people: components["schemas"]["PeopleStats"];
             ratings: components["schemas"]["RatingsStats"];
             recap: components["schemas"]["YearlyRecapStats"];
+            screen_time: components["schemas"]["ScreenTimeStats"];
             streaks: components["schemas"]["StreakAndHeatmapStats"];
             /** Timezone */
             timezone: string;

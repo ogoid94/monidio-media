@@ -95,6 +95,8 @@
       ];
 
   $: kindIconName = kind === 'movie' ? 'movies' : kind === 'tv' ? 'tv' : 'anime';
+  $: hasProgressBar =
+    (kind === 'tv' || kind === 'anime') && Boolean(totalEpisodes) && episodesWatched > 0;
 
   function handleCardClick(e: MouseEvent) {
     if (selectable) {
@@ -143,13 +145,17 @@
 
 <svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
 
-<div class="relative flex flex-col flex-1 group">
+<div
+  class="relative flex flex-col flex-1 group transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 {quickMenuOpen
+    ? 'z-30'
+    : 'hover:z-10'}"
+>
   <a
     {href}
     target={!selectable && href.startsWith('http') ? '_blank' : undefined}
     rel={!selectable && href.startsWith('http') ? 'noopener noreferrer' : undefined}
     on:click={handleCardClick}
-    class="glass-card-interactive overflow-hidden !rounded-[12px] flex flex-col flex-1 hover:-translate-y-0.5 {selected
+    class="glass-card-interactive overflow-hidden !rounded-[12px] flex flex-col flex-1 {selected
       ? 'ring-2 ring-indigo-400 border-indigo-400/70'
       : ''}"
     data-media-id={mediaId ?? undefined}
@@ -161,7 +167,7 @@
           alt={title}
           loading="lazy"
           decoding="async"
-          class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+          class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
         />
       {:else}
         <div
@@ -180,42 +186,47 @@
       <!-- Gradient Vignette -->
       <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
 
-      <!-- Status Badge (Top Left, dot-only on small screens to keep artwork clear) -->
+      <!-- Status Badge (Top Left, aligned to 24px height with Quick-Add) -->
       {#if status}
         <span
           data-on-dark
           title={formatLibraryStatus(status)}
-          class="absolute top-2 left-2 inline-flex items-center gap-1.5 p-1.5 sm:px-2 sm:py-0.5 rounded-full text-[10px] font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15"
+          class="absolute top-2 left-2 h-6 w-6 sm:w-auto sm:px-2.5 justify-center rounded-full inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15"
         >
-          <span class="w-1.5 h-1.5 rounded-full {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
+          <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
           <span class="hidden sm:inline">{formatLibraryStatus(status)}</span>
         </span>
       {/if}
 
-      <!-- Rank or Adult Badge (Top Right, shifted left when Quick-Add button is visible) -->
-      <div
-        data-on-dark
-        class="absolute top-2 flex items-center gap-1 {canQuickAdd && !selectable
-          ? 'right-10'
-          : 'right-2'}"
-      >
-        {#if rank != null}
-          <span class="px-1.5 py-0.5 rounded-full bg-[#06070b]/85 border border-white/15 text-[10px] font-mono font-bold text-slate-100">
-            #{rank}
-          </span>
-        {/if}
-        {#if isAdult}
-          <span class="px-1.5 py-0.5 rounded-full bg-rose-600/90 border border-white/20 text-[10px] font-bold text-white">
-            18+
-          </span>
-        {/if}
-      </div>
+      <!-- Rank Badge (Bottom Left on poster, lifted above progress bar when present) -->
+      {#if rank != null}
+        <span
+          data-on-dark
+          class="absolute left-2 {hasProgressBar
+            ? 'bottom-5'
+            : 'bottom-2'} h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-mono font-bold text-slate-100 leading-none"
+        >
+          #{rank}
+        </span>
+      {/if}
+
+      <!-- Adult Badge (Bottom Right on poster) -->
+      {#if isAdult}
+        <span
+          data-on-dark
+          class="absolute right-2 {hasProgressBar
+            ? 'bottom-5'
+            : 'bottom-2'} h-6 px-2 rounded-full bg-rose-600/90 border border-white/20 inline-flex items-center text-[10px] font-bold text-white leading-none"
+        >
+          18+
+        </span>
+      {/if}
 
       <!-- Selection Indicator -->
       {#if selectable}
         <span
           data-on-dark
-          class="absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold transition-colors {selected
+          class="absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center text-xs leading-none font-bold transition-colors {selected
             ? 'bg-indigo-500 border-indigo-300 text-white'
             : 'bg-[#06070b]/80 border-white/30 text-transparent'}"
         >
@@ -224,7 +235,7 @@
       {/if}
 
       <!-- In-card Progress Bar (Bottom of poster image) -->
-      {#if (kind === 'tv' || kind === 'anime') && totalEpisodes && episodesWatched > 0}
+      {#if hasProgressBar && totalEpisodes}
         <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-[#06070b]/85 border-t border-white/10">
           <ProgressBar current={episodesWatched} total={totalEpisodes} status={status ?? 'watching'} showText={false} heightClass="h-1" />
         </div>
@@ -306,16 +317,16 @@
         on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
         aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
-        class="w-7 h-7 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 flex items-center justify-center text-sm font-bold transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
+        class="w-6 h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
           ? '!opacity-100 bg-indigo-600 border-indigo-400'
           : ''}"
       >
         {#if savingQuick}
-          <span class="text-[10px]">…</span>
+          <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
         {:else if status}
-          <span class="text-xs">✓</span>
+          <Icon name="check" className="w-3.5 h-3.5" />
         {:else}
-          <span>+</span>
+          <Icon name="plus" className="w-3.5 h-3.5" />
         {/if}
       </button>
 

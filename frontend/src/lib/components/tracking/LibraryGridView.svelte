@@ -164,8 +164,8 @@
   }
 </script>
 
-<div class="glass-card p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-  <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+<div class="glass-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+  <div class="glass-inset p-1 inline-flex items-center gap-1 shrink-0 overflow-x-auto no-scrollbar max-w-full">
     {#each statusTabs as tab (tab.id)}
       <button
         type="button"

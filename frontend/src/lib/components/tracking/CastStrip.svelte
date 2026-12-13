@@ -26,7 +26,7 @@
                 src={tmdbImageUrl(c.profile_path, 'w300')}
                 alt={c.name}
                 loading="lazy"
-                class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+                class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
               />
             {:else}
               <div class="w-full h-full flex items-center justify-center text-xs text-slate-600">

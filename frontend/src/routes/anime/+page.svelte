@@ -29,8 +29,6 @@
 
   // Trending State
   let trendingItems: AnimeCardItem[] = [];
-  let trendingSeason: string | null = null;
-  let trendingYear: number | null = null;
 
   // Discover State
   const MIN_YEAR = 1985;
@@ -304,8 +302,6 @@
         trendingItems = [...trendingItems, ...data.items.filter((i) => !seen.has(i.anilist_id))];
       }
       nextCursor = data.next_cursor ?? null;
-      trendingSeason = data.season ?? null;
-      trendingYear = data.season_year ?? null;
       persistCurrentState();
     }
   }
@@ -602,15 +598,6 @@
       on:emptyAction={() => handleModeChange('trending')}
     />
   {:else if mode === 'trending'}
-    <!-- Trending Season Subheading -->
-    {#if trendingSeason && trendingYear}
-      <div class="flex items-center justify-between text-xs text-slate-400 border-b border-white/[0.08] pb-2">
-        <span class="font-semibold text-slate-200">
-          Ranked by MAL Members & AniList Popularity — {trendingSeason} {trendingYear}
-        </span>
-      </div>
-    {/if}
-
     <!-- Trending Items Grid -->
     {#if loading && trendingItems.length === 0}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 animate-pulse">

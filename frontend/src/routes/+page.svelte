@@ -213,10 +213,7 @@
   <!-- Trending Movies This Week -->
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <div>
-        <h2 class="text-lg font-bold text-white tracking-tight">Trending Movies This Week</h2>
-        <p class="text-xs text-slate-400">Popular releases and highest-rated films</p>
-      </div>
+      <h2 class="text-lg font-bold text-white tracking-tight">Trending Movies This Week</h2>
       <a href="/movies?tab=trending" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
         View all movies →
       </a>
@@ -251,10 +248,7 @@
   <!-- Trending TV Shows This Week -->
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <div>
-        <h2 class="text-lg font-bold text-white tracking-tight">Trending Shows This Week</h2>
-        <p class="text-xs text-slate-400">Most-watched series and newly broadcast seasons</p>
-      </div>
+      <h2 class="text-lg font-bold text-white tracking-tight">Trending Shows This Week</h2>
       <a href="/tv?tab=trending" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
         View all shows →
       </a>
@@ -289,10 +283,7 @@
   <!-- Trending Animes This Week -->
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <div>
-        <h2 class="text-lg font-bold text-white tracking-tight">Trending Animes This Week</h2>
-        <p class="text-xs text-slate-400">Community favorites and currently airing anime</p>
-      </div>
+      <h2 class="text-lg font-bold text-white tracking-tight">Trending Animes This Week</h2>
       <a href="/anime?tab=trending" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
         View all animes →
       </a>

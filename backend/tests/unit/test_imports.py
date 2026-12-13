@@ -368,8 +368,11 @@ class InMemoryImportsSession:
         if "anime_view" in sql_str:
             compiled = stmt.compile()
             p = compiled.params
-            mal_id = next((v for k, v in p.items() if "mal_id" in k), None)
-            matches = [e for e in self.db.anime_entries.values() if e.mal_id == mal_id]
+            mal_param = next((v for k, v in p.items() if "mal_id" in k), None)
+            wanted = (
+                set(mal_param) if isinstance(mal_param, (list, tuple, set)) else {mal_param}
+            )
+            matches = [e for e in self.db.anime_entries.values() if e.mal_id in wanted]
             matches.sort(key=lambda e: e.anilist_id)
             rows = []
             for e in matches:

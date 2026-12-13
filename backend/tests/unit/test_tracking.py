@@ -703,6 +703,65 @@ async def test_unwatch_whole_title_preserves_notes_as_plan_to_watch() -> None:
 
 
 @pytest.mark.asyncio
+async def test_delete_single_watch_event_resyncs_library_status() -> None:
+    from app.tracking.watches import delete_watch_event
+
+    class _EventLookupSession(MockTrackingSession):
+        async def execute(self, stmt: Any, params: Any = None) -> _MockResult:
+            sql = str(stmt)
+            if "FROM watch_events" in sql and "watch_events.id = " in sql:
+                ev_id = self._extract_param(stmt.compile().params, "id")
+                match = next((ev for ev in self.watch_events if ev.id == ev_id), None)
+                return _MockResult(scalar_val=match, rows=[match] if match else [])
+            return await super().execute(stmt, params)
+
+    session = _EventLookupSession()
+    user_id = uuid.uuid4()
+    session.users[user_id] = User(id=user_id, email="u@example.com")
+
+    mid = uuid.uuid4()
+    session.media[mid] = Media(id=mid, kind="movie", tmdb_id=555, title="Twice Watched")
+    session.movies[mid] = Movie(media_id=mid, release_date=date(2023, 1, 1))
+
+    now = datetime.now(UTC)
+    session.library_entries[(user_id, mid)] = LibraryEntry(
+        id=uuid.uuid4(),
+        user_id=user_id,
+        media_id=mid,
+        status="completed",
+        notes=None,
+        status_updated_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    events = [
+        WatchEvent(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            media_id=mid,
+            season_number=None,
+            episode_number=None,
+            watched_at=now,
+            play_index=1,
+            source="app",
+            created_at=now,
+        )
+        for _ in range(2)
+    ]
+    session.watch_events.extend(events)
+
+    # Removing one of two plays keeps the movie completed.
+    await delete_watch_event(session, user_id, events[0].id)  # type: ignore[arg-type]
+    assert len(session.watch_events) == 1
+    assert session.library_entries[(user_id, mid)].status == "completed"
+
+    # Removing the last play behaves like unwatch: entry without notes is removed.
+    await delete_watch_event(session, user_id, events[1].id)  # type: ignore[arg-type]
+    assert len(session.watch_events) == 0
+    assert (user_id, mid) not in session.library_entries
+
+
+@pytest.mark.asyncio
 async def test_reconcile_followed_completed_entries_transitions_to_watching() -> None:
     session = MockTrackingSession()
     user_id = uuid.uuid4()

@@ -43,7 +43,10 @@ from app.catalog.anibridge import (
     parse_scope,
 )
 from app.screen.service import get_tmdb_show_seasons_for_comparison
-from app.tracking.queries import fetch_user_anime_progress_maps
+from app.tracking.queries import (
+    fetch_user_anime_progress_maps,
+    fetch_user_anime_title_ratings,
+)
 
 __all__ = [
     "build_anime_tmdb_comparison",
@@ -578,6 +581,9 @@ async def build_anime_tmdb_comparison(
     watched_by_media, status_by_media = await fetch_user_anime_progress_maps(
         session, user_id, all_media_ids
     )
+    user_rating_by_media = await fetch_user_anime_title_ratings(
+        session, user_id, all_media_ids
+    )
 
     def _calc_part_watched(
         p_mid: uuid.UUID | None, spans: list[EpisodeRangeSpan]
@@ -1021,6 +1027,7 @@ async def build_anime_tmdb_comparison(
                                 episode_count=len(tm_eps),
                                 episodes_watched=_calc_part_watched(s0_mid, s0_al_spans),
                                 library_status=status_by_media.get(s0_mid) if s0_mid else None,
+                                user_rating=user_rating_by_media.get(s0_mid) if s0_mid else None,
                                 mal_score=a_entry.mal_score if a_entry else None,
                                 anilist_score=(
                                     a_entry.anilist_average_score if a_entry else None
@@ -1088,6 +1095,9 @@ async def build_anime_tmdb_comparison(
                             episode_count=len(tm_eps),
                             episodes_watched=_calc_part_watched(part_mid, part_al_spans),
                             library_status=status_by_media.get(part_mid) if part_mid else None,
+                            user_rating=(
+                                user_rating_by_media.get(part_mid) if part_mid else None
+                            ),
                             mal_score=a_entry.mal_score if a_entry else None,
                             anilist_score=(
                                 a_entry.anilist_average_score if a_entry else None
@@ -1114,6 +1124,9 @@ async def build_anime_tmdb_comparison(
                     season_parts[0].anilist_score
                     if len(season_parts) == 1
                     else None
+                )
+                single_user_rating = (
+                    season_parts[0].user_rating if len(season_parts) == 1 else None
                 )
                 is_s_conflicting = s_item.mapping_status == "conflicting" or any(
                     p.is_conflicting for p in season_parts
@@ -1148,6 +1161,7 @@ async def build_anime_tmdb_comparison(
                         imdb_score=s_item.imdb_score,
                         mal_score=single_mal,
                         anilist_score=single_al,
+                        user_rating=single_user_rating,
                         is_multi_part=is_multi_part,
                         is_conflicting=is_s_conflicting,
                         status_note=status_note,

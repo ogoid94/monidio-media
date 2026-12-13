@@ -17,7 +17,7 @@ from sqlalchemy import ScalarSelect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.models import Media
-from app.tracking.models import LibraryEntry, WatchEvent
+from app.tracking.models import LibraryEntry, Rating, WatchEvent
 
 logger = logging.getLogger(__name__)
 
@@ -229,6 +229,31 @@ async def fetch_user_anime_progress_maps(
         status_by_media[mid] = str(st)
 
     return watched_by_media, status_by_media
+
+
+async def fetch_user_anime_title_ratings(
+    session: AsyncSession,
+    user_id: uuid.UUID | None,
+    media_ids: Sequence[uuid.UUID],
+) -> dict[uuid.UUID, int]:
+    """Return the user's title-level rating (1..10) per anime media_id.
+
+    Anime ratings are never stored per season/episode (DATA_MODEL §6), so a season or
+    part rating in the anime comparison is the rating of its mapped anime entry.
+    """
+    if user_id is None or not media_ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(Rating.media_id, Rating.rating).where(
+                Rating.user_id == user_id,
+                Rating.media_id.in_(list(media_ids)),
+                Rating.season_number.is_(None),
+                Rating.episode_number.is_(None),
+            )
+        )
+    ).all()
+    return {mid: int(val) for mid, val in rows}
 
 
 async def fetch_followed_anime_anilist_ids(session: AsyncSession) -> set[int]:

@@ -19,6 +19,7 @@ from app.anime.schemas import (
     AnimeCardItem,
     AnimeCatalogResponse,
     AnimeDetailResponse,
+    AnimeScoreSource,
     AnimeSortField,
     AnimeTagItem,
     RelatedAnimeItem,
@@ -260,6 +261,7 @@ async def list_anime(
     excluded_genre: str | Sequence[str] | None = None,
     studio: str | Sequence[str] | None = None,
     min_score: float | None = None,
+    score_source: AnimeScoreSource = "anilist",
     runtime_min: int | None = None,
     runtime_max: int | None = None,
     exclude_status: Sequence[str] | None = None,
@@ -331,8 +333,11 @@ async def list_anime(
                 stmt = stmt.where(anime_view.c.studios.any(s.strip()))
 
     if min_score is not None:
-        min_anilist = round(min_score * 10) if min_score <= 10 else round(min_score)
-        stmt = stmt.where(anime_view.c.anilist_average_score >= min_anilist)
+        if score_source == "mal":
+            stmt = stmt.where(anime_view.c.mal_score >= min_score)
+        else:
+            min_anilist = round(min_score * 10) if min_score <= 10 else round(min_score)
+            stmt = stmt.where(anime_view.c.anilist_average_score >= min_anilist)
 
     if runtime_min is not None:
         stmt = stmt.where(anime_view.c.duration_min >= runtime_min)

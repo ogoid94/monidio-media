@@ -9,6 +9,7 @@ from app.anime.comparison import build_anime_tmdb_comparison
 from app.anime.schemas import (
     AnimeCatalogResponse,
     AnimeDetailResponse,
+    AnimeScoreSource,
     AnimeSortField,
     AnimeTmdbComparisonResponse,
     SortDirection,
@@ -70,6 +71,7 @@ async def get_anime_catalog(
     excluded_genre: list[str] | None = Query(default=None),
     studio: str | None = Query(default=None),
     min_score: float | None = Query(default=None, ge=0.0, le=10.0),
+    score_source: AnimeScoreSource = Query(default="anilist"),
     runtime_min: int | None = Query(default=None, ge=0),
     runtime_max: int | None = Query(default=None, ge=0),
     exclude_status: list[str] | None = Query(default=None),
@@ -100,6 +102,7 @@ async def get_anime_catalog(
             excluded_genre=excluded_genre,
             studio=studio,
             min_score=min_score,
+            score_source=score_source,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
             exclude_status=exclude_status,

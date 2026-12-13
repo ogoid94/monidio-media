@@ -460,6 +460,33 @@ async def get_aired_anime_episode_count(
     return episodes
 
 
+async def assert_episode_released(
+    session: AsyncSession,
+    media: Media,
+    season_number: int | None,
+    episode_number: int | None,
+) -> None:
+    """Reject watch events for individual episodes that have not aired yet (T-4)."""
+    if episode_number is None:
+        return
+    if media.kind == "anime" and season_number is None:
+        aired = await get_aired_anime_episode_count(session, media.id)
+        if aired is not None and episode_number > aired:
+            raise InvalidPositionError("Cannot log watch events for an unreleased episode.")
+    elif media.kind == "tv" and season_number is not None and season_number > 0:
+        air_date = (
+            await session.execute(
+                select(Episode.air_date).where(
+                    Episode.show_media_id == media.id,
+                    Episode.season_number == season_number,
+                    Episode.episode_number == episode_number,
+                )
+            )
+        ).scalar_one_or_none()
+        if air_date is not None and air_date > datetime.now(UTC).date():
+            raise InvalidPositionError("Cannot log watch events for an unreleased episode.")
+
+
 async def mark_all_regular_episodes_watched(
     session: AsyncSession,
     user_id: uuid.UUID,

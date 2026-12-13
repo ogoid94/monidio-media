@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -11,7 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.anime.service import resolve_anime_by_mal_id, resolve_anime_by_mal_ids
+from app.anime.service import resolve_anime_by_mal_ids
 from app.imports.mal import (
     MAX_MAL_TIMES_WATCHED,
     MAX_MAL_WATCHED_EPISODES,
@@ -78,17 +77,13 @@ async def reconcile_mal_export(
 
     mal_matches_by_id: dict[int, list[dict[str, Any]]] = {}
     if parsed.items:
-        with contextlib.suppress(Exception):
-            mal_matches_by_id = await resolve_anime_by_mal_ids(
-                session, [it.mal_id for it in parsed.items]
-            )
+        mal_matches_by_id = await resolve_anime_by_mal_ids(
+            session, [it.mal_id for it in parsed.items]
+        )
 
     for item in parsed.items:
-        matches = (
-            mal_matches_by_id[item.mal_id]
-            if item.mal_id in mal_matches_by_id
-            else await resolve_anime_by_mal_id(session, item.mal_id)
-        )
+        # The batch query is authoritative: an id absent from it has no catalog match.
+        matches = mal_matches_by_id.get(item.mal_id, [])
         if not matches:
             counts.unmatched += 1
             report.unmatched.append(

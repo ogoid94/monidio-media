@@ -196,7 +196,7 @@ class AnimeRecommendation(Base):
 
 
 class MalStat(Base):
-    """MyAnimeList score and member count synced via MAL API v2."""
+    """MyAnimeList score and member count synced via the MAL seasonal HTML scraper."""
 
     __tablename__ = "mal_stats"
 

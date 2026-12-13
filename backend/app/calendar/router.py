@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.calendar.schemas import CalendarResponse, CalendarViewLiteral
 from app.calendar.service import get_user_calendar
 from app.core.db import get_db_session
+from app.screen.client import get_tmdb_client
 from app.users.dependencies import get_current_user
 from app.users.models import User
 
@@ -47,6 +48,7 @@ async def get_calendar(
             start_date=start_date,
             end_date=end_date,
             user_timezone=user_tz,
+            tmdb_client=get_tmdb_client(),
         )
     except ValueError as exc:
         raise HTTPException(

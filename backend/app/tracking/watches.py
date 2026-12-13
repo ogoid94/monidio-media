@@ -13,6 +13,7 @@ from app.screen.models import Episode
 from app.screen.service import get_stored_aired_episode_positions
 from app.tracking.episodes import (
     _row_to_dict,
+    assert_episode_released,
     decode_tracking_cursor,
     encode_tracking_cursor,
     get_aired_anime_episode_count,
@@ -228,6 +229,7 @@ async def record_watch_event(
         req.episode_number,
         target_type="watch_event",
     )
+    await assert_episode_released(session, media, req.season_number, req.episode_number)
 
     is_movie_watch = (media.kind == "movie") or (
         media.kind == "anime" and req.season_number is None and req.episode_number is None
@@ -326,6 +328,7 @@ async def bulk_record_watch_events(
             item.episode_number,
             target_type="watch_event",
         )
+        await assert_episode_released(session, media, item.season_number, item.episode_number)
 
         event = WatchEvent(
             user_id=user_id,
@@ -513,8 +516,15 @@ async def delete_watch_event(
     if event is None:
         raise TrackingNotFoundError(f"Watch event {event_id} not found.")
 
+    media_id = event.media_id
     await session.delete(event)
     await session.flush()
+
+    media = await session.get(Media, media_id)
+    if media is not None:
+        await _sync_library_status_after_watch_change(
+            session, user_id, media, datetime.now(UTC)
+        )
 
 
 async def list_watch_events(

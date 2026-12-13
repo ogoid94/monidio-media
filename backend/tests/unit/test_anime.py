@@ -1898,7 +1898,9 @@ class _MockComparisonSession:
         relations: list[dict[str, Any]] | None = None,
         watch_rows: list[tuple[uuid.UUID, int | None, int | None]] | None = None,
         library_rows: list[tuple[uuid.UUID, str]] | None = None,
+        rating_rows: list[tuple[uuid.UUID, int]] | None = None,
     ) -> None:
+        self._rating_rows = rating_rows or []
         self._mappings = mappings
         self._anime_rows = {r["anilist_id"]: r for r in anime_rows}
         self._relations = relations or []
@@ -1981,6 +1983,10 @@ class _MockComparisonSession:
         # 7. Library entries query
         if "FROM library_entries" in sql:
             return _SyncResult(value=self._library_rows)
+
+        # 8. Ratings query
+        if "FROM ratings" in sql:
+            return _SyncResult(value=self._rating_rows)
 
         return _SyncResult()
 
@@ -2325,6 +2331,7 @@ class TestSeasonFirstGrouping:
             [],
             watch_rows=watch_rows,
             library_rows=library_rows,
+            rating_rows=[(mid_101, 9)],
         )
 
         fake_tmdb_bundle = {
@@ -2372,6 +2379,9 @@ class TestSeasonFirstGrouping:
         assert len(s1.parts) == 1
         assert s1.parts[0].episodes_watched == 5
         assert s1.parts[0].library_status == "watching"
+        # Title-level user rating of the mapped anime entry surfaces on the season + part
+        assert s1.user_rating == 9
+        assert s1.parts[0].user_rating == 9
 
 
 @pytest.mark.asyncio
@@ -2775,3 +2785,56 @@ async def test_anime_hide_unmapped_and_unreleased_clauses() -> None:
     await list_anime(sess, hide_unreleased=True, limit=10)  # type: ignore[arg-type]
     assert any("distinct from" in c.lower() for c in executed_clauses)
     assert any("NOT_YET_RELEASED" in p.values() for p in executed_params)
+
+
+# ===========================================================================
+# Min score provider toggle (AniList vs MAL)
+# ===========================================================================
+
+
+class _CapturingSession:
+    """Session double that records the compiled SQL of the catalog query."""
+
+    def __init__(self) -> None:
+        self.sql: list[str] = []
+
+    async def execute(self, stmt: Any, *args: Any, **kwargs: Any) -> Any:
+        from sqlalchemy.dialects import postgresql
+
+        self.sql.append(
+            str(stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+        )
+        result = MagicMock()
+        result.all.return_value = []
+        return result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("score_source", "expected", "unexpected"),
+    [
+        ("anilist", "anime_view.anilist_average_score >= 75", "anime_view.mal_score >="),
+        ("mal", "anime_view.mal_score >= 7.5", "anime_view.anilist_average_score >="),
+    ],
+)
+async def test_list_anime_min_score_respects_score_source(
+    score_source: str, expected: str, unexpected: str
+) -> None:
+    session = _CapturingSession()
+    await list_anime(
+        session,  # type: ignore[arg-type]
+        min_score=7.5,
+        score_source=score_source,  # type: ignore[arg-type]
+    )
+    sql = session.sql[0]
+    assert expected in sql
+    assert unexpected not in sql
+
+
+@pytest.mark.asyncio
+async def test_list_anime_without_min_score_adds_no_score_filter() -> None:
+    session = _CapturingSession()
+    await list_anime(session, score_source="mal")  # type: ignore[arg-type]
+    sql = session.sql[0]
+    assert "mal_score >=" not in sql
+    assert "anilist_average_score >=" not in sql

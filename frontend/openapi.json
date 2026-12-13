@@ -2115,6 +2115,17 @@
             },
             "title": "Unmapped Ranges",
             "type": "array"
+          },
+          "user_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Rating"
           }
         },
         "required": [
@@ -2241,6 +2252,17 @@
             },
             "title": "Tmdb Episode Spans",
             "type": "array"
+          },
+          "user_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Rating"
           }
         },
         "required": [
@@ -8193,6 +8215,20 @@
                 }
               ],
               "title": "Min Score"
+            }
+          },
+          {
+            "in": "query",
+            "name": "score_source",
+            "required": false,
+            "schema": {
+              "default": "anilist",
+              "enum": [
+                "anilist",
+                "mal"
+              ],
+              "title": "Score Source",
+              "type": "string"
             }
           },
           {

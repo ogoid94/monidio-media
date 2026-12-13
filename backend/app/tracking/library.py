@@ -12,11 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
 from app.catalog.service import Media, get_media_by_ids
-from app.screen.models import Movie, Show
+from app.screen.models import Episode, Movie, Show
 from app.screen.service import get_screen_summaries_by_media_ids
 from app.tracking.episodes import (
     decode_tracking_cursor,
     encode_tracking_cursor,
+    get_aired_anime_episode_count,
     is_media_unreleased,
     is_series_still_airing,
     mark_all_regular_episodes_watched,
@@ -184,6 +185,24 @@ async def hydrate_library_entries(
         elif s_num is None and e_num is None:
             watched_positions.setdefault(mid, set()).add((None, None))
 
+    # Only episodes that already aired may be offered as "next" (Continue Watching).
+    tv_ids = [mid for mid in media_ids if meta_map.get(mid, {}).get("kind") == "tv"]
+    aired_tv_by_show: dict[uuid.UUID, set[tuple[int, int]]] = {}
+    if tv_ids:
+        today = datetime.now(UTC).date()
+        aired_rows = (
+            await session.execute(
+                select(Episode.show_media_id, Episode.season_number, Episode.episode_number).where(
+                    Episode.show_media_id.in_(tv_ids),
+                    Episode.season_number > 0,
+                    Episode.air_date.is_not(None),
+                    Episode.air_date <= today,
+                )
+            )
+        ).all()
+        for sid, s_num, e_num in aired_rows:
+            aired_tv_by_show.setdefault(sid, set()).add((int(s_num), int(e_num)))
+
     hydrated: list[LibraryEntryResponse] = []
     for entry in entries:
         meta = meta_map.get(entry.media_id, {})
@@ -214,12 +233,18 @@ async def hydrate_library_entries(
             candidate_ep = 1
             while candidate_ep in watched_ep_nums:
                 candidate_ep += 1
-            if total_eps is None or candidate_ep <= total_eps:
+            aired_eps = await get_aired_anime_episode_count(session, entry.media_id)
+            within_total = total_eps is None or candidate_ep <= total_eps
+            within_aired = aired_eps is None or candidate_ep <= aired_eps
+            if within_total and within_aired:
                 next_ep = EpisodePosition(season_number=None, episode_number=candidate_ep)
         elif kind == "tv":
             known_eps: list[tuple[int, int]] = meta.get("episodes", [])
             if known_eps:
+                aired_tv = aired_tv_by_show.get(entry.media_id, set())
                 for s_num, e_num in known_eps:
+                    if (s_num, e_num) not in aired_tv:
+                        continue
                     if (s_num, e_num) not in pos_set:
                         next_ep = EpisodePosition(season_number=s_num, episode_number=e_num)
                         break

@@ -17,6 +17,7 @@ AnimeSortField = Literal[
     "title",
 ]
 SortDirection = Literal["asc", "desc"]
+AnimeScoreSource = Literal["anilist", "mal"]
 MappingCompletenessStatus = Literal["complete", "partial", "unmapped", "conflicting"]
 
 
@@ -267,6 +268,7 @@ class ComparisonSeasonPartItem(BaseModel):
     anilist_score: int | None = None
     mal_url: str | None = None
     anilist_url: str | None = None
+    user_rating: int | None = None
     is_focal: bool = False
     is_conflicting: bool = False
 
@@ -285,6 +287,7 @@ class ComparisonMainSeasonItem(BaseModel):
     imdb_score: float | None = None
     mal_score: float | None = None
     anilist_score: int | None = None
+    user_rating: int | None = None
     is_multi_part: bool = False
     is_conflicting: bool = False
     status_note: str | None = None

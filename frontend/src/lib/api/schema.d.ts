@@ -1566,6 +1566,8 @@ export interface components {
             tmdb_score?: number | null;
             /** Unmapped Ranges */
             unmapped_ranges?: components["schemas"]["EpisodeRangeSpan"][];
+            /** User Rating */
+            user_rating?: number | null;
         };
         /**
          * ComparisonSeasonPartItem
@@ -1617,6 +1619,8 @@ export interface components {
             part_label: string;
             /** Tmdb Episode Spans */
             tmdb_episode_spans?: components["schemas"]["EpisodeRangeSpan"][];
+            /** User Rating */
+            user_rating?: number | null;
         };
         /**
          * ComparisonShowMetadata
@@ -4041,6 +4045,7 @@ export interface operations {
                 excluded_genre?: string[] | null;
                 studio?: string | null;
                 min_score?: number | null;
+                score_source?: "anilist" | "mal";
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 exclude_status?: string[] | null;

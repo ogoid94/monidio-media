@@ -167,11 +167,15 @@ async def _load_tmdb_episodes_for_anime(
 
             async def _fetch_bundle(tid: int) -> tuple[int, dict[str, Any] | None]:
                 async with sem:
-                    b = await get_tmdb_show_seasons_for_comparison(
-                        session,
-                        tid,
-                        tmdb_client=tmdb_client,
-                    )
+                    try:
+                        b = await get_tmdb_show_seasons_for_comparison(
+                            session,
+                            tid,
+                            tmdb_client=tmdb_client,
+                        )
+                    except Exception as exc:  # one failing show must not break the calendar
+                        logger.warning("Calendar TMDB fetch failed for %s: %s", tid, exc)
+                        return tid, None
                     return tid, b
 
             results = await asyncio.gather(*(_fetch_bundle(tid) for tid in missing_tids))

@@ -1,0 +1,122 @@
+# Monidio Media
+
+A self-hosted, multi-user Trakt replacement for **Movies**, **TV Shows**, and **Anime** — designed to run on a home mini PC via Docker Compose behind Cloudflare Tunnel + Access.
+
+---
+
+## Screenshots
+
+### Home Dashboard
+Continue watching with next-episode quick-watch, trending carousels, and global spotlight search (`Ctrl+K`).
+
+![Home Dashboard](docs/screenshots/home.png)
+
+### Movies, TV & Anime Discovery
+Discover, Trending, **For You** personalized recommendations, and Library views with dual TMDB + IMDb rating/vote filters, unreleased toggles, and strict server-side anime segregation.
+
+![Movies Discover](docs/screenshots/discover.png)
+
+### Media Detail View
+Full-bleed hero layout with TMDB, IMDb, AniList, MAL, and optional MDBList ratings, inline scoring, custom lists, episode heatmaps, and one-click watch logging.
+
+![Media Detail](docs/screenshots/detail.png)
+
+### Release Calendar
+Month, week, and list views for followed Movies, TV Shows, and Anime (via AniBridge TMDB mappings).
+
+![Release Calendar](docs/screenshots/calendar.png)
+
+### Statistics & Screen Time
+Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Screen Time breakdowns, peak hours, and Yearly Recap.
+
+![Statistics](docs/screenshots/stats.png)
+
+---
+
+## Features
+
+- **Three Dedicated Sections**: **Anime**, **Movies**, and **TV**, each with **Discover**, **Trending**, **For You**, and **Library** views, plus global **Watching**, **Library**, **Lists**, **History**, **Calendar**, **Stats**, **Settings**, **Admin**, and **About** pages.
+- **Episode-Level Tracking & Ratings**:
+  - Statuses: `Watching`, `Completed`, `Plan to watch`, `Dropped`.
+  - Independent `1–10` ratings on titles, TV seasons/episodes, and anime entries/episodes.
+  - Rewatches with editable watch dates, per-title notes, and built-in **Favourites** + custom ordered lists.
+  - Follow toggle (independent of watch status) driving the release calendar.
+- **Hybrid "For You" Recommendations (`D-11`)**:
+  - Per-section on-the-fly recommendations combining positive seeds (ratings `>= 7`, Favourites, completed titles), taste profiles, and negative penalties (dropped / ratings `<= 4`), with `"Because you liked ..."` explanations.
+- **Rich Data Sources & Anime Segregation**:
+  - **Movies & TV**: TMDB API + local IMDb Non-Commercial Datasets (`title.ratings`, `title.basics`, `title.episode`) with precomputed IMDb weighted ratings, plus optional MDBList detail ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert).
+  - **Anime**: One-time AniList Kaggle dataset seed + daily AniList GraphQL sync, on-demand MAL seasonal stats, and AniBridge mappings for TV/episode air dates.
+  - **Strict Anime Segregation**: TMDB anime titles are filtered out server-side from Movies/TV search, discover, trending, and imports.
+- **Imports**: Idempotent **Trakt** (ZIP/JSON) and **MyAnimeList** (XML / `.xml.gz`) imports with most-recent-change-wins conflict resolution and detailed import reports.
+- **Multi-User & Security**:
+  - Single-tenant, multi-user instance authenticated exclusively via **Cloudflare Access** JWT (`Cf-Access-Jwt-Assertion` header).
+  - Local development bypass via `DEV_AUTH_EMAIL` (refused when `ENV=production`).
+  - Admin panel for user management, job queue monitoring, cache stats, and backup status.
+- **Automated Backups & PWA**: Nightly `pg_dump` sidecar retaining 14 days of user data backups, plus an installable online-only PWA UI with light/dark/system themes.
+
+---
+
+## Tech Stack & Architecture
+
+| Layer | Technology |
+|---|---|
+| **Backend** | Python 3.12, FastAPI, SQLAlchemy 2 (async), Alembic, Pydantic v2, `httpx`, PyJWT, `uv` |
+| **Frontend** | SvelteKit (adapter-static SPA), TypeScript, Tailwind CSS, Chart.js |
+| **Database** | PostgreSQL 16 + `pg_trgm` |
+| **Background Jobs** | Postgres `jobs` table (`FOR UPDATE SKIP LOCKED`) + worker container + APScheduler (no Redis) |
+| **Containers** | `db`, `migrate` (one-shot Alembic), `app` (FastAPI + static SPA on `:8000`), `worker`, `backup` |
+
+---
+
+## Quick Start (Docker Compose)
+
+1. **Clone the repository** and create your environment file:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Configure `.env`** (never commit `.env`):
+   - `TMDB_API_KEY` — required for Movies & TV metadata/discovery.
+   - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — Cloudflare Access JWT verification in production (for local dev with `ENV=development`, you can set `DEV_AUTH_EMAIL=you@example.com`).
+   - `ADMIN_EMAILS` — comma-separated list of admin email addresses.
+   - Optional: `MDBLIST_API_KEY`, `KAGGLE_USERNAME` / `KAGGLE_KEY` (the AniList dataset is public and works without credentials).
+
+3. **Build and start the stack**:
+   ```bash
+   docker compose up --build -d
+   ```
+
+4. Open `http://localhost:8000` (or route through your Cloudflare Tunnel in production).
+
+5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_ingest`, `mal_seasonal`).
+
+---
+
+## Local Development & Checks
+
+### Backend (`backend/`)
+```bash
+cd backend
+uv run pytest
+uv run ruff check .
+uv run mypy app
+uv run lint-imports
+```
+
+### Frontend (`frontend/`)
+```bash
+cd frontend
+npm run check
+npm run gen:api   # Regenerate openapi.json and TypeScript API types
+```
+
+---
+
+## Documentation
+
+- [Product Requirements (PRD)](docs/PRD.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Data Model](docs/DATA_MODEL.md)
+- [Ingestion & Imports](docs/INGESTION.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Open Questions & Decisions](docs/OPEN_QUESTIONS.md)

@@ -94,7 +94,7 @@
       </button>
     </div>
   {:else if activeTab === 'overview'}
-    <StatsOverviewTab {stats} />
+    <StatsOverviewTab {stats} on:openRecap={() => (activeTab = 'recap')} />
   {:else}
     <StatsYearlyRecapTab
       {stats}

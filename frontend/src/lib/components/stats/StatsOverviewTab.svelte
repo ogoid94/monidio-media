@@ -1,7 +1,12 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { Chart, registerables } from 'chart.js';
-  import type { StatsResponse, BreakdownItem, HeatmapDayItem } from '$lib/api';
+  import type {
+    StatsResponse,
+    BreakdownItem,
+    HeatmapDayItem,
+    ScreenTimePeriodStats
+  } from '$lib/api';
   import { tmdbImageUrl } from '$lib/utils/media';
   import { resolvedTheme } from '$lib/stores/theme';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -10,9 +15,13 @@
 
   export let stats: StatsResponse;
 
+  const dispatch = createEventDispatcher<{ openRecap: void }>();
+
   let timeGrain: 'week' | 'month' | 'year' = 'month';
   let breakdownTab: 'genres' | 'studios' | 'networks' | 'decades' | 'countries' = 'genres';
   let peopleTab: 'actors' | 'directors' = 'actors';
+  let screenTimeRange: '7d' | '30d' = '7d';
+  let peopleRailEl: HTMLDivElement | null = null;
 
   let timelineCanvas: HTMLCanvasElement;
   let sectionPieCanvas: HTMLCanvasElement;
@@ -217,7 +226,8 @@
 
   function heatmapColorClass(day: HeatmapDayItem | null): string {
     if (!day) return 'opacity-0 pointer-events-none';
-    if (day.event_count <= 0) return 'bg-white/[0.04] border-white/[0.06]';
+    if (day.event_count <= 0)
+      return 'bg-slate-200/80 dark:bg-white/[0.04] border-slate-300/60 dark:border-white/[0.06]';
     if (day.minutes >= 180 || day.event_count >= 6)
       return 'bg-emerald-400 border-emerald-300/60';
     if (day.minutes >= 90 || day.event_count >= 3) return 'bg-emerald-500/85 border-emerald-400/50';
@@ -225,7 +235,101 @@
     return 'bg-emerald-800/70 border-emerald-700/40';
   }
 
-  let selectedHeatmapDay: HeatmapDayItem | null = null;
+  function formatDurationHM(minutes: number): string {
+    const rounded = Math.max(0, Math.round(minutes));
+    const h = Math.floor(rounded / 60);
+    const m = rounded % 60;
+    if (h === 0) return `${m}m`;
+    if (m === 0) return `${h.toLocaleString()}h`;
+    return `${h.toLocaleString()}h ${m}m`;
+  }
+
+  function formatShortDateRange(startIso: string, endIso: string): string {
+    const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+    const s = new Date(`${startIso}T00:00:00`);
+    const e = new Date(`${endIso}T00:00:00`);
+    if (isNaN(s.getTime()) || isNaN(e.getTime())) return `${startIso} – ${endIso}`;
+    return `${fmt.format(s)} – ${fmt.format(e)}`;
+  }
+
+  function formatPeakWindow(
+    startHour: number | null | undefined,
+    endHour: number | null | undefined
+  ): string {
+    if (startHour == null || endHour == null) return '—';
+    const pad = (h: number) => `${String(h).padStart(2, '0')}:00`;
+    return `${pad(startHour)} – ${pad(endHour)}`;
+  }
+
+  function formatDelta(
+    current: number,
+    previous: number,
+    changePct: number | null
+  ): { text: string; toneClass: string } {
+    if (changePct == null) {
+      if (current > 0 && previous === 0) {
+        return { text: 'Up from 0m', toneClass: 'text-emerald-400' };
+      }
+      return { text: 'No change', toneClass: 'text-slate-400' };
+    }
+    if (changePct > 0) {
+      return { text: `+${changePct}% vs prev`, toneClass: 'text-emerald-400' };
+    }
+    if (changePct < 0) {
+      return { text: `${changePct}% vs prev`, toneClass: 'text-rose-400' };
+    }
+    return { text: 'No change', toneClass: 'text-slate-400' };
+  }
+
+  function formatPointDelta(deltaPts: number): { text: string; toneClass: string } {
+    if (deltaPts > 0) return { text: `+${deltaPts.toFixed(1)}% vs prev`, toneClass: 'text-emerald-400' };
+    if (deltaPts < 0) return { text: `${deltaPts.toFixed(1)}% vs prev`, toneClass: 'text-rose-400' };
+    return { text: 'No change', toneClass: 'text-slate-400' };
+  }
+
+  function isHourInPeakWindow(hour: number, start: number | null, end: number | null): boolean {
+    if (start == null || end == null) return false;
+    if (start < end) return hour >= start && hour < end;
+    return hour >= start || hour < end;
+  }
+
+  function scrollPeopleRail(direction: -1 | 1) {
+    if (!peopleRailEl) return;
+    const distance = Math.max(240, Math.round(peopleRailEl.clientWidth * 0.72));
+    peopleRailEl.scrollBy({ left: direction * distance, behavior: 'smooth' });
+  }
+
+  function scopeIconName(scope: string): string {
+    if (scope === 'movie') return 'movies';
+    if (scope === 'tv') return 'tv';
+    if (scope === 'anime') return 'anime';
+    return 'library';
+  }
+
+  $: activeScreenTime = (
+    screenTimeRange === '7d'
+      ? stats.screen_time.last_7_days
+      : stats.screen_time.last_30_days
+  ) as ScreenTimePeriodStats;
+  $: maxScreenTimeDayMinutes = Math.max(
+    1,
+    ...(activeScreenTime?.daily_breakdown ?? []).map((d) => d.minutes)
+  );
+  $: maxScreenTimeHourMinutes = Math.max(
+    1,
+    ...(activeScreenTime?.hourly_breakdown ?? []).map((h) => h.minutes)
+  );
+  $: dailyAvgDelta = formatDelta(
+    activeScreenTime.daily_average_minutes,
+    activeScreenTime.previous_daily_average_minutes,
+    activeScreenTime.daily_average_change_pct ?? null
+  );
+  $: totalDelta = formatDelta(
+    activeScreenTime.total_minutes,
+    activeScreenTime.previous_total_minutes,
+    activeScreenTime.total_change_pct ?? null
+  );
+  $: wakingDelta = formatPointDelta(activeScreenTime.waking_hours_change_pct);
 
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -343,14 +447,257 @@
   </div>
 </div>
 
+<!-- This Month & All Time Activity Summary (Screenshot 4 inspiration) -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  {#each [
+    { key: 'this_month', title: 'This Month', accent: 'text-indigo-400', data: stats.activity_summary.this_month, showRecap: false },
+    { key: 'all_time', title: 'All Time', accent: 'text-emerald-400', data: stats.activity_summary.all_time, showRecap: true }
+  ] as panel (panel.key)}
+    <div class="glass-card p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-base font-bold text-white">{panel.title}</h2>
+          <span class="meta-chip font-mono !text-[11px] !py-0.5 {panel.accent}">
+            {formatDurationHM(panel.data.minutes)}
+          </span>
+        </div>
+        {#if panel.showRecap}
+          <button
+            type="button"
+            on:click={() => dispatch('openRecap')}
+            class="glass-control !h-7 !px-3 !text-[11px]"
+          >
+            <span>Year in Review</span>
+            <Icon name="chevron-right" className="w-3.5 h-3.5" />
+          </button>
+        {/if}
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <div class="glass-inset p-3 flex items-center gap-2.5">
+          <Icon name="tv" className="w-4 h-4 text-indigo-400 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white font-mono leading-tight">
+              {panel.data.episodes.toLocaleString()}
+            </div>
+            <div class="text-[11px] text-slate-400">Episodes</div>
+          </div>
+        </div>
+
+        <div class="glass-inset p-3 flex items-center gap-2.5">
+          <Icon name="monitor" className="w-4 h-4 text-indigo-300 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white font-mono leading-tight">
+              {panel.data.shows.toLocaleString()}
+            </div>
+            <div class="text-[11px] text-slate-400">TV Shows</div>
+          </div>
+        </div>
+
+        <div class="glass-inset p-3 flex items-center gap-2.5">
+          <Icon name="movies" className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white font-mono leading-tight">
+              {panel.data.movies.toLocaleString()}
+            </div>
+            <div class="text-[11px] text-slate-400">Movies</div>
+          </div>
+        </div>
+
+        <div class="glass-inset p-3 flex items-center gap-2.5">
+          <Icon name="anime" className="w-4 h-4 text-sky-400 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white font-mono leading-tight">
+              {panel.data.anime.toLocaleString()}
+            </div>
+            <div class="text-[11px] text-slate-400">Anime</div>
+          </div>
+        </div>
+
+        <div class="glass-inset p-3 flex items-center gap-2.5">
+          <Icon name="play" className="w-4 h-4 text-slate-300 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white font-mono leading-tight">
+              {panel.data.plays.toLocaleString()}
+            </div>
+            <div class="text-[11px] text-slate-400">Plays</div>
+          </div>
+        </div>
+
+        <div class="glass-inset p-3 flex items-center gap-2.5">
+          <Icon name="star" className="w-4 h-4 text-amber-400 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white font-mono leading-tight">
+              {panel.data.ratings.toLocaleString()}
+            </div>
+            <div class="text-[11px] text-slate-400">Ratings</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  {/each}
+</div>
+
+<!-- Screen Time Section (Screenshot 4 inspiration) -->
+<div class="glass-card p-6 space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <h2 class="text-base font-bold text-white">Screen Time</h2>
+      <span class="meta-chip font-mono !text-[11px] !py-0.5 text-slate-400">
+        {formatShortDateRange(activeScreenTime.start_date, activeScreenTime.end_date)}
+      </span>
+    </div>
+
+    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start">
+      {#each [
+        { id: '7d', label: '7 Days' },
+        { id: '30d', label: '30 Days' }
+      ] as rng (rng.id)}
+        <button
+          type="button"
+          on:click={() => (screenTimeRange = rng.id as '7d' | '30d')}
+          class="px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {screenTimeRange === rng.id
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
+        >
+          {rng.label}
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-3">
+    <!-- 1. Daily Breakdown -->
+    <div class="glass-inset p-4 col-span-2 md:col-span-3 lg:col-span-3 flex flex-col justify-between gap-3 min-h-[132px]">
+      <span class="text-xs font-semibold text-slate-300">Daily Breakdown</span>
+      {#if activeScreenTime.total_minutes === 0}
+        <div class="flex-1 flex items-center justify-center text-xs text-slate-500 text-center">
+          No screen time this period
+        </div>
+      {:else}
+        <div class="space-y-1.5">
+          <div class="h-14 flex items-end gap-1">
+            {#each activeScreenTime.daily_breakdown as day (day.date)}
+              {@const pct = day.minutes > 0 ? Math.max(12, Math.round((day.minutes / maxScreenTimeDayMinutes) * 100)) : 4}
+              <div
+                title={`${day.date} (${day.weekday}): ${formatDurationHM(day.minutes)} (${day.event_count} ${day.event_count === 1 ? 'play' : 'plays'})`}
+                class="flex-1 h-full flex items-end"
+              >
+                <div
+                  style="height: {pct}%"
+                  class="w-full rounded-t-[3px] transition-all {day.minutes > 0
+                    ? 'bg-indigo-400/90'
+                    : 'bg-slate-300/40 dark:bg-white/[0.06]'}"
+                ></div>
+              </div>
+            {/each}
+          </div>
+          {#if screenTimeRange === '7d'}
+            <div class="flex items-center gap-1 text-[9px] font-mono text-slate-500">
+              {#each activeScreenTime.daily_breakdown as day (day.date)}
+                <span class="flex-1 text-center truncate">{day.weekday.slice(0, 2)}</span>
+              {/each}
+            </div>
+          {:else}
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-500">
+              <span>{activeScreenTime.start_date.slice(5)}</span>
+              <span>{activeScreenTime.end_date.slice(5)}</span>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+
+    <!-- 2. Daily Average -->
+    <div class="glass-inset p-4 col-span-1 md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 min-h-[132px]">
+      <span class="text-xs font-semibold text-slate-300">Daily Average</span>
+      <div class="text-2xl font-extrabold text-white font-mono">
+        {formatDurationHM(Math.round(activeScreenTime.daily_average_minutes))}
+      </div>
+      <span class="text-[11px] font-medium {dailyAvgDelta.toneClass}">
+        {dailyAvgDelta.text}
+      </span>
+    </div>
+
+    <!-- 3. Peak Hours -->
+    <div class="glass-inset p-4 col-span-2 md:col-span-6 lg:col-span-3 flex flex-col justify-between gap-3 min-h-[132px]">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-slate-300">Peak Hours</span>
+        {#if activeScreenTime.peak_hour_start != null}
+          <span class="text-xs font-mono font-bold text-indigo-300">
+            {formatPeakWindow(activeScreenTime.peak_hour_start, activeScreenTime.peak_hour_end)}
+          </span>
+        {/if}
+      </div>
+      {#if activeScreenTime.total_minutes === 0}
+        <div class="flex-1 flex items-center justify-center text-xs text-slate-500 text-center">
+          No screen time this period
+        </div>
+      {:else}
+        <div class="space-y-1.5">
+          <div class="h-14 flex items-end gap-[2px]">
+            {#each activeScreenTime.hourly_breakdown as hb (hb.hour)}
+              {@const pct = hb.minutes > 0 ? Math.max(12, Math.round((hb.minutes / maxScreenTimeHourMinutes) * 100)) : 5}
+              {@const isPeak = isHourInPeakWindow(
+                hb.hour,
+                activeScreenTime.peak_hour_start ?? null,
+                activeScreenTime.peak_hour_end ?? null
+              )}
+              <div
+                title={`${String(hb.hour).padStart(2, '0')}:00 — ${formatDurationHM(hb.minutes)} (${hb.event_count} ${hb.event_count === 1 ? 'play' : 'plays'})`}
+                class="flex-1 h-full flex items-end"
+              >
+                <div
+                  style="height: {pct}%"
+                  class="w-full rounded-t-[2px] {hb.minutes > 0
+                    ? isPeak
+                      ? 'bg-emerald-400'
+                      : 'bg-indigo-400/55'
+                    : 'bg-slate-300/35 dark:bg-white/[0.05]'}"
+                ></div>
+              </div>
+            {/each}
+          </div>
+          <div class="flex items-center justify-between text-[9px] font-mono text-slate-500">
+            <span>00h</span>
+            <span>06h</span>
+            <span>12h</span>
+            <span>18h</span>
+            <span>23h</span>
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <!-- 4. Total -->
+    <div class="glass-inset p-4 col-span-1 md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 min-h-[132px]">
+      <span class="text-xs font-semibold text-slate-300">Total</span>
+      <div class="text-2xl font-extrabold text-white font-mono">
+        {formatDurationHM(activeScreenTime.total_minutes)}
+      </div>
+      <span class="text-[11px] font-medium {totalDelta.toneClass}">
+        {totalDelta.text}
+      </span>
+    </div>
+
+    <!-- 5. Waking Hours -->
+    <div class="glass-inset p-4 col-span-2 md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 min-h-[132px]">
+      <span class="text-xs font-semibold text-slate-300">Waking Hours</span>
+      <div class="text-2xl font-extrabold text-white font-mono">
+        {activeScreenTime.waking_hours_pct}%
+      </div>
+      <span class="text-[11px] font-medium {wakingDelta.toneClass}">
+        {wakingDelta.text}
+      </span>
+    </div>
+  </div>
+</div>
+
 <!-- Section Watch Time Cards & Doughnut Chart -->
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
   <div class="lg:col-span-2 glass-card p-6 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <h2 class="text-base font-bold text-white">Watch Time Timeline</h2>
-        <p class="text-xs text-slate-400">Hours watched across Movies, TV Shows, and Anime</p>
-      </div>
+      <h2 class="text-base font-bold text-white">Watch Time Timeline</h2>
       <div class="glass-inset p-1 inline-flex items-center gap-1 self-start">
         {#each [
           { id: 'week', label: 'By Week' },
@@ -375,10 +722,7 @@
   </div>
 
   <div class="glass-card p-6 flex flex-col justify-between space-y-4">
-    <div>
-      <h2 class="text-base font-bold text-white">Watch Time by Section</h2>
-      <p class="text-xs text-slate-400">Every play event counted (incl. rewatches)</p>
-    </div>
+    <h2 class="text-base font-bold text-white">Watch Time by Section</h2>
     <div class="h-48 w-full">
       <canvas bind:this={sectionPieCanvas}></canvas>
     </div>
@@ -397,18 +741,10 @@
 <!-- Streaks & 365-Day Activity Heatmap -->
 <div class="glass-card p-6 space-y-4">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-    <div>
-      <h2 class="text-base font-bold text-white">Activity Heatmap (Last 365 Days)</h2>
-      <p class="text-xs text-slate-400">
-        Daily watch activity in {stats.timezone}
-        {#if stats.streaks.longest_streak_start && stats.streaks.longest_streak_end}
-          · Best streak: {stats.streaks.longest_streak_days} days ({stats.streaks.longest_streak_start} to {stats.streaks.longest_streak_end})
-        {/if}
-      </p>
-    </div>
+    <h2 class="text-base font-bold text-white">Activity Heatmap (Last 365 Days)</h2>
     <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
       <span>Less</span>
-      <span class="w-3 h-3 rounded-[2px] bg-white/[0.04] border border-white/[0.06] inline-block"></span>
+      <span class="w-3 h-3 rounded-[2px] bg-slate-200/80 dark:bg-white/[0.04] border border-slate-300/60 dark:border-white/[0.06] inline-block"></span>
       <span class="w-3 h-3 rounded-[2px] bg-emerald-800/70 inline-block"></span>
       <span class="w-3 h-3 rounded-[2px] bg-emerald-600/70 inline-block"></span>
       <span class="w-3 h-3 rounded-[2px] bg-emerald-500/85 inline-block"></span>
@@ -416,7 +752,7 @@
       <span>More</span>
     </div>
   </div>
-  <div class="overflow-x-auto pb-2">
+  <div class="overflow-x-auto pb-1 select-none">
     <div class="inline-flex gap-2 min-w-[680px]">
       <div class="flex flex-col justify-between pt-5 pb-0.5 text-[10px] font-mono text-slate-500 shrink-0 select-none">
         <span></span>
@@ -435,14 +771,10 @@
             </span>
             {#each col.days as day, rIdx (day?.date ?? `${cIdx}-${rIdx}`)}
               {#if day}
-                <button
-                  type="button"
-                  on:mouseenter={() => (selectedHeatmapDay = day)}
-                  on:focus={() => (selectedHeatmapDay = day)}
-                  on:click={() => (selectedHeatmapDay = day)}
-                  aria-label={`${day.date}: ${day.event_count} plays (${day.minutes} min)`}
-                  class="w-3 h-3 rounded-[3px] border transition-transform hover:scale-125 focus:outline-none focus:ring-1 focus:ring-emerald-400 {heatmapColorClass(day)} {selectedHeatmapDay?.date === day.date ? 'ring-1 ring-white' : ''}"
-                ></button>
+                <div
+                  title={`${day.date}: ${day.event_count} ${day.event_count === 1 ? 'play' : 'plays'} (${day.minutes} min)`}
+                  class="w-3 h-3 rounded-[3px] border {heatmapColorClass(day)}"
+                ></div>
               {:else}
                 <div class="w-3 h-3 {heatmapColorClass(null)}" aria-hidden="true"></div>
               {/if}
@@ -452,38 +784,19 @@
       </div>
     </div>
   </div>
-  <div class="text-[11px] font-mono text-slate-400 pt-1 border-t border-white/[0.06] flex items-center justify-between">
-    {#if selectedHeatmapDay}
-      <span>
-        <strong class="text-slate-200">{selectedHeatmapDay.date}</strong> · {selectedHeatmapDay.event_count} {selectedHeatmapDay.event_count === 1 ? 'play' : 'plays'} ({selectedHeatmapDay.minutes} min)
-      </span>
-    {:else}
-      <span class="text-slate-500">Hover or tap any square to inspect daily activity.</span>
-    {/if}
-  </div>
 </div>
 
 <!-- Rating Distribution & Provider Comparisons -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
   <div class="glass-card p-6 space-y-4">
-    <div>
-      <h2 class="text-base font-bold text-white">Rating Distribution (1–10)</h2>
-      <p class="text-xs text-slate-400">
-        Breakdown of your {stats.ratings.total_ratings} ratings across Movies, TV, and Anime
-      </p>
-    </div>
+    <h2 class="text-base font-bold text-white">Rating Distribution (1–10)</h2>
     <div class="h-64 w-full">
       <canvas bind:this={ratingDistCanvas}></canvas>
     </div>
   </div>
 
   <div class="glass-card p-6 space-y-4">
-    <div>
-      <h2 class="text-base font-bold text-white">Your Ratings vs. Community Averages</h2>
-      <p class="text-xs text-slate-400">
-        Comparison across shared titles and episodes on a 10-point scale
-      </p>
-    </div>
+    <h2 class="text-base font-bold text-white">Your Ratings vs. Community Averages</h2>
     <div class="space-y-3">
       {#each stats.ratings?.provider_comparisons ?? [] as comp (comp.provider)}
         <div class="glass-inset p-4 flex items-center justify-between gap-4">
@@ -529,10 +842,7 @@
 <!-- Breakdowns -->
 <div class="glass-card p-6 space-y-5">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div>
-      <h2 class="text-base font-bold text-white">Catalog Breakdowns</h2>
-      <p class="text-xs text-slate-400">Ranked by watch time across your watched history</p>
-    </div>
+    <h2 class="text-base font-bold text-white">Catalog Breakdowns</h2>
     <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
       {#each [
         { id: 'genres', label: 'Genres' },
@@ -592,97 +902,211 @@
 
 <!-- Completion & Drop Rates -->
 <div class="glass-card p-6 space-y-4">
-  <div>
-    <h2 class="text-base font-bold text-white">Completion & Drop Rates</h2>
-    <p class="text-xs text-slate-400">Library status distribution across sections</p>
-  </div>
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <h2 class="text-base font-bold text-white">Completion & Drop Rates</h2>
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
     {#each stats.completion ?? [] as item (item.scope)}
-      <div class="glass-inset p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-white">{scopeLabel(item.scope)}</span>
-          <span class="text-xs font-mono text-slate-400">{item.total} titles</span>
+      {@const totalCount = Math.max(1, item.total)}
+      {@const completedPct = (item.completed / totalCount) * 100}
+      {@const watchingPct = (item.watching / totalCount) * 100}
+      {@const planPct = (item.plan_to_watch / totalCount) * 100}
+      {@const droppedPct = (item.dropped / totalCount) * 100}
+      <div class="glass-inset p-4 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <Icon name={scopeIconName(item.scope)} className="w-4 h-4 text-indigo-400 shrink-0" />
+            <span class="text-xs font-bold uppercase tracking-wider text-white truncate">
+              {scopeLabel(item.scope)}
+            </span>
+          </div>
+          <span class="meta-chip !px-2 !py-0.5 !text-[10px] font-mono shrink-0">
+            {item.total} {item.total === 1 ? 'title' : 'titles'}
+          </span>
         </div>
-        <div class="flex items-center justify-between text-xs">
+
+        <!-- Multi-segment stacked status bar -->
+        <div
+          class="h-2.5 w-full rounded-full overflow-hidden flex bg-slate-200/80 dark:bg-white/[0.06]"
+          aria-label={`${scopeLabel(item.scope)} status distribution`}
+        >
+          {#if item.total > 0}
+            {#if item.completed > 0}
+              <div
+                style="width: {completedPct}%"
+                title={`Completed: ${item.completed}`}
+                class="h-full bg-emerald-400"
+              ></div>
+            {/if}
+            {#if item.watching > 0}
+              <div
+                style="width: {watchingPct}%"
+                title={`Watching: ${item.watching}`}
+                class="h-full bg-amber-400"
+              ></div>
+            {/if}
+            {#if item.plan_to_watch > 0}
+              <div
+                style="width: {planPct}%"
+                title={`Plan to Watch: ${item.plan_to_watch}`}
+                class="h-full bg-sky-400"
+              ></div>
+            {/if}
+            {#if item.dropped > 0}
+              <div
+                style="width: {droppedPct}%"
+                title={`Dropped: ${item.dropped}`}
+                class="h-full bg-rose-400"
+              ></div>
+            {/if}
+          {/if}
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-0.5">
           <div>
-            <span class="text-slate-400">Completion:</span>
-            <span class="font-mono font-bold text-emerald-400 ml-1">{item.completion_rate}%</span>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Completion</div>
+            <div class="text-lg font-extrabold font-mono text-emerald-400 leading-tight mt-0.5">
+              {item.completion_rate}%
+            </div>
           </div>
           <div>
-            <span class="text-slate-400">Drop:</span>
-            <span class="font-mono font-bold text-rose-400 ml-1">{item.drop_rate}%</span>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Drop</div>
+            <div class="text-lg font-extrabold font-mono text-rose-400 leading-tight mt-0.5">
+              {item.drop_rate}%
+            </div>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-1.5 text-[11px] pt-1 border-t border-white/[0.07]">
-          <div class="text-amber-300">Watching: <span class="font-mono font-bold">{item.watching}</span></div>
-          <div class="text-emerald-300">Completed: <span class="font-mono font-bold">{item.completed}</span></div>
-          <div class="text-cyan-300">Plan: <span class="font-mono font-bold">{item.plan_to_watch}</span></div>
-          <div class="text-rose-300">Dropped: <span class="font-mono font-bold">{item.dropped}</span></div>
+
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] pt-2.5 border-t border-white/[0.07]">
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-slate-300">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span>Completed</span>
+            </span>
+            <span class="font-mono font-bold text-white">{item.completed}</span>
+          </div>
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-slate-300">
+              <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <span>Watching</span>
+            </span>
+            <span class="font-mono font-bold text-white">{item.watching}</span>
+          </div>
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-slate-300">
+              <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+              <span>Plan</span>
+            </span>
+            <span class="font-mono font-bold text-white">{item.plan_to_watch}</span>
+          </div>
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-slate-300">
+              <span class="w-2 h-2 rounded-full bg-rose-400 shrink-0"></span>
+              <span>Dropped</span>
+            </span>
+            <span class="font-mono font-bold text-white">{item.dropped}</span>
+          </div>
         </div>
       </div>
     {/each}
   </div>
 </div>
 
-<!-- Most-Watched Actors & Directors -->
+<!-- Most-Watched Cast & Crew (Horizontal Portrait Rail) -->
 <div class="glass-card p-6 space-y-4">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div>
-      <h2 class="text-base font-bold text-white">Most-Watched Cast & Crew</h2>
-      <p class="text-xs text-slate-400">Top actors and directors across your watched Movies and TV Shows</p>
-    </div>
-    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start">
-      <button
-        type="button"
-        on:click={() => (peopleTab = 'actors')}
-        class="px-3.5 py-1 rounded-[10px] text-xs font-semibold transition-all {peopleTab === 'actors'
-          ? 'glass-control-active'
-          : 'text-slate-400 hover:text-white'}"
-      >
-        Actors ({stats.people?.actors?.length ?? 0})
-      </button>
-      <button
-        type="button"
-        on:click={() => (peopleTab = 'directors')}
-        class="px-3.5 py-1 rounded-[10px] text-xs font-semibold transition-all {peopleTab === 'directors'
-          ? 'glass-control-active'
-          : 'text-slate-400 hover:text-white'}"
-      >
-        Directors ({stats.people?.directors?.length ?? 0})
-      </button>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-base font-bold text-white">Most-Watched Cast & Crew</h2>
+    <div class="flex items-center gap-2">
+      {#if activePeople.length > 0}
+        <div class="hidden sm:inline-flex items-center gap-1">
+          <button
+            type="button"
+            on:click={() => scrollPeopleRail(-1)}
+            aria-label="Scroll cast and crew left"
+            class="glass-control !h-8 !w-8 !px-0"
+          >
+            <Icon name="chevron-left" className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            on:click={() => scrollPeopleRail(1)}
+            aria-label="Scroll cast and crew right"
+            class="glass-control !h-8 !w-8 !px-0"
+          >
+            <Icon name="chevron-right" className="w-4 h-4" />
+          </button>
+        </div>
+      {/if}
+
+      <div class="glass-inset p-1 inline-flex items-center gap-1">
+        <button
+          type="button"
+          on:click={() => (peopleTab = 'actors')}
+          class="px-3.5 py-1 rounded-[10px] text-xs font-semibold transition-all {peopleTab === 'actors'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
+        >
+          Actors ({stats.people?.actors?.length ?? 0})
+        </button>
+        <button
+          type="button"
+          on:click={() => (peopleTab = 'directors')}
+          class="px-3.5 py-1 rounded-[10px] text-xs font-semibold transition-all {peopleTab === 'directors'
+            ? 'glass-control-active'
+            : 'text-slate-400 hover:text-white'}"
+        >
+          Directors ({stats.people?.directors?.length ?? 0})
+        </button>
+      </div>
     </div>
   </div>
 
   {#if activePeople.length === 0}
     <p class="text-xs text-slate-500 py-6 text-center">No {peopleTab} recorded in your watch history yet.</p>
   {:else}
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div
+      bind:this={peopleRailEl}
+      class="flex gap-3.5 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth no-scrollbar"
+    >
       {#each activePeople as person, idx (person.name)}
         <svelte:element
           this={person.person_id ? 'a' : 'div'}
           href={person.person_id ? `/actors/${person.person_id}` : undefined}
-          class="group glass-inset p-3 hover:border-indigo-400/40 transition-colors flex items-center gap-3"
+          class="w-[152px] sm:w-[168px] shrink-0 snap-start glass-card-interactive !rounded-[14px] overflow-hidden flex flex-col group hover:-translate-y-0.5"
         >
-          {#if tmdbImageUrl(person.profile_path, 'w200')}
-            <img
-              src={tmdbImageUrl(person.profile_path, 'w200')}
-              alt={person.name}
-              class="w-11 h-14 rounded-[8px] object-cover border border-white/10 shrink-0"
-              loading="lazy"
-            />
-          {:else}
-            <div class="w-11 h-14 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] font-mono text-slate-500 shrink-0">
+          <div class="aspect-[3/4] bg-[#080a12] relative overflow-hidden">
+            {#if tmdbImageUrl(person.profile_path, 'w300')}
+              <img
+                src={tmdbImageUrl(person.profile_path, 'w300')}
+                alt={person.name}
+                loading="lazy"
+                class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+              />
+            {:else}
+              <div class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500 bg-gradient-to-br from-indigo-950/40 via-[#0d111e] to-[#080a12]">
+                <Icon name="user" className="w-7 h-7 opacity-60" />
+                <span class="text-[10px] font-mono">No Photo</span>
+              </div>
+            {/if}
+            <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-transparent pointer-events-none"></div>
+            <span
+              data-on-dark
+              class="absolute bottom-2 left-2 h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-mono font-bold text-slate-100 leading-none"
+            >
               #{idx + 1}
+            </span>
+          </div>
+
+          <div class="p-3 space-y-1 flex-1 flex flex-col justify-between">
+            <p class="text-xs font-bold text-white group-hover:text-indigo-300 transition-colors truncate">
+              {person.name}
+            </p>
+            <div class="space-y-0.5">
+              <p class="text-xs text-indigo-400 font-mono font-bold">
+                {person.hours} h
+              </p>
+              <p class="text-[10px] text-slate-400 font-mono truncate">
+                {person.title_count} {person.title_count === 1 ? 'title' : 'titles'} · {person.event_count} {person.event_count === 1 ? 'play' : 'plays'}
+              </p>
             </div>
-          {/if}
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-bold text-white group-hover:text-indigo-300 transition-colors truncate">{person.name}</p>
-            <p class="text-[11px] text-indigo-400 font-mono font-semibold mt-0.5">
-              {person.hours} h · {person.title_count} {person.title_count === 1 ? 'title' : 'titles'}
-            </p>
-            <p class="text-[10px] text-slate-500">
-              {person.event_count} {person.event_count === 1 ? 'play' : 'plays'}
-            </p>
           </div>
         </svelte:element>
       {/each}

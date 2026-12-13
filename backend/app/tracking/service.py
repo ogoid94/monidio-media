@@ -11,17 +11,21 @@ from app.tracking.episodes import (
     resolve_and_ensure_stored,
     validate_position,
 )
+from app.tracking.export import export_user_data, export_user_library_csv
 from app.tracking.library import (
+    bulk_library_action,
     delete_library_entry,
     ensure_auto_library_entry,
     fetch_media_metadata_map,
     hydrate_library_entries,
     list_library_entries,
+    quick_upsert_library_entry,
     reconcile_followed_completed_entries,
     upsert_library_entry,
 )
 from app.tracking.lists import (
     add_item_to_list,
+    bulk_remove_list_items,
     create_custom_list,
     delete_custom_list,
     get_or_create_favourites_list,
@@ -61,7 +65,9 @@ __all__ = [
     "_resolve_and_ensure_stored",
     "_sync_completion_and_follow_after_watch",
     "add_item_to_list",
+    "bulk_library_action",
     "bulk_record_watch_events",
+    "bulk_remove_list_items",
     "create_custom_list",
     "decode_tracking_cursor",
     "delete_custom_list",
@@ -70,6 +76,8 @@ __all__ = [
     "delete_watch_event",
     "encode_tracking_cursor",
     "ensure_auto_library_entry",
+    "export_user_data",
+    "export_user_library_csv",
     "fetch_media_metadata_map",
     "get_aired_anime_episode_count",
     "get_media_tracking_state",
@@ -81,6 +89,7 @@ __all__ = [
     "list_user_lists",
     "list_watch_events",
     "mark_all_regular_episodes_watched",
+    "quick_upsert_library_entry",
     "reconcile_followed_completed_entries",
     "record_full_title_watch",
     "record_watch_event",

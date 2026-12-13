@@ -7,11 +7,11 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import and_, or_, select, text
+from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
-from app.catalog.service import Media, get_media_by_ids
+from app.catalog.service import Media, get_media_by_ids, get_or_create
 from app.screen.models import Episode, Movie, Show
 from app.screen.service import get_screen_summaries_by_media_ids
 from app.tracking.episodes import (
@@ -26,10 +26,16 @@ from app.tracking.episodes import (
 from app.tracking.exceptions import InvalidPositionError, TrackingNotFoundError
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.tracking.schemas import (
+    BulkActionResponse,
     EpisodePosition,
+    LibraryBulkActionRequest,
     LibraryEntryResponse,
     LibraryEntryUpsertRequest,
     LibraryPageResponse,
+    LibraryQuickUpsertRequest,
+    LibrarySortBy,
+    ListItemAddRequest,
+    SortDir,
 )
 
 logger = logging.getLogger(__name__)
@@ -482,10 +488,12 @@ async def list_library_entries(
     status: str | None = None,
     is_followed: bool | None = None,
     q: str | None = None,
+    sort_by: LibrarySortBy = "updated_at",
+    sort_dir: SortDir = "desc",
     limit: int = 24,
     cursor: str | None = None,
 ) -> LibraryPageResponse:
-    """Keyset-paginated library entries ordered by (updated_at DESC, id DESC)."""
+    """Paginated library entries with sorting (updated_at, rating, title, release_year)."""
     stmt = (
         select(LibraryEntry)
         .join(Media, Media.id == LibraryEntry.media_id)
@@ -497,8 +505,11 @@ async def list_library_entries(
         stmt = stmt.where(LibraryEntry.status == status)
     if is_followed is not None:
         stmt = stmt.where(LibraryEntry.is_followed.is_(is_followed))
+
+    joined_screen = False
     if q and q.strip():
         pattern = f"%{q.strip()}%"
+        joined_screen = True
         stmt = (
             stmt.outerjoin(Movie, Movie.media_id == Media.id)
             .outerjoin(Show, Show.media_id == Media.id)
@@ -515,35 +526,194 @@ async def list_library_entries(
             )
         )
 
-    if cursor:
-        raw_ts, raw_id = decode_tracking_cursor(cursor)
-        if not isinstance(raw_ts, str):
-            raise ValueError("Invalid library cursor timestamp")
-        cursor_ts = datetime.fromisoformat(raw_ts)
-        cursor_id = uuid.UUID(raw_id)
-        stmt = stmt.where(
-            or_(
-                LibraryEntry.updated_at < cursor_ts,
+    use_keyset = sort_by == "updated_at" and sort_dir == "desc"
+    if use_keyset:
+        if cursor:
+            raw_ts, raw_id = decode_tracking_cursor(cursor)
+            if not isinstance(raw_ts, str) or raw_ts == "offset":
+                raise ValueError("Invalid library cursor timestamp")
+            cursor_ts = datetime.fromisoformat(raw_ts)
+            cursor_id = uuid.UUID(raw_id)
+            stmt = stmt.where(
+                or_(
+                    LibraryEntry.updated_at < cursor_ts,
+                    and_(
+                        LibraryEntry.updated_at == cursor_ts,
+                        LibraryEntry.id < cursor_id,
+                    ),
+                )
+            )
+
+        stmt = stmt.order_by(LibraryEntry.updated_at.desc(), LibraryEntry.id.desc()).limit(
+            limit + 1
+        )
+        rows = list((await session.execute(stmt)).scalars().all())
+        has_more = len(rows) > limit
+        kept = rows[:limit]
+        next_cursor = (
+            encode_tracking_cursor(kept[-1].updated_at.isoformat(), str(kept[-1].id))
+            if has_more and kept
+            else None
+        )
+    else:
+        offset = 0
+        if cursor:
+            raw_kind, raw_offset = decode_tracking_cursor(cursor)
+            if raw_kind != "offset":
+                raise ValueError("Invalid library offset cursor")
+            offset = max(0, int(raw_offset))
+
+        if sort_by == "rating":
+            stmt = stmt.outerjoin(
+                Rating,
                 and_(
-                    LibraryEntry.updated_at == cursor_ts,
-                    LibraryEntry.id < cursor_id,
+                    Rating.user_id == user_id,
+                    Rating.media_id == LibraryEntry.media_id,
+                    Rating.season_number.is_(None),
+                    Rating.episode_number.is_(None),
                 ),
             )
+            order_col = (
+                Rating.rating.asc().nullslast()
+                if sort_dir == "asc"
+                else Rating.rating.desc().nullslast()
+            )
+            stmt = stmt.order_by(
+                order_col,
+                LibraryEntry.updated_at.desc(),
+                LibraryEntry.id.desc(),
+            )
+        elif sort_by == "title":
+            if not joined_screen:
+                stmt = stmt.outerjoin(Movie, Movie.media_id == Media.id).outerjoin(
+                    Show, Show.media_id == Media.id
+                )
+            title_expr = func.lower(
+                func.coalesce(Movie.title, Show.name, Media.title, "")
+            )
+            stmt = stmt.order_by(
+                title_expr.asc() if sort_dir == "asc" else title_expr.desc(),
+                LibraryEntry.id.desc(),
+            )
+        elif sort_by == "release_year":
+            year_col = (
+                Media.release_year.asc().nullslast()
+                if sort_dir == "asc"
+                else Media.release_year.desc().nullslast()
+            )
+            stmt = stmt.order_by(
+                year_col,
+                LibraryEntry.updated_at.desc(),
+                LibraryEntry.id.desc(),
+            )
+        else:
+            stmt = stmt.order_by(LibraryEntry.updated_at.asc(), LibraryEntry.id.asc())
+
+        stmt = stmt.offset(offset).limit(limit + 1)
+        rows = list((await session.execute(stmt)).scalars().all())
+        has_more = len(rows) > limit
+        kept = rows[:limit]
+        next_cursor = (
+            encode_tracking_cursor("offset", str(offset + len(kept)))
+            if has_more and kept
+            else None
         )
 
-    stmt = stmt.order_by(LibraryEntry.updated_at.desc(), LibraryEntry.id.desc()).limit(
-        limit + 1
-    )
-    rows = list((await session.execute(stmt)).scalars().all())
-    has_more = len(rows) > limit
-    kept = rows[:limit]
-    next_cursor = (
-        encode_tracking_cursor(kept[-1].updated_at.isoformat(), str(kept[-1].id))
-        if has_more and kept
-        else None
-    )
     items = await hydrate_library_entries(session, user_id, kept)
     return LibraryPageResponse(items=items, next_cursor=next_cursor)
+
+
+async def quick_upsert_library_entry(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    req: LibraryQuickUpsertRequest,
+) -> LibraryEntryResponse:
+    """Resolve media_id from external ID (when needed) and upsert library status."""
+    resolved_media_id = req.media_id
+    if resolved_media_id is None:
+        if req.kind in ("movie", "tv"):
+            if req.tmdb_id is None:
+                raise ValueError(f"{req.kind} quick-upsert requires media_id or tmdb_id.")
+            media = await get_or_create(session, kind=req.kind, tmdb_id=req.tmdb_id)
+            resolved_media_id = media.id
+        else:
+            if req.anilist_id is None:
+                raise ValueError("anime quick-upsert requires media_id or anilist_id.")
+            media = await get_or_create(session, kind="anime", anilist_id=req.anilist_id)
+            resolved_media_id = media.id
+
+    return await upsert_library_entry(
+        session,
+        user_id,
+        LibraryEntryUpsertRequest(media_id=resolved_media_id, status=req.status),
+    )
+
+
+async def bulk_library_action(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    req: LibraryBulkActionRequest,
+) -> BulkActionResponse:
+    """Apply a batch action (set_status, delete, or add_to_list) across library media IDs."""
+    unique_ids = list(dict.fromkeys(req.media_ids))
+    if not unique_ids:
+        return BulkActionResponse(updated=0)
+
+    if req.action == "set_status":
+        if req.status is None:
+            raise ValueError("status is required for set_status bulk action.")
+        updated = 0
+        failed = 0
+        errors: list[str] = []
+        for mid in unique_ids:
+            try:
+                await upsert_library_entry(
+                    session,
+                    user_id,
+                    LibraryEntryUpsertRequest(media_id=mid, status=req.status),
+                )
+                updated += 1
+            except (InvalidPositionError, TrackingNotFoundError) as exc:
+                failed += 1
+                errors.append(str(exc))
+        return BulkActionResponse(updated=updated, failed=failed, errors=errors)
+
+    if req.action == "delete":
+        res = await session.execute(
+            delete(LibraryEntry).where(
+                LibraryEntry.user_id == user_id,
+                LibraryEntry.media_id.in_(unique_ids),
+            )
+        )
+        await session.flush()
+        return BulkActionResponse(updated=int(getattr(res, "rowcount", 0) or 0))
+
+    if req.list_id is None:
+        raise ValueError("list_id is required for add_to_list bulk action.")
+
+    from app.tracking.lists import add_item_to_list
+
+    updated = 0
+    failed = 0
+    errors = []
+    for mid in unique_ids:
+        try:
+            await add_item_to_list(
+                session,
+                user_id,
+                req.list_id,
+                ListItemAddRequest(media_id=mid),
+            )
+            updated += 1
+        except TrackingNotFoundError as exc:
+            if f"List {req.list_id}" in str(exc):
+                raise
+            failed += 1
+            errors.append(str(exc))
+        except InvalidPositionError as exc:
+            failed += 1
+            errors.append(str(exc))
+    return BulkActionResponse(updated=updated, failed=failed, errors=errors)
 
 
 async def reconcile_followed_completed_entries(session: AsyncSession) -> int:

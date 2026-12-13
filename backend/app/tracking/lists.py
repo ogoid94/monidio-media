@@ -17,6 +17,7 @@ from app.tracking.exceptions import ImmutableListError, TrackingNotFoundError
 from app.tracking.library import fetch_media_metadata_map
 from app.tracking.models import ListItem
 from app.tracking.schemas import (
+    BulkActionResponse,
     ListCreateRequest,
     ListItemAddRequest,
     ListItemResponse,
@@ -346,3 +347,32 @@ async def list_items_in_list(
         else None
     )
     return ListItemsPageResponse(items=items, next_cursor=next_cursor)
+
+
+async def bulk_remove_list_items(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    list_id: uuid.UUID,
+    media_ids: list[uuid.UUID],
+) -> BulkActionResponse:
+    """Remove multiple media items from a user list in one operation."""
+    lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
+    lst = (await session.execute(lst_stmt)).scalar_one_or_none()
+    if lst is None:
+        raise TrackingNotFoundError(f"List {list_id} not found.")
+
+    unique_ids = list(dict.fromkeys(media_ids))
+    if not unique_ids:
+        return BulkActionResponse(updated=0)
+
+    res = await session.execute(
+        delete(ListItem).where(
+            ListItem.list_id == list_id,
+            ListItem.media_id.in_(unique_ids),
+        )
+    )
+    removed = int(getattr(res, "rowcount", 0) or 0)
+    if removed > 0:
+        lst.updated_at = datetime.now(UTC)
+    await session.flush()
+    return BulkActionResponse(updated=removed)

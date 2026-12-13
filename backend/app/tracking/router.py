@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import uuid
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -15,10 +17,15 @@ from app.tracking.exceptions import (
     TrackingNotFoundError,
 )
 from app.tracking.schemas import (
+    BulkActionResponse,
+    LibraryBulkActionRequest,
     LibraryEntryResponse,
     LibraryEntryUpsertRequest,
     LibraryPageResponse,
+    LibraryQuickUpsertRequest,
+    LibrarySortBy,
     LibraryStatus,
+    ListBulkRemoveRequest,
     ListCreateRequest,
     ListItemAddRequest,
     ListItemResponse,
@@ -29,6 +36,7 @@ from app.tracking.schemas import (
     MediaTrackingStateResponse,
     RatingResponse,
     RatingUpsertRequest,
+    SortDir,
     WatchEventBulkCreateRequest,
     WatchEventCreateRequest,
     WatchEventPassRequest,
@@ -39,17 +47,22 @@ from app.tracking.schemas import (
 )
 from app.tracking.service import (
     add_item_to_list,
+    bulk_library_action,
     bulk_record_watch_events,
+    bulk_remove_list_items,
     create_custom_list,
     delete_custom_list,
     delete_library_entry,
     delete_rating,
     delete_watch_event,
+    export_user_data,
+    export_user_library_csv,
     get_media_tracking_state,
     list_items_in_list,
     list_library_entries,
     list_user_lists,
     list_watch_events,
+    quick_upsert_library_entry,
     record_full_title_watch,
     record_watch_event,
     remove_item_from_list,
@@ -72,12 +85,14 @@ async def get_library(
     status_filter: LibraryStatus | None = Query(default=None, alias="status"),
     is_followed: bool | None = Query(default=None),
     q: str | None = Query(default=None),
+    sort_by: LibrarySortBy = Query(default="updated_at"),
+    sort_dir: SortDir = Query(default="desc"),
     limit: int = Query(default=24, ge=1, le=100),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> LibraryPageResponse:
-    """List current user's library entries with keyset pagination."""
+    """List current user's library entries with pagination and sorting."""
     try:
         return await list_library_entries(
             session,
@@ -86,12 +101,60 @@ async def get_library(
             status=status_filter,
             is_followed=is_followed,
             q=q,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
             limit=limit,
             cursor=cursor,
         )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@router.post("/library/quick", response_model=LibraryEntryResponse)
+async def quick_add_library_entry(
+    payload: LibraryQuickUpsertRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> LibraryEntryResponse:
+    """Quick-add or update a library entry by media_id, tmdb_id, or anilist_id."""
+    try:
+        res = await quick_upsert_library_entry(session, current_user.id, payload)
+        await session.commit()
+        return res
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    except InvalidPositionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    except TrackingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.post("/library/bulk", response_model=BulkActionResponse)
+async def apply_library_bulk_action(
+    payload: LibraryBulkActionRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> BulkActionResponse:
+    """Apply a batch action (set_status, delete, add_to_list) across multiple library entries."""
+    try:
+        res = await bulk_library_action(session, current_user.id, payload)
+        await session.commit()
+        return res
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    except TrackingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
 
 
@@ -490,3 +553,47 @@ async def remove_list_item(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+
+
+@router.post("/lists/{list_id}/items/bulk-remove", response_model=BulkActionResponse)
+async def bulk_remove_from_list(
+    list_id: uuid.UUID,
+    payload: ListBulkRemoveRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> BulkActionResponse:
+    """Remove multiple media items from a list in one request."""
+    try:
+        res = await bulk_remove_list_items(session, current_user.id, list_id, payload.media_ids)
+        await session.commit()
+        return res
+    except TrackingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.get("/me/export")
+async def export_my_tracking_data(
+    format: Literal["json", "csv"] = Query(default="json"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    """Download the current user's tracking data as JSON or library CSV."""
+    date_tag = datetime.now(UTC).strftime("%Y-%m-%d")
+    if format == "csv":
+        csv_body = await export_user_library_csv(session, current_user.id)
+        filename = f"monidio-media-library-{date_tag}.csv"
+        return Response(
+            content=csv_body,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    data = await export_user_data(session, current_user.id)
+    return Response(
+        content=json.dumps(data, indent=2),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="monidio-media-export-{date_tag}.json"'
+        },
+    )

@@ -189,6 +189,29 @@
 
   $: specialsSeason = seasonNumber === 0 ? (comparison?.specials_season ?? null) : null;
 
+  $: availableAnimeSeasons = ((): Array<{ season_number: number; label: string }> => {
+    const list: Array<{ season_number: number; label: string }> = [];
+    if (comparison?.specials_season) {
+      list.push({ season_number: 0, label: 'Specials' });
+    }
+    for (const s of comparison?.main_seasons ?? []) {
+      list.push({ season_number: s.season_number, label: `S${s.season_number}` });
+    }
+    return list.sort((a, b) => a.season_number - b.season_number);
+  })();
+  $: currentSeasonIdx = availableAnimeSeasons.findIndex((s) => s.season_number === seasonNumber);
+  $: prevSeason = currentSeasonIdx > 0 ? availableAnimeSeasons[currentSeasonIdx - 1] : null;
+  $: nextSeason =
+    currentSeasonIdx >= 0 && currentSeasonIdx < availableAnimeSeasons.length - 1
+      ? availableAnimeSeasons[currentSeasonIdx + 1]
+      : null;
+
+  function animeSeasonHref(sNum: number): string {
+    return preferredTmdbId != null
+      ? `/anime/${anilistId}/season/${sNum}?tmdb_id=${preferredTmdbId}`
+      : `/anime/${anilistId}/season/${sNum}`;
+  }
+
   $: isUnmappedFallback =
     !mainSeason &&
     !specialsSeason &&
@@ -539,29 +562,60 @@
   </title>
 </svelte:head>
 
-<div class="mb-4 flex flex-wrap items-center gap-3">
-  <a
-    href="/anime"
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
-  >
-    <Icon name="chevron-left" className="w-4 h-4" />
-    Anime
-  </a>
-  <span class="text-slate-600 text-xs">/</span>
-  <a
-    href="/anime/{anilistId}"
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
-  >
-    {anime ? anime.display_title : 'Anime Entry'}
-  </a>
-  {#if rootAnimePart && rootAnimePart.anilist_id !== anilistId}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="flex flex-wrap items-center gap-3">
+    <a
+      href="/anime"
+      class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+    >
+      <Icon name="chevron-left" className="w-4 h-4" />
+      Anime
+    </a>
     <span class="text-slate-600 text-xs">/</span>
     <a
-      href="/anime/{rootAnimePart.anilist_id}"
-      class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+      href="/anime/{anilistId}"
+      class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
     >
-      Main Series: {rootAnimePart.display_title}
+      {anime ? anime.display_title : 'Anime Entry'}
     </a>
+    {#if rootAnimePart && rootAnimePart.anilist_id !== anilistId}
+      <span class="text-slate-600 text-xs">/</span>
+      <a
+        href="/anime/{rootAnimePart.anilist_id}"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+      >
+        Main Series: {rootAnimePart.display_title}
+      </a>
+    {/if}
+  </div>
+
+  {#if !loading && (prevSeason || nextSeason)}
+    <nav
+      aria-label="Season navigation"
+      class="inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
+    >
+      {#if prevSeason}
+        <a
+          href={animeSeasonHref(prevSeason.season_number)}
+          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
+        >
+          ← {prevSeason.label}
+        </a>
+        <span class="text-slate-600">·</span>
+      {/if}
+      <span class="px-2 py-0.5 font-bold text-indigo-300">
+        {seasonNumber === 0 ? 'Specials' : `S${seasonNumber}`}
+      </span>
+      {#if nextSeason}
+        <span class="text-slate-600">·</span>
+        <a
+          href={animeSeasonHref(nextSeason.season_number)}
+          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
+        >
+          {nextSeason.label} →
+        </a>
+      {/if}
+    </nav>
   {/if}
 </div>
 

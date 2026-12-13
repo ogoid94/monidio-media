@@ -30,6 +30,8 @@
   let loggingWatch = false;
   let markingAnime = false;
   let unwatchingAnime = false;
+  type AnimeTab = 'details' | 'similar';
+  let activeTab: AnimeTab = 'details';
 
   $: todayStr = new Date().toISOString().slice(0, 10);
   $: currentYear = new Date().getFullYear();
@@ -54,6 +56,7 @@
 
   $: anilistId = Number($page.params.anilistId);
   $: if (anilistId) {
+    activeTab = 'details';
     loadDetail(anilistId);
   }
 
@@ -263,14 +266,6 @@
           isFollowed={tracking?.library_entry?.is_followed ?? false}
           on:change={() => anime && loadTracking(anime.media_id)}
         />
-        {#if !isUnreleased}
-          <RatingInput
-            mediaId={anime.media_id}
-            rating={tracking?.title_rating ?? null}
-            label="Score"
-            on:change={() => anime && loadTracking(anime.media_id)}
-          />
-        {/if}
         <ListPicker
           mediaId={anime.media_id}
           listIds={tracking?.list_ids ?? []}
@@ -338,9 +333,18 @@
         {/if}
       </div>
 
-      <!-- Community Ratings Consensus Row -->
+      <!-- Community Ratings Consensus + User Score Row -->
       <svelte:fragment slot="ratings">
-        <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
+        <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
+          {#if !isUnreleased}
+            <RatingInput
+              mediaId={anime.media_id}
+              rating={tracking?.title_rating ?? null}
+              label="Your Score"
+              on:change={() => anime && loadTracking(anime.media_id)}
+            />
+          {/if}
+
           <a
             href={anime.anilist_url}
             target="_blank"
@@ -348,11 +352,11 @@
             class="glass-control hover:!border-sky-400/50"
           >
             <Icon name="anilist" className="w-5 h-5 shrink-0" />
-            <span class="font-mono font-bold text-white">
+            <span class="font-bold text-white">
               {anime.anilist_average_score != null ? `${anime.anilist_average_score}%` : 'N/A'}
             </span>
             {#if anime.anilist_popularity != null}
-              <span class="font-mono text-slate-400 text-[11px]">({anime.anilist_popularity.toLocaleString()})</span>
+              <span class="text-slate-400 text-[11px]">({anime.anilist_popularity.toLocaleString()})</span>
             {/if}
           </a>
 
@@ -364,11 +368,11 @@
               class="glass-control hover:!border-indigo-400/50"
             >
               <Icon name="mal" className="w-5 h-5 shrink-0" />
-              <span class="font-mono font-bold text-white">
+              <span class="font-bold text-white">
                 {anime.mal_score != null ? `★ ${anime.mal_score.toFixed(2)}` : 'N/A'}
               </span>
               {#if anime.mal_members != null}
-                <span class="font-mono text-slate-400 text-[11px]">({anime.mal_members.toLocaleString()})</span>
+                <span class="text-slate-400 text-[11px]">({anime.mal_members.toLocaleString()})</span>
               {/if}
             </a>
           {/if}
@@ -381,11 +385,11 @@
               class="glass-control hover:!border-amber-400/50"
             >
               <Icon name="imdb" className="w-11 h-5 shrink-0" />
-              <span class="font-mono font-bold text-white">
+              <span class="font-bold text-white">
                 {showMetadata?.imdb_rating != null ? `★ ${showMetadata.imdb_rating.toFixed(1)}` : 'N/A'}
               </span>
               {#if showMetadata?.imdb_votes != null}
-                <span class="font-mono text-slate-400 text-[11px]">({showMetadata.imdb_votes.toLocaleString()})</span>
+                <span class="text-slate-400 text-[11px]">({showMetadata.imdb_votes.toLocaleString()})</span>
               {/if}
             </a>
           {/if}
@@ -398,11 +402,11 @@
               class="glass-control hover:!border-cyan-400/50"
             >
               <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span class="font-mono font-bold text-white">
+              <span class="font-bold text-white">
                 {showMetadata?.tmdb_vote_average != null ? `★ ${showMetadata.tmdb_vote_average.toFixed(1)}` : 'N/A'}
               </span>
               {#if showMetadata?.tmdb_vote_count != null}
-                <span class="font-mono text-slate-400 text-[11px]">({showMetadata.tmdb_vote_count.toLocaleString()})</span>
+                <span class="text-slate-400 text-[11px]">({showMetadata.tmdb_vote_count.toLocaleString()})</span>
               {/if}
             </a>
           {/if}
@@ -410,132 +414,7 @@
       </svelte:fragment>
     </MediaDetailHero>
 
-    <!-- 3-Column Bento Metadata Row -->
-    <MediaBentoMeta
-      title={anime.display_title}
-      trailerUrl={effectiveTrailerUrl}
-      originCountry={anime.country_of_origin}
-    >
-      <!-- Card 1: Format & Broadcast -->
-      <svelte:fragment slot="card-1">
-        <h2 class="bento-label mb-3.5">Format & Broadcast</h2>
-        <div class="space-y-1.5">
-          {#if anime.format}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Format</span>
-              <span class="font-semibold text-slate-200">{anime.format}</span>
-            </div>
-          {/if}
-          {#if anime.status}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Status</span>
-              <span class="font-semibold text-slate-200">{anime.status}</span>
-            </div>
-          {/if}
-          {#if anime.episodes != null}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Episodes</span>
-              <span class="font-mono font-semibold text-slate-200">{anime.episodes}</span>
-            </div>
-          {/if}
-          {#if anime.duration_min != null}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Runtime</span>
-              <span class="font-mono font-semibold text-slate-200">{anime.duration_min} min</span>
-            </div>
-          {/if}
-          {#if anime.season || anime.season_year}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Season</span>
-              <span class="font-mono font-semibold text-slate-200">
-                {anime.season ?? ''} {anime.season_year ?? ''}
-              </span>
-            </div>
-          {/if}
-          {#if anime.source}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Source</span>
-              <span class="font-semibold text-slate-200">{anime.source}</span>
-            </div>
-          {/if}
-        </div>
-      </svelte:fragment>
-
-      <!-- Card 2: Production -->
-      <svelte:fragment slot="card-2">
-        <h2 class="bento-label mb-3.5">Production</h2>
-        <div class="space-y-3 text-xs">
-          {#if anime.studios && anime.studios.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Studios</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each anime.studios as studio (studio)}
-                  <span class="meta-chip">{studio}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if anime.country_of_origin}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Countries</span>
-              <div class="flex flex-wrap gap-1.5">
-                <span class="meta-chip">{anime.country_of_origin}</span>
-              </div>
-            </div>
-          {/if}
-          {#if (!anime.studios || anime.studios.length === 0) && !anime.country_of_origin}
-            <p class="text-slate-500">No studio metadata reported.</p>
-          {/if}
-        </div>
-      </svelte:fragment>
-
-      <!-- Card 3: Audio & Languages + Watch & Discuss -->
-      <svelte:fragment slot="card-3">
-        <div>
-          <h2 class="bento-label mb-3.5">Audio & Languages</h2>
-          <div class="flex flex-wrap gap-1.5">
-            {#if anime.country_of_origin}
-              <span class="meta-chip">Origin: {anime.country_of_origin}</span>
-            {/if}
-            {#if anime.title_native}
-              <span class="meta-chip">{anime.title_native}</span>
-            {/if}
-            {#if !anime.country_of_origin && !anime.title_native}
-              <span class="meta-chip">JP</span>
-            {/if}
-          </div>
-        </div>
-
-        <div class="pt-4 mt-4 border-t border-white/[0.07]">
-          <span class="bento-label block mb-2.5">Watch & Discuss</span>
-          <div class="flex flex-wrap items-center gap-2.5">
-            {#if effectiveTrailerUrl}
-              <a
-                href={effectiveTrailerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="glass-control hover:!border-rose-400/50"
-              >
-                <Icon name="play" className="w-4 h-4 text-rose-400" />
-                <span>Watch Trailer</span>
-              </a>
-            {/if}
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(`${anime.display_title} reddit`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Search Reddit discussions on Google"
-              class="glass-control hover:!border-orange-400/50"
-            >
-              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
-              <span>Reddit</span>
-            </a>
-          </div>
-        </div>
-      </svelte:fragment>
-    </MediaBentoMeta>
-
-    <!-- Season-First Navigation Hierarchy & Deduplicated Related Strip -->
+    <!-- Season-First Navigation Hierarchy & Deduplicated Related Strip (always visible) -->
     <AnimeSeasonComparison
       bind:this={seasonComparisonRef}
       {anilistId}
@@ -552,33 +431,191 @@
       bind:rootAnimePart
     />
 
-    <!-- Personal Notes Editor -->
-    <div class="glass-card p-6">
-      <NotesEditor
-        mediaId={anime.media_id}
-        notes={tracking?.library_entry?.notes ?? null}
-        on:saved={() => anime && loadTracking(anime.media_id)}
-      />
+    <!-- Editorial Underline Tabs for Secondary Details -->
+    <div class="flex items-center gap-6 border-b border-white/10 pt-2 overflow-x-auto" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'details'}
+        on:click={() => (activeTab = 'details')}
+        class="pb-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap -mb-px {activeTab === 'details'
+          ? 'border-indigo-400 text-white'
+          : 'border-transparent text-slate-400 hover:text-slate-200'}"
+      >
+        Details & Notes
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'similar'}
+        on:click={() => (activeTab = 'similar')}
+        class="pb-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap -mb-px {activeTab === 'similar'
+          ? 'border-indigo-400 text-white'
+          : 'border-transparent text-slate-400 hover:text-slate-200'}"
+      >
+        More Like This {#if anime.similar && anime.similar.length > 0}<span class="text-xs text-slate-500 ml-1">({anime.similar.length})</span>{/if}
+      </button>
     </div>
 
-    <!-- Tags Subsection -->
-    {#if anime.tags && anime.tags.length > 0}
-      <div class="glass-card p-6 space-y-3.5">
-        <h2 class="bento-label">Tags</h2>
-        <div class="flex flex-wrap gap-2">
-          {#each anime.tags as tag (tag.tag)}
-            <span class="meta-chip">
-              <span>{tag.tag}</span>
-              {#if tag.rank}
-                <span class="text-indigo-300 font-mono text-[10px]">{tag.rank}%</span>
-              {/if}
-            </span>
-          {/each}
-        </div>
-      </div>
-    {/if}
+    {#if activeTab === 'details'}
+      <!-- 3-Column Bento Metadata Row -->
+      <MediaBentoMeta
+        title={anime.display_title}
+        trailerUrl={effectiveTrailerUrl}
+        originCountry={anime.country_of_origin}
+      >
+        <!-- Card 1: Format & Broadcast -->
+        <svelte:fragment slot="card-1">
+          <h2 class="bento-label mb-3.5">Format & Broadcast</h2>
+          <div class="space-y-1.5">
+            {#if anime.format}
+              <div class="flex items-center justify-between text-xs py-1">
+                <span class="text-slate-400">Format</span>
+                <span class="font-semibold text-slate-200">{anime.format}</span>
+              </div>
+            {/if}
+            {#if anime.status}
+              <div class="flex items-center justify-between text-xs py-1">
+                <span class="text-slate-400">Status</span>
+                <span class="font-semibold text-slate-200">{anime.status}</span>
+              </div>
+            {/if}
+            {#if anime.episodes != null}
+              <div class="flex items-center justify-between text-xs py-1">
+                <span class="text-slate-400">Episodes</span>
+                <span class="font-semibold text-slate-200">{anime.episodes}</span>
+              </div>
+            {/if}
+            {#if anime.duration_min != null}
+              <div class="flex items-center justify-between text-xs py-1">
+                <span class="text-slate-400">Runtime</span>
+                <span class="font-semibold text-slate-200">{anime.duration_min} min</span>
+              </div>
+            {/if}
+            {#if anime.season || anime.season_year}
+              <div class="flex items-center justify-between text-xs py-1">
+                <span class="text-slate-400">Season</span>
+                <span class="font-semibold text-slate-200">
+                  {anime.season ?? ''} {anime.season_year ?? ''}
+                </span>
+              </div>
+            {/if}
+            {#if anime.source}
+              <div class="flex items-center justify-between text-xs py-1">
+                <span class="text-slate-400">Source</span>
+                <span class="font-semibold text-slate-200">{anime.source}</span>
+              </div>
+            {/if}
+          </div>
+        </svelte:fragment>
 
-    <!-- More Like This Section -->
-    <SimilarMediaGrid items={anime.similar ?? []} kind="anime" />
+        <!-- Card 2: Production -->
+        <svelte:fragment slot="card-2">
+          <h2 class="bento-label mb-3.5">Production</h2>
+          <div class="space-y-3 text-xs">
+            {#if anime.studios && anime.studios.length > 0}
+              <div>
+                <span class="text-slate-400 block mb-1.5">Studios</span>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each anime.studios as studio (studio)}
+                    <span class="meta-chip">{studio}</span>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            {#if anime.country_of_origin}
+              <div>
+                <span class="text-slate-400 block mb-1.5">Countries</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="meta-chip">{anime.country_of_origin}</span>
+                </div>
+              </div>
+            {/if}
+            {#if (!anime.studios || anime.studios.length === 0) && !anime.country_of_origin}
+              <p class="text-slate-500">No studio metadata reported.</p>
+            {/if}
+          </div>
+        </svelte:fragment>
+
+        <!-- Card 3: Audio & Languages + Watch & Discuss -->
+        <svelte:fragment slot="card-3">
+          <div>
+            <h2 class="bento-label mb-3.5">Audio & Languages</h2>
+            <div class="flex flex-wrap gap-1.5">
+              {#if anime.country_of_origin}
+                <span class="meta-chip">Origin: {anime.country_of_origin}</span>
+              {/if}
+              {#if anime.title_native}
+                <span class="meta-chip">{anime.title_native}</span>
+              {/if}
+              {#if !anime.country_of_origin && !anime.title_native}
+                <span class="meta-chip">JP</span>
+              {/if}
+            </div>
+          </div>
+
+          <div class="pt-4 mt-4 border-t border-white/[0.07]">
+            <span class="bento-label block mb-2.5">Watch & Discuss</span>
+            <div class="flex flex-wrap items-center gap-2.5">
+              {#if effectiveTrailerUrl}
+                <a
+                  href={effectiveTrailerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="glass-control hover:!border-rose-400/50"
+                >
+                  <Icon name="play" className="w-4 h-4 text-rose-400" />
+                  <span>Watch Trailer</span>
+                </a>
+              {/if}
+              <a
+                href={`https://www.google.com/search?q=${encodeURIComponent(`${anime.display_title} reddit`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Search Reddit discussions on Google"
+                class="glass-control hover:!border-orange-400/50"
+              >
+                <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
+                <span>Reddit</span>
+              </a>
+            </div>
+          </div>
+        </svelte:fragment>
+      </MediaBentoMeta>
+
+      <!-- Personal Notes Editor -->
+      <div class="glass-card p-6">
+        <NotesEditor
+          mediaId={anime.media_id}
+          notes={tracking?.library_entry?.notes ?? null}
+          on:saved={() => anime && loadTracking(anime.media_id)}
+        />
+      </div>
+
+      <!-- Tags Subsection -->
+      {#if anime.tags && anime.tags.length > 0}
+        <div class="glass-card p-6 space-y-3.5">
+          <h2 class="bento-label">Tags</h2>
+          <div class="flex flex-wrap gap-2">
+            {#each anime.tags as tag (tag.tag)}
+              <span class="meta-chip">
+                <span>{tag.tag}</span>
+                {#if tag.rank}
+                  <span class="text-indigo-300 text-[10px]">{tag.rank}%</span>
+                {/if}
+              </span>
+            {/each}
+          </div>
+        </div>
+      {/if}
+    {:else if activeTab === 'similar'}
+      {#if anime.similar && anime.similar.length > 0}
+        <SimilarMediaGrid items={anime.similar} kind="anime" />
+      {:else}
+        <div class="glass-card p-8 text-center text-sm text-slate-400">
+          No similar anime found yet.
+        </div>
+      {/if}
+    {/if}
   </article>
 {/if}

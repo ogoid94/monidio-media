@@ -27,12 +27,15 @@
   let error: string | null = null;
   let loggingWatch = false;
   let unwatchingMovie = false;
+  type MovieTab = 'overview' | 'cast' | 'similar';
+  let activeTab: MovieTab = 'overview';
 
   $: todayStr = new Date().toISOString().slice(0, 10);
   $: isUnreleased = !movie?.release_date || movie.release_date > todayStr;
 
   $: rawId = $page.params.id;
   $: if (rawId) {
+    activeTab = 'overview';
     if (rawId.startsWith('tt')) {
       resolveImdbAndLoad(rawId);
     } else {
@@ -192,9 +195,9 @@
       directorsOrCreatorsLabel="Directed by:"
     >
       <svelte:fragment slot="meta-top">
-        <p class="text-xs text-slate-400 mt-2 font-mono flex items-center gap-2 flex-wrap">
+        <p class="text-xs text-slate-400 mt-2 flex items-center gap-2 flex-wrap">
           {#if movie.release_date}
-            <span>Released: {formatIsoDateLong(movie.release_date)}</span>
+            <span>Released {formatIsoDateLong(movie.release_date)}</span>
           {:else if movie.release_year}
             <span>{movie.release_year}</span>
           {/if}
@@ -232,14 +235,6 @@
           {isUnreleased}
           on:change={() => movie && loadTracking(movie.media_id)}
         />
-        {#if !isUnreleased}
-          <RatingInput
-            mediaId={movie.media_id}
-            rating={tracking?.title_rating ?? null}
-            label="Score"
-            on:change={() => movie && loadTracking(movie.media_id)}
-          />
-        {/if}
         <ListPicker
           mediaId={movie.media_id}
           listIds={tracking?.list_ids ?? []}
@@ -271,14 +266,21 @@
         {/if}
       </div>
 
-      <!-- Community Ratings Consensus Row -->
+      <!-- Community Ratings Consensus + User Score Row -->
       <svelte:fragment slot="ratings">
         {#if isUnreleased}
-          <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
+          <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
             <span class="meta-chip">Unreleased</span>
           </div>
         {:else}
-          <div class="relative z-10 flex flex-wrap gap-2.5 items-center">
+          <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
+            <RatingInput
+              mediaId={movie.media_id}
+              rating={tracking?.title_rating ?? null}
+              label="Your Score"
+              on:change={() => movie && loadTracking(movie.media_id)}
+            />
+
             <a
               href={movie.tmdb_url}
               target="_blank"
@@ -286,11 +288,11 @@
               class="glass-control hover:!border-cyan-400/50"
             >
               <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span class="font-mono font-bold text-white">
+              <span class="font-bold text-white">
                 {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
               </span>
               {#if movie.tmdb_vote_count != null}
-                <span class="font-mono text-slate-400 text-[11px]">({movie.tmdb_vote_count.toLocaleString()})</span>
+                <span class="text-slate-400 text-[11px]">({movie.tmdb_vote_count.toLocaleString()})</span>
               {/if}
             </a>
 
@@ -302,11 +304,11 @@
                 class="glass-control hover:!border-amber-400/50"
               >
                 <Icon name="imdb" className="w-11 h-5 shrink-0" />
-                <span class="font-mono font-bold text-white">
+                <span class="font-bold text-white">
                   {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
                 </span>
                 {#if movie.imdb_votes != null}
-                  <span class="font-mono text-slate-400 text-[11px]">({movie.imdb_votes.toLocaleString()})</span>
+                  <span class="text-slate-400 text-[11px]">({movie.imdb_votes.toLocaleString()})</span>
                 {/if}
               </a>
             {/if}
@@ -317,172 +319,221 @@
       </svelte:fragment>
     </MediaDetailHero>
 
-    <!-- 3-Column Bento Metadata Row -->
-    <MediaBentoMeta
-      title={movie.title}
-      trailerUrl={movie.trailer_url}
-      languages={movie.spoken_languages ?? (movie.original_language ? [movie.original_language.toUpperCase()] : [])}
-    >
-      <!-- Card 1: Box Office -->
-      <svelte:fragment slot="card-1">
-        <h2 class="bento-label mb-3.5">Box Office</h2>
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs py-1">
-            <span class="text-slate-400">Budget</span>
-            <span class="font-mono font-semibold text-slate-200">
-              {formatUsdCurrency(movie.budget) ?? 'Unreported'}
-            </span>
-          </div>
-          <div class="flex items-center justify-between text-xs py-1">
-            <span class="text-slate-400">Revenue</span>
-            <span class="font-mono font-semibold {movie.revenue && movie.revenue > 0 ? 'text-emerald-400' : 'text-slate-400'}">
-              {formatUsdCurrency(movie.revenue) ?? 'Unreported'}
-            </span>
-          </div>
-        </div>
-
-        {#if roiRatio != null}
-          <div class="pt-3 mt-2 border-t border-white/[0.07] space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-slate-400">Theatrical Return</span>
-              <span
-                class="px-2 py-0.5 rounded-[6px] font-mono text-[11px] font-bold {roiRatio >= 1
-                  ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-300'
-                  : 'bg-amber-500/15 border border-amber-400/35 text-amber-300'}"
-              >
-                {roiRatio.toFixed(2)}x ROI
-              </span>
-            </div>
-            <div class="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
-              <div
-                class="h-full rounded-full {roiRatio >= 1
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                  : 'bg-amber-400'}"
-                style="width: {roiBarPercent}%;"
-              ></div>
-            </div>
-          </div>
-        {/if}
-      </svelte:fragment>
-
-      <!-- Card 2: Production -->
-      <svelte:fragment slot="card-2">
-        <h2 class="bento-label mb-3.5">Production</h2>
-        <div class="space-y-3 text-xs">
-          {#if movie.production_companies && movie.production_companies.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Companies</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each movie.production_companies as comp (comp.name)}
-                  <span class="meta-chip">{comp.name}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if movie.production_countries && movie.production_countries.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Countries</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each movie.production_countries as country (country)}
-                  <span class="meta-chip">{country}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if (!movie.production_companies || movie.production_companies.length === 0) && (!movie.production_countries || movie.production_countries.length === 0)}
-            <p class="text-slate-500">No studio or country metadata reported.</p>
-          {/if}
-        </div>
-      </svelte:fragment>
-    </MediaBentoMeta>
-
-    <!-- Collection / Franchise Section (if part of a collection) -->
-    {#if movie.collection && movie.collection.parts && movie.collection.parts.length > 0}
-      <div class="glass-card p-6 space-y-5">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="bento-label !text-indigo-300">Part of the Franchise</span>
-            <h2 class="text-xl font-bold text-white mt-0.5">{movie.collection.name}</h2>
-          </div>
-          <span class="text-xs text-slate-400 font-mono">
-            {movie.collection.parts.length} movies
-          </span>
-        </div>
-
-        {#if movie.collection.overview}
-          <p class="text-xs text-slate-400 leading-relaxed max-w-3xl">
-            {movie.collection.overview}
-          </p>
-        {/if}
-
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 pt-2">
-          {#each movie.collection.parts as part (part.tmdb_id)}
-            {@const isCurrent = part.tmdb_id === movie.tmdb_id}
-            <a
-              href="/movies/{part.tmdb_id}"
-              class="glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group {isCurrent
-                ? '!border-indigo-400/60 ring-1 ring-indigo-500/40'
-                : 'hover:-translate-y-1'}"
-            >
-              <div class="aspect-[2/3] bg-[#080a12] relative overflow-hidden">
-                {#if tmdbImageUrl(part.poster_path, 'w300')}
-                  <img
-                    src={tmdbImageUrl(part.poster_path, 'w300')}
-                    alt={part.title}
-                    class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
-                  />
-                {:else}
-                  <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-600">
-                    No Poster
-                  </div>
-                {/if}
-                {#if isCurrent}
-                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-indigo-500/90 border border-white/25 text-white font-bold text-[9px] uppercase">
-                    Current
-                  </span>
-                {/if}
-              </div>
-              <div class="p-2.5 flex-1 flex flex-col justify-between">
-                <p class="text-xs font-semibold text-slate-100 line-clamp-1 group-hover:text-indigo-300">
-                  {part.title}
-                </p>
-                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mt-1 pt-1.5 border-t border-white/[0.07]">
-                  <span>{part.release_year ?? 'TBA'}</span>
-                  <div class="flex items-center gap-2">
-                    {#if part.tmdb_vote_average != null}
-                      <span class="flex items-center gap-1 text-cyan-300 font-semibold" title="TMDB Rating">
-                        <Icon name="tmdb" className="w-5 h-3 shrink-0" />
-                        <span>{part.tmdb_vote_average.toFixed(1)}</span>
-                      </span>
-                    {/if}
-                    {#if part.imdb_rating != null}
-                      <span class="flex items-center gap-1 text-amber-400 font-semibold" title="IMDb Rating">
-                        <Icon name="imdb" className="w-5 h-3 shrink-0" />
-                        <span>{part.imdb_rating.toFixed(1)}</span>
-                      </span>
-                    {/if}
-                  </div>
-                </div>
-              </div>
-            </a>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Personal Notes Editor -->
-    <div class="glass-card p-6">
-      <NotesEditor
-        mediaId={movie.media_id}
-        notes={tracking?.library_entry?.notes ?? null}
-        on:saved={() => movie && loadTracking(movie.media_id)}
-      />
+    <!-- Editorial Underline Tabs -->
+    <div class="flex items-center gap-6 border-b border-white/10 pt-2 overflow-x-auto" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'overview'}
+        on:click={() => (activeTab = 'overview')}
+        class="pb-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap -mb-px {activeTab === 'overview'
+          ? 'border-indigo-400 text-white'
+          : 'border-transparent text-slate-400 hover:text-slate-200'}"
+      >
+        Overview
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'cast'}
+        on:click={() => (activeTab = 'cast')}
+        class="pb-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap -mb-px {activeTab === 'cast'
+          ? 'border-indigo-400 text-white'
+          : 'border-transparent text-slate-400 hover:text-slate-200'}"
+      >
+        Cast {#if movie.cast && movie.cast.length > 0}<span class="text-xs text-slate-500 ml-1">({movie.cast.length})</span>{/if}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'similar'}
+        on:click={() => (activeTab = 'similar')}
+        class="pb-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap -mb-px {activeTab === 'similar'
+          ? 'border-indigo-400 text-white'
+          : 'border-transparent text-slate-400 hover:text-slate-200'}"
+      >
+        More Like This {#if movie.similar && movie.similar.length > 0}<span class="text-xs text-slate-500 ml-1">({movie.similar.length})</span>{/if}
+      </button>
     </div>
 
-    <!-- Cast Section -->
-    <CastStrip cast={movie.cast ?? []} />
+    {#if activeTab === 'overview'}
+      <!-- 3-Column Bento Metadata Row -->
+      <MediaBentoMeta
+        title={movie.title}
+        trailerUrl={movie.trailer_url}
+        languages={movie.spoken_languages ?? (movie.original_language ? [movie.original_language.toUpperCase()] : [])}
+      >
+        <!-- Card 1: Box Office -->
+        <svelte:fragment slot="card-1">
+          <h2 class="bento-label mb-3.5">Box Office</h2>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Budget</span>
+              <span class="font-semibold text-slate-200">
+                {formatUsdCurrency(movie.budget) ?? 'Unreported'}
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-xs py-1">
+              <span class="text-slate-400">Revenue</span>
+              <span class="font-semibold {movie.revenue && movie.revenue > 0 ? 'text-emerald-400' : 'text-slate-400'}">
+                {formatUsdCurrency(movie.revenue) ?? 'Unreported'}
+              </span>
+            </div>
+          </div>
 
-    <!-- More Like This Section -->
-    <SimilarMediaGrid items={movie.similar ?? []} kind="movie" />
+          {#if roiRatio != null}
+            <div class="pt-3 mt-2 border-t border-white/[0.07] space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Theatrical Return</span>
+                <span
+                  class="px-2 py-0.5 rounded-[6px] text-[11px] font-bold {roiRatio >= 1
+                    ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-300'
+                    : 'bg-amber-500/15 border border-amber-400/35 text-amber-300'}"
+                >
+                  {roiRatio.toFixed(2)}x ROI
+                </span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                <div
+                  class="h-full rounded-full {roiRatio >= 1
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                    : 'bg-amber-400'}"
+                  style="width: {roiBarPercent}%;"
+                ></div>
+              </div>
+            </div>
+          {/if}
+        </svelte:fragment>
+
+        <!-- Card 2: Production -->
+        <svelte:fragment slot="card-2">
+          <h2 class="bento-label mb-3.5">Production</h2>
+          <div class="space-y-3 text-xs">
+            {#if movie.production_companies && movie.production_companies.length > 0}
+              <div>
+                <span class="text-slate-400 block mb-1.5">Companies</span>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each movie.production_companies as comp (comp.name)}
+                    <span class="meta-chip">{comp.name}</span>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            {#if movie.production_countries && movie.production_countries.length > 0}
+              <div>
+                <span class="text-slate-400 block mb-1.5">Countries</span>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each movie.production_countries as country (country)}
+                    <span class="meta-chip">{country}</span>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            {#if (!movie.production_companies || movie.production_companies.length === 0) && (!movie.production_countries || movie.production_countries.length === 0)}
+              <p class="text-slate-500">No studio or country metadata reported.</p>
+            {/if}
+          </div>
+        </svelte:fragment>
+      </MediaBentoMeta>
+
+      <!-- Collection / Franchise Section (if part of a collection) -->
+      {#if movie.collection && movie.collection.parts && movie.collection.parts.length > 0}
+        <div class="glass-card p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="bento-label !text-indigo-300">Part of the Franchise</span>
+              <h2 class="text-xl font-bold text-white mt-0.5">{movie.collection.name}</h2>
+            </div>
+            <span class="text-xs text-slate-400">
+              {movie.collection.parts.length} movies
+            </span>
+          </div>
+
+          {#if movie.collection.overview}
+            <p class="text-xs text-slate-400 leading-relaxed max-w-3xl">
+              {movie.collection.overview}
+            </p>
+          {/if}
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 pt-2">
+            {#each movie.collection.parts as part (part.tmdb_id)}
+              {@const isCurrent = part.tmdb_id === movie.tmdb_id}
+              <a
+                href="/movies/{part.tmdb_id}"
+                class="glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group {isCurrent
+                  ? '!border-indigo-400/60 ring-1 ring-indigo-500/40'
+                  : 'hover:-translate-y-1'}"
+              >
+                <div class="aspect-[2/3] bg-[#080a12] relative overflow-hidden">
+                  {#if tmdbImageUrl(part.poster_path, 'w300')}
+                    <img
+                      src={tmdbImageUrl(part.poster_path, 'w300')}
+                      alt={part.title}
+                      class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                    />
+                  {:else}
+                    <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-600">
+                      No Poster
+                    </div>
+                  {/if}
+                  {#if isCurrent}
+                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-indigo-500/90 border border-white/25 text-white font-bold text-[9px] uppercase">
+                      Current
+                    </span>
+                  {/if}
+                </div>
+                <div class="p-2.5 flex-1 flex flex-col justify-between">
+                  <p class="text-xs font-semibold text-slate-100 line-clamp-1 group-hover:text-indigo-300">
+                    {part.title}
+                  </p>
+                  <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1 pt-1.5 border-t border-white/[0.07]">
+                    <span>{part.release_year ?? 'TBA'}</span>
+                    <div class="flex items-center gap-2">
+                      {#if part.tmdb_vote_average != null}
+                        <span class="flex items-center gap-1 text-cyan-300 font-semibold" title="TMDB Rating">
+                          <Icon name="tmdb" className="w-5 h-3 shrink-0" />
+                          <span>{part.tmdb_vote_average.toFixed(1)}</span>
+                        </span>
+                      {/if}
+                      {#if part.imdb_rating != null}
+                        <span class="flex items-center gap-1 text-amber-400 font-semibold" title="IMDb Rating">
+                          <Icon name="imdb" className="w-5 h-3 shrink-0" />
+                          <span>{part.imdb_rating.toFixed(1)}</span>
+                        </span>
+                      {/if}
+                    </div>
+                  </div>
+                </div>
+              </a>
+            {/each}
+          </div>
+        </div>
+      {/if}
+
+      <!-- Personal Notes Editor -->
+      <div class="glass-card p-6">
+        <NotesEditor
+          mediaId={movie.media_id}
+          notes={tracking?.library_entry?.notes ?? null}
+          on:saved={() => movie && loadTracking(movie.media_id)}
+        />
+      </div>
+    {:else if activeTab === 'cast'}
+      {#if movie.cast && movie.cast.length > 0}
+        <CastStrip cast={movie.cast} />
+      {:else}
+        <div class="glass-card p-8 text-center text-sm text-slate-400">
+          No cast information available for this movie.
+        </div>
+      {/if}
+    {:else if activeTab === 'similar'}
+      {#if movie.similar && movie.similar.length > 0}
+        <SimilarMediaGrid items={movie.similar} kind="movie" />
+      {:else}
+        <div class="glass-card p-8 text-center text-sm text-slate-400">
+          No similar titles found yet.
+        </div>
+      {/if}
+    {/if}
   </article>
 {/if}

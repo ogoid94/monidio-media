@@ -17,10 +17,23 @@
 
   let season: SeasonDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
+  let showSeasons: Array<{ season_number: number; name: string }> = [];
   let loading = true;
   let error: string | null = null;
   let markingSeason = false;
   let busyEps: Record<number, boolean> = {};
+
+  function seasonShortLabel(n: number): string {
+    return n === 0 ? 'Specials' : `S${n}`;
+  }
+
+  $: sortedSeasons = [...showSeasons].sort((a, b) => a.season_number - b.season_number);
+  $: currentSeasonIdx = sortedSeasons.findIndex((s) => s.season_number === seasonNumber);
+  $: prevSeason = currentSeasonIdx > 0 ? sortedSeasons[currentSeasonIdx - 1] : null;
+  $: nextSeason =
+    currentSeasonIdx >= 0 && currentSeasonIdx < sortedSeasons.length - 1
+      ? sortedSeasons[currentSeasonIdx + 1]
+      : null;
 
   $: tmdbId = Number($page.params.id);
   $: seasonNumber = Number($page.params.n);
@@ -72,14 +85,23 @@
   async function loadSeason(id: number, sNum: number) {
     loading = true;
     error = null;
-    const { data, error: apiErr, response } = await api.GET('/api/v1/tv/{tmdb_id}/season/{season_number}', {
-      params: {
-        path: {
-          tmdb_id: id,
-          season_number: sNum
+    const [seasonRes, showRes] = await Promise.all([
+      api.GET('/api/v1/tv/{tmdb_id}/season/{season_number}', {
+        params: {
+          path: {
+            tmdb_id: id,
+            season_number: sNum
+          }
         }
-      }
-    });
+      }),
+      api
+        .GET('/api/v1/tv/{tmdb_id}', {
+          params: { path: { tmdb_id: id } }
+        })
+        .catch(() => ({ data: null }))
+    ]);
+
+    const { data, error: apiErr, response } = seasonRes;
     const redirectedAnilistId =
       response?.headers?.get('x-anilist-id') ||
       (data as any)?.anilist_id ||
@@ -87,6 +109,13 @@
     if (redirectedAnilistId) {
       goto(`/anime/${redirectedAnilistId}/season/${sNum}`, { replaceState: true });
       return;
+    }
+
+    if (showRes?.data?.seasons) {
+      showSeasons = showRes.data.seasons.map((s) => ({
+        season_number: s.season_number,
+        name: s.name
+      }));
     }
 
     if (apiErr || !data) {
@@ -208,7 +237,7 @@
   <title>{season ? `${season.show_name} — ${season.name} — Monidio Media` : 'Season Details — Monidio Media'}</title>
 </svelte:head>
 
-<div class="mb-4">
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
   <a
     href="/tv/{tmdbId}"
     class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
@@ -216,6 +245,37 @@
     <Icon name="chevron-left" className="w-4 h-4" />
     Back to {season ? season.show_name : 'Series'}
   </a>
+
+  {#if !loading && (prevSeason || nextSeason)}
+    <nav
+      aria-label="Season navigation"
+      class="inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
+    >
+      {#if prevSeason}
+        <a
+          href="/tv/{tmdbId}/season/{prevSeason.season_number}"
+          title={prevSeason.name}
+          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
+        >
+          ← {seasonShortLabel(prevSeason.season_number)}
+        </a>
+        <span class="text-slate-600">·</span>
+      {/if}
+      <span class="px-2 py-0.5 font-bold text-indigo-300">
+        {seasonShortLabel(seasonNumber)}
+      </span>
+      {#if nextSeason}
+        <span class="text-slate-600">·</span>
+        <a
+          href="/tv/{tmdbId}/season/{nextSeason.season_number}"
+          title={nextSeason.name}
+          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
+        >
+          {seasonShortLabel(nextSeason.season_number)} →
+        </a>
+      {/if}
+    </nav>
+  {/if}
 </div>
 
 {#if loading}

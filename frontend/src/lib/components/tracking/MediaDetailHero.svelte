@@ -28,30 +28,37 @@
     : null;
 </script>
 
-<div class="glass-card relative z-20 overflow-visible p-4 sm:p-6 md:p-7">
+<section class="relative z-20">
   {#if backdropUrl}
-    <div class="absolute inset-0 rounded-[14px] overflow-hidden pointer-events-none z-0">
+    <div
+      class="pointer-events-none absolute -top-4 md:-top-8 -inset-x-4 md:-inset-x-8 h-[280px] sm:h-[350px] md:h-[420px] overflow-hidden z-0"
+      aria-hidden="true"
+    >
       <img
         src={backdropUrl}
         alt=""
-        class="absolute right-0 top-0 w-full md:w-[72%] h-full object-cover object-center opacity-35 dark:opacity-45"
+        class="w-full h-full object-cover object-[center_25%] opacity-55 dark:opacity-50"
       />
       <div
         class="absolute inset-0"
-        style="background: linear-gradient(90deg, var(--hero-fade-solid) 0%, var(--hero-fade-solid) 26%, var(--hero-fade-mid) 58%, var(--hero-fade-end) 100%);"
+        style="background: linear-gradient(180deg, transparent 0%, transparent 22%, var(--hero-fade-mid) 68%, var(--canvas-bg) 100%);"
       ></div>
       <div
         class="absolute inset-0"
-        style="background: linear-gradient(0deg, var(--hero-fade-solid) 0%, var(--hero-fade-bottom) 40%, transparent 100%);"
+        style="background: linear-gradient(90deg, var(--canvas-bg) 0%, transparent 14%, transparent 86%, var(--canvas-bg) 100%);"
       ></div>
     </div>
   {/if}
 
-  <div class="relative z-10 flex flex-col md:flex-row {compactPoster ? 'gap-4 sm:gap-6' : 'gap-5 sm:gap-7'}">
+  <div
+    class="relative z-10 flex flex-col md:flex-row {compactPoster
+      ? 'gap-4 sm:gap-6'
+      : 'gap-5 sm:gap-7'} {backdropUrl ? 'pt-24 sm:pt-32 md:pt-40' : 'pt-1'} pb-2"
+  >
     <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : 'w-36 sm:w-44 md:w-[230px]'} aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : 'w-36 sm:w-44 md:w-[225px]'} aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-[0_24px_50px_rgba(0,0,0,0.45)] shrink-0 relative self-center md:self-start bg-[#080a12]"
     >
       {#if posterUrl}
         <img
@@ -60,13 +67,13 @@
           class="w-full h-full object-cover select-none"
         />
       {:else}
-        <div class="w-full h-full flex items-center justify-center text-xs font-mono text-slate-500">
+        <div class="w-full h-full flex items-center justify-center text-xs text-slate-500">
           {posterFallback}
         </div>
       {/if}
     </div>
 
-    <div class="flex-1 min-w-0 {compactPoster ? 'space-y-4' : 'space-y-5'}">
+    <div class="flex-1 min-w-0 {backdropUrl ? 'md:pt-10' : ''} {compactPoster ? 'space-y-4' : 'space-y-5'}">
       <div>
         <slot name="breadcrumb" />
 
@@ -148,4 +155,4 @@
       <slot />
     </div>
   </div>
-</div>
+</section>

@@ -258,17 +258,14 @@ html.light .text-white:not(.btn-primary-action):not(.bg-indigo-500):not(.bg-indi
   color: #0f172a;
 }
 html.light .text-slate-100:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-slate-200:not([data-on-dark]):not([data-on-dark] *) {
+html.light .text-slate-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-slate-300:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-slate-300\/90:not([data-on-dark]):not([data-on-dark] *) {
   color: #1e293b;
 }
-html.light .text-slate-300:not([data-on-dark]):not([data-on-dark] *) {
-  color: #334155;
-}
-html.light .text-slate-400:not([data-on-dark]):not([data-on-dark] *) {
-  color: #64748b;
-}
+html.light .text-slate-400:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-slate-500:not([data-on-dark]):not([data-on-dark] *) {
-  color: #64748b;
+  color: #475569;
 }
 html.light .hover\:text-white:hover:not(.btn-primary-action):not([data-on-dark]):not([data-on-dark] *) {
   color: #0f172a;
@@ -279,24 +276,38 @@ html.light .hover\:text-slate-200:hover:not([data-on-dark]):not([data-on-dark] *
 }
 html.light .text-indigo-200:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-indigo-300:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-indigo-300\/85:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-indigo-300\/90:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-indigo-400:not([data-on-dark]):not([data-on-dark] *) {
   color: #4338ca;
 }
+html.light .text-emerald-100:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-200:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-400:not([data-on-dark]):not([data-on-dark] *) {
   color: #047857;
 }
+html.light .text-amber-100:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-amber-200\/90:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-300:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-amber-400:not([data-on-dark]):not([data-on-dark] *) {
+html.light .text-amber-300\/80:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-amber-400:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-amber-400\/80:not([data-on-dark]):not([data-on-dark] *) {
   color: #b45309;
 }
+html.light .hover\:text-amber-200:hover:not([data-on-dark]):not([data-on-dark] *) {
+  color: #92400e;
+}
+html.light .text-rose-100:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-rose-100\/90:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-rose-200:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-rose-300:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-rose-300\/90:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-rose-400:not([data-on-dark]):not([data-on-dark] *) {
   color: #be123c;
 }
+html.light .text-sky-200:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-sky-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-sky-400:not([data-on-dark]):not([data-on-dark] *) {
   color: #0369a1;
@@ -304,6 +315,13 @@ html.light .text-sky-400:not([data-on-dark]):not([data-on-dark] *) {
 html.light .text-cyan-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-cyan-400:not([data-on-dark]):not([data-on-dark] *) {
   color: #0e7490;
+}
+html.light .text-teal-200:not([data-on-dark]):not([data-on-dark] *) {
+  color: #0f766e;
+}
+html.light .text-orange-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-orange-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #c2410c;
 }
 html.light .border-white\/10,
 html.light .border-white\/15,
@@ -321,6 +339,11 @@ html.light .divide-white\/\[0\.05\] > :not([hidden]) ~ :not([hidden]) {
 html.light .bg-\[\#080a12\],
 html.light .bg-\[\#080a12\]\/60 {
   background-color: #f1f5f9;
+}
+html.light .bg-rose-950\/40,
+html.light .bg-rose-950\/50 {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
 }
 html.light .bg-black\/20,
 html.light .bg-black\/25,

@@ -52,6 +52,11 @@ async def test_spa_dynamic_client_route_falls_back_to_index() -> None:
         assert "text/html" in res_anime.headers.get("content-type", "")
         assert "Monidio Media" in res_anime.text
 
+        res_list = await client.get("/lists/00000000-0000-0000-0000-000000000001")
+        assert res_list.status_code == 200
+        assert "text/html" in res_list.headers.get("content-type", "")
+        assert "Monidio Media" in res_list.text
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(

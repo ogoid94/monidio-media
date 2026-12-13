@@ -5,7 +5,16 @@
   import { clearDiscoverState } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
   import { themePreference, setTheme } from '$lib/stores/theme';
-  import { hideSpoilers, setHideSpoilers } from '$lib/stores/preferences';
+  import {
+    hideSpoilers,
+    setHideSpoilers,
+    hideFutureContinueWatching,
+    setHideFutureContinueWatching,
+    calendarLookaheadDays,
+    setCalendarLookaheadDays,
+    CALENDAR_LOOKAHEAD_OPTIONS,
+    normalizeLookaheadDays
+  } from '$lib/stores/preferences';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 
@@ -149,6 +158,24 @@
         setHideSpoilers(prefs.hide_spoilers);
       }
     }
+    if (typeof prefs?.hide_future_continue_watching === 'boolean' && typeof window !== 'undefined') {
+      try {
+        if (window.localStorage.getItem('monidio_hide_future_cw') === null) {
+          setHideFutureContinueWatching(prefs.hide_future_continue_watching);
+        }
+      } catch {
+        setHideFutureContinueWatching(prefs.hide_future_continue_watching);
+      }
+    }
+    if (prefs?.calendar_lookahead_days != null && typeof window !== 'undefined') {
+      try {
+        if (window.localStorage.getItem('monidio_calendar_lookahead_days') === null) {
+          setCalendarLookaheadDays(normalizeLookaheadDays(prefs.calendar_lookahead_days));
+        }
+      } catch {
+        setCalendarLookaheadDays(normalizeLookaheadDays(prefs.calendar_lookahead_days));
+      }
+    }
   }
 
   async function saveSettings() {
@@ -170,6 +197,8 @@
           hide_unmapped_anime: hideUnmappedAnime,
           show_mdblist_ratings: showMdblistRatings,
           hide_spoilers: $hideSpoilers,
+          hide_future_continue_watching: $hideFutureContinueWatching,
+          calendar_lookahead_days: $calendarLookaheadDays,
           anime: {
             ...existingAnimePrefs,
             hide_unmapped_anime: hideUnmappedAnime
@@ -396,6 +425,43 @@
         <p class="text-xs text-slate-400 mt-0.5">
           Blurs unwatched episode thumbnails, titles, and summaries (click to reveal), and blurs unwatched movie descriptions.
         </p>
+      </div>
+    </div>
+
+    <div class="flex items-start gap-3 pt-2">
+      <ToggleSwitch
+        id="hide-future-cw"
+        checked={$hideFutureContinueWatching}
+        on:change={(e) => setHideFutureContinueWatching(e.detail)}
+      />
+      <div>
+        <label for="hide-future-cw" class="text-sm font-medium text-white cursor-pointer">
+          Hide future-scheduled episodes from Continue Watching
+        </label>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Hides airing shows and anime from Continue Watching once you are caught up on all released episodes.
+        </p>
+      </div>
+    </div>
+
+    <div class="pt-2 space-y-1.5">
+      <span class="block text-xs font-medium text-slate-300">Calendar look-ahead window</span>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="glass-inset p-1 inline-flex items-center gap-1" role="group" aria-label="Calendar look-ahead window">
+          {#each CALENDAR_LOOKAHEAD_OPTIONS as days (days)}
+            <button
+              type="button"
+              aria-pressed={$calendarLookaheadDays === days}
+              on:click={() => setCalendarLookaheadDays(days)}
+              class="px-3 py-1.5 rounded-full text-xs font-semibold transition-colors {$calendarLookaheadDays === days
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-white'}"
+            >
+              {days} days
+            </button>
+          {/each}
+        </div>
+        <span class="text-[11px] text-slate-500">Default window in Calendar list view (up to 90 days).</span>
       </div>
     </div>
 

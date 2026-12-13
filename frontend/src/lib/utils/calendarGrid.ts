@@ -30,7 +30,7 @@ export function formatCalendarPeriodHeading(
   activeView: 'month' | 'week' | 'list'
 ): string {
   if (!data) return 'Release Calendar';
-  if (activeView === 'month' || activeView === 'list') {
+  if (activeView === 'month') {
     const d = new Date(`${data.reference_date}T12:00:00Z`);
     return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   }

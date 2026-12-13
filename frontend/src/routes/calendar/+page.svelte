@@ -11,6 +11,13 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import { toast } from '$lib/stores/toast';
+  import {
+    calendarLookaheadDays,
+    setCalendarLookaheadDays,
+    CALENDAR_LOOKAHEAD_OPTIONS,
+    normalizeLookaheadDays,
+    type CalendarLookaheadDays
+  } from '$lib/stores/preferences';
   import { epCode } from '$lib/utils/episodes';
   import {
     WEEKDAYS,
@@ -23,6 +30,7 @@
   let view: 'month' | 'week' | 'list' = 'month';
   let anchorDate: string = '';
   let sectionFilter: 'all' | 'anime' | 'tv' | 'movie' = 'all';
+  let lookaheadDays: CalendarLookaheadDays = $calendarLookaheadDays;
 
   let calendarData: CalendarResponse | null = null;
   let loading = true;
@@ -90,6 +98,7 @@
     const params = new URLSearchParams();
     if (view !== 'month') params.set('view', view);
     if (anchorDate) params.set('date', anchorDate);
+    if (view === 'list') params.set('days', String(lookaheadDays));
     const qs = params.toString();
     goto(qs ? `?${qs}` : '/calendar', { replaceState: true, noScroll: true, keepFocus: true });
   }
@@ -99,12 +108,17 @@
     loading = true;
     error = null;
 
+    const listStart = view === 'list' ? (anchorDate || new Date().toISOString().slice(0, 10)) : undefined;
+    const listEnd = listStart ? addDaysIso(listStart, lookaheadDays) : undefined;
+
     try {
       const { data, error: apiErr } = await api.GET('/api/v1/calendar', {
         params: {
           query: {
             view,
-            date: anchorDate || undefined
+            date: anchorDate || undefined,
+            start_date: listStart,
+            end_date: listEnd
           }
         }
       });
@@ -137,9 +151,24 @@
     loadCalendar();
   }
 
+  function handleLookaheadChange(days: CalendarLookaheadDays) {
+    if (lookaheadDays === days) return;
+    lookaheadDays = days;
+    setCalendarLookaheadDays(days);
+    syncUrl();
+    if (view === 'list') {
+      loadCalendar();
+    }
+  }
+
   function navigatePeriod(delta: number) {
     const base = anchorDate || calendarData?.reference_date || new Date().toISOString().slice(0, 10);
-    anchorDate = view === 'week' ? addDaysIso(base, delta * 7) : addMonthsIso(base, delta);
+    anchorDate =
+      view === 'week'
+        ? addDaysIso(base, delta * 7)
+        : view === 'list'
+          ? addDaysIso(base, delta * lookaheadDays)
+          : addMonthsIso(base, delta);
     syncUrl();
     loadCalendar();
   }
@@ -180,6 +209,10 @@
     const urlDate = $page.url.searchParams.get('date');
     if (urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
       anchorDate = urlDate;
+    }
+    const urlDays = $page.url.searchParams.get('days');
+    if (urlDays) {
+      lookaheadDays = normalizeLookaheadDays(urlDays);
     }
     loadCalendar();
   });
@@ -272,23 +305,41 @@
       {/if}
     </div>
 
-    <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-      {#each [
-        { id: 'all', label: 'All' },
-        { id: 'anime', label: 'Anime' },
-        { id: 'tv', label: 'TV Shows' },
-        { id: 'movie', label: 'Movies' }
-      ] as tab}
-        <button
-          type="button"
-          on:click={() => (sectionFilter = tab.id as any)}
-          class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          {tab.label}
-        </button>
-      {/each}
+    <div class="flex flex-wrap items-center gap-2.5">
+      {#if view === 'list'}
+        <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full" role="group" aria-label="Look-ahead window">
+          {#each CALENDAR_LOOKAHEAD_OPTIONS as days (days)}
+            <button
+              type="button"
+              on:click={() => handleLookaheadChange(days)}
+              class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[10px] text-xs font-semibold transition-all {lookaheadDays === days
+                ? 'glass-control-active'
+                : 'text-slate-400 hover:text-white'}"
+            >
+              {days}d
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+        {#each [
+          { id: 'all', label: 'All' },
+          { id: 'anime', label: 'Anime' },
+          { id: 'tv', label: 'TV Shows' },
+          { id: 'movie', label: 'Movies' }
+        ] as tab}
+          <button
+            type="button"
+            on:click={() => (sectionFilter = tab.id as any)}
+            class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
+              ? 'glass-control-active'
+              : 'text-slate-400 hover:text-white'}"
+          >
+            {tab.label}
+          </button>
+        {/each}
+      </div>
     </div>
   </div>
 

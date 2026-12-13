@@ -7,6 +7,7 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { toast } from '$lib/stores/toast';
+  import { hideFutureContinueWatching, setHideFutureContinueWatching } from '$lib/stores/preferences';
   import { epCode } from '$lib/utils/episodes';
 
   let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
@@ -25,10 +26,15 @@
   let activeRequestId = 0;
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  $: sortedItems = [
-    ...items.filter((i) => i.next_episode != null),
-    ...items.filter((i) => i.next_episode == null)
-  ];
+  $: sortedItems = (() => {
+    const ordered = [
+      ...items.filter((i) => i.next_episode != null),
+      ...items.filter((i) => i.next_episode == null)
+    ];
+    return $hideFutureContinueWatching
+      ? ordered.filter((i) => i.kind === 'movie' || i.next_episode != null)
+      : ordered;
+  })();
 
   function syncUrl() {
     const params = new URLSearchParams();
@@ -253,6 +259,20 @@
       <p class="text-xs text-slate-400">
         Start watching a TV Show or Anime to track your next episode here.
       </p>
+    </div>
+  {:else if sortedItems.length === 0}
+    <div class="glass-card p-10 text-center text-slate-400 space-y-3">
+      <p class="text-sm font-medium text-white">All caught up on released episodes.</p>
+      <p class="text-xs text-slate-400">
+        Future-scheduled episodes are hidden by your Continue Watching preference.
+      </p>
+      <button
+        type="button"
+        on:click={() => setHideFutureContinueWatching(false)}
+        class="glass-control"
+      >
+        Show caught-up shows
+      </button>
     </div>
   {:else}
     <div class={viewMode === 'list' ? 'space-y-2.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'}>

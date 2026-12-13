@@ -14,6 +14,7 @@
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { toast } from '$lib/stores/toast';
+  import { hideFutureContinueWatching } from '$lib/stores/preferences';
   import { formatTimeAgo } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
   import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
@@ -38,6 +39,11 @@
     ...watchingItems.filter((i) => i.next_episode != null),
     ...watchingItems.filter((i) => i.next_episode == null)
   ];
+  $: visibleWatchingItems = (
+    $hideFutureContinueWatching
+      ? sortedWatchingItems.filter((i) => i.kind === 'movie' || i.next_episode != null)
+      : sortedWatchingItems
+  ).slice(0, 8);
 
   function scrollShelf(el: HTMLDivElement | null, dir: -1 | 1) {
     if (!el) return;
@@ -59,7 +65,7 @@
     const corePromise = (async () => {
       try {
         const [watchRes, movieRes, tvRes, animeRes, histRes] = await Promise.all([
-          api.GET('/api/v1/library', { params: { query: { status: 'watching', limit: 8 } } }),
+          api.GET('/api/v1/library', { params: { query: { status: 'watching', limit: 20 } } }),
           api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
           api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
           api.GET('/api/v1/anime/trending', { params: { query: { limit: 14 } } }),
@@ -196,7 +202,7 @@
   </div>
 
   <!-- Continue Watching Section -->
-  {#if watchingItems.length > 0}
+  {#if visibleWatchingItems.length > 0}
     <div class="space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -206,13 +212,13 @@
             </a>
           </h2>
           <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
-            {watchingItems.length}
+            {visibleWatchingItems.length}
           </span>
         </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {#each sortedWatchingItems as item (item.media_id)}
+        {#each visibleWatchingItems as item (item.media_id)}
           <ContinueWatchingCard
             {item}
             busy={busyWatchMediaId === item.media_id}

@@ -4,8 +4,6 @@
   import { sidebarCollapsed, toggleSidebar } from '$lib/stores/ui';
   import {
     PRIMARY_NAV_ITEMS,
-    ADMIN_NAV_ITEM,
-    FOOTER_NAV_ITEMS,
     isPathActive,
     filterNavByAccess
   } from './NavLinks';
@@ -15,8 +13,6 @@
   $: visiblePrimary = filterNavByAccess(PRIMARY_NAV_ITEMS, $isAdmin);
   $: catalogItems = visiblePrimary.filter((i) => i.group === 'catalog');
   $: trackingItems = visiblePrimary.filter((i) => i.group !== 'catalog');
-  $: adminItems = filterNavByAccess([ADMIN_NAV_ITEM], $isAdmin);
-  $: footerItems = filterNavByAccess(FOOTER_NAV_ITEMS, $isAdmin);
 
   $: collapsed = $sidebarCollapsed;
   $: pathname = $page.url.pathname;
@@ -38,21 +34,6 @@
     <div class="h-px bg-white/[0.08] my-1.5 mx-2 shrink-0" aria-hidden="true"></div>
 
     {#each trackingItems as item (item.path)}
-      <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
-    {/each}
-
-    <div class="h-px bg-white/[0.08] my-1.5 mx-2 shrink-0" aria-hidden="true"></div>
-
-    {#each adminItems as item (item.path)}
-      <DockLink
-        {item}
-        {collapsed}
-        tone="admin"
-        active={isPathActive(item.path, pathname)}
-      />
-    {/each}
-
-    {#each footerItems as item (item.path)}
       <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
     {/each}
 

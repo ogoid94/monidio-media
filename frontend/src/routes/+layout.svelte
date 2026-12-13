@@ -5,6 +5,7 @@
   import DesktopNav from '$lib/components/navigation/DesktopNav.svelte';
   import MobileNav from '$lib/components/navigation/MobileNav.svelte';
   import Header from '$lib/components/navigation/Header.svelte';
+  import ToastHost from '$lib/components/ui/ToastHost.svelte';
   import '../app.css';
 
   onMount(() => {
@@ -43,4 +44,7 @@
 
   <!-- Floating mobile navigation bar -->
   <MobileNav />
+
+  <!-- Global toast notifications -->
+  <ToastHost />
 </div>

@@ -5,7 +5,8 @@
   import {
     api,
     type AnimeCardItem,
-    type LibraryEntryResponse
+    type LibraryEntryResponse,
+    type ListSummaryResponse
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
@@ -19,7 +20,10 @@
 
   // Library State
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
+  let librarySortBy: 'updated_at' | 'rating' | 'title' | 'release_year' = 'updated_at';
+  let librarySortDir: 'asc' | 'desc' = 'desc';
   let libraryItems: LibraryEntryResponse[] = [];
+  let userLists: ListSummaryResponse[] = [];
 
   // Trending State
   let trendingItems: AnimeCardItem[] = [];
@@ -165,6 +169,49 @@
     }
   }
 
+  $: animeChips = (() => {
+    const chips: { id: string; label: string }[] = [];
+    if (season) chips.push({ id: 'season', label: `Season: ${season}` });
+    if (yearFrom !== MIN_YEAR || yearTo !== MAX_YEAR) {
+      chips.push({ id: 'year', label: `Year: ${yearFrom}–${yearTo}` });
+    }
+    for (const g of selectedGenres) chips.push({ id: `g:${g}`, label: `+ ${g}` });
+    for (const g of excludedGenres) chips.push({ id: `xg:${g}`, label: `− ${g}` });
+    if (format) chips.push({ id: 'format', label: `Format: ${format}` });
+    if (status) chips.push({ id: 'status', label: `Status: ${status}` });
+    if (studio.trim()) chips.push({ id: 'studio', label: `Studio: ${studio.trim()}` });
+    if (minScore) {
+      const label = scoreSource === 'mal' ? `MAL ≥ ${minScore}` : `AniList ≥ ${minScore}`;
+      chips.push({ id: 'minScore', label });
+    }
+    if (sort !== DEFAULT_SORT[scoreSource] || sortDir !== 'desc') {
+      chips.push({ id: 'sort', label: `Sort: ${sort} (${sortDir})` });
+    }
+    return chips;
+  })();
+
+  function removeAnimeChip(chipId: string) {
+    if (chipId === 'season') season = '';
+    else if (chipId === 'year') {
+      yearFrom = MIN_YEAR;
+      yearTo = MAX_YEAR;
+    } else if (chipId.startsWith('g:')) {
+      const g = chipId.slice(2);
+      selectedGenres = selectedGenres.filter((x) => x !== g);
+    } else if (chipId.startsWith('xg:')) {
+      const g = chipId.slice(3);
+      excludedGenres = excludedGenres.filter((x) => x !== g);
+    } else if (chipId === 'format') format = '';
+    else if (chipId === 'status') status = '';
+    else if (chipId === 'studio') studio = '';
+    else if (chipId === 'minScore') minScore = '';
+    else if (chipId === 'sort') {
+      sort = DEFAULT_SORT[scoreSource];
+      sortDir = 'desc';
+    }
+    fetchDiscover(true);
+  }
+
   async function fetchLibrary(reset = false) {
     const reqId = ++activeRequestId;
     loading = reset;
@@ -180,6 +227,8 @@
         query: {
           kind: 'anime',
           status: libraryStatus || undefined,
+          sort_by: librarySortBy,
+          sort_dir: librarySortDir,
           cursor: reset ? undefined : (nextCursor ?? undefined)
         }
       }
@@ -334,6 +383,9 @@
 
   onMount(() => {
     clearOtherSections('anime');
+    void api.GET('/api/v1/lists').then(({ data }) => {
+      if (data) userLists = data;
+    });
     const urlTab = $page.url.searchParams.get('tab');
     const urlStatus = $page.url.searchParams.get('status');
 
@@ -456,13 +508,24 @@
     <LibraryGridView
       items={libraryItems}
       status={libraryStatus}
+      sortBy={librarySortBy}
+      sortDir={librarySortDir}
       {loading}
       {loadingMore}
       {error}
       {nextCursor}
+      enableBulk={true}
+      enableRandomPick={true}
+      {userLists}
       emptyMessage="No anime found in this library category."
       emptyActionLabel="Browse Seasonal Trending"
       on:statusChange={(e) => handleLibraryStatusChange(e.detail)}
+      on:sortChange={(e) => {
+        librarySortBy = e.detail.sortBy;
+        librarySortDir = e.detail.sortDir;
+        fetchLibrary(true);
+      }}
+      on:bulkComplete={() => fetchLibrary(true)}
       on:retry={() => fetchLibrary(true)}
       on:loadMore={() => fetchLibrary(false)}
       on:emptyAction={() => handleModeChange('trending')}
@@ -551,6 +614,8 @@
       <!-- Filter Panel -->
       <FilterPanel
         activeCount={activeDiscoverFiltersCount}
+        chips={animeChips}
+        on:removeChip={(e) => removeAnimeChip(e.detail)}
         on:apply={() => fetchDiscover(true)}
         on:reset={resetDiscoverFilters}
       >

@@ -2,16 +2,19 @@
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { api, type LibraryEntryResponse } from '$lib/api';
+  import { api, type LibraryEntryResponse, type ListSummaryResponse } from '$lib/api';
   import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   let kindFilter: '' | 'anime' | 'movie' | 'tv' = '';
   let statusFilter: '' | 'watching' | 'completed' | 'plan_to_watch' | 'dropped' = '';
+  let sortBy: 'updated_at' | 'rating' | 'title' | 'release_year' = 'updated_at';
+  let sortDir: 'asc' | 'desc' = 'desc';
   let searchQuery = '';
   let followedOnly = false;
 
   let items: LibraryEntryResponse[] = [];
+  let userLists: ListSummaryResponse[] = [];
   let nextCursor: string | null = null;
   let loading = true;
   let loadingMore = false;
@@ -51,6 +54,8 @@
           status: statusFilter || undefined,
           is_followed: followedOnly ? true : undefined,
           q: searchQuery.trim() || undefined,
+          sort_by: sortBy,
+          sort_dir: sortDir,
           limit: 40,
           cursor: reset ? undefined : (nextCursor ?? undefined)
         }
@@ -69,6 +74,11 @@
     }
   }
 
+  async function loadUserLists() {
+    const { data } = await api.GET('/api/v1/lists');
+    if (data) userLists = data;
+  }
+
   onMount(() => {
     const urlKind = $page.url.searchParams.get('kind');
     if (urlKind === 'anime' || urlKind === 'movie' || urlKind === 'tv') {
@@ -83,6 +93,7 @@
     ) {
       statusFilter = urlStatus;
     }
+    void loadUserLists();
     fetchLibrary(true);
   });
 </script>
@@ -127,10 +138,15 @@
   <LibraryGridView
     {items}
     status={statusFilter}
+    {sortBy}
+    {sortDir}
     {loading}
     {loadingMore}
     {error}
     {nextCursor}
+    enableBulk={true}
+    enableRandomPick={true}
+    {userLists}
     allStatusesLabel="All Statuses"
     emptyMessage="No matching titles in your library."
     emptySubMessage="Explore Anime, Movies, or TV Shows to add titles to your library."
@@ -139,6 +155,12 @@
       syncUrl();
       fetchLibrary(true);
     }}
+    on:sortChange={(e) => {
+      sortBy = e.detail.sortBy;
+      sortDir = e.detail.sortDir;
+      fetchLibrary(true);
+    }}
+    on:bulkComplete={() => fetchLibrary(true)}
     on:retry={() => fetchLibrary(true)}
     on:loadMore={() => fetchLibrary(false)}
   >

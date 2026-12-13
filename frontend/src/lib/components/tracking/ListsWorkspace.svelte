@@ -2,8 +2,11 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { api, type ListSummaryResponse, type ListItemResponse } from '$lib/api';
+  import { toast } from '$lib/stores/toast';
   import { getDayKey } from '$lib/utils/dates';
+  import { mediaHref } from '$lib/utils/media';
   import ListItemRow from '$lib/components/tracking/ListItemRow.svelte';
+  import RandomPickModal, { type RandomPickTarget } from '$lib/components/tracking/RandomPickModal.svelte';
 
   export let routeListId: string | null = null;
 
@@ -19,6 +22,17 @@
   let loadingMore = false;
   let notFoundError: string | null = null;
   let listGrouping: 'order' | 'day' | 'kind' = 'order';
+
+  let selectionMode = false;
+  let selectedIds: Record<string, boolean> = {};
+  let removingBulk = false;
+
+  let randomOpen = false;
+  let randomTarget: RandomPickTarget | null = null;
+
+  $: selectedMediaIds = items
+    .filter((it) => selectedIds[it.media_id])
+    .map((it) => it.media_id);
 
   // Create form
   let newName = '';
@@ -179,6 +193,7 @@
         lists = lists.map((l) => (l.id === data.id ? data : l));
         editing = false;
         editError = null;
+        toast.success('List updated.');
       } else {
         editError = `Failed to update list (${response.status}).`;
       }
@@ -210,6 +225,71 @@
       items = items.filter((i) => i.media_id !== mediaId);
       await loadLists();
     }
+  }
+
+  function toggleSelectItem(mediaId: string) {
+    selectedIds = { ...selectedIds, [mediaId]: !selectedIds[mediaId] };
+  }
+
+  function selectAllItems() {
+    const next: Record<string, boolean> = {};
+    for (const item of items) {
+      next[item.media_id] = true;
+    }
+    selectedIds = next;
+  }
+
+  function clearSelection() {
+    selectedIds = {};
+  }
+
+  function toggleSelectionMode() {
+    selectionMode = !selectionMode;
+    if (!selectionMode) {
+      clearSelection();
+    }
+  }
+
+  async function bulkRemoveSelected() {
+    if (!selectedListId || selectedMediaIds.length === 0 || removingBulk) return;
+    removingBulk = true;
+    try {
+      const { data, response } = await api.POST('/api/v1/lists/{list_id}/items/bulk-remove', {
+        params: { path: { list_id: selectedListId } },
+        body: { media_ids: selectedMediaIds }
+      });
+      if (!response.ok || !data) {
+        toast.error(`Failed to remove items (${response.status})`);
+        return;
+      }
+      const removedSet = new Set(selectedMediaIds);
+      items = items.filter((it) => !removedSet.has(it.media_id));
+      clearSelection();
+      selectionMode = false;
+      toast.success(`Removed ${data.updated} item${data.updated === 1 ? '' : 's'} from list.`);
+      await loadLists();
+    } catch {
+      toast.error('Failed to remove selected items.');
+    } finally {
+      removingBulk = false;
+    }
+  }
+
+  function pickRandomItem() {
+    if (items.length === 0) return;
+    const candidates =
+      items.length > 1 && randomTarget
+        ? items.filter((it) => it.title !== randomTarget?.title)
+        : items;
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    randomTarget = {
+      title: chosen.title,
+      kind: chosen.kind,
+      releaseYear: chosen.release_year ?? null,
+      posterPath: chosen.poster_path ?? null,
+      href: mediaHref(chosen)
+    };
+    randomOpen = true;
   }
 
   async function moveItem(index: number, delta: number) {
@@ -432,6 +512,23 @@
                   {/each}
                 </div>
 
+                {#if items.length > 0}
+                  <button
+                    type="button"
+                    on:click={pickRandomItem}
+                    class="glass-control !border-indigo-400/40 !text-indigo-200 hover:!bg-indigo-500/20"
+                  >
+                    Random Pick
+                  </button>
+                  <button
+                    type="button"
+                    on:click={toggleSelectionMode}
+                    class="glass-control {selectionMode ? 'glass-control-active' : ''}"
+                  >
+                    {selectionMode ? 'Done' : 'Select'}
+                  </button>
+                {/if}
+
                 {#if selectedList.kind === 'custom'}
                   <button
                     type="button"
@@ -453,6 +550,28 @@
           {/if}
         </div>
 
+        {#if selectionMode && items.length > 0}
+          <div class="glass-card p-3.5 border-indigo-400/35 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="font-semibold text-indigo-200">{selectedMediaIds.length} selected</span>
+              <button type="button" on:click={selectAllItems} class="glass-control !h-7 !px-2.5 !text-[11px]">
+                Select All
+              </button>
+              <button type="button" on:click={clearSelection} class="glass-control !h-7 !px-2.5 !text-[11px]">
+                Clear
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={selectedMediaIds.length === 0 || removingBulk}
+              on:click={bulkRemoveSelected}
+              class="glass-control !h-8 !px-3 text-xs !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20 disabled:opacity-50"
+            >
+              {removingBulk ? 'Removing...' : 'Remove Selected'}
+            </button>
+          </div>
+        {/if}
+
         {#if items.length > 0}
           {#if listGrouping === 'order'}
             <div class="space-y-2.5">
@@ -461,6 +580,9 @@
                   {item}
                   index={idx}
                   totalItems={items.length}
+                  selectable={selectionMode}
+                  selected={Boolean(selectedIds[item.media_id])}
+                  on:toggleSelect={(e) => toggleSelectItem(e.detail)}
                   on:move={(e) => moveItem(e.detail.index, e.detail.delta)}
                   on:remove={(e) => removeItem(e.detail)}
                 />
@@ -479,6 +601,9 @@
                       <ListItemRow
                         {item}
                         timeOnly={true}
+                        selectable={selectionMode}
+                        selected={Boolean(selectedIds[item.media_id])}
+                        on:toggleSelect={(e) => toggleSelectItem(e.detail)}
                         on:remove={(e) => removeItem(e.detail)}
                       />
                     {/each}
@@ -502,6 +627,9 @@
                       <ListItemRow
                         {item}
                         showKindChip={false}
+                        selectable={selectionMode}
+                        selected={Boolean(selectedIds[item.media_id])}
+                        on:toggleSelect={(e) => toggleSelectItem(e.detail)}
                         on:remove={(e) => removeItem(e.detail)}
                       />
                     {/each}
@@ -532,3 +660,11 @@
     </div>
   </div>
 </section>
+
+<RandomPickModal
+  open={randomOpen}
+  item={randomTarget}
+  canRepick={items.length > 1}
+  on:close={() => (randomOpen = false)}
+  on:repick={pickRandomItem}
+/>

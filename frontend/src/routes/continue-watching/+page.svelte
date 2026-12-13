@@ -5,6 +5,8 @@
   import { api, type LibraryEntryResponse } from '$lib/api';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { toast } from '$lib/stores/toast';
+  import { epCode } from '$lib/utils/episodes';
 
   let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
   let searchQuery = '';
@@ -84,8 +86,14 @@
         }
       });
       if (response.ok) {
+        const code = epCode(item.next_episode.season_number, item.next_episode.episode_number);
+        toast.success(`Marked ${item.title} ${code} watched`);
         await fetchWatching(true);
+      } else {
+        toast.error(`Could not mark ${item.title} watched (${response.status})`);
       }
+    } catch {
+      toast.error(`Failed to mark ${item.title} watched`);
     } finally {
       busyMediaId = null;
     }

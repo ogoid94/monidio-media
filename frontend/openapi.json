@@ -1663,6 +1663,32 @@
         "title": "BreakdownItem",
         "type": "object"
       },
+      "BulkActionResponse": {
+        "description": "Summary counts from a bulk library or list mutation.",
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "BulkActionResponse",
+        "type": "object"
+      },
       "CacheMetrics": {
         "description": "Pydantic model representing operational cache metrics.",
         "properties": {
@@ -3622,6 +3648,66 @@
         "title": "LanesStatusResponse",
         "type": "object"
       },
+      "LibraryBulkActionRequest": {
+        "additionalProperties": false,
+        "description": "Batch mutation payload for multiple library entries.",
+        "properties": {
+          "action": {
+            "enum": [
+              "set_status",
+              "delete",
+              "add_to_list"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Media Ids",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "watching",
+                  "completed",
+                  "plan_to_watch",
+                  "dropped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "media_ids",
+          "action"
+        ],
+        "title": "LibraryBulkActionRequest",
+        "type": "object"
+      },
       "LibraryEntryResponse": {
         "description": "Hydrated library entry returned to the client.",
         "properties": {
@@ -3889,6 +3975,94 @@
           "items"
         ],
         "title": "LibraryPageResponse",
+        "type": "object"
+      },
+      "LibraryQuickUpsertRequest": {
+        "additionalProperties": false,
+        "description": "Quick-add or status-update payload accepting media_id or external ID.",
+        "properties": {
+          "anilist_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anilist Id"
+          },
+          "kind": {
+            "enum": [
+              "movie",
+              "tv",
+              "anime"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "status": {
+            "enum": [
+              "watching",
+              "completed",
+              "plan_to_watch",
+              "dropped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Id"
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "title": "LibraryQuickUpsertRequest",
+        "type": "object"
+      },
+      "ListBulkRemoveRequest": {
+        "additionalProperties": false,
+        "description": "Batch removal payload for list items.",
+        "properties": {
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Media Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "media_ids"
+        ],
+        "title": "ListBulkRemoveRequest",
         "type": "object"
       },
       "ListCreateRequest": {
@@ -9312,7 +9486,7 @@
     },
     "/api/v1/library": {
       "get": {
-        "description": "List current user's library entries with keyset pagination.",
+        "description": "List current user's library entries with pagination and sorting.",
         "operationId": "get_library_api_v1_library_get",
         "parameters": [
           {
@@ -9388,6 +9562,36 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "default": "updated_at",
+              "enum": [
+                "updated_at",
+                "rating",
+                "title",
+                "release_year"
+              ],
+              "title": "Sort By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_dir",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Sort Dir",
+              "type": "string"
             }
           },
           {
@@ -9482,6 +9686,90 @@
           }
         },
         "summary": "Put Library Entry",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/library/bulk": {
+      "post": {
+        "description": "Apply a batch action (set_status, delete, add_to_list) across multiple library entries.",
+        "operationId": "apply_library_bulk_action_api_v1_library_bulk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryBulkActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Library Bulk Action",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/library/quick": {
+      "post": {
+        "description": "Quick-add or update a library entry by media_id, tmdb_id, or anilist_id.",
+        "operationId": "quick_add_library_entry_api_v1_library_quick_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryQuickUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryEntryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quick Add Library Entry",
         "tags": [
           "tracking"
         ]
@@ -9803,6 +10091,60 @@
         ]
       }
     },
+    "/api/v1/lists/{list_id}/items/bulk-remove": {
+      "post": {
+        "description": "Remove multiple media items from a list in one request.",
+        "operationId": "bulk_remove_from_list_api_v1_lists__list_id__items_bulk_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListBulkRemoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk Remove From List",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
     "/api/v1/lists/{list_id}/items/{media_id}": {
       "delete": {
         "description": "Remove a media item from a list.",
@@ -9942,6 +10284,52 @@
         "summary": "Delete My Data",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/me/export": {
+      "get": {
+        "description": "Download the current user's tracking data as JSON or library CSV.",
+        "operationId": "export_my_tracking_data_api_v1_me_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export My Tracking Data",
+        "tags": [
+          "tracking"
         ]
       }
     },

@@ -5,7 +5,8 @@
   import {
     api,
     type ScreenCardItem,
-    type LibraryEntryResponse
+    type LibraryEntryResponse,
+    type ListSummaryResponse
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import LibraryGridView from '$lib/components/tracking/LibraryGridView.svelte';
@@ -28,7 +29,10 @@
 
   // Library state
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
+  let librarySortBy: 'updated_at' | 'rating' | 'title' | 'release_year' = 'updated_at';
+  let librarySortDir: 'asc' | 'desc' = 'desc';
   let libraryItems: LibraryEntryResponse[] = [];
+  let userLists: ListSummaryResponse[] = [];
 
   // Shared Trending & Discover filters
   let hiddenStatuses: string[] = [];
@@ -171,11 +175,95 @@
     const params = new URLSearchParams();
     if (mode !== 'discover') params.set('tab', mode);
     if (mode === 'library' && libraryStatus) params.set('status', libraryStatus);
+    if (mode === 'discover') {
+      if (selectedGenres.length > 0) params.set('genre', selectedGenres.join(','));
+      if (excludedGenres.length > 0) params.set('xgenre', excludedGenres.join(','));
+      if (selectedLanguages.length > 0) params.set('lang', selectedLanguages.join(','));
+      if (excludedLanguages.length > 0) params.set('xlang', excludedLanguages.join(','));
+      if (yearFrom !== MIN_YEAR) params.set('yfrom', String(yearFrom));
+      if (yearTo !== MAX_YEAR) params.set('yto', String(yearTo));
+      if (runtimeMin !== 0) params.set('rmin', String(runtimeMin));
+      if (runtimeMax !== 300) params.set('rmax', String(runtimeMax));
+      if (ratingSource !== 'imdb') params.set('src', ratingSource);
+      const activeRating = ratingSource === 'imdb' ? minImdbRating : minTmdbRating;
+      const activeVotes = ratingSource === 'imdb' ? minImdbVotes : minTmdbVotes;
+      if (activeRating) params.set('minr', activeRating);
+      if (activeVotes) params.set('minv', activeVotes);
+      if (sortBy !== 'popularity') params.set('sort', sortBy);
+      if (sortDir !== 'desc') params.set('dir', sortDir);
+      if (hideUnreleased) params.set('unrel', '1');
+      if (hiddenStatuses.length > 0) params.set('hide', hiddenStatuses.join(','));
+    }
     const qs = params.toString();
     const newUrl = qs ? `?${qs}` : window.location.pathname;
     if (window.location.search !== (qs ? `?${qs}` : '')) {
       goto(newUrl, { replaceState: true, noScroll: true, keepFocus: true });
     }
+  }
+
+  $: discoverChips = (() => {
+    const chips: { id: string; label: string }[] = [];
+    for (const g of selectedGenres) chips.push({ id: `g:${g}`, label: `+ ${g}` });
+    for (const g of excludedGenres) chips.push({ id: `xg:${g}`, label: `− ${g}` });
+    for (const code of selectedLanguages) {
+      const lbl = LANGUAGES.find((l) => l.code === code)?.label ?? code;
+      chips.push({ id: `l:${code}`, label: `+ ${lbl}` });
+    }
+    for (const code of excludedLanguages) {
+      const lbl = LANGUAGES.find((l) => l.code === code)?.label ?? code;
+      chips.push({ id: `xl:${code}`, label: `− ${lbl}` });
+    }
+    if (yearFrom !== MIN_YEAR || yearTo !== MAX_YEAR) {
+      chips.push({ id: 'year', label: `Year: ${yearFrom}–${yearTo}` });
+    }
+    if (runtimeMin !== 0 || runtimeMax !== 300) {
+      chips.push({ id: 'runtime', label: `Runtime: ${runtimeMin}–${runtimeMax}m` });
+    }
+    const activeRating = ratingSource === 'imdb' ? minImdbRating : minTmdbRating;
+    const activeVotes = ratingSource === 'imdb' ? minImdbVotes : minTmdbVotes;
+    const srcLabel = ratingSource === 'imdb' ? 'IMDb' : 'TMDB';
+    if (activeRating) chips.push({ id: 'minr', label: `${srcLabel} ≥ ${activeRating}★` });
+    if (activeVotes) {
+      const n = Number(activeVotes);
+      const vLabel = n >= 1000 ? `${n / 1000}k+` : `${n}+`;
+      chips.push({ id: 'minv', label: `${srcLabel} ${vLabel} votes` });
+    }
+    if (sortBy !== 'popularity' || sortDir !== 'desc') {
+      chips.push({ id: 'sort', label: `Sort: ${sortBy.replace('_', ' ')} (${sortDir})` });
+    }
+    return chips;
+  })();
+
+  function removeDiscoverChip(chipId: string) {
+    if (chipId.startsWith('g:')) {
+      const g = chipId.slice(2);
+      selectedGenres = selectedGenres.filter((x) => x !== g);
+    } else if (chipId.startsWith('xg:')) {
+      const g = chipId.slice(3);
+      excludedGenres = excludedGenres.filter((x) => x !== g);
+    } else if (chipId.startsWith('l:')) {
+      const c = chipId.slice(2);
+      selectedLanguages = selectedLanguages.filter((x) => x !== c);
+    } else if (chipId.startsWith('xl:')) {
+      const c = chipId.slice(3);
+      excludedLanguages = excludedLanguages.filter((x) => x !== c);
+    } else if (chipId === 'year') {
+      yearFrom = MIN_YEAR;
+      yearTo = MAX_YEAR;
+    } else if (chipId === 'runtime') {
+      runtimeMin = 0;
+      runtimeMax = 300;
+    } else if (chipId === 'minr') {
+      minImdbRating = '';
+      minTmdbRating = '';
+    } else if (chipId === 'minv') {
+      minImdbVotes = '';
+      minTmdbVotes = '';
+    } else if (chipId === 'sort') {
+      sortBy = 'popularity';
+      sortDir = 'desc';
+    }
+    fetchDiscoverOrTrending(true);
   }
 
   $: activeFiltersCount =
@@ -218,6 +306,8 @@
         query: {
           kind: section,
           status: libraryStatus || undefined,
+          sort_by: librarySortBy,
+          sort_dir: librarySortDir,
           cursor: reset ? undefined : (nextCursor ?? undefined)
         }
       }
@@ -280,6 +370,7 @@
       items = reset ? [] : items;
       nextCursor = reset ? null : nextCursor;
       appliedQueryParams = getActiveQueryParams();
+      if (reset) syncUrl();
     }
 
     const queryParams: Record<string, any> = {
@@ -400,11 +491,15 @@
 
   onMount(() => {
     clearOtherSections(section);
-    const urlTab = $page.url.searchParams.get('tab');
+    void api.GET('/api/v1/lists').then(({ data }) => {
+      if (data) userLists = data;
+    });
+    const sp = $page.url.searchParams;
+    const urlTab = sp.get('tab');
     if (urlTab === 'library' || urlTab === 'trending' || urlTab === 'discover') {
       mode = urlTab;
     }
-    const urlStatus = $page.url.searchParams.get('status');
+    const urlStatus = sp.get('status');
     if (
       urlStatus === 'watching' ||
       urlStatus === 'completed' ||
@@ -412,6 +507,47 @@
       urlStatus === 'dropped'
     ) {
       libraryStatus = urlStatus;
+    }
+
+    const hasUrlFilters = [
+      'genre', 'xgenre', 'lang', 'xlang', 'yfrom', 'yto', 'rmin', 'rmax',
+      'src', 'minr', 'minv', 'sort', 'dir', 'unrel', 'hide'
+    ].some((k) => sp.has(k));
+
+    if (hasUrlFilters && (!urlTab || urlTab === 'discover')) {
+      const splitCsv = (k: string) =>
+        (sp.get(k) ?? '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      selectedGenres = splitCsv('genre');
+      excludedGenres = splitCsv('xgenre');
+      selectedLanguages = splitCsv('lang');
+      excludedLanguages = splitCsv('xlang');
+      const yf = Number(sp.get('yfrom'));
+      if (!Number.isNaN(yf) && yf >= MIN_YEAR) yearFrom = Math.min(MAX_YEAR, yf);
+      const yt = Number(sp.get('yto'));
+      if (!Number.isNaN(yt) && yt >= MIN_YEAR) yearTo = Math.min(MAX_YEAR, yt);
+      const rmin = Number(sp.get('rmin'));
+      if (sp.has('rmin') && !Number.isNaN(rmin)) runtimeMin = Math.max(0, rmin);
+      const rmax = Number(sp.get('rmax'));
+      if (sp.has('rmax') && !Number.isNaN(rmax)) runtimeMax = Math.min(300, rmax);
+      ratingSource = sp.get('src') === 'tmdb' ? 'tmdb' : 'imdb';
+      const minr = sp.get('minr') ?? '';
+      const minv = sp.get('minv') ?? '';
+      if (ratingSource === 'tmdb') {
+        minTmdbRating = minr;
+        minTmdbVotes = minv;
+      } else {
+        minImdbRating = minr;
+        minImdbVotes = minv;
+      }
+      sortBy = sp.get('sort') || 'popularity';
+      sortDir = sp.get('dir') === 'asc' ? 'asc' : 'desc';
+      hideUnreleased = sp.get('unrel') === '1';
+      hiddenStatuses = splitCsv('hide');
+      fetchDiscoverOrTrending(true);
+      return;
     }
 
     const saved = getDiscoverState(section);
@@ -575,10 +711,15 @@
     <LibraryGridView
       items={libraryItems}
       status={libraryStatus}
+      sortBy={librarySortBy}
+      sortDir={librarySortDir}
       {loading}
       {loadingMore}
       {error}
       {nextCursor}
+      enableBulk={true}
+      enableRandomPick={true}
+      {userLists}
       emptyMessage="No {sectionTitle.toLowerCase()} found in this library category."
       emptyActionLabel="Discover {sectionTitle}"
       on:statusChange={(e) => {
@@ -586,6 +727,12 @@
         syncUrl();
         fetchLibrary(true);
       }}
+      on:sortChange={(e) => {
+        librarySortBy = e.detail.sortBy;
+        librarySortDir = e.detail.sortDir;
+        fetchLibrary(true);
+      }}
+      on:bulkComplete={() => fetchLibrary(true)}
       on:retry={() => fetchLibrary(true)}
       on:loadMore={() => fetchLibrary(false)}
       on:emptyAction={() => handleModeChange('discover')}
@@ -596,6 +743,8 @@
       <!-- Filter Panel for Discover Mode -->
       <FilterPanel
         activeCount={activeFiltersCount}
+        chips={discoverChips}
+        on:removeChip={(e) => removeDiscoverChip(e.detail)}
         on:apply={() => fetchDiscoverOrTrending(true)}
         on:reset={resetFilters}
       >

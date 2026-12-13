@@ -4,10 +4,12 @@
 
   export let activeCount = 0;
   export let isOpen = false;
+  export let chips: { id: string; label: string }[] = [];
 
   const dispatch = createEventDispatcher<{
     apply: void;
     reset: void;
+    removeChip: string;
   }>();
 </script>
 
@@ -52,6 +54,22 @@
       </button>
     </div>
   </div>
+
+  {#if !isOpen && chips.length > 0}
+    <div class="px-3.5 sm:px-4 pb-3.5 flex flex-wrap items-center gap-1.5">
+      {#each chips as chip (chip.id)}
+        <button
+          type="button"
+          on:click={() => dispatch('removeChip', chip.id)}
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-200 transition-colors"
+          title="Remove filter"
+        >
+          <span>{chip.label}</span>
+          <span class="text-[10px] opacity-80">✕</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   {#if isOpen}
     <div class="p-4 sm:p-5 pt-4 border-t border-white/[0.08] space-y-4 bg-black/20">

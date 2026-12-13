@@ -8,10 +8,13 @@
   export let totalItems = 0;
   export let showKindChip = true;
   export let timeOnly = false;
+  export let selectable = false;
+  export let selected = false;
 
   const dispatch = createEventDispatcher<{
     move: { index: number; delta: number };
     remove: string;
+    toggleSelect: string;
   }>();
 
   $: posterUrl = tmdbImageUrl(item.poster_path, 'w200');
@@ -20,8 +23,22 @@
     : new Date(item.added_at).toLocaleDateString();
 </script>
 
-<div class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div
+  class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 {selected
+    ? 'ring-1 ring-indigo-400 border-indigo-400/60'
+    : ''}"
+>
   <div class="flex items-center gap-3.5 min-w-0">
+    {#if selectable}
+      <input
+        type="checkbox"
+        checked={selected}
+        on:change={() => dispatch('toggleSelect', item.media_id)}
+        aria-label="Select {item.title}"
+        class="rounded bg-[#080a12] border-white/25 text-indigo-500 focus:ring-0 w-4 h-4 shrink-0 cursor-pointer"
+      />
+    {/if}
+
     {#if index !== null}
       <span class="text-xs font-mono text-slate-500 w-6 text-center shrink-0">#{index + 1}</span>
     {/if}

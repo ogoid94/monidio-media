@@ -3,6 +3,7 @@
   import { api, type ImportRunResponse } from '$lib/api';
   import { authStore, currentUser } from '$lib/stores/auth';
   import { clearDiscoverState } from '$lib/stores/discoverState';
+  import { toast } from '$lib/stores/toast';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   let timezone = 'Europe/Zurich';
@@ -27,6 +28,42 @@
   let deletingData = false;
   let deleteError: string | null = null;
   let deleteSuccess: string | null = null;
+
+  // Data export state
+  let exportingFormat: 'json' | 'csv' | null = null;
+
+  async function handleExport(format: 'json' | 'csv') {
+    exportingFormat = format;
+    try {
+      const resp = await fetch(`/api/v1/me/export?format=${format}`, {
+        credentials: 'same-origin'
+      });
+      if (!resp.ok) {
+        toast.error(`Export failed (${resp.status})`);
+        return;
+      }
+      const blob = await resp.blob();
+      const cd = resp.headers.get('content-disposition') ?? '';
+      const match = cd.match(/filename="?([^"]+)"?/i);
+      const fallbackName =
+        format === 'csv' ? 'monidio-media-library.csv' : 'monidio-media-export.json';
+      const filename = match?.[1] ?? fallbackName;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${format.toUpperCase()} (${filename})`);
+    } catch {
+      toast.error('Failed to download export.');
+    } finally {
+      exportingFormat = null;
+    }
+  }
 
   async function handleDeleteAllData() {
     deletingData = true;
@@ -478,6 +515,37 @@
         {/each}
       </div>
     {/if}
+  </div>
+
+  <!-- Data Export -->
+  <div class="glass-card p-6 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-bold text-white">Export Your Data</h2>
+        <p class="text-xs text-slate-400 mt-1 max-w-xl leading-relaxed">
+          Download a portable copy of your library, ratings, watch history, and custom lists as JSON,
+          or export your library as a spreadsheet-ready CSV.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button
+          type="button"
+          disabled={exportingFormat !== null}
+          on:click={() => handleExport('json')}
+          class="btn-primary-action disabled:opacity-50"
+        >
+          {exportingFormat === 'json' ? 'Exporting...' : 'Export Full Data (JSON)'}
+        </button>
+        <button
+          type="button"
+          disabled={exportingFormat !== null}
+          on:click={() => handleExport('csv')}
+          class="glass-control disabled:opacity-50"
+        >
+          {exportingFormat === 'csv' ? 'Exporting...' : 'Export Library (CSV)'}
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Danger Zone — Delete My Data (Item 5) -->

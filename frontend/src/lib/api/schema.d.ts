@@ -421,7 +421,7 @@ export interface paths {
         };
         /**
          * Get Library
-         * @description List current user's library entries with keyset pagination.
+         * @description List current user's library entries with pagination and sorting.
          */
         get: operations["get_library_api_v1_library_get"];
         /**
@@ -430,6 +430,46 @@ export interface paths {
          */
         put: operations["put_library_entry_api_v1_library_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Library Bulk Action
+         * @description Apply a batch action (set_status, delete, add_to_list) across multiple library entries.
+         */
+        post: operations["apply_library_bulk_action_api_v1_library_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/quick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quick Add Library Entry
+         * @description Quick-add or update a library entry by media_id, tmdb_id, or anilist_id.
+         */
+        post: operations["quick_add_library_entry_api_v1_library_quick_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -528,6 +568,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lists/{list_id}/items/bulk-remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Remove From List
+         * @description Remove multiple media items from a list in one request.
+         */
+        post: operations["bulk_remove_from_list_api_v1_lists__list_id__items_bulk_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lists/{list_id}/items/{media_id}": {
         parameters: {
             query?: never;
@@ -603,6 +663,26 @@ export interface paths {
          * @description Delete all tracking, rating, watch event, and import data for the current user.
          */
         delete: operations["delete_my_data_api_v1_me_data_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export My Tracking Data
+         * @description Download the current user's tracking data as JSON or library CSV.
+         */
+        get: operations["export_my_tracking_data_api_v1_me_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1463,6 +1543,21 @@ export interface components {
             title_count: number;
         };
         /**
+         * BulkActionResponse
+         * @description Summary counts from a bulk library or list mutation.
+         */
+        BulkActionResponse: {
+            /** Errors */
+            errors?: string[];
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /** Updated */
+            updated: number;
+        };
+        /**
          * CacheMetrics
          * @description Pydantic model representing operational cache metrics.
          */
@@ -2254,6 +2349,23 @@ export interface components {
             other: components["schemas"]["LaneStatusItem"];
         };
         /**
+         * LibraryBulkActionRequest
+         * @description Batch mutation payload for multiple library entries.
+         */
+        LibraryBulkActionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "set_status" | "delete" | "add_to_list";
+            /** List Id */
+            list_id?: string | null;
+            /** Media Ids */
+            media_ids: string[];
+            /** Status */
+            status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
+        };
+        /**
          * LibraryEntryResponse
          * @description Hydrated library entry returned to the client.
          */
@@ -2356,6 +2468,36 @@ export interface components {
             items: components["schemas"]["LibraryEntryResponse"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * LibraryQuickUpsertRequest
+         * @description Quick-add or status-update payload accepting media_id or external ID.
+         */
+        LibraryQuickUpsertRequest: {
+            /** Anilist Id */
+            anilist_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "movie" | "tv" | "anime";
+            /** Media Id */
+            media_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "watching" | "completed" | "plan_to_watch" | "dropped";
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+        };
+        /**
+         * ListBulkRemoveRequest
+         * @description Batch removal payload for list items.
+         */
+        ListBulkRemoveRequest: {
+            /** Media Ids */
+            media_ids: string[];
         };
         /**
          * ListCreateRequest
@@ -4615,6 +4757,8 @@ export interface operations {
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
                 q?: string | null;
+                sort_by?: "updated_at" | "rating" | "title" | "release_year";
+                sort_dir?: "asc" | "desc";
                 limit?: number;
                 cursor?: string | null;
             };
@@ -4654,6 +4798,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LibraryEntryUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_library_bulk_action_api_v1_library_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryBulkActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_add_library_entry_api_v1_library_quick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryQuickUpsertRequest"];
             };
         };
         responses: {
@@ -4892,6 +5102,41 @@ export interface operations {
             };
         };
     };
+    bulk_remove_from_list_api_v1_lists__list_id__items_bulk_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListBulkRemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_list_item_api_v1_lists__list_id__items__media_id__delete: {
         parameters: {
             query?: never;
@@ -4992,6 +5237,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    export_my_tracking_data_api_v1_me_export_get: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

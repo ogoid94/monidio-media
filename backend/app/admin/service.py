@@ -7,21 +7,26 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.schemas import (
+    AdminUserItem,
+    AdminUsersResponse,
     BackupHistoryResponse,
     BackupRunItem,
     BackupSummary,
     EnqueueJobRequest,
     EnqueueJobResponse,
+    FailedJobItem,
     IngestionRunItem,
     IngestionRunsResponse,
+    JobFailuresResponse,
 )
 from app.core.backup.models import BackupRun
 from app.core.cache import get_cache_stats
-from app.core.jobs import enqueue_job, get_lane_status
+from app.core.config import Settings, get_settings
+from app.core.jobs import Job, JobStatus, enqueue_job, get_lane_status
 from app.ingestion.runs import list_ingestion_runs
 from app.screen.models import TmdbOverride
 from app.screen.schemas import (
@@ -29,6 +34,7 @@ from app.screen.schemas import (
     TmdbOverrideItem,
     TmdbOverridesResponse,
 )
+from app.users.models import User
 
 logger = logging.getLogger(__name__)
 
@@ -247,3 +253,128 @@ async def delete_admin_tmdb_override(
         )
     )
     await session.flush()
+
+
+def _to_admin_user_item(user: User, *, is_admin: bool) -> AdminUserItem:
+    return AdminUserItem(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        is_disabled=bool(user.is_disabled),
+        is_admin=is_admin,
+        created_at=user.created_at,
+        last_seen_at=user.last_seen_at,
+    )
+
+
+async def list_admin_users(
+    session: AsyncSession,
+    *,
+    settings: Settings | None = None,
+) -> AdminUsersResponse:
+    """List all user accounts ordered by newest first (U-5)."""
+    resolved_settings = settings or get_settings()
+    stmt = select(User).order_by(User.created_at.desc())
+    res = await session.execute(stmt)
+    users = list(res.scalars().all())
+    return AdminUsersResponse(
+        items=[
+            _to_admin_user_item(u, is_admin=resolved_settings.is_admin(u.email))
+            for u in users
+        ]
+    )
+
+
+async def set_admin_user_disabled(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    is_disabled: bool,
+    acting_admin_id: uuid.UUID,
+    settings: Settings | None = None,
+) -> AdminUserItem:
+    """Enable or disable a user account, preventing self-disable."""
+    if user_id == acting_admin_id and is_disabled:
+        raise ValueError("Cannot disable your own admin account.")
+
+    res = await session.execute(select(User).where(User.id == user_id))
+    user = res.scalar_one_or_none()
+    if user is None:
+        raise LookupError(f"User {user_id} not found")
+
+    user.is_disabled = is_disabled
+    await session.flush()
+    resolved_settings = settings or get_settings()
+    return _to_admin_user_item(user, is_admin=resolved_settings.is_admin(user.email))
+
+
+async def delete_admin_user(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    acting_admin_id: uuid.UUID,
+) -> None:
+    """Permanently delete a user and all cascading user data (U-5)."""
+    if user_id == acting_admin_id:
+        raise ValueError("Cannot delete your own admin account.")
+
+    res = await session.execute(select(User).where(User.id == user_id))
+    user = res.scalar_one_or_none()
+    if user is None:
+        raise LookupError(f"User {user_id} not found")
+
+    await session.execute(delete(User).where(User.id == user_id))
+    await session.flush()
+
+
+async def get_admin_job_failures(
+    session: AsyncSession,
+    *,
+    limit: int = 20,
+) -> JobFailuresResponse:
+    """Return recent failed jobs, total failure count, and lost-lease count."""
+    failed_stmt = (
+        select(Job)
+        .where(Job.status == JobStatus.FAILED.value)
+        .order_by(Job.finished_at.desc().nullslast(), Job.created_at.desc())
+        .limit(limit)
+    )
+    failed_res = await session.execute(failed_stmt)
+    failed_jobs = list(failed_res.scalars().all())
+
+    failed_count_res = await session.execute(
+        select(func.count(Job.id)).where(Job.status == JobStatus.FAILED.value)
+    )
+    failed_count = int(failed_count_res.scalar_one() or 0)
+
+    lost_leases_res = await session.execute(
+        select(func.count(Job.id)).where(
+            or_(
+                Job.attempts > 1,
+                and_(Job.status == JobStatus.QUEUED.value, Job.attempts >= 1),
+                and_(
+                    Job.status == JobStatus.FAILED.value,
+                    Job.error.ilike("%reaped%"),
+                ),
+            )
+        )
+    )
+    lost_leases_count = int(lost_leases_res.scalar_one() or 0)
+
+    return JobFailuresResponse(
+        lost_leases_count=lost_leases_count,
+        failed_count=failed_count,
+        items=[
+            FailedJobItem(
+                id=j.id,
+                type=j.type,
+                lane=j.lane,
+                attempts=j.attempts or 0,
+                error=j.error,
+                started_at=j.started_at,
+                finished_at=j.finished_at,
+                created_at=j.created_at,
+            )
+            for j in failed_jobs
+        ],
+    )

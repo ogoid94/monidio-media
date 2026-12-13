@@ -108,3 +108,50 @@ class IngestionRunsResponse(BaseModel):
 
     items: list[IngestionRunItem]
 
+
+class AdminUserItem(BaseModel):
+    """Serialized user record for administrative user management (U-5)."""
+
+    id: UUID
+    email: str
+    display_name: str | None = None
+    is_disabled: bool
+    is_admin: bool
+    created_at: datetime
+    last_seen_at: datetime | None = None
+
+
+class AdminUsersResponse(BaseModel):
+    """Response schema for administrative user listing."""
+
+    items: list[AdminUserItem]
+
+
+class AdminUserUpdate(BaseModel):
+    """Payload schema for updating a user's administrative status."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    is_disabled: bool
+
+
+class FailedJobItem(BaseModel):
+    """Serialized failed background job item for administrative observability."""
+
+    id: UUID
+    type: str
+    lane: str | None = None
+    attempts: int
+    error: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    created_at: datetime
+
+
+class JobFailuresResponse(BaseModel):
+    """Response schema for failed jobs and lost-lease observability."""
+
+    lost_leases_count: int
+    failed_count: int
+    items: list[FailedJobItem] = Field(default_factory=list)
+

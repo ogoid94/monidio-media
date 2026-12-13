@@ -68,7 +68,7 @@
 
   $: availableGenres = section === 'movie' ? MOVIE_GENRES : TV_GENRES;
 
-  const MIN_YEAR = 1970;
+  const MIN_YEAR = 1990;
   const MAX_YEAR = 2027;
 
   // Unified Discover state (either IMDb or TMDB rating filters)

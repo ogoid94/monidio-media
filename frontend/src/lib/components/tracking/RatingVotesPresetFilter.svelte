@@ -25,6 +25,7 @@
     { val: '', label: 'Any' },
     { val: '1000', label: '1k+' },
     { val: '25000', label: '25k+' },
+    { val: '50000', label: '50k+' },
     { val: '100000', label: '100k+' },
     { val: '250000', label: '250k+' },
     { val: '500000', label: '500k+' }

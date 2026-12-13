@@ -2,7 +2,7 @@
   import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { Chart, registerables } from 'chart.js';
   import type { StatsResponse } from '$lib/api';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import MediaCard from '$lib/components/tracking/MediaCard.svelte';
 
   Chart.register(...registerables);
 
@@ -226,39 +226,21 @@
     {:else}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
         {#each stats.recap.top_titles ?? [] as item (item.media_id)}
-          <a
-            href={mediaHref(item)}
-            class="glass-card-interactive p-2.5 rounded-[16px] flex flex-col gap-2 group"
-          >
-            <div class="aspect-[2/3] rounded-[12px] bg-[#080a12] overflow-hidden relative">
-              {#if tmdbImageUrl(item.poster_path, 'w200')}
-                <img
-                  src={tmdbImageUrl(item.poster_path, 'w200')}
-                  alt={item.title}
-                  class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
-                  loading="lazy"
-                />
-              {:else}
-                <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-600">
-                  No Poster
-                </div>
-              {/if}
-              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#06070b]/85 border border-white/15 text-[9px] font-bold uppercase text-white">
-                {item.kind}
-              </span>
-              {#if item.user_rating != null}
-                <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#06070b]/85 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold">
-                  ★ {item.user_rating}
-                </span>
-              {/if}
-            </div>
-            <div class="space-y-0.5 px-0.5">
-              <p class="text-xs font-bold text-white group-hover:text-indigo-300 truncate">{item.title}</p>
-              <p class="text-[10px] text-slate-400 font-mono">
-                {(item.minutes_watched / 60).toFixed(1)} h · {item.event_count} {item.event_count === 1 ? 'play' : 'plays'}
-              </p>
-            </div>
-          </a>
+          <div class="flex flex-col gap-1.5">
+            <MediaCard
+              mediaId={item.media_id}
+              kind={item.kind}
+              title={item.title}
+              posterPath={item.poster_path ?? null}
+              tmdbId={item.tmdb_id ?? null}
+              anilistId={item.anilist_id ?? null}
+              rating={item.user_rating ?? null}
+              enableQuickAdd={false}
+            />
+            <p class="px-1 text-[10px] text-slate-400 font-mono">
+              {(item.minutes_watched / 60).toFixed(1)} h · {item.event_count} {item.event_count === 1 ? 'play' : 'plays'}
+            </p>
+          </div>
         {/each}
       </div>
     {/if}

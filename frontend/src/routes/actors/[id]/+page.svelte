@@ -4,6 +4,7 @@
   import { tilt } from '$lib/actions/tilt';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { formatIsoDateLong, computeAge } from '$lib/utils/dates';
   import { tmdbImageUrl } from '$lib/utils/media';
 
@@ -15,6 +16,8 @@
   let bioExpanded = false;
   let kindFilter: 'all' | 'movie' | 'tv' = 'all';
   let sortBy: 'popularity' | 'newest' | 'rating' = 'popularity';
+  let creditQuery = '';
+  let inLibraryOnly = false;
   let visibleCount = PAGE_SIZE;
 
   $: rawId = $page.params.id;
@@ -34,6 +37,8 @@
     bioExpanded = false;
     kindFilter = 'all';
     sortBy = 'popularity';
+    creditQuery = '';
+    inLibraryOnly = false;
     visibleCount = PAGE_SIZE;
 
     const { data, error: apiErr } = await api.GET('/api/v1/actors/{person_id}', {
@@ -67,6 +72,11 @@
 
   $: filteredCredits = allCredits
     .filter((c) => (kindFilter === 'all' ? true : c.kind === kindFilter))
+    .filter((c) => (!inLibraryOnly ? true : c.library_status != null))
+    .filter((c) => {
+      const q = creditQuery.trim().toLowerCase();
+      return !q ? true : c.title.toLowerCase().includes(q) || (c.character ?? '').toLowerCase().includes(q);
+    })
     .slice()
     .sort((a: ActorCreditItem, b: ActorCreditItem) => {
       if (sortBy === 'newest') {
@@ -114,13 +124,6 @@
   <article class="space-y-7">
     <!-- Hero Profile Card -->
     <div class="glass-card relative overflow-visible p-4 sm:p-6 md:p-7">
-      <div class="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none z-0">
-        <div
-          class="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-indigo-500/15 blur-[90px]"
-          aria-hidden="true"
-        ></div>
-      </div>
-
       <div class="relative z-10 flex flex-col md:flex-row gap-5 sm:gap-7">
         <!-- Interactive 3D Tilt Portrait (2:3, no overlay buttons) -->
         <div
@@ -252,6 +255,26 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
+          <div class="relative w-full sm:w-48">
+            <input
+              type="text"
+              bind:value={creditQuery}
+              on:input={handleSortChange}
+              placeholder="Filter credits..."
+              aria-label="Filter credits"
+              class="glass-input w-full pl-8"
+            />
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+              <Icon name="search" className="w-3.5 h-3.5" />
+            </span>
+          </div>
+
+          <ToggleSwitch
+            bind:checked={inLibraryOnly}
+            label="In my library"
+            on:change={handleSortChange}
+          />
+
           <!-- Kind Filter Pills -->
           <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
             <button

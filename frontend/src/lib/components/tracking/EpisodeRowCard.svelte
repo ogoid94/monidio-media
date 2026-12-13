@@ -77,7 +77,7 @@
           {/if}
 
           {#if isFirstUnreleased && daysLeft !== null}
-            <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-xs font-semibold animate-pulse">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-300 text-xs font-semibold">
               {#if daysLeft === 0}
                 Releases today
               {:else if daysLeft === 1}

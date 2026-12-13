@@ -1,10 +1,44 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { api, type ImportRunResponse } from '$lib/api';
   import { authStore, currentUser } from '$lib/stores/auth';
   import { clearDiscoverState } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
+
+  const FALLBACK_TIMEZONES = [
+    'UTC',
+    'Europe/Zurich',
+    'Europe/London',
+    'Europe/Berlin',
+    'Europe/Paris',
+    'America/New_York',
+    'America/Chicago',
+    'America/Denver',
+    'America/Los_Angeles',
+    'Asia/Tokyo',
+    'Asia/Seoul',
+    'Australia/Sydney'
+  ];
+
+  const availableTimezones: string[] = (() => {
+    try {
+      const supported = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone');
+      return supported && supported.length > 0 ? supported : FALLBACK_TIMEZONES;
+    } catch {
+      return FALLBACK_TIMEZONES;
+    }
+  })();
+
+  function detectBrowserTimezone() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) timezone = tz;
+    } catch {
+      // ignore
+    }
+  }
 
   let timezone = 'Europe/Zurich';
   let showAdult = false;
@@ -22,6 +56,7 @@
   let importRuns: ImportRunResponse[] = [];
   let selectedRun: ImportRunResponse | null = null;
   let expandedRunId: string | null = null;
+  let importPollTimer: ReturnType<typeof setInterval> | null = null;
 
   // Danger zone state (Item 5)
   let showDeleteConfirm = false;
@@ -203,8 +238,31 @@
     }
   }
 
+  function stopImportPolling() {
+    if (importPollTimer !== null) {
+      clearInterval(importPollTimer);
+      importPollTimer = null;
+    }
+  }
+
+  $: hasActiveImport = importRuns.some((r) => r.status === 'queued' || r.status === 'running');
+
+  $: if (hasActiveImport) {
+    if (importPollTimer === null) {
+      importPollTimer = setInterval(() => {
+        void loadImports();
+      }, 4000);
+    }
+  } else {
+    stopImportPolling();
+  }
+
   onMount(() => {
     loadImports();
+  });
+
+  onDestroy(() => {
+    stopImportPolling();
   });
 </script>
 
@@ -215,9 +273,6 @@
 <section class="space-y-8 max-w-4xl">
   <div>
     <h1 class="text-2xl font-bold tracking-tight text-white">Settings</h1>
-    <p class="text-sm text-slate-400 mt-1">
-      Account configuration, timezone preferences, discovery filters, and data imports.
-    </p>
   </div>
 
   <form on:submit|preventDefault={saveSettings} class="glass-card p-6 space-y-5">
@@ -228,21 +283,32 @@
 
     <div>
       <label for="timezone" class="block text-xs font-medium text-slate-300 mb-1.5">Timezone</label>
-      <input
-        id="timezone"
-        type="text"
-        bind:value={timezone}
-        class="glass-input w-full"
-      />
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input
+          id="timezone"
+          type="text"
+          list="iana-timezones"
+          bind:value={timezone}
+          placeholder="Europe/Zurich"
+          class="glass-input flex-1"
+        />
+        <button
+          type="button"
+          on:click={detectBrowserTimezone}
+          class="glass-control shrink-0"
+        >
+          Use browser timezone
+        </button>
+      </div>
+      <datalist id="iana-timezones">
+        {#each availableTimezones as tz (tz)}
+          <option value={tz}></option>
+        {/each}
+      </datalist>
     </div>
 
     <div class="flex items-start gap-3 pt-2">
-      <input
-        id="show-adult"
-        type="checkbox"
-        bind:checked={showAdult}
-        class="mt-1 rounded border-white/15 bg-[#080a12] text-indigo-500 focus:ring-0"
-      />
+      <ToggleSwitch id="show-adult" bind:checked={showAdult} />
       <div>
         <label for="show-adult" class="text-sm font-medium text-white cursor-pointer">Show 18+ adult content</label>
         <p class="text-xs text-slate-400 mt-0.5">
@@ -252,12 +318,7 @@
     </div>
 
     <div class="flex items-start gap-3 pt-2">
-      <input
-        id="hide-unmapped-anime"
-        type="checkbox"
-        bind:checked={hideUnmappedAnime}
-        class="mt-1 rounded border-white/15 bg-[#080a12] text-indigo-500 focus:ring-0"
-      />
+      <ToggleSwitch id="hide-unmapped-anime" bind:checked={hideUnmappedAnime} />
       <div>
         <label for="hide-unmapped-anime" class="text-sm font-medium text-white cursor-pointer">
           Hide unmapped AniList sub-items
@@ -286,20 +347,11 @@
 
   <!-- Data Imports Section (M4) -->
   <div class="glass-card p-6 space-y-5">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <div>
-        <h2 class="text-base font-bold text-white">Import Watch History & Lists</h2>
-        <p class="text-xs text-slate-400 mt-0.5">
-          Re-uploading is idempotent. Most recent change wins; watch events within ±1h are deduplicated.
-        </p>
-      </div>
-      <button
-        type="button"
-        on:click={loadImports}
-        class="glass-control self-start sm:self-auto"
-      >
-        Refresh Status
-      </button>
+    <div>
+      <h2 class="text-base font-bold text-white">Import Watch History &amp; Lists</h2>
+      <p class="text-xs text-slate-400 mt-0.5">
+        Re-uploading is idempotent. Most recent change wins; watch events within ±1h are deduplicated.
+      </p>
     </div>
 
     <form on:submit|preventDefault={submitImport} class="glass-inset p-4 space-y-4">
@@ -363,13 +415,21 @@
           Execution history and reconciliation reports for your uploaded exports.
         </p>
       </div>
-      <button
-        type="button"
-        on:click={loadImports}
-        class="glass-control !h-8 !px-3"
-      >
-        Refresh
-      </button>
+      <div class="flex items-center gap-2">
+        {#if hasActiveImport}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Live
+          </span>
+        {/if}
+        <button
+          type="button"
+          on:click={loadImports}
+          class="glass-control !h-8 !px-3"
+        >
+          Refresh
+        </button>
+      </div>
     </div>
 
     {#if importRuns.length === 0}
@@ -553,7 +613,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h2 class="text-base font-bold text-rose-400 flex items-center gap-2">
-          <span>⚠️</span>
+          <Icon name="alert-triangle" className="w-4 h-4 text-rose-400 shrink-0" />
           <span>Danger Zone — Delete My Data</span>
         </h2>
         <p class="text-xs text-slate-400 mt-1 max-w-xl leading-relaxed">

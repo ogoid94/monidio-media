@@ -587,26 +587,6 @@
       compactPoster={true}
       posterFallback={`S${seasonNumber}`}
     >
-      <svelte:fragment slot="breadcrumb">
-        <div class="flex items-center gap-2 flex-wrap mb-1">
-          <a
-            href="/anime/{anilistId}"
-            class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
-          >
-            ← {comparison?.show_metadata?.name ?? anime?.display_title}
-          </a>
-          {#if rootAnimePart && rootAnimePart.anilist_id !== anilistId}
-            <span class="text-slate-600 text-xs">·</span>
-            <a
-              href="/anime/{rootAnimePart.anilist_id}"
-              class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
-            >
-              Main Series: {rootAnimePart.display_title}
-            </a>
-          {/if}
-        </div>
-      </svelte:fragment>
-
       <svelte:fragment slot="title-inline">
         {#if activePart}
           <span class="text-indigo-300 font-semibold">

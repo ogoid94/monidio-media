@@ -200,13 +200,66 @@
     renderBreakdownChart();
   }
 
-  function heatmapColorClass(day: HeatmapDayItem): string {
+  function heatmapColorClass(day: HeatmapDayItem | null): string {
+    if (!day) return 'opacity-0 pointer-events-none';
     if (day.event_count <= 0) return 'bg-white/[0.04] border-white/[0.06]';
     if (day.minutes >= 180 || day.event_count >= 6)
-      return 'bg-emerald-400 border-emerald-300/60 shadow-[0_0_6px_rgba(52,211,153,0.4)]';
+      return 'bg-emerald-400 border-emerald-300/60';
     if (day.minutes >= 90 || day.event_count >= 3) return 'bg-emerald-500/85 border-emerald-400/50';
     if (day.minutes >= 40 || day.event_count >= 2) return 'bg-emerald-600/70 border-emerald-500/40';
     return 'bg-emerald-800/70 border-emerald-700/40';
+  }
+
+  let selectedHeatmapDay: HeatmapDayItem | null = null;
+
+  const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  $: heatmapWeeks = ((): Array<{ monthLabel: string; days: Array<HeatmapDayItem | null> }> => {
+    const raw = stats.streaks?.heatmap ?? [];
+    if (raw.length === 0) return [];
+    const firstDate = new Date(`${raw[0].date}T00:00:00Z`);
+    const leadingBlanks = isNaN(firstDate.getTime()) ? 0 : firstDate.getUTCDay();
+    const padded: Array<HeatmapDayItem | null> = [
+      ...Array<null>(leadingBlanks).fill(null),
+      ...raw
+    ];
+    const cols: Array<{ monthLabel: string; days: Array<HeatmapDayItem | null> }> = [];
+    let lastMonth = -1;
+    for (let i = 0; i < padded.length; i += 7) {
+      const slice = padded.slice(i, i + 7);
+      while (slice.length < 7) slice.push(null);
+      const firstReal = slice.find((d): d is HeatmapDayItem => d !== null);
+      let monthLabel = '';
+      if (firstReal) {
+        const m = Number(firstReal.date.slice(5, 7)) - 1;
+        if (m !== lastMonth && m >= 0 && m < 12) {
+          monthLabel = MONTH_SHORT[m];
+          lastMonth = m;
+        }
+      }
+      cols.push({ monthLabel, days: slice });
+    }
+    return cols;
+  })();
+
+  function breakdownHref(
+    tab: 'genres' | 'studios' | 'networks' | 'decades' | 'countries',
+    label: string
+  ): string | undefined {
+    if (tab === 'genres') {
+      return `/movies?genre=${encodeURIComponent(label)}`;
+    }
+    if (tab === 'decades') {
+      const m = label.match(/^(\d{4})s$/);
+      if (m) {
+        const start = Number(m[1]);
+        const end = start + 9;
+        if (start >= 1990) {
+          return `/movies?yfrom=${start}&yto=${end}`;
+        }
+      }
+    }
+    return undefined;
   }
 
   function scopeLabel(scope: string): string {
@@ -348,14 +401,49 @@
     </div>
   </div>
   <div class="overflow-x-auto pb-2">
-    <div class="grid grid-rows-7 grid-flow-col gap-1 min-w-[680px]">
-      {#each stats.streaks?.heatmap ?? [] as day (day.date)}
-        <div
-          title={`${day.date}: ${day.event_count} plays (${day.minutes} min)`}
-          class="w-3 h-3 rounded-[3px] border transition-transform hover:scale-125 {heatmapColorClass(day)}"
-        ></div>
-      {/each}
+    <div class="inline-flex gap-2 min-w-[680px]">
+      <div class="flex flex-col justify-between pt-5 pb-0.5 text-[10px] font-mono text-slate-500 shrink-0 select-none">
+        <span></span>
+        <span>Mon</span>
+        <span></span>
+        <span>Wed</span>
+        <span></span>
+        <span>Fri</span>
+        <span></span>
+      </div>
+      <div class="flex gap-1">
+        {#each heatmapWeeks as col, cIdx (cIdx)}
+          <div class="flex flex-col gap-1">
+            <span class="h-4 text-[10px] font-mono text-slate-400 leading-none whitespace-nowrap">
+              {col.monthLabel}
+            </span>
+            {#each col.days as day, rIdx (day?.date ?? `${cIdx}-${rIdx}`)}
+              {#if day}
+                <button
+                  type="button"
+                  on:mouseenter={() => (selectedHeatmapDay = day)}
+                  on:focus={() => (selectedHeatmapDay = day)}
+                  on:click={() => (selectedHeatmapDay = day)}
+                  aria-label={`${day.date}: ${day.event_count} plays (${day.minutes} min)`}
+                  class="w-3 h-3 rounded-[3px] border transition-transform hover:scale-125 focus:outline-none focus:ring-1 focus:ring-emerald-400 {heatmapColorClass(day)} {selectedHeatmapDay?.date === day.date ? 'ring-1 ring-white' : ''}"
+                ></button>
+              {:else}
+                <div class="w-3 h-3 {heatmapColorClass(null)}" aria-hidden="true"></div>
+              {/if}
+            {/each}
+          </div>
+        {/each}
+      </div>
     </div>
+  </div>
+  <div class="text-[11px] font-mono text-slate-400 pt-1 border-t border-white/[0.06] flex items-center justify-between">
+    {#if selectedHeatmapDay}
+      <span>
+        <strong class="text-slate-200">{selectedHeatmapDay.date}</strong> · {selectedHeatmapDay.event_count} {selectedHeatmapDay.event_count === 1 ? 'play' : 'plays'} ({selectedHeatmapDay.minutes} min)
+      </span>
+    {:else}
+      <span class="text-slate-500">Hover or tap any square to inspect daily activity.</span>
+    {/if}
   </div>
 </div>
 
@@ -459,10 +547,15 @@
       </div>
       <div class="max-h-72 overflow-y-auto space-y-2 pr-1">
         {#each activeBreakdowns as item, idx (item.label)}
-          <div class="glass-inset p-3 flex items-center justify-between gap-3 text-xs">
+          {@const href = breakdownHref(breakdownTab, item.label)}
+          <svelte:element
+            this={href ? 'a' : 'div'}
+            {href}
+            class="glass-inset p-3 flex items-center justify-between gap-3 text-xs {href ? 'hover:border-indigo-400/40 transition-colors group' : ''}"
+          >
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="font-mono text-slate-500 w-5">#{idx + 1}</span>
-              <span class="font-semibold text-white truncate">{item.label}</span>
+              <span class="font-semibold text-white truncate {href ? 'group-hover:text-indigo-300 transition-colors' : ''}">{item.label}</span>
               <span class="text-slate-500">({item.title_count} {item.title_count === 1 ? 'title' : 'titles'})</span>
             </div>
             <div class="flex items-center gap-3 shrink-0 font-mono">
@@ -470,8 +563,11 @@
                 <span class="text-amber-400">★ {item.average_user_rating.toFixed(1)}</span>
               {/if}
               <span class="text-indigo-300 font-semibold">{item.hours} h</span>
+              {#if href}
+                <span class="text-slate-500 group-hover:text-indigo-300 transition-colors">→</span>
+              {/if}
             </div>
-          </div>
+          </svelte:element>
         {/each}
       </div>
     </div>

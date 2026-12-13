@@ -2,7 +2,6 @@
   import { createEventDispatcher } from 'svelte';
   import type { LibraryEntryResponse } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import ProgressBar from './ProgressBar.svelte';
   import { tmdbImageUrl, mediaHref, nextEpisodeHref, libraryKindLabel } from '$lib/utils/media';
   import { epCode } from '$lib/utils/episodes';
 
@@ -19,10 +18,15 @@
   $: nextCode = item.next_episode
     ? epCode(item.next_episode.season_number, item.next_episode.episode_number)
     : '';
+  $: watched = item.episodes_watched ?? 0;
+  $: total = item.total_episodes ?? 0;
+  $: remaining = total > 0 ? Math.max(0, total - watched) : null;
+  $: progressPercent = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
+  $: progressColor = progressPercent >= 100 ? 'bg-emerald-400' : 'bg-indigo-400';
 </script>
 
 {#if compact}
-  <div class="glass-card-interactive p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group">
+  <div class="glass-card-interactive relative overflow-hidden p-3 flex items-center justify-between gap-3 group">
     <div class="flex items-center gap-3 min-w-0 flex-1">
       {#if posterUrl}
         <a href={itemHref} class="shrink-0">
@@ -52,81 +56,91 @@
             {item.title}
           </a>
           {#if item.release_year}
-            <span class="text-[11px] font-mono text-slate-500 shrink-0">{item.release_year}</span>
+            <span class="text-[11px] text-slate-500 shrink-0">{item.release_year}</span>
           {/if}
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2.5 text-xs">
           {#if item.next_episode}
             <a
               href={nextHref}
               class="inline-flex items-center gap-1 text-slate-300 hover:text-indigo-300 font-medium transition-colors"
             >
-              <span>Up next:</span>
+              <span>Up next</span>
               <span class="text-indigo-400 font-mono font-bold">{nextCode}</span>
             </a>
           {/if}
-          {#if item.total_episodes}
-            <div class="w-36 max-w-full">
-              <ProgressBar
-                current={item.episodes_watched ?? 0}
-                total={item.total_episodes}
-                compact={true}
-              />
-            </div>
+          {#if remaining !== null}
+            <span class="text-[11px] text-slate-400 font-medium">
+              {watched} / {total} · {remaining} left
+            </span>
           {/if}
         </div>
       </div>
     </div>
 
-    <div class="shrink-0 sm:ml-2">
+    <div class="shrink-0 ml-2">
       {#if item.next_episode}
         <button
           type="button"
           disabled={busy}
           on:click={() => dispatch('markNext', item)}
-          class="glass-control w-full sm:w-auto !h-8 hover:!border-indigo-400/45 hover:!bg-indigo-500/15 hover:!text-white disabled:opacity-50"
+          aria-label="Mark {nextCode} watched"
+          title="Mark {nextCode} watched"
+          class="w-8 h-8 rounded-full border border-white/15 bg-white/[0.04] text-slate-200 hover:border-emerald-400/60 hover:bg-emerald-500/20 hover:text-emerald-200 inline-flex items-center justify-center transition-all disabled:opacity-50"
         >
           {#if busy}
             <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-            <span>Saving...</span>
           {:else}
-            <Icon name="check" className="w-3.5 h-3.5 text-indigo-300" />
-            <span>Mark {nextCode}</span>
+            <Icon name="check" className="w-4 h-4" />
           {/if}
         </button>
       {:else if showDetailsFallback}
-        <a href={itemHref} class="glass-control w-full sm:w-auto !h-8">
-          Details
+        <a
+          href={itemHref}
+          aria-label="View details for {item.title}"
+          title="View details"
+          class="w-8 h-8 rounded-full border border-white/15 bg-white/[0.04] text-slate-300 hover:border-indigo-400/50 hover:text-white inline-flex items-center justify-center transition-all"
+        >
+          <Icon name="chevron-right" className="w-4 h-4" />
         </a>
       {/if}
     </div>
+
+    {#if total > 0}
+      <div class="absolute bottom-0 left-0 right-0 h-[3px] bg-white/[0.07]">
+        <div
+          class="{progressColor} h-full transition-all duration-300 ease-out"
+          style="width: {progressPercent}%;"
+        ></div>
+      </div>
+    {/if}
   </div>
 {:else}
-  <div class="glass-card-interactive p-4 flex flex-col justify-between gap-3.5 group">
-    <div class="flex items-start gap-3.5">
+  <div class="glass-card-interactive relative overflow-hidden p-3.5 pb-4 flex items-center justify-between gap-3 group">
+    <div class="flex items-center gap-3.5 min-w-0 flex-1">
       {#if posterUrl}
         <a href={itemHref} class="shrink-0">
           <img
             src={posterUrl}
             alt={item.title ?? ''}
-            class="w-16 h-24 rounded-[10px] object-cover border border-white/10"
+            class="w-14 h-20 rounded-[10px] object-cover border border-white/10"
             loading="lazy"
           />
         </a>
       {:else}
-        <div class="w-16 h-24 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
+        <div class="w-14 h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
           No Pic
         </div>
       {/if}
 
-      <div class="min-w-0 flex-1 space-y-1.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-400">
+      <div class="min-w-0 flex-1 space-y-1">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-400 shrink-0">
             {libraryKindLabel(item.kind)}
           </span>
           {#if item.release_year}
-            <span class="text-[10px] font-mono text-slate-500">{item.release_year}</span>
+            <span class="text-[11px] text-slate-500">{item.release_year}</span>
           {/if}
         </div>
 
@@ -143,42 +157,54 @@
             href={nextHref}
             class="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-indigo-300 font-medium transition-colors"
           >
-            <span>Up next:</span>
+            <span>Up next</span>
             <span class="text-indigo-400 font-mono font-bold">{nextCode}</span>
           </a>
         {/if}
 
-        {#if item.total_episodes}
-          <div class="pt-1">
-            <ProgressBar
-              current={item.episodes_watched ?? 0}
-              total={item.total_episodes}
-              compact={true}
-            />
-          </div>
+        {#if remaining !== null}
+          <p class="text-[11px] text-slate-400 font-medium">
+            {watched} / {total} · {remaining} left
+          </p>
         {/if}
       </div>
     </div>
 
-    {#if item.next_episode}
-      <button
-        type="button"
-        disabled={busy}
-        on:click={() => dispatch('markNext', item)}
-        class="glass-control w-full hover:!border-indigo-400/45 hover:!bg-indigo-500/15 hover:!text-white disabled:opacity-50"
-      >
-        {#if busy}
-          <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-          <span>Saving...</span>
-        {:else}
-          <Icon name="check" className="w-3.5 h-3.5 text-indigo-300" />
-          <span>Mark {nextCode} Watched</span>
-        {/if}
-      </button>
-    {:else if showDetailsFallback}
-      <a href={itemHref} class="glass-control w-full">
-        View Details
-      </a>
+    <div class="shrink-0">
+      {#if item.next_episode}
+        <button
+          type="button"
+          disabled={busy}
+          on:click={() => dispatch('markNext', item)}
+          aria-label="Mark {nextCode} watched"
+          title="Mark {nextCode} watched"
+          class="w-9 h-9 rounded-full border border-white/15 bg-white/[0.04] text-slate-200 hover:border-emerald-400/60 hover:bg-emerald-500/20 hover:text-emerald-200 inline-flex items-center justify-center transition-all disabled:opacity-50"
+        >
+          {#if busy}
+            <Icon name="loader" className="w-4 h-4 animate-spin" />
+          {:else}
+            <Icon name="check" className="w-4 h-4" />
+          {/if}
+        </button>
+      {:else if showDetailsFallback}
+        <a
+          href={itemHref}
+          aria-label="View details for {item.title}"
+          title="View details"
+          class="w-9 h-9 rounded-full border border-white/15 bg-white/[0.04] text-slate-300 hover:border-indigo-400/50 hover:text-white inline-flex items-center justify-center transition-all"
+        >
+          <Icon name="chevron-right" className="w-4 h-4" />
+        </a>
+      {/if}
+    </div>
+
+    {#if total > 0}
+      <div class="absolute bottom-0 left-0 right-0 h-[3px] bg-white/[0.07]">
+        <div
+          class="{progressColor} h-full transition-all duration-300 ease-out"
+          style="width: {progressPercent}%;"
+        ></div>
+      </div>
     {/if}
   </div>
 {/if}

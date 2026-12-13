@@ -30,6 +30,14 @@
   let upcomingReleases: CalendarReleaseItemType[] = [];
 
   let busyWatchMediaId: string | null = null;
+  let moviesShelfEl: HTMLDivElement | null = null;
+  let showsShelfEl: HTMLDivElement | null = null;
+  let animeShelfEl: HTMLDivElement | null = null;
+
+  function scrollShelf(el: HTMLDivElement | null, dir: -1 | 1) {
+    if (!el) return;
+    el.scrollBy({ left: dir * 560, behavior: 'smooth' });
+  }
 
   const formattedToday = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
@@ -49,7 +57,7 @@
           api.GET('/api/v1/library', { params: { query: { status: 'watching', limit: 8 } } }),
           api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
           api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
-          api.GET('/api/v1/anime/trending', { params: { query: { limit: 10 } } }),
+          api.GET('/api/v1/anime/trending', { params: { query: { limit: 14 } } }),
           api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } })
         ]);
 
@@ -188,7 +196,7 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <h2 class="text-lg font-bold text-white tracking-tight">Continue Watching</h2>
-          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-mono font-semibold">
+          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
             {watchingItems.length}
           </span>
         </div>
@@ -212,34 +220,59 @@
 
   <!-- Trending Movies This Week -->
   <div class="space-y-4">
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-3">
       <h2 class="text-lg font-bold text-white tracking-tight">Trending Movies This Week</h2>
-      <a href="/movies?tab=trending" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
-        View all movies →
-      </a>
+      <div class="flex items-center gap-2">
+        <div class="hidden md:flex items-center gap-1">
+          <button
+            type="button"
+            on:click={() => scrollShelf(moviesShelfEl, -1)}
+            aria-label="Scroll trending movies left"
+            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+          >
+            <Icon name="chevron-left" className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            on:click={() => scrollShelf(moviesShelfEl, 1)}
+            aria-label="Scroll trending movies right"
+            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+          >
+            <Icon name="chevron-right" className="w-4 h-4" />
+          </button>
+        </div>
+        <a href="/movies?tab=trending" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
+          View all movies →
+        </a>
+      </div>
     </div>
 
     {#if loading}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-        {#each Array(6) as _}
-          <div class="aspect-[2/3] glass-card"></div>
+      <div class="flex gap-4 overflow-hidden animate-pulse">
+        {#each Array(7) as _}
+          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {#each trendingMovies.slice(0, 6) as item (item.tmdb_id)}
-          <MediaCard
-            kind="movie"
-            title={item.title}
-            releaseYear={item.release_year ?? null}
-            releaseDate={item.release_date ?? null}
-            isUnreleasedOverride={item.is_unreleased ?? null}
-            posterPath={item.poster_path ?? null}
-            tmdbId={item.tmdb_id}
-            tmdbRating={item.tmdb_vote_average ?? null}
-            imdbRating={item.imdb_rating ?? null}
-            status={item.library_status ?? null}
-          />
+      <div
+        bind:this={moviesShelfEl}
+        class="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {#each trendingMovies.slice(0, 14) as item (item.tmdb_id)}
+          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 snap-start">
+            <MediaCard
+              kind="movie"
+              title={item.title}
+              releaseYear={item.release_year ?? null}
+              releaseDate={item.release_date ?? null}
+              isUnreleasedOverride={item.is_unreleased ?? null}
+              posterPath={item.poster_path ?? null}
+              tmdbId={item.tmdb_id}
+              tmdbRating={item.tmdb_vote_average ?? null}
+              imdbRating={item.imdb_rating ?? null}
+              status={item.library_status ?? null}
+            />
+          </div>
         {/each}
       </div>
     {/if}
@@ -247,34 +280,59 @@
 
   <!-- Trending TV Shows This Week -->
   <div class="space-y-4">
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-3">
       <h2 class="text-lg font-bold text-white tracking-tight">Trending Shows This Week</h2>
-      <a href="/tv?tab=trending" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
-        View all shows →
-      </a>
+      <div class="flex items-center gap-2">
+        <div class="hidden md:flex items-center gap-1">
+          <button
+            type="button"
+            on:click={() => scrollShelf(showsShelfEl, -1)}
+            aria-label="Scroll trending shows left"
+            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+          >
+            <Icon name="chevron-left" className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            on:click={() => scrollShelf(showsShelfEl, 1)}
+            aria-label="Scroll trending shows right"
+            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+          >
+            <Icon name="chevron-right" className="w-4 h-4" />
+          </button>
+        </div>
+        <a href="/tv?tab=trending" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors">
+          View all shows →
+        </a>
+      </div>
     </div>
 
     {#if loading}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-        {#each Array(6) as _}
-          <div class="aspect-[2/3] glass-card"></div>
+      <div class="flex gap-4 overflow-hidden animate-pulse">
+        {#each Array(7) as _}
+          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {#each trendingShows.slice(0, 6) as item (item.tmdb_id)}
-          <MediaCard
-            kind="tv"
-            title={item.title}
-            releaseYear={item.release_year ?? null}
-            releaseDate={item.release_date ?? null}
-            isUnreleasedOverride={item.is_unreleased ?? null}
-            posterPath={item.poster_path ?? null}
-            tmdbId={item.tmdb_id}
-            tmdbRating={item.tmdb_vote_average ?? null}
-            imdbRating={item.imdb_rating ?? null}
-            status={item.library_status ?? null}
-          />
+      <div
+        bind:this={showsShelfEl}
+        class="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {#each trendingShows.slice(0, 14) as item (item.tmdb_id)}
+          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 snap-start">
+            <MediaCard
+              kind="tv"
+              title={item.title}
+              releaseYear={item.release_year ?? null}
+              releaseDate={item.release_date ?? null}
+              isUnreleasedOverride={item.is_unreleased ?? null}
+              posterPath={item.poster_path ?? null}
+              tmdbId={item.tmdb_id}
+              tmdbRating={item.tmdb_vote_average ?? null}
+              imdbRating={item.imdb_rating ?? null}
+              status={item.library_status ?? null}
+            />
+          </div>
         {/each}
       </div>
     {/if}
@@ -282,35 +340,60 @@
 
   <!-- Trending Animes This Week -->
   <div class="space-y-4">
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-3">
       <h2 class="text-lg font-bold text-white tracking-tight">Trending Animes This Week</h2>
-      <a href="/anime?tab=trending" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
-        View all animes →
-      </a>
+      <div class="flex items-center gap-2">
+        <div class="hidden md:flex items-center gap-1">
+          <button
+            type="button"
+            on:click={() => scrollShelf(animeShelfEl, -1)}
+            aria-label="Scroll trending animes left"
+            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+          >
+            <Icon name="chevron-left" className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            on:click={() => scrollShelf(animeShelfEl, 1)}
+            aria-label="Scroll trending animes right"
+            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+          >
+            <Icon name="chevron-right" className="w-4 h-4" />
+          </button>
+        </div>
+        <a href="/anime?tab=trending" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
+          View all animes →
+        </a>
+      </div>
     </div>
 
     {#if loading}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-        {#each Array(6) as _}
-          <div class="aspect-[2/3] glass-card"></div>
+      <div class="flex gap-4 overflow-hidden animate-pulse">
+        {#each Array(7) as _}
+          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 aspect-[2/3] glass-card"></div>
         {/each}
       </div>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {#each trendingAnime.slice(0, 6) as item (item.anilist_id)}
-          <MediaCard
-            mediaId={item.media_id ?? null}
-            kind="anime"
-            title={item.display_title}
-            releaseYear={item.season_year ?? null}
-            posterPath={item.cover_image ?? null}
-            anilistId={item.anilist_id}
-            anilistScore={item.anilist_average_score ?? null}
-            malScore={item.mal_score ?? null}
-            status={item.library_status ?? null}
-            airingStatus={item.status ?? null}
-            isAdult={item.is_adult ?? false}
-          />
+      <div
+        bind:this={animeShelfEl}
+        class="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {#each trendingAnime.slice(0, 14) as item (item.anilist_id)}
+          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 snap-start">
+            <MediaCard
+              mediaId={item.media_id ?? null}
+              kind="anime"
+              title={item.display_title}
+              releaseYear={item.season_year ?? null}
+              posterPath={item.cover_image ?? null}
+              anilistId={item.anilist_id}
+              anilistScore={item.anilist_average_score ?? null}
+              malScore={item.mal_score ?? null}
+              status={item.library_status ?? null}
+              airingStatus={item.status ?? null}
+              isAdult={item.is_adult ?? false}
+            />
+          </div>
         {/each}
       </div>
     {/if}

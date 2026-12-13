@@ -4,7 +4,6 @@
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import ProgressBar from './ProgressBar.svelte';
   import {
     tmdbImageUrl,
     mediaHref,
@@ -97,6 +96,16 @@
   $: kindIconName = kind === 'movie' ? 'movies' : kind === 'tv' ? 'tv' : 'anime';
   $: hasProgressBar =
     (kind === 'tv' || kind === 'anime') && Boolean(totalEpisodes) && episodesWatched > 0;
+  $: progressPercent =
+    hasProgressBar && totalEpisodes
+      ? Math.min(100, Math.round((episodesWatched / totalEpisodes) * 100))
+      : 0;
+  $: progressBarColor =
+    status === 'completed' || progressPercent === 100
+      ? 'bg-emerald-400'
+      : status === 'dropped'
+        ? 'bg-rose-400'
+        : 'bg-indigo-400';
 
   function handleCardClick(e: MouseEvent) {
     if (selectable) {
@@ -198,13 +207,13 @@
         </span>
       {/if}
 
-      <!-- Rank Badge (Bottom Left on poster, lifted above progress bar when present) -->
+      <!-- Rank Badge (Bottom Left on poster, lifted slightly above 3px progress bar when present) -->
       {#if rank != null}
         <span
           data-on-dark
           class="absolute left-2 {hasProgressBar
-            ? 'bottom-5'
-            : 'bottom-2'} h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-mono font-bold text-slate-100 leading-none"
+            ? 'bottom-2.5'
+            : 'bottom-2'} h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
         >
           #{rank}
         </span>
@@ -215,7 +224,7 @@
         <span
           data-on-dark
           class="absolute right-2 {hasProgressBar
-            ? 'bottom-5'
+            ? 'bottom-2.5'
             : 'bottom-2'} h-6 px-2 rounded-full bg-rose-600/90 border border-white/20 inline-flex items-center text-[10px] font-bold text-white leading-none"
         >
           18+
@@ -234,10 +243,13 @@
         </span>
       {/if}
 
-      <!-- In-card Progress Bar (Bottom of poster image) -->
+      <!-- In-card Edge-to-Edge 3px Progress Bar (Bottom of poster image) -->
       {#if hasProgressBar && totalEpisodes}
-        <div class="absolute bottom-0 left-0 right-0 p-1.5 bg-[#06070b]/85 border-t border-white/10">
-          <ProgressBar current={episodesWatched} total={totalEpisodes} status={status ?? 'watching'} showText={false} heightClass="h-1" />
+        <div class="absolute bottom-0 left-0 right-0 h-[3px] bg-black/55">
+          <div
+            class="{progressBarColor} h-full transition-all duration-300 ease-out"
+            style="width: {progressPercent}%;"
+          ></div>
         </div>
       {/if}
     </div>
@@ -247,7 +259,7 @@
         <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] group-hover:text-indigo-300 transition-colors leading-snug">
           {title}
         </h3>
-        <p class="text-[11px] font-mono text-slate-400 mt-0.5">
+        <p class="text-[11px] text-slate-400 mt-0.5">
           {releaseYear ?? 'TBA'}
         </p>
       </div>
@@ -256,19 +268,19 @@
         {#if isUnreleased}
           <span class="text-slate-500 text-[10px] font-medium">Unreleased</span>
         {:else if rating != null}
-          <span class="text-amber-400 font-mono font-semibold flex items-center gap-1">
+          <span class="text-amber-400 font-semibold flex items-center gap-1">
             <span>★</span> {rating} <span class="text-[10px] text-slate-500">/ 10</span>
           </span>
         {:else if kind === 'anime'}
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             {#if anilistScore != null}
-              <span class="flex items-center gap-1.5 text-sky-300 font-mono font-semibold text-[11px]" title="AniList Score">
+              <span class="flex items-center gap-1.5 text-sky-300 font-semibold text-[11px]" title="AniList Score">
                 <Icon name="anilist" className="w-5 h-5 shrink-0" />
                 <span>{anilistScore}%</span>
               </span>
             {/if}
             {#if malScore != null}
-              <span class="flex items-center gap-1.5 text-slate-200 font-mono font-semibold text-[11px]" title="MyAnimeList Score">
+              <span class="flex items-center gap-1.5 text-slate-200 font-semibold text-[11px]" title="MyAnimeList Score">
                 <Icon name="mal" className="w-5 h-5 shrink-0" />
                 <span>{malScore.toFixed(2)}</span>
               </span>
@@ -280,13 +292,13 @@
         {:else if tmdbRating != null || imdbRating != null}
           <div class="flex items-center justify-start gap-1.5 sm:gap-2.5 flex-wrap">
             {#if tmdbRating != null}
-              <span class="flex items-center gap-1.5 text-cyan-300 font-mono font-semibold text-[11px]" title="TMDB Rating">
+              <span class="flex items-center gap-1.5 text-cyan-300 font-semibold text-[11px]" title="TMDB Rating">
                 <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />
                 <span>{tmdbRating.toFixed(1)}</span>
               </span>
             {/if}
             {#if imdbRating != null}
-              <span class="flex items-center gap-1.5 text-amber-400 font-mono font-semibold text-[11px]" title="IMDb Rating">
+              <span class="flex items-center gap-1.5 text-amber-400 font-semibold text-[11px]" title="IMDb Rating">
                 <Icon name="imdb" className="w-7 h-3.5 shrink-0" />
                 <span>{imdbRating.toFixed(1)}</span>
               </span>
@@ -297,12 +309,16 @@
         {/if}
 
         {#if nextEpisode}
-          <span class="text-indigo-300 font-mono text-[10px] font-semibold">
-            Next: {epCode(nextEpisode.season_number, nextEpisode.episode_number)}
+          <span class="text-indigo-300 text-[10px] font-semibold">
+            Next: <span class="font-mono">{epCode(nextEpisode.season_number, nextEpisode.episode_number)}</span>
           </span>
         {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
-          <span class="text-slate-400 font-mono text-[10px]">
-            {episodesWatched} / {totalEpisodes ?? '—'} eps
+          <span class="text-slate-400 text-[10px] font-medium">
+            {#if totalEpisodes != null && totalEpisodes > 0}
+              {Math.max(0, totalEpisodes - episodesWatched)} left
+            {:else}
+              {episodesWatched} eps
+            {/if}
           </span>
         {/if}
       </div>

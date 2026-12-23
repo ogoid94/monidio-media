@@ -100,6 +100,13 @@
   onMount(loadLists);
 
   $: hasSavedLists = isFavourite || listIds.length > 0;
+  $: triggerLabel = !hasSavedLists
+    ? 'Add to List'
+    : listIds.length > 1
+      ? `In ${listIds.length} lists`
+      : isFavourite
+        ? 'Favourite'
+        : 'In 1 list';
 </script>
 
 <svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
@@ -117,7 +124,7 @@
     {:else}
       <Icon name="lists" className="w-3.5 h-3.5 text-slate-400" />
     {/if}
-    <span>Add to List</span>
+    <span>{triggerLabel}</span>
     <Icon
       name="chevron-down"
       className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open ? 'rotate-180' : ''}"

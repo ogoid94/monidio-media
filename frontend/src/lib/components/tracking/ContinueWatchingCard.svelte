@@ -27,16 +27,15 @@
   $: watched = item.episodes_watched ?? 0;
   $: total = item.total_episodes ?? 0;
   $: remaining = timeLeft?.episodes ?? (total > 0 ? Math.max(0, total - watched) : null);
-  $: progressLabel =
+  $: progressParts =
     item.kind === 'movie' || remaining === null
-      ? ''
+      ? []
       : [
           total > 0 ? `${watched} / ${total}` : `${watched} watched`,
-          `${remaining} left`,
-          timeLeft?.minutes ? formatMinutes(timeLeft.minutes) : ''
+          item.next_episode && remaining > 0 ? `${remaining} left` : '',
+          item.next_episode && timeLeft?.minutes ? formatMinutes(timeLeft.minutes) : ''
         ]
-          .filter(Boolean)
-          .join(' · ');
+          .filter(Boolean);
   $: progressPercent = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
   $: progressColor = progressPercent >= 100 ? 'bg-emerald-400' : 'bg-indigo-400';
   $: isUpToDate = !item.next_episode && total > 0 && watched > 0;
@@ -93,9 +92,9 @@
           {:else if isUpToDate}
             <span class="text-slate-400 font-medium">Up to date</span>
           {/if}
-          {#if progressLabel}
+          {#if progressParts.length > 0}
             <span class="text-[11px] text-slate-400 font-medium">
-              {progressLabel}
+              {progressParts.join(' · ')}
             </span>
           {/if}
         </div>
@@ -185,7 +184,7 @@
 
         <a
           href={itemHref}
-          class="block text-sm font-bold text-white hover:text-indigo-300 truncate transition-colors"
+          class="block text-sm font-bold leading-snug text-white hover:text-indigo-300 line-clamp-2 transition-colors"
           title={item.title}
         >
           {item.title}
@@ -203,9 +202,9 @@
           <p class="text-xs text-slate-400 font-medium">Up to date</p>
         {/if}
 
-        {#if progressLabel}
+        {#if progressParts.length > 0}
           <p class="text-[11px] text-slate-400 font-medium">
-            {progressLabel}
+            {#each progressParts as part, i}{#if i > 0}{' · '}{/if}<span class="whitespace-nowrap">{part}</span>{/each}
           </p>
         {/if}
       </div>

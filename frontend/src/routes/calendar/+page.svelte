@@ -53,7 +53,8 @@
       const { data, response } = await api.POST('/api/v1/watch-events', {
         body: {
           media_id: item.media_id,
-          season_number: item.season_number ?? undefined,
+          // Anime watches never carry a season number
+          season_number: item.kind === 'tv' ? (item.season_number ?? undefined) : undefined,
           episode_number: item.episode_number ?? undefined
         }
       });
@@ -198,6 +199,15 @@
   }));
 
   $: releaseOnlyDays = filteredDays.filter((d) => d.items.length > 0);
+
+  // On phones the month list starts at today; earlier days are one tap away
+  let showEarlier = false;
+  $: earlierDays = releaseOnlyDays.filter((d) => d.date < todayIso);
+  $: hidesEarlier =
+    !showEarlier && earlierDays.length > 0 && earlierDays.length < releaseOnlyDays.length;
+  $: agendaDays = hidesEarlier
+    ? releaseOnlyDays.filter((d) => d.date >= todayIso)
+    : releaseOnlyDays;
 
   $: totalVisibleReleases = filteredDays.reduce((acc, d) => acc + d.items.length, 0);
 
@@ -425,7 +435,16 @@
           </p>
         </div>
       {:else}
-        {#each releaseOnlyDays as day (day.date)}
+        {#if hidesEarlier}
+          <button
+            type="button"
+            on:click={() => (showEarlier = true)}
+            class="glass-control w-full justify-center"
+          >
+            Show {earlierDays.length} earlier {earlierDays.length === 1 ? 'day' : 'days'}
+          </button>
+        {/if}
+        {#each agendaDays as day (day.date)}
           <div
             class="glass-card p-4 space-y-2.5 {day.is_today
               ? 'border-indigo-400/50 bg-indigo-500/10'
@@ -444,8 +463,8 @@
                 <CalendarReleaseItem
                   {item}
                   variant="agenda"
-                  canQuickWatch={item.release_date <= todayIso}
-                  watched={Boolean(watchedEventByItemId[item.id])}
+                  canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
+                  watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
                   busy={Boolean(busyItemIds[item.id])}
                   on:quickWatch={(e) => handleQuickWatch(e.detail)}
                 />
@@ -494,8 +513,8 @@
                 <CalendarReleaseItem
                   {item}
                   variant="row"
-                  canQuickWatch={item.release_date <= todayIso}
-                  watched={Boolean(watchedEventByItemId[item.id])}
+                  canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
+                  watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
                   busy={Boolean(busyItemIds[item.id])}
                   on:quickWatch={(e) => handleQuickWatch(e.detail)}
                 />
@@ -547,8 +566,8 @@
                 <CalendarReleaseItem
                   {item}
                   variant="row"
-                  canQuickWatch={item.release_date <= todayIso}
-                  watched={Boolean(watchedEventByItemId[item.id])}
+                  canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
+                  watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
                   busy={Boolean(busyItemIds[item.id])}
                   on:quickWatch={(e) => handleQuickWatch(e.detail)}
                 />
@@ -596,8 +615,8 @@
           <CalendarReleaseItem
             {item}
             variant="row"
-            canQuickWatch={item.release_date <= todayIso}
-            watched={Boolean(watchedEventByItemId[item.id])}
+            canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
+            watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
             busy={Boolean(busyItemIds[item.id])}
             on:quickWatch={(e) => handleQuickWatch(e.detail)}
           />

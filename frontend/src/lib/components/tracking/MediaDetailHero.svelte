@@ -61,7 +61,7 @@
   <div
     class="relative z-10 flex flex-col md:flex-row {compactPoster
       ? 'gap-4 sm:gap-6'
-      : 'gap-5 sm:gap-7'} {backdropUrl ? 'pt-24 sm:pt-32 md:pt-40' : 'pt-1'} pb-2"
+      : 'gap-5 sm:gap-7'} {backdropUrl ? 'pt-12 sm:pt-32 md:pt-40' : 'pt-1'} pb-2"
   >
     <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
     <div

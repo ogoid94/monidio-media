@@ -22,7 +22,7 @@ export interface NavItem {
 }
 
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
-  { path: '/', label: 'Discover', icon: 'home', mobilePrimary: true, group: 'catalog' },
+  { path: '/', label: 'Home', icon: 'home', mobilePrimary: true, group: 'catalog' },
   { path: '/anime', label: 'Anime', icon: 'anime', mobilePrimary: true, group: 'catalog' },
   { path: '/movies', label: 'Movies', icon: 'movies', mobilePrimary: true, group: 'catalog' },
   { path: '/tv', label: 'TV Shows', icon: 'tv', mobilePrimary: true, group: 'catalog' },

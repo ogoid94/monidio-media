@@ -317,7 +317,7 @@
   </div>
 
   {#if loading && items.length === 0}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 animate-pulse">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 animate-pulse">
       {#each Array(8) as _}
         <div class="h-44 glass-card"></div>
       {/each}
@@ -358,7 +358,7 @@
       </button>
     </div>
   {:else}
-    <div class={viewMode === 'list' ? 'space-y-2.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'}>
+    <div class={viewMode === 'list' ? 'space-y-2.5' : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4'}>
       {#each sortedItems as item (item.media_id)}
         <ContinueWatchingCard
           {item}

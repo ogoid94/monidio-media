@@ -17,6 +17,8 @@
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
+  import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { formatEpisodeSpans, episodeInSpans } from '$lib/utils/episodes';
   import { isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
@@ -485,9 +487,9 @@
       }
 
       if (items.length > 0) {
-        await api.POST('/api/v1/watch-events/bulk', {
+        await runAction(api.POST('/api/v1/watch-events/bulk', {
           body: { items }
-        });
+        }), 'Could not mark the episodes as watched');
       }
 
       await Promise.all(Array.from(touchedMediaIds).map((mid) => refreshTrackingForMedia(mid)));
@@ -511,13 +513,13 @@
       }
 
       for (const [mid, epSet] of byMedia.entries()) {
-        await api.POST('/api/v1/watch-events/unwatch', {
+        await runAction(api.POST('/api/v1/watch-events/unwatch', {
           body: {
             media_id: mid,
             season_number: null,
             episode_numbers: Array.from(epSet)
           }
-        });
+        }), 'Could not remove the watches');
         await refreshTrackingForMedia(mid);
       }
     } finally {
@@ -726,14 +728,12 @@
           {/if}
 
           {#if watchedEpisodeCount > 0}
-            <button
-              type="button"
-              disabled={unwatchingSeason}
-              on:click={unwatchDisplayedEpisodes}
-              class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-            >
-              {unwatchingSeason ? 'Unwatching...' : `Unwatch ${markWatchedNoun}`}
-            </button>
+            <ConfirmButton
+                label="Unwatch {markWatchedNoun}"
+                confirmLabel="Remove these watches?"
+                busy={unwatchingSeason}
+                on:confirm={unwatchDisplayedEpisodes}
+              />
           {/if}
 
           {#if activeEntryMediaId}

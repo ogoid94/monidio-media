@@ -3,6 +3,7 @@
   import { api } from '$lib/api';
   import { computePopoverOffset } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   export let mediaId: string;
@@ -75,11 +76,8 @@
     open = false;
     try {
       if (!nextStatus) {
-        await api.POST('/api/v1/watch-events/unwatch', {
-          body: { media_id: mediaId }
-        });
-        const { response } = await api.DELETE('/api/v1/library/{media_id}', {
-          params: { path: { media_id: mediaId } }
+        const { response } = await api.POST('/api/v1/library/bulk', {
+          body: { media_ids: [mediaId], action: 'delete' }
         });
         if (response.ok) {
           status = null;
@@ -169,13 +167,12 @@
 
       {#if status}
         <div class="pt-1 mt-1 border-t border-white/[0.08]">
-          <button
-            type="button"
-            on:click={() => updateStatus(null)}
-            class="w-full text-left px-2.5 py-2 rounded-[9px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
-          >
-            Remove from Library
-          </button>
+          <ConfirmButton
+            label="Remove from Library"
+            confirmLabel="Remove with watch history?"
+            on:confirm={() => updateStatus(null)}
+            className="w-full text-left px-2.5 py-2 rounded-[9px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+          />
         </div>
       {/if}
     </div>

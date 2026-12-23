@@ -12,6 +12,9 @@
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
+  import BackLink from '$lib/components/ui/BackLink.svelte';
+  import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
 
@@ -156,7 +159,7 @@
           ? unwatched
           : season.episodes.filter((ep) => isAirDateReleased(ep.air_date));
       if (toMark.length > 0) {
-        await api.POST('/api/v1/watch-events/bulk', {
+        await runAction(api.POST('/api/v1/watch-events/bulk', {
           body: {
             items: toMark.map((ep) => ({
               media_id: season!.media_id,
@@ -164,7 +167,7 @@
               episode_number: ep.episode_number
             }))
           }
-        });
+        }), 'Could not mark the season as watched');
       }
       await loadTracking(season.media_id);
     } finally {
@@ -176,13 +179,13 @@
     if (!season?.episodes || !season.media_id) return;
     unwatchingSeason = true;
     try {
-      await api.POST('/api/v1/watch-events/unwatch', {
+      await runAction(api.POST('/api/v1/watch-events/unwatch', {
         body: {
           media_id: season.media_id,
           season_number: season.season_number,
           episode_numbers: season.episodes.map((ep) => ep.episode_number)
         }
-      });
+      }), 'Could not remove the watches');
       await loadTracking(season.media_id);
     } finally {
       unwatchingSeason = false;
@@ -193,13 +196,13 @@
     if (!season?.media_id) return;
     busyEps = { ...busyEps, [epNum]: true };
     try {
-      await api.POST('/api/v1/watch-events/unwatch', {
+      await runAction(api.POST('/api/v1/watch-events/unwatch', {
         body: {
           media_id: season.media_id,
           season_number: season.season_number,
           episode_number: epNum
         }
-      });
+      }), 'Could not remove the watches');
       await loadTracking(season.media_id);
     } finally {
       busyEps = { ...busyEps, [epNum]: false };
@@ -210,13 +213,13 @@
     if (!season?.media_id) return;
     busyEps = { ...busyEps, [epNum]: true };
     try {
-      await api.POST('/api/v1/watch-events', {
+      await runAction(api.POST('/api/v1/watch-events', {
         body: {
           media_id: season.media_id,
           season_number: season.season_number,
           episode_number: epNum
         }
-      });
+      }), 'Could not mark the episode as watched');
       await loadTracking(season.media_id);
     } finally {
       busyEps = { ...busyEps, [epNum]: false };
@@ -238,13 +241,7 @@
 </svelte:head>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-  <a
-    href="/tv/{tmdbId}"
-    class="back-pill"
-  >
-    <Icon name="chevron-left" className="w-4 h-4" />
-    Back to {season ? season.show_name : 'Series'}
-  </a>
+  <BackLink fallback="/tv/{tmdbId}" />
 
   {#if !loading && (prevSeason || nextSeason)}
     <nav
@@ -351,14 +348,12 @@
           {/if}
 
           {#if watchedEpisodeCount > 0}
-            <button
-              type="button"
-              disabled={unwatchingSeason}
-              on:click={unwatchSeason}
-              class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-            >
-              {unwatchingSeason ? 'Unwatching...' : 'Unwatch Season'}
-            </button>
+            <ConfirmButton
+                label="Unwatch Season"
+                confirmLabel="Remove season watches?"
+                busy={unwatchingSeason}
+                on:confirm={unwatchSeason}
+              />
           {/if}
 
           <RatingInput

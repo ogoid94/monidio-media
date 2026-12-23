@@ -21,7 +21,7 @@
     <div class="flex items-center justify-between text-slate-400 font-medium">
       <span>Progress</span>
       <span class="font-mono text-slate-200">
-        {current}{#if total !== null && total > 0} / {total} <span class="text-slate-500">({percent}%)</span>{/if}
+        {total !== null && total > 0 ? `${current} / ${total}` : current}{#if total !== null && total > 0}&nbsp;<span class="text-slate-500">({percent}%)</span>{/if}
       </span>
     </div>
   {/if}

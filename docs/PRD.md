@@ -133,6 +133,7 @@ Stats count every stored watch event (no de-duplication in stats).
 - TMDB anime override list.
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
 - In-memory cache stats (entries, max size, hit rate).
+- API key status (TMDB, MDBList: configured or missing). Keys stay in `.env` and are never shown.
 - Backups: last attempts with status, file name, size, age; warning if the last success is
   older than 36 h or the last attempt failed.
 

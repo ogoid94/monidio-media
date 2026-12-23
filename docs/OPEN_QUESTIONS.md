@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-23 — API key status on the Admin page
+
+| ID | Topic | Decision |
+|---|---|---|
+| R72 | API key status | API keys stay in `.env` (not editable in the app, not stored in the database). `GET /api/v1/admin/api-keys` and the Admin page show only whether the TMDB and MDBList keys are configured. |
+
 ### 2026-12-23 — MDBList ratings on anime pages
 
 | ID | Topic | Decision |

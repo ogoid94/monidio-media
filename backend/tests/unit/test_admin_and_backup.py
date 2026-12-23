@@ -493,6 +493,23 @@ async def test_admin_job_lanes_inspection(
 # 4. In-Memory Cache Metrics (GET /admin/cache)
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
+async def test_admin_api_key_status_never_exposes_keys(
+    api_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Admin sees which keys are configured but never the key values (PRD §10)."""
+    app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(
+        email="admin@example.com", sub="admin-sub"
+    )
+    base = app.dependency_overrides.get(get_settings, get_settings)()
+    settings = base.model_copy(update={"tmdb_api_key": "secret-value", "mdblist_api_key": " "})
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
+
+    res = await api_client.get("/api/v1/admin/api-keys")
+    assert res.status_code == status.HTTP_200_OK
+    assert res.json() == {"tmdb": True, "mdblist": False}
+
+
+@pytest.mark.asyncio
 async def test_admin_cache_metrics(api_client: httpx.AsyncClient) -> None:
     """Admin inspects in-process caches, verifying all 6 specification caches and hit_ratio."""
     app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(

@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Api Key Status
+         * @description Report which external API keys are configured, without exposing them.
+         */
+        get: operations["get_api_key_status_api_v1_admin_api_keys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/backups": {
         parameters: {
             query?: never;
@@ -1602,6 +1622,16 @@ export interface components {
             specials_season?: components["schemas"]["ComparisonSpecialsSeason"] | null;
             /** Tmdb Shows */
             tmdb_shows?: components["schemas"]["TmdbShowComparisonItem"][];
+        };
+        /**
+         * ApiKeyStatus
+         * @description Whether each external API key is configured; never contains the key itself.
+         */
+        ApiKeyStatus: {
+            /** Mdblist */
+            mdblist: boolean;
+            /** Tmdb */
+            tmdb: boolean;
         };
         /**
          * BackupHistoryResponse
@@ -4509,6 +4539,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_key_status_api_v1_admin_api_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyStatus"];
                 };
             };
         };

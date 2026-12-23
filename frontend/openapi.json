@@ -1724,6 +1724,25 @@
         "title": "AnimeTmdbComparisonResponse",
         "type": "object"
       },
+      "ApiKeyStatus": {
+        "description": "Whether each external API key is configured; never contains the key itself.",
+        "properties": {
+          "mdblist": {
+            "title": "Mdblist",
+            "type": "boolean"
+          },
+          "tmdb": {
+            "title": "Tmdb",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tmdb",
+          "mdblist"
+        ],
+        "title": "ApiKeyStatus",
+        "type": "object"
+      },
       "BackupHistoryResponse": {
         "description": "Response schema for backup run history inspection.",
         "properties": {
@@ -8888,6 +8907,28 @@
         "summary": "Get Actor Entry",
         "tags": [
           "screen"
+        ]
+      }
+    },
+    "/api/v1/admin/api-keys": {
+      "get": {
+        "description": "Report which external API keys are configured, without exposing them.",
+        "operationId": "get_api_key_status_api_v1_admin_api_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Api Key Status",
+        "tags": [
+          "admin"
         ]
       }
     },

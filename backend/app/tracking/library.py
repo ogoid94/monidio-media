@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import and_, delete, func, or_, select, text
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
@@ -40,6 +40,27 @@ from app.tracking.schemas import (
 from app.tracking.time_left import get_library_time_left
 
 logger = logging.getLogger(__name__)
+
+
+def title_matches(q: str) -> ColumnElement[bool]:
+    """Return a filter matching Media rows whose stored titles contain `q`."""
+    pattern = f"%{q.strip()}%"
+    return Media.id.in_(
+        select(Media.id)
+        .outerjoin(Movie, Movie.media_id == Media.id)
+        .outerjoin(Show, Show.media_id == Media.id)
+        .where(
+            or_(
+                Media.title.ilike(pattern),
+                Movie.title.ilike(pattern),
+                Show.name.ilike(pattern),
+                text(
+                    "EXISTS (SELECT 1 FROM anime_entries ae WHERE ae.media_id = media.id "
+                    "AND (ae.title_english ILIKE :q_pat OR ae.title_romaji ILIKE :q_pat))"
+                ).bindparams(q_pat=pattern),
+            )
+        )
+    )
 
 
 async def ensure_auto_library_entry(
@@ -295,6 +316,33 @@ async def hydrate_library_entries(
     return hydrated
 
 
+async def _log_first_movie_watch(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+    now: datetime,
+) -> None:
+    """Log a watch for a movie marked Completed, unless it already has one (T-14)."""
+    has_watch = (
+        await session.execute(
+            select(WatchEvent.id)
+            .where(WatchEvent.user_id == user_id, WatchEvent.media_id == media_id)
+            .limit(1)
+        )
+    ).first()
+    if has_watch is None:
+        session.add(
+            WatchEvent(
+                user_id=user_id,
+                media_id=media_id,
+                watched_at=now,
+                play_index=1,
+                source="app",
+                created_at=now,
+            )
+        )
+
+
 async def upsert_library_entry(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -412,52 +460,20 @@ async def upsert_library_entry(
                 entry.notes_updated_at = now
             entry.updated_at = now
 
+    if media.kind == "movie" and req.status == "completed":
+        await _log_first_movie_watch(session, user_id, media.id, now)
+
     if mark_all_aired_on_status and not unreleased:
         await mark_all_regular_episodes_watched(session, user_id, media, now)
 
-    effective_follow = entry.is_followed
-
     # Refresh TV episodes immediately when following (PRD C-1, C-3)
-    if effective_follow and (entry is None or not entry.is_followed or req.is_followed is True):
-        if media.kind == "tv" and media.tmdb_id is not None:
-            try:
-                from app.screen.storage import ensure_stored
+    if req.is_followed and media.kind == "tv" and media.tmdb_id is not None:
+        try:
+            from app.screen.storage import ensure_stored
 
-                await ensure_stored(session, "tv", media.tmdb_id, force_refresh=True)
-            except Exception as exc:
-                logger.warning("Failed immediate TV refresh for tmdb_id=%s: %s", media.tmdb_id, exc)
-        elif media.kind == "anime" and media.anilist_id is not None:
-            try:
-                from app.catalog.anibridge import AniBridgeMapping
-                from app.screen.storage import ensure_stored
-
-                ab_row = (
-                    await session.execute(
-                        select(AniBridgeMapping.target_id).where(
-                            AniBridgeMapping.source_provider == "anilist",
-                            AniBridgeMapping.source_id == media.anilist_id,
-                            AniBridgeMapping.target_provider == "tmdb",
-                        )
-                    )
-                ).scalars().first()
-                if ab_row is None:
-                    ab_row = (
-                        await session.execute(
-                            select(AniBridgeMapping.source_id).where(
-                                AniBridgeMapping.target_provider == "anilist",
-                                AniBridgeMapping.target_id == media.anilist_id,
-                                AniBridgeMapping.source_provider == "tmdb",
-                            )
-                        )
-                    ).scalars().first()
-                if ab_row is not None:
-                    await ensure_stored(session, "tv", int(ab_row), force_refresh=True)
-            except Exception as exc:
-                logger.warning(
-                    "Failed immediate anime TMDB refresh for anilist_id=%s: %s",
-                    media.anilist_id,
-                    exc,
-                )
+            await ensure_stored(session, "tv", media.tmdb_id, force_refresh=True)
+        except Exception as exc:
+            logger.warning("Failed immediate TV refresh for tmdb_id=%s: %s", media.tmdb_id, exc)
 
     await session.flush()
     return (await hydrate_library_entries(session, user_id, [entry]))[0]
@@ -489,6 +505,7 @@ async def list_library_entries(
     status: str | None = None,
     is_followed: bool | None = None,
     forgotten: bool = False,
+    unrated: bool = False,
     q: str | None = None,
     sort_by: LibrarySortBy = "updated_at",
     sort_dir: SortDir = "desc",
@@ -513,25 +530,19 @@ async def list_library_entries(
             LibraryEntry.media_id.in_([i.media_id for i in time_left.items if i.is_forgotten])
         )
 
-    joined_screen = False
-    if q and q.strip():
-        pattern = f"%{q.strip()}%"
-        joined_screen = True
-        stmt = (
-            stmt.outerjoin(Movie, Movie.media_id == Media.id)
-            .outerjoin(Show, Show.media_id == Media.id)
+    if unrated:
+        stmt = stmt.where(
+            ~select(Rating.id)
             .where(
-                or_(
-                    Media.title.ilike(pattern),
-                    Movie.title.ilike(pattern),
-                    Show.name.ilike(pattern),
-                    text(
-                        "EXISTS (SELECT 1 FROM anime_entries ae WHERE ae.media_id = media.id "
-                        "AND (ae.title_english ILIKE :q_pat OR ae.title_romaji ILIKE :q_pat))"
-                    ).bindparams(q_pat=pattern),
-                )
+                Rating.user_id == user_id,
+                Rating.media_id == LibraryEntry.media_id,
+                Rating.season_number.is_(None),
+                Rating.episode_number.is_(None),
             )
+            .exists()
         )
+    if q and q.strip():
+        stmt = stmt.where(title_matches(q))
 
     use_keyset = sort_by == "updated_at" and sort_dir == "desc"
     if use_keyset:
@@ -591,10 +602,9 @@ async def list_library_entries(
                 LibraryEntry.id.desc(),
             )
         elif sort_by == "title":
-            if not joined_screen:
-                stmt = stmt.outerjoin(Movie, Movie.media_id == Media.id).outerjoin(
-                    Show, Show.media_id == Media.id
-                )
+            stmt = stmt.outerjoin(Movie, Movie.media_id == Media.id).outerjoin(
+                Show, Show.media_id == Media.id
+            )
             title_expr = func.lower(
                 func.coalesce(Movie.title, Show.name, Media.title, "")
             )
@@ -719,6 +729,12 @@ async def bulk_library_action(
         return BulkActionResponse(updated=updated, failed=failed, errors=errors)
 
     if req.action == "delete":
+        await session.execute(
+            delete(WatchEvent).where(
+                WatchEvent.user_id == user_id,
+                WatchEvent.media_id.in_(unique_ids),
+            )
+        )
         res = await session.execute(
             delete(LibraryEntry).where(
                 LibraryEntry.user_id == user_id,

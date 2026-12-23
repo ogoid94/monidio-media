@@ -18,6 +18,9 @@
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
+  import BackLink from '$lib/components/ui/BackLink.svelte';
+  import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { tmdbImageUrl } from '$lib/utils/media';
 
@@ -130,9 +133,9 @@
   async function markWholeShowWatched() {
     if (!show) return;
     markingShow = true;
-    await api.POST('/api/v1/watch-events/pass', {
+    await runAction(api.POST('/api/v1/watch-events/pass', {
       body: { media_id: show.media_id }
-    });
+    }), 'Could not mark the show as watched');
     await loadTracking(show.media_id);
     syncMediaStatusInDiscoverState({
       mediaId: show.media_id,
@@ -145,9 +148,9 @@
   async function unwatchWholeShow() {
     if (!show) return;
     unwatchingShow = true;
-    await api.POST('/api/v1/watch-events/unwatch', {
+    await runAction(api.POST('/api/v1/watch-events/unwatch', {
       body: { media_id: show.media_id }
-    });
+    }), 'Could not remove the watches');
     await loadTracking(show.media_id);
     syncMediaStatusInDiscoverState({
       mediaId: show.media_id,
@@ -163,13 +166,7 @@
 </svelte:head>
 
 <div class="mb-4">
-  <a
-    href="/tv"
-    class="back-pill"
-  >
-    <Icon name="chevron-left" className="w-4 h-4" />
-    Back to TV Shows
-  </a>
+  <BackLink fallback="/tv" />
 </div>
 
 {#if loading}
@@ -208,10 +205,10 @@
             <span>{show.release_year}</span>
           {/if}
           {#if show.number_of_seasons}
-            <span>·</span><span>{show.number_of_seasons} Seasons</span>
+            <span>·</span><span>{show.number_of_seasons} {show.number_of_seasons === 1 ? 'Season' : 'Seasons'}</span>
           {/if}
           {#if show.number_of_episodes}
-            <span>·</span><span>{show.number_of_episodes} Episodes</span>
+            <span>·</span><span>{show.number_of_episodes} {show.number_of_episodes === 1 ? 'Episode' : 'Episodes'}</span>
           {/if}
           {#if show.networks && show.networks.length > 0}
             <span>·</span><span>{show.networks.join(', ')}</span>
@@ -281,15 +278,12 @@
               </button>
             {/if}
             {#if episodesWatched > 0}
-              <button
-                type="button"
-                disabled={unwatchingShow}
-                on:click={unwatchWholeShow}
-                class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-                title="Remove all watches for this series"
-              >
-                {unwatchingShow ? '...' : 'Unwatch All'}
-              </button>
+              <ConfirmButton
+                label="Unwatch All"
+                confirmLabel="Remove all watches?"
+                busy={unwatchingShow}
+                on:confirm={unwatchWholeShow}
+              />
             {/if}
           </div>
         {/if}
@@ -312,13 +306,13 @@
             type="button"
             on:click={async () => {
               if (!show) return;
-              await api.POST('/api/v1/watch-events', {
+              await runAction(api.POST('/api/v1/watch-events', {
                 body: {
                   media_id: show.media_id,
                   season_number: nextEp.season_number ?? 1,
                   episode_number: nextEp.episode_number
                 }
-              });
+              }), 'Could not mark the episode as watched');
               await loadTracking(show.media_id);
               syncMediaStatusInDiscoverState({
                 mediaId: show.media_id,

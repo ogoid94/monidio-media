@@ -13,6 +13,7 @@
   let sortDir: 'asc' | 'desc' = 'desc';
   let searchQuery = '';
   let followedOnly = false;
+  let unratedOnly = false;
 
   let items: LibraryEntryResponse[] = [];
   let userLists: ListSummaryResponse[] = [];
@@ -54,6 +55,7 @@
           kind: kindFilter || undefined,
           status: statusFilter || undefined,
           is_followed: followedOnly ? true : undefined,
+          unrated: unratedOnly || undefined,
           q: searchQuery.trim() || undefined,
           sort_by: sortBy,
           sort_dir: sortDir,
@@ -145,6 +147,8 @@
     enableBulk={true}
     enableRandomPick={true}
     {userLists}
+    bind:unratedOnly
+    on:unratedChange={() => fetchLibrary(true)}
     allStatusesLabel="All Statuses"
     emptyMessage="No matching titles in your library."
     emptySubMessage="Explore Anime, Movies, or TV Shows to add titles to your library."

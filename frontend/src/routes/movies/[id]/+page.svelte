@@ -16,6 +16,9 @@
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
+  import BackLink from '$lib/components/ui/BackLink.svelte';
+  import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { hideSpoilers } from '$lib/stores/preferences';
   import { formatIsoDateLong, formatUsdCurrency } from '$lib/utils/dates';
@@ -117,9 +120,9 @@
   async function logMovieWatch() {
     if (!movie) return;
     loggingWatch = true;
-    await api.POST('/api/v1/watch-events', {
+    await runAction(api.POST('/api/v1/watch-events', {
       body: { media_id: movie.media_id }
-    });
+    }), 'Could not log this watch');
     await loadTracking(movie.media_id);
     syncMediaStatusInDiscoverState({
       mediaId: movie.media_id,
@@ -132,9 +135,9 @@
   async function unwatchMovie() {
     if (!movie) return;
     unwatchingMovie = true;
-    await api.POST('/api/v1/watch-events/unwatch', {
+    await runAction(api.POST('/api/v1/watch-events/unwatch', {
       body: { media_id: movie.media_id }
-    });
+    }), 'Could not remove the watches');
     await loadTracking(movie.media_id);
     syncMediaStatusInDiscoverState({
       mediaId: movie.media_id,
@@ -156,13 +159,7 @@
 </svelte:head>
 
 <div class="mb-4">
-  <a
-    href="/movies"
-    class="back-pill"
-  >
-    <Icon name="chevron-left" className="w-4 h-4" />
-    Back to Movies
-  </a>
+  <BackLink fallback="/movies" />
 </div>
 
 {#if loading}
@@ -258,15 +255,12 @@
               {/if}
             </button>
             {#if watchCount > 0}
-              <button
-                type="button"
-                disabled={unwatchingMovie}
-                on:click={unwatchMovie}
-                class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-                title="Remove all watches for this movie"
-              >
-                {unwatchingMovie ? '...' : 'Unwatch'}
-              </button>
+              <ConfirmButton
+                label="Unwatch"
+                confirmLabel="Remove {watchCount === 1 ? 'the watch' : `${watchCount} watches`}?"
+                busy={unwatchingMovie}
+                on:confirm={unwatchMovie}
+              />
             {/if}
           </div>
         {/if}

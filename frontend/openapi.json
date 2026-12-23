@@ -2085,6 +2085,11 @@
             ],
             "title": "Anilist Id"
           },
+          "can_mark_watched": {
+            "default": true,
+            "title": "Can Mark Watched",
+            "type": "boolean"
+          },
           "episode_number": {
             "anyOf": [
               {
@@ -2110,6 +2115,11 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "is_watched": {
+            "default": false,
+            "title": "Is Watched",
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -10535,6 +10545,16 @@
           },
           {
             "in": "query",
+            "name": "unrated",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unrated",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "required": false,
             "schema": {
@@ -12597,6 +12617,43 @@
                 }
               ],
               "title": "Media Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "movie",
+                    "tv",
+                    "anime"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           },
           {

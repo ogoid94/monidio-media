@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -28,6 +29,7 @@ from app.tracking.exceptions import InvalidPositionError, TrackingNotFoundError
 from app.tracking.library import (
     ensure_auto_library_entry,
     fetch_media_metadata_map,
+    title_matches,
 )
 from app.tracking.models import LibraryEntry, WatchEvent
 from app.tracking.schemas import (
@@ -245,6 +247,14 @@ async def _sync_completion_and_follow_after_watch(
     )
 
 
+def _resume_if_dropped(entry: LibraryEntry, now: datetime) -> None:
+    """Move a Dropped title back to Watching when a new watch is logged (T-14)."""
+    if entry.status == "dropped":
+        entry.status = "watching"
+        entry.status_updated_at = now
+        entry.updated_at = now
+
+
 async def record_watch_event(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -270,6 +280,7 @@ async def record_watch_event(
     entry = await ensure_auto_library_entry(
         session, user_id, media, now, mark_completed=is_movie_watch
     )
+    _resume_if_dropped(entry, now)
 
     if req.unknown_date:
         play_index = await _next_undated_play_index(
@@ -344,6 +355,7 @@ async def bulk_record_watch_events(
             if await is_media_unreleased(session, media):
                 raise InvalidPositionError("Cannot log watch events for an unreleased title.")
             entry = await ensure_auto_library_entry(session, user_id, media, now)
+            _resume_if_dropped(entry, now)
             touched_media[item.media_id] = (media, entry)
         else:
             media, entry = touched_media[item.media_id]
@@ -569,6 +581,8 @@ async def list_watch_events(
     user_id: uuid.UUID,
     *,
     media_id: uuid.UUID | None = None,
+    kind: Literal["movie", "tv", "anime"] | None = None,
+    q: str | None = None,
     limit: int = 50,
     cursor: str | None = None,
 ) -> WatchEventsPageResponse:
@@ -576,6 +590,12 @@ async def list_watch_events(
     stmt = select(WatchEvent).where(WatchEvent.user_id == user_id)
     if media_id is not None:
         stmt = stmt.where(WatchEvent.media_id == media_id)
+    if kind is not None or (q and q.strip()):
+        stmt = stmt.join(Media, Media.id == WatchEvent.media_id)
+        if kind is not None:
+            stmt = stmt.where(Media.kind == kind)
+        if q and q.strip():
+            stmt = stmt.where(title_matches(q))
 
     if cursor:
         raw_ts, raw_id = decode_tracking_cursor(cursor)

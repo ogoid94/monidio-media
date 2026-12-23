@@ -47,6 +47,14 @@
       : sortedWatchingItems
   ).slice(0, 8);
 
+  function fetchWatchingItems() {
+    return api.GET('/api/v1/library', {
+      params: {
+        query: { status: 'watching', sort_by: $continueWatchingSort, sort_dir: 'desc', limit: 20 }
+      }
+    });
+  }
+
   async function loadTimeLeft() {
     const { data } = await api.GET('/api/v1/library/time-left');
     if (data) timeLeft = data.items;
@@ -73,9 +81,7 @@
       void loadTimeLeft();
       try {
         const [watchRes, movieRes, tvRes, animeRes, histRes] = await Promise.all([
-          api.GET('/api/v1/library', {
-            params: { query: { status: 'watching', sort_by: $continueWatchingSort, sort_dir: 'desc', limit: 20 } }
-          }),
+          fetchWatchingItems(),
           api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
           api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
           api.GET('/api/v1/anime/trending', { params: { query: { limit: 14 } } }),
@@ -142,9 +148,7 @@
         toast.error(`Could not mark ${item.title} watched (${response.status})`);
         return;
       }
-      const res = await api.GET('/api/v1/library', {
-        params: { query: { status: 'watching', limit: 8 } }
-      });
+      const res = await fetchWatchingItems();
       if (res.data) watchingItems = res.data.items;
       void loadTimeLeft();
 
@@ -157,9 +161,7 @@
               params: { path: { event_id: data.id } }
             });
             if (undoRes.response.ok) {
-              const refresh = await api.GET('/api/v1/library', {
-                params: { query: { status: 'watching', limit: 8 } }
-              });
+              const refresh = await fetchWatchingItems();
               if (refresh.data) watchingItems = refresh.data.items;
               void loadTimeLeft();
               toast.info(`Undid watch for ${item.title} ${code}`);
@@ -178,7 +180,7 @@
 </script>
 
 <svelte:head>
-  <title>Discover — Monidio Media</title>
+  <title>Home — Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-10">
@@ -229,7 +231,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {#each visibleWatchingItems as item (item.media_id)}
           <ContinueWatchingCard
             {item}

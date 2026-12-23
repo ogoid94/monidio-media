@@ -87,6 +87,7 @@ async def get_library(
     status_filter: LibraryStatus | None = Query(default=None, alias="status"),
     is_followed: bool | None = Query(default=None),
     forgotten: bool = Query(default=False),
+    unrated: bool = Query(default=False),
     q: str | None = Query(default=None),
     sort_by: LibrarySortBy = Query(default="updated_at"),
     sort_dir: SortDir = Query(default="desc"),
@@ -104,6 +105,7 @@ async def get_library(
             status=status_filter,
             is_followed=is_followed,
             forgotten=forgotten,
+            unrated=unrated,
             q=q,
             sort_by=sort_by,
             sort_dir=sort_dir,
@@ -227,6 +229,8 @@ async def get_tracking_state(
 @router.get("/watch-events", response_model=WatchEventsPageResponse)
 async def get_watch_events(
     media_id: uuid.UUID | None = Query(default=None),
+    kind: Literal["movie", "tv", "anime"] | None = Query(default=None),
+    q: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
@@ -238,6 +242,8 @@ async def get_watch_events(
             session,
             current_user.id,
             media_id=media_id,
+            kind=kind,
+            q=q,
             limit=limit,
             cursor=cursor,
         )

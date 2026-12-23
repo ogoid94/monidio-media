@@ -194,6 +194,39 @@ async def _load_tmdb_episodes_for_anime(
     return ep_lookup
 
 
+async def _set_watched_flags(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    items: list[CalendarReleaseItem],
+) -> None:
+    """Flag releases the user already watched and those that can't be logged."""
+    if not items:
+        return
+    rows = (
+        await session.execute(
+            text(
+                """
+                SELECT media_id, season_number, episode_number
+                FROM watch_events
+                WHERE user_id = :uid AND media_id = ANY(:mids)
+                """
+            ),
+            {"uid": user_id, "mids": list({it.media_id for it in items})},
+        )
+    ).mappings().all()
+    watched = {
+        (_as_uuid(r["media_id"]), r["season_number"], r["episode_number"]) for r in rows
+    }
+    for it in items:
+        if it.kind != "movie" and it.episode_number is None:
+            it.can_mark_watched = False
+        # Anime watches never carry a season number (DATA_MODEL §6)
+        season = it.season_number if it.kind == "tv" else None
+        it.is_watched = it.can_mark_watched and (
+            (it.media_id, season, it.episode_number) in watched
+        )
+
+
 async def get_user_calendar(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -676,6 +709,8 @@ async def get_user_calendar(
                         episode_number=tm_ep,
                         episode_title=ep_name or f"Episode {tm_ep}",
                         library_status=a_row["library_status"],
+                        # TMDB numbering, which may not match the AniList entry
+                        can_mark_watched=False,
                     )
                 )
 
@@ -733,6 +768,8 @@ async def get_user_calendar(
             it.episode_number or 0,
         )
     )
+
+    await _set_watched_flags(session, user_id, items)
 
     by_date: dict[date, list[CalendarReleaseItem]] = defaultdict(list)
     for item in items:

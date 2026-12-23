@@ -36,6 +36,12 @@
       <span class="font-mono font-bold text-[10px] {badgeColor}">
         {badgeText}
       </span>
+      {#if item.is_watched}
+        <span title="Watched" class="text-emerald-400">
+          <Icon name="check" className="w-3 h-3" />
+          <span class="sr-only">Watched</span>
+        </span>
+      {/if}
     </div>
     <p class="font-semibold text-slate-200 group-hover:text-indigo-300 truncate">
       {item.title}
@@ -93,7 +99,7 @@
         disabled={busy || watched}
         on:click|stopPropagation|preventDefault={() => dispatch('quickWatch', item)}
         aria-label={watched ? `Watched ${item.title}` : `Mark ${item.title} watched`}
-        class="shrink-0 h-7 px-2.5 rounded-[7px] text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 {watched
+        class="shrink-0 h-9 sm:h-7 px-3 sm:px-2.5 rounded-[7px] text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 {watched
           ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 cursor-default'
           : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-indigo-600 hover:border-indigo-500 hover:text-white'}"
       >

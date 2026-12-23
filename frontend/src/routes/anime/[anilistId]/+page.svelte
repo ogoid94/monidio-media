@@ -18,6 +18,10 @@
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
+  import BackLink from '$lib/components/ui/BackLink.svelte';
+  import { runAction } from '$lib/utils/action';
+  import { titleCase } from '$lib/utils/media';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   let anime: AnimeDetailResponse | null = null;
@@ -132,13 +136,13 @@
     if (!anime) return;
     loggingWatch = true;
     try {
-      await api.POST('/api/v1/watch-events', {
+      await runAction(api.POST('/api/v1/watch-events', {
         body: {
           media_id: anime.media_id,
           season_number: null,
           episode_number: anime.episodes === 1 ? 1 : null
         }
-      });
+      }), 'Could not log this watch');
       await loadTracking(anime.media_id);
     } finally {
       loggingWatch = false;
@@ -149,9 +153,9 @@
     if (!anime) return;
     markingAnime = true;
     try {
-      await api.POST('/api/v1/watch-events/pass', {
+      await runAction(api.POST('/api/v1/watch-events/pass', {
         body: { media_id: anime.media_id }
-      });
+      }), 'Could not mark the anime as watched');
       await loadTracking(anime.media_id);
     } finally {
       markingAnime = false;
@@ -162,9 +166,9 @@
     if (!anime) return;
     unwatchingAnime = true;
     try {
-      await api.POST('/api/v1/watch-events/unwatch', {
+      await runAction(api.POST('/api/v1/watch-events/unwatch', {
         body: { media_id: anime.media_id }
-      });
+      }), 'Could not remove the watches');
       await loadTracking(anime.media_id);
     } finally {
       unwatchingAnime = false;
@@ -197,13 +201,7 @@
       </a>
     </div>
   {:else}
-    <a
-      href="/anime"
-      class="back-pill"
-    >
-      <Icon name="chevron-left" className="w-4 h-4" />
-      Back to Anime
-    </a>
+    <BackLink fallback="/anime" />
   {/if}
 </div>
 
@@ -223,7 +221,7 @@
       title={anime.display_title}
       posterPath={anime.cover_image}
       backdropPath={anime.banner_image}
-      status={anime.status}
+      status={titleCase(anime.status)}
       isAdult={anime.is_adult ?? false}
       subtitle={anime.title_romaji && anime.title_romaji !== anime.display_title ? anime.title_romaji : null}
       overview={anime.synopsis}
@@ -300,15 +298,12 @@
                 {/if}
               </button>
               {#if movieWatchCount > 0}
-                <button
-                  type="button"
-                  disabled={unwatchingAnime}
-                  on:click={unwatchWholeAnime}
-                  class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-                  title="Remove all watches for this movie"
-                >
-                  {unwatchingAnime ? '...' : 'Unwatch'}
-                </button>
+                <ConfirmButton
+                label={isMovieOrSingleStandalone ? 'Unwatch' : 'Unwatch All'}
+                confirmLabel="Remove all watches?"
+                busy={unwatchingAnime}
+                on:confirm={unwatchWholeAnime}
+              />
               {/if}
             {:else}
               {#if !(isAllAiredWatched && !isAllCompleted)}
@@ -333,15 +328,12 @@
                 </button>
               {/if}
               {#if episodesWatched > 0}
-                <button
-                  type="button"
-                  disabled={unwatchingAnime}
-                  on:click={unwatchWholeAnime}
-                  class="glass-control !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-                  title="Remove all watches for this series"
-                >
-                  {unwatchingAnime ? '...' : 'Unwatch All'}
-                </button>
+                <ConfirmButton
+                label={isMovieOrSingleStandalone ? 'Unwatch' : 'Unwatch All'}
+                confirmLabel="Remove all watches?"
+                busy={unwatchingAnime}
+                on:confirm={unwatchWholeAnime}
+              />
               {/if}
             {/if}
           </div>
@@ -458,7 +450,7 @@
           {#if anime.status}
             <div class="flex items-center justify-between text-xs py-1">
               <span class="text-slate-400">Status</span>
-              <span class="font-semibold text-slate-200">{anime.status}</span>
+              <span class="font-semibold text-slate-200">{titleCase(anime.status)}</span>
             </div>
           {/if}
           {#if anime.episodes != null}
@@ -477,7 +469,7 @@
             <div class="flex items-center justify-between text-xs py-1">
               <span class="text-slate-400">Season</span>
               <span class="font-semibold text-slate-200">
-                {anime.season ?? ''} {anime.season_year ?? ''}
+                {titleCase(anime.season)} {anime.season_year ?? ''}
               </span>
             </div>
           {/if}

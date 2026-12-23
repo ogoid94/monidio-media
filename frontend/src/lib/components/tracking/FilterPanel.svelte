@@ -51,13 +51,15 @@
           Reset All
         </button>
       {/if}
+      {#if hasPendingChanges && !isOpen}
       <button
         type="button"
         on:click={() => dispatch('apply')}
-        class="{hasPendingChanges ? 'btn-primary-action' : 'glass-control hover:!border-indigo-400/40'}"
+        class="btn-primary-action"
       >
         Apply Filters
       </button>
+      {/if}
     </div>
   </div>
 

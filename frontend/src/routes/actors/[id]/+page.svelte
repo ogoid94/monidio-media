@@ -4,6 +4,7 @@
   import { tilt } from '$lib/actions/tilt';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import BackLink from '$lib/components/ui/BackLink.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { formatIsoDateLong, computeAge } from '$lib/utils/dates';
   import { tmdbImageUrl } from '$lib/utils/media';
@@ -101,14 +102,7 @@
 </svelte:head>
 
 <div class="mb-4">
-  <button
-    type="button"
-    on:click={() => history.back()}
-    class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
-  >
-    <Icon name="chevron-left" className="w-4 h-4" />
-    Back
-  </button>
+  <BackLink fallback="/" />
 </div>
 
 {#if loading}

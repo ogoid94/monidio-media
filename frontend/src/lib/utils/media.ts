@@ -100,3 +100,12 @@ export function computePopoverOffset(
   }
   return 0;
 }
+
+/** Turn a provider constant like "NOT_YET_RELEASED" into "Not Yet Released". */
+export function titleCase(value: string | null | undefined): string {
+  return (value ?? '')
+    .toLowerCase()
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}

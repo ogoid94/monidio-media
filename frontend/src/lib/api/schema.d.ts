@@ -1815,12 +1815,22 @@ export interface components {
         CalendarReleaseItem: {
             /** Anilist Id */
             anilist_id?: number | null;
+            /**
+             * Can Mark Watched
+             * @default true
+             */
+            can_mark_watched: boolean;
             /** Episode Number */
             episode_number?: number | null;
             /** Episode Title */
             episode_title?: string | null;
             /** Id */
             id: string;
+            /**
+             * Is Watched
+             * @default false
+             */
+            is_watched: boolean;
             /**
              * Kind
              * @enum {string}
@@ -5321,6 +5331,7 @@ export interface operations {
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
                 forgotten?: boolean;
+                unrated?: boolean;
                 q?: string | null;
                 sort_by?: "updated_at" | "last_watched" | "created_at" | "rating" | "title" | "release_year";
                 sort_dir?: "asc" | "desc";
@@ -6293,6 +6304,8 @@ export interface operations {
         parameters: {
             query?: {
                 media_id?: string | null;
+                kind?: ("movie" | "tv" | "anime") | null;
+                q?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
+  import { markInAppNavigation } from '$lib/stores/navigation';
   import { authStore } from '$lib/stores/auth';
   import { sidebarCollapsed } from '$lib/stores/ui';
   import '$lib/stores/theme';
@@ -8,6 +10,13 @@
   import Header from '$lib/components/navigation/Header.svelte';
   import ToastHost from '$lib/components/ui/ToastHost.svelte';
   import '../app.css';
+
+  afterNavigate(({ from, type }) => {
+    // Filter changes on the same page don't count as somewhere to go back to
+    if (from && type !== 'enter' && from.url.pathname !== window.location.pathname) {
+      markInAppNavigation();
+    }
+  });
 
   onMount(() => {
     authStore.fetchMe();

@@ -13,22 +13,33 @@
   let editingId: string | null = null;
   let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
   let searchQuery = '';
+  let activeRequestId = 0;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function loadHistory(reset = false) {
+    const reqId = ++activeRequestId;
     loading = true;
     const { data } = await api.GET('/api/v1/watch-events', {
       params: {
         query: {
           limit: 50,
+          kind: kindFilter || undefined,
+          q: searchQuery.trim() || undefined,
           cursor: reset ? undefined : (nextCursor ?? undefined)
         }
       }
     });
+    if (reqId !== activeRequestId) return;
     if (data) {
       items = reset ? data.items : [...items, ...data.items];
       nextCursor = data.next_cursor ?? null;
     }
     loading = false;
+  }
+
+  function handleSearchInput() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadHistory(true), 250);
   }
 
   async function handleSaveDate(eventId: string, iso: string | null) {
@@ -39,6 +50,12 @@
     if (response.ok && data) {
       items = items.map((i) => (i.id === eventId ? data : i));
       editingId = null;
+    } else {
+      toast.error(
+        response.status === 409
+          ? 'This watch is already logged at that date and time.'
+          : `Could not change the date (${response.status})`
+      );
     }
   }
 
@@ -60,7 +77,8 @@
                   media_id: removed.media_id,
                   season_number: removed.season_number ?? undefined,
                   episode_number: removed.episode_number ?? undefined,
-                  watched_at: removed.watched_at ?? undefined
+                  watched_at: removed.watched_at ?? undefined,
+                  unknown_date: removed.watched_at == null
                 }
               });
               if (res.response.ok) {
@@ -73,6 +91,8 @@
           }
         });
       }
+    } else {
+      toast.error(`Could not remove the watch (${response.status})`);
     }
   }
 
@@ -96,7 +116,7 @@
 
   $: dayBuckets = ((): DayBucket[] => {
     const map = new Map<string, DayBucket>();
-    for (const ev of filteredItems) {
+    for (const ev of items) {
       const key = ev.watched_at ? localIso(new Date(ev.watched_at)) : 'unknown';
       if (!map.has(key)) map.set(key, { key, date: key === 'unknown' ? null : parseIso(key), events: [] });
       map.get(key)!.events.push(ev);
@@ -218,13 +238,6 @@
     };
   }
 
-  $: filteredItems = items.filter((ev) => {
-    if (kindFilter && ev.kind !== kindFilter) return false;
-    const q = searchQuery.trim().toLowerCase();
-    if (q && !ev.title.toLowerCase().includes(q)) return false;
-    return true;
-  });
-
   onMount(() => {
     loadHistory(true);
     const onScroll = () => {
@@ -260,7 +273,10 @@
         ] as k (k.id)}
           <button
             type="button"
-            on:click={() => (kindFilter = k.id as typeof kindFilter)}
+            on:click={() => {
+              kindFilter = k.id as typeof kindFilter;
+              loadHistory(true);
+            }}
             class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[8px] text-xs font-semibold transition-all {kindFilter === k.id
               ? 'glass-control-active'
               : 'text-slate-400 hover:text-white'}"
@@ -274,6 +290,7 @@
         <input
           type="text"
           bind:value={searchQuery}
+          on:input={handleSearchInput}
           placeholder="Filter by title..."
           aria-label="Filter history by title"
           class="glass-input w-44 pl-8"
@@ -346,7 +363,7 @@
                   <span class="w-1 h-1 rounded-full bg-indigo-400"></span>
                 {/each}
                 {#if count > 3}
-                  <span class="text-[9px] text-slate-400 ml-0.5">+{count - 3}</span>
+                  <span class="hidden sm:inline text-[9px] text-slate-400 ml-0.5">+{count - 3}</span>
                 {/if}
               </span>
             </button>
@@ -365,7 +382,7 @@
     </div>
   {/if}
 
-  {#if filteredItems.length > 0}
+  {#if items.length > 0}
     <div class="space-y-8">
       {#each dayBuckets as bucket (bucket.key)}
         <section id="day-{bucket.key}" class="space-y-4 scroll-mt-44">
@@ -485,13 +502,11 @@
         </section>
       {/each}
     </div>
-  {:else if items.length > 0}
-    <div class="glass-card p-8 text-center">
-      <p class="text-slate-400 text-sm">No loaded watch events match this filter.</p>
-    </div>
   {:else if !loading}
     <div class="glass-card p-8 text-center">
-      <p class="text-slate-400 text-sm">No watch events recorded yet.</p>
+      <p class="text-slate-400 text-sm">{kindFilter || searchQuery.trim()
+          ? 'No watches match this filter.'
+          : 'No watch events recorded yet.'}</p>
     </div>
   {/if}
 

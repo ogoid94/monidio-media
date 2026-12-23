@@ -30,6 +30,7 @@
   // Library State
   let libraryStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | '' = '';
   let librarySortBy: 'updated_at' | 'rating' | 'title' | 'release_year' = 'updated_at';
+  let libraryUnrated = false;
   let librarySortDir: 'asc' | 'desc' = 'desc';
   let libraryItems: LibraryEntryResponse[] = [];
   let userLists: ListSummaryResponse[] = [];
@@ -39,7 +40,7 @@
 
   // Discover State
   const MIN_YEAR = 1985;
-  const MAX_YEAR = 2027;
+  const MAX_YEAR = new Date().getFullYear() + 1;
 
   let discoverItems: AnimeCardItem[] = [];
   let q = '';
@@ -259,6 +260,7 @@
           status: libraryStatus || undefined,
           sort_by: librarySortBy,
           sort_dir: librarySortDir,
+          unrated: libraryUnrated || undefined,
           cursor: reset ? undefined : (nextCursor ?? undefined)
         }
       }
@@ -518,7 +520,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('discover')}
-        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'discover'
+        class="shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'discover'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -527,16 +529,16 @@
       <button
         type="button"
         on:click={() => handleModeChange('trending')}
-        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'trending'
+        class="shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'trending'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
-        Seasonal Trending
+        <span class="hidden sm:inline">Seasonal&nbsp;</span>Trending
       </button>
       <button
         type="button"
         on:click={() => handleModeChange('for-you')}
-        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'for-you'
+        class="shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'for-you'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -545,7 +547,7 @@
       <button
         type="button"
         on:click={() => handleModeChange('library')}
-        class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'library'
+        class="shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all {mode === 'library'
           ? 'glass-control-active'
           : 'text-slate-400 hover:text-white'}"
       >
@@ -641,6 +643,8 @@
         librarySortDir = e.detail.sortDir;
         fetchLibrary(true);
       }}
+      bind:unratedOnly={libraryUnrated}
+      on:unratedChange={() => fetchLibrary(true)}
       on:bulkComplete={() => fetchLibrary(true)}
       on:retry={() => fetchLibrary(true)}
       on:loadMore={() => fetchLibrary(false)}
@@ -817,7 +821,7 @@
                 <div class="flex items-center justify-between">
                   <span class="bento-label">Season Year</span>
                   <div class="flex items-center gap-1 flex-wrap">
-                    {#each [2027, 2026, 2025, 2024, 2023] as yr (yr)}
+                    {#each Array.from({ length: 5 }, (_, i) => MAX_YEAR - i) as yr (yr)}
                       {@const isExactYear = yearFrom === yr && yearTo === yr}
                       <button
                         type="button"

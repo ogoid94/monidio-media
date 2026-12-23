@@ -23,6 +23,8 @@
   export let enableBulk = false;
   export let enableRandomPick = false;
   export let userLists: ListSummaryResponse[] = [];
+  /** Filtered by the server; the parent reloads on `unratedChange`. */
+  export let unratedOnly = false;
 
   const dispatch = createEventDispatcher<{
     statusChange: '' | 'watching' | 'completed' | 'plan_to_watch' | 'dropped';
@@ -30,6 +32,7 @@
       sortBy: 'updated_at' | 'rating' | 'title' | 'release_year';
       sortDir: 'asc' | 'desc';
     };
+    unratedChange: void;
     retry: void;
     loadMore: void;
     emptyAction: void;
@@ -43,12 +46,9 @@
   let applyingBulk = false;
   let confirmBulkDelete = false;
   let viewMode: 'grid' | 'table' = 'grid';
-  let unratedOnly = false;
 
   let randomOpen = false;
   let randomTarget: RandomPickTarget | null = null;
-
-  $: displayedItems = unratedOnly ? items.filter((it) => it.title_rating == null) : items;
 
   $: statusTabs = [
     { id: '' as const, label: allStatusesLabel },
@@ -86,7 +86,7 @@
   function selectAllItems() {
     confirmBulkDelete = false;
     const next: Record<string, boolean> = {};
-    for (const item of displayedItems) {
+    for (const item of items) {
       next[item.media_id] = true;
     }
     selectedIds = next;
@@ -106,11 +106,11 @@
   }
 
   function pickRandomItem() {
-    if (displayedItems.length === 0) return;
+    if (items.length === 0) return;
     const candidates =
-      displayedItems.length > 1 && randomTarget
-        ? displayedItems.filter((it) => it.title !== randomTarget?.title)
-        : displayedItems;
+      items.length > 1 && randomTarget
+        ? items.filter((it) => it.title !== randomTarget?.title)
+        : items;
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     randomTarget = {
       title: chosen.title ?? 'Untitled',
@@ -188,7 +188,11 @@
   <div class="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-3">
       <slot name="filters" />
-      <ToggleSwitch bind:checked={unratedOnly} label="Unrated" />
+      <ToggleSwitch
+        bind:checked={unratedOnly}
+        label="Unrated"
+        on:change={() => dispatch('unratedChange')}
+      />
       <slot name="toolbar" />
     </div>
 
@@ -242,7 +246,7 @@
         </button>
       </div>
 
-      {#if enableRandomPick && displayedItems.length > 0}
+      {#if enableRandomPick && items.length > 0}
         <button
           type="button"
           on:click={pickRandomItem}
@@ -252,7 +256,7 @@
         </button>
       {/if}
 
-      {#if enableBulk && displayedItems.length > 0}
+      {#if enableBulk && items.length > 0}
         <button
           type="button"
           on:click={toggleSelectionMode}
@@ -265,7 +269,7 @@
   </div>
 </div>
 
-{#if enableBulk && selectionMode && displayedItems.length > 0}
+{#if enableBulk && selectionMode && items.length > 0}
   <div class="glass-card p-3.5 border-indigo-400/35 space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-xs">
@@ -280,7 +284,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-1.5">
-          <select bind:value={bulkStatus} class="glass-input !py-1 !text-xs">
+          <select aria-label="New status" bind:value={bulkStatus} class="glass-input !py-1 !text-xs">
             <option value="watching">Watching</option>
             <option value="completed">Completed</option>
             <option value="plan_to_watch">Plan to Watch</option>
@@ -298,7 +302,7 @@
 
         {#if userLists.length > 0}
           <div class="flex items-center gap-1.5">
-            <select bind:value={bulkListId} class="glass-input !py-1 !text-xs max-w-[160px]">
+            <select aria-label="List" bind:value={bulkListId} class="glass-input !py-1 !text-xs max-w-[160px]">
               {#each userLists as lst (lst.id)}
                 <option value={lst.id}>{lst.name}</option>
               {/each}
@@ -366,10 +370,10 @@
       Try Again
     </button>
   </div>
-{:else if displayedItems.length === 0}
+{:else if items.length === 0}
   <div class="glass-card p-12 text-center text-slate-400 space-y-2">
     <p class="text-sm font-medium text-white">
-      {unratedOnly && items.length > 0 ? 'No unrated titles on this page.' : emptyMessage}
+      {unratedOnly ? 'No unrated titles here.' : emptyMessage}
     </p>
     {#if emptySubMessage && !unratedOnly}
       <p class="text-xs text-slate-400">{emptySubMessage}</p>
@@ -402,7 +406,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-white/[0.06]">
-          {#each displayedItems as item (item.media_id)}
+          {#each items as item (item.media_id)}
             {@const href = mediaHref({ kind: item.kind, tmdb_id: item.tmdb_id ?? null, anilist_id: item.anilist_id ?? null })}
             {@const poster = tmdbImageUrl(item.poster_path, 'w200')}
             <tr class="hover:bg-white/[0.03] transition-colors {selectedIds[item.media_id] ? 'bg-indigo-500/10' : ''}">
@@ -458,7 +462,7 @@
     </div>
   {:else}
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
-      {#each displayedItems as item (item.media_id)}
+      {#each items as item (item.media_id)}
         <MediaCard
           mediaId={item.media_id}
           kind={item.kind}
@@ -501,7 +505,7 @@
 <RandomPickModal
   open={randomOpen}
   item={randomTarget}
-  canRepick={displayedItems.length > 1}
+  canRepick={items.length > 1}
   on:close={() => (randomOpen = false)}
   on:repick={pickRandomItem}
 />

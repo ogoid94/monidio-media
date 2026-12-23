@@ -259,22 +259,6 @@ async def fetch_user_anime_title_ratings(
     return {mid: int(val) for mid, val in rows}
 
 
-async def fetch_followed_anime_anilist_ids(session: AsyncSession) -> set[int]:
-    """Return all distinct anilist_ids currently followed by at least one user."""
-    stmt = (
-        select(Media.anilist_id)
-        .join(LibraryEntry, LibraryEntry.media_id == Media.id)
-        .where(
-            LibraryEntry.is_followed.is_(True),
-            Media.kind == "anime",
-            Media.anilist_id.is_not(None),
-        )
-        .distinct()
-    )
-    rows = (await session.execute(stmt)).all()
-    return {int(r[0]) for r in rows if r and r[0] is not None}
-
-
 _SEED_RATING_WEIGHTS: dict[int, float] = {
     10: 3.0,
     9: 2.4,

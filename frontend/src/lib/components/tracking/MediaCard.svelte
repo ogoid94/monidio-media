@@ -317,14 +317,16 @@
           <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
         {/if}
 
-        {#if nextEpisode}
+        {#if nextEpisode && status !== 'dropped'}
           <span class="text-indigo-300 text-[10px] font-semibold">
             Next: <span class="font-mono">{epCode(nextEpisode.season_number, nextEpisode.episode_number)}</span>
           </span>
+        {:else if status === 'watching' && episodesWatched > 0}
+          <span class="text-slate-400 text-[10px] font-medium">Up to date</span>
         {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
           <span class="text-slate-400 text-[10px] font-medium">
             {#if totalEpisodes != null && totalEpisodes > 0}
-              {Math.max(0, totalEpisodes - episodesWatched)} left
+              {totalEpisodes} eps
             {:else}
               {episodesWatched} eps
             {/if}
@@ -342,7 +344,7 @@
         on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
         aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
-        class="w-6 h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
+        class="w-8 h-8 md:w-6 md:h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
           ? '!opacity-100 bg-indigo-600 border-indigo-400'
           : ''}"
       >
@@ -365,7 +367,7 @@
               type="button"
               disabled={savingQuick}
               on:click|stopPropagation|preventDefault={() => applyQuickStatus(opt.id)}
-              class="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[11px] font-medium transition-colors flex items-center justify-between {status === opt.id
+              class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-[11px] font-medium transition-colors flex items-center justify-between {status === opt.id
                 ? 'bg-indigo-500/25 text-indigo-200'
                 : 'text-slate-200 hover:bg-white/10'}"
             >

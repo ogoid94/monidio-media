@@ -6,6 +6,14 @@ None open.
 
 ## Decisions log
 
+### 2026-12-23 — UI and workflow audit
+
+| ID | Topic | Decision |
+|---|---|---|
+| R74 | Audit fixes | Removing a title from the library also deletes its watch history, for one title (after a second click) and in bulk (as its dialog already said); ratings and lists are kept. "Unwatch all" also needs a second click. Failed actions on detail pages show an error. Detail pages have one "Back" button that returns to the previous page. History (`kind`, `q`) and the library "Unrated" switch (`unrated`) filter on the server. Calendar items carry `is_watched` and `can_mark_watched`. The home page is called "Home" in the navigation. Removed tracking and refresh code that looked up AniBridge rows under a provider name (`tmdb`) that never exists; anime air dates still come from TMDB live or from stored shows (R62). |
+| R75 | Movie Completed logs a watch | Setting a movie to Completed (status menu, quick add or bulk) logs one watch dated now if it has none, so it counts in History and Stats, like TV and anime. Imports are unchanged. |
+| R76 | Watching a Dropped title | Logging a watch moves a Dropped title back to Watching (or Completed when it is finished). Rating it or removing a watch does not, and the follow setting is kept. |
+
 ### 2026-12-23 — Time left & forgotten shows
 
 | ID | Topic | Decision |

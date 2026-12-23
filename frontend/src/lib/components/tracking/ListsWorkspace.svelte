@@ -675,8 +675,8 @@
               </div>
             </form>
           {:else}
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
+            <div class="flex flex-col gap-3">
+              <div class="min-w-0">
                 <h2 class="text-lg font-bold text-white flex items-center gap-2">
                   {#if selectedList.kind === 'favourites'}
                     <span class="text-rose-400">♥</span>

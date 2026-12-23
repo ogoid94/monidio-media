@@ -1,16 +1,22 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import type { LibraryEntryResponse } from '$lib/api';
+  import type { LibraryEntryResponse, TimeLeftItem } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { tmdbImageUrl, mediaHref, nextEpisodeHref, libraryKindLabel } from '$lib/utils/media';
+  import { formatMinutes } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
 
   export let item: LibraryEntryResponse;
   export let busy = false;
   export let showDetailsFallback = false;
   export let compact = false;
+  export let timeLeft: TimeLeftItem | null = null;
+  export let showDrop = false;
 
-  const dispatch = createEventDispatcher<{ markNext: LibraryEntryResponse }>();
+  const dispatch = createEventDispatcher<{
+    markNext: LibraryEntryResponse;
+    drop: LibraryEntryResponse;
+  }>();
 
   $: posterUrl = tmdbImageUrl(item.poster_path, 'w200');
   $: itemHref = mediaHref(item);
@@ -20,7 +26,17 @@
     : '';
   $: watched = item.episodes_watched ?? 0;
   $: total = item.total_episodes ?? 0;
-  $: remaining = total > 0 ? Math.max(0, total - watched) : null;
+  $: remaining = timeLeft?.episodes ?? (total > 0 ? Math.max(0, total - watched) : null);
+  $: progressLabel =
+    item.kind === 'movie' || remaining === null
+      ? ''
+      : [
+          total > 0 ? `${watched} / ${total}` : `${watched} watched`,
+          `${remaining} left`,
+          timeLeft?.minutes ? formatMinutes(timeLeft.minutes) : ''
+        ]
+          .filter(Boolean)
+          .join(' · ');
   $: progressPercent = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
   $: progressColor = progressPercent >= 100 ? 'bg-emerald-400' : 'bg-indigo-400';
   $: isUpToDate = !item.next_episode && total > 0 && watched > 0;
@@ -77,16 +93,28 @@
           {:else if isUpToDate}
             <span class="text-slate-400 font-medium">Up to date</span>
           {/if}
-          {#if remaining !== null}
+          {#if progressLabel}
             <span class="text-[11px] text-slate-400 font-medium">
-              {watched} / {total} · {remaining} left
+              {progressLabel}
             </span>
           {/if}
         </div>
       </div>
     </div>
 
-    <div class="shrink-0 ml-2">
+    <div class="shrink-0 ml-2 flex items-center gap-1.5">
+      {#if showDrop}
+        <button
+          type="button"
+          disabled={busy}
+          on:click={() => dispatch('drop', item)}
+          aria-label="Drop {item.title}"
+          title="Drop"
+          class="w-8 h-8 rounded-full border border-white/15 bg-white/[0.04] text-slate-200 hover:border-rose-400/60 hover:bg-rose-500/20 hover:text-rose-200 inline-flex items-center justify-center transition-all disabled:opacity-50"
+        >
+          <Icon name="x" className="w-3.5 h-3.5" />
+        </button>
+      {/if}
       {#if item.next_episode}
         <button
           type="button"
@@ -175,15 +203,27 @@
           <p class="text-xs text-slate-400 font-medium">Up to date</p>
         {/if}
 
-        {#if remaining !== null}
+        {#if progressLabel}
           <p class="text-[11px] text-slate-400 font-medium">
-            {watched} / {total} · {remaining} left
+            {progressLabel}
           </p>
         {/if}
       </div>
     </div>
 
-    <div class="shrink-0">
+    <div class="shrink-0 flex flex-col gap-1.5">
+      {#if showDrop}
+        <button
+          type="button"
+          disabled={busy}
+          on:click={() => dispatch('drop', item)}
+          aria-label="Drop {item.title}"
+          title="Drop"
+          class="w-9 h-9 rounded-full border border-white/15 bg-white/[0.04] text-slate-200 hover:border-rose-400/60 hover:bg-rose-500/20 hover:text-rose-200 inline-flex items-center justify-center transition-all disabled:opacity-50"
+        >
+          <Icon name="x" className="w-4 h-4" />
+        </button>
+      {/if}
       {#if item.next_episode}
         <button
           type="button"

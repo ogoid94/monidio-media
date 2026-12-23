@@ -37,6 +37,7 @@ from app.tracking.lists import (
 )
 from app.tracking.ratings import delete_rating, upsert_rating
 from app.tracking.state import get_media_tracking_state
+from app.tracking.time_left import get_library_time_left
 from app.tracking.watches import (
     _sync_completion_and_follow_after_watch,
     bulk_record_watch_events,
@@ -80,6 +81,7 @@ __all__ = [
     "export_user_library_csv",
     "fetch_media_metadata_map",
     "get_aired_anime_episode_count",
+    "get_library_time_left",
     "get_media_tracking_state",
     "get_or_create_favourites_list",
     "hydrate_library_entries",

@@ -74,6 +74,31 @@ class LibraryPageResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class TimeLeftItem(BaseModel):
+    """Released, unwatched episodes and minutes left on a Watching title."""
+
+    media_id: uuid.UUID
+    episodes: int
+    minutes: int
+    is_forgotten: bool
+
+
+class TimeLeftTotal(BaseModel):
+    """Summed time left across titles that still have something released to watch."""
+
+    titles: int = 0
+    episodes: int = 0
+    minutes: int = 0
+
+
+class LibraryTimeLeftResponse(BaseModel):
+    """Time left per Watching title plus totals per status."""
+
+    items: list[TimeLeftItem]
+    watching: TimeLeftTotal
+    plan_to_watch: TimeLeftTotal
+
+
 class WatchEventCreateRequest(BaseModel):
     """Log a watch event (supports rewatches and optional timestamps)."""
 

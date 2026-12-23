@@ -7,7 +7,8 @@
     type ScreenCardItem,
     type AnimeCardItem,
     type WatchEventResponse,
-    type CalendarReleaseItem as CalendarReleaseItemType
+    type CalendarReleaseItem as CalendarReleaseItemType,
+    type TimeLeftItem
   } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
@@ -22,6 +23,7 @@
   type LibraryItem = LibraryPageResponse['items'][number];
 
   let loading = true;
+  let timeLeft: TimeLeftItem[] = [];
   let calendarLoading = true;
   let watchingItems: LibraryItem[] = [];
   let trendingMovies: ScreenCardItem[] = [];
@@ -45,6 +47,11 @@
       : sortedWatchingItems
   ).slice(0, 8);
 
+  async function loadTimeLeft() {
+    const { data } = await api.GET('/api/v1/library/time-left');
+    if (data) timeLeft = data.items;
+  }
+
   function scrollShelf(el: HTMLDivElement | null, dir: -1 | 1) {
     if (!el) return;
     el.scrollBy({ left: dir * 560, behavior: 'smooth' });
@@ -63,6 +70,7 @@
 
     // 1. Fetch fast core discovery dashboard content first (Promise.all)
     const corePromise = (async () => {
+      void loadTimeLeft();
       try {
         const [watchRes, movieRes, tvRes, animeRes, histRes] = await Promise.all([
           api.GET('/api/v1/library', {
@@ -138,6 +146,7 @@
         params: { query: { status: 'watching', limit: 8 } }
       });
       if (res.data) watchingItems = res.data.items;
+      void loadTimeLeft();
 
       toast.success(`Marked ${item.title} ${code} watched`, {
         durationMs: 5000,
@@ -152,6 +161,7 @@
                 params: { query: { status: 'watching', limit: 8 } }
               });
               if (refresh.data) watchingItems = refresh.data.items;
+              void loadTimeLeft();
               toast.info(`Undid watch for ${item.title} ${code}`);
             } else {
               toast.error(`Could not undo watch (${undoRes.response.status})`);
@@ -224,6 +234,7 @@
           <ContinueWatchingCard
             {item}
             busy={busyWatchMediaId === item.media_id}
+            timeLeft={timeLeft.find((t) => t.media_id === item.media_id) ?? null}
             showDetailsFallback={true}
             on:markNext={(e) => handleQuickWatchNext(e.detail)}
           />

@@ -516,6 +516,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/time-left": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Time Left
+         * @description Return released episodes and minutes left on Watching and Plan to watch titles.
+         */
+        get: operations["get_time_left_api_v1_library_time_left_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/{media_id}": {
         parameters: {
             query?: never;
@@ -2696,6 +2716,16 @@ export interface components {
             tmdb_id?: number | null;
         };
         /**
+         * LibraryTimeLeftResponse
+         * @description Time left per Watching title plus totals per status.
+         */
+        LibraryTimeLeftResponse: {
+            /** Items */
+            items: components["schemas"]["TimeLeftItem"][];
+            plan_to_watch: components["schemas"]["TimeLeftTotal"];
+            watching: components["schemas"]["TimeLeftTotal"];
+        };
+        /**
          * ListBulkRemoveRequest
          * @description Batch removal payload for list items.
          */
@@ -3962,6 +3992,44 @@ export interface components {
              * @default 0
              */
             total_active_days: number;
+        };
+        /**
+         * TimeLeftItem
+         * @description Released, unwatched episodes and minutes left on a Watching title.
+         */
+        TimeLeftItem: {
+            /** Episodes */
+            episodes: number;
+            /** Is Forgotten */
+            is_forgotten: boolean;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Minutes */
+            minutes: number;
+        };
+        /**
+         * TimeLeftTotal
+         * @description Summed time left across titles that still have something released to watch.
+         */
+        TimeLeftTotal: {
+            /**
+             * Episodes
+             * @default 0
+             */
+            episodes: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /**
+             * Titles
+             * @default 0
+             */
+            titles: number;
         };
         /**
          * TimePeriodBucket
@@ -5252,6 +5320,7 @@ export interface operations {
                 kind?: ("movie" | "tv" | "anime") | null;
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
+                forgotten?: boolean;
                 q?: string | null;
                 sort_by?: "updated_at" | "last_watched" | "created_at" | "rating" | "title" | "release_year";
                 sort_dir?: "asc" | "desc";
@@ -5379,6 +5448,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_time_left_api_v1_library_time_left_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTimeLeftResponse"];
                 };
             };
         };

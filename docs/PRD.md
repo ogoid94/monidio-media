@@ -78,6 +78,8 @@ All data is written directly to Postgres (INGESTION.md).
 | T-12 | Anime pages show MAL and AniList scores, plus links to both. Anime matched to a TMDB show also show its extra MDBList ratings (same conditions as T-13), labelled "Whole show". |
 | T-13 | Movies, shows and **episodes** show the IMDb rating and vote count next to TMDB when available. Movies and shows optionally show extra MDBList ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert) when `MDBLIST_API_KEY` is configured and enabled in user settings. |
 | T-14 | Logging a watch or a rating for a title not in the library adds it (Completed for movies, Watching otherwise). |
+| T-15 | **Time left** on Watching titles: released, unwatched episodes and their total runtime (specials excluded), plus totals for Watching and Plan to watch. |
+| T-16 | **Forgotten shows**: TV and anime in Watching with released episodes left and no activity (watch or status change) for 60 days, shown as a filter on Continue Watching with a Drop button. |
 
 ## 6. Imports
 

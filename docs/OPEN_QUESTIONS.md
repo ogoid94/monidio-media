@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-23 — Time left & forgotten shows
+
+| ID | Topic | Decision |
+|---|---|---|
+| R73 | Time left & forgotten shows | Adds T-15 and T-16. Computed on request by one query (`app/tracking/time_left.py`, `GET /api/v1/library/time-left`); no new tables. Forgotten = 60 days, fixed. Caught-up shows are not forgotten. `GET /api/v1/library?forgotten=true` filters the list. |
+
 ### 2026-12-23 — API key status on the Admin page
 
 | ID | Topic | Decision |

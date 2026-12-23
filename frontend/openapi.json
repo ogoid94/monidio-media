@@ -4397,6 +4397,31 @@
         "title": "LibraryQuickUpsertRequest",
         "type": "object"
       },
+      "LibraryTimeLeftResponse": {
+        "description": "Time left per Watching title plus totals per status.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimeLeftItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "plan_to_watch": {
+            "$ref": "#/components/schemas/TimeLeftTotal"
+          },
+          "watching": {
+            "$ref": "#/components/schemas/TimeLeftTotal"
+          }
+        },
+        "required": [
+          "items",
+          "watching",
+          "plan_to_watch"
+        ],
+        "title": "LibraryTimeLeftResponse",
+        "type": "object"
+      },
       "ListBulkRemoveRequest": {
         "additionalProperties": false,
         "description": "Batch removal payload for list items.",
@@ -7648,6 +7673,58 @@
         "title": "StreakAndHeatmapStats",
         "type": "object"
       },
+      "TimeLeftItem": {
+        "description": "Released, unwatched episodes and minutes left on a Watching title.",
+        "properties": {
+          "episodes": {
+            "title": "Episodes",
+            "type": "integer"
+          },
+          "is_forgotten": {
+            "title": "Is Forgotten",
+            "type": "boolean"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "episodes",
+          "minutes",
+          "is_forgotten"
+        ],
+        "title": "TimeLeftItem",
+        "type": "object"
+      },
+      "TimeLeftTotal": {
+        "description": "Summed time left across titles that still have something released to watch.",
+        "properties": {
+          "episodes": {
+            "default": 0,
+            "title": "Episodes",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "titles": {
+            "default": 0,
+            "title": "Titles",
+            "type": "integer"
+          }
+        },
+        "title": "TimeLeftTotal",
+        "type": "object"
+      },
       "TimePeriodBucket": {
         "description": "Aggregated watch time for a week, month, or year bucket.",
         "properties": {
@@ -10448,6 +10525,16 @@
           },
           {
             "in": "query",
+            "name": "forgotten",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Forgotten",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "required": false,
             "schema": {
@@ -10670,6 +10757,28 @@
           }
         },
         "summary": "Quick Add Library Entry",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/library/time-left": {
+      "get": {
+        "description": "Return released episodes and minutes left on Watching and Plan to watch titles.",
+        "operationId": "get_time_left_api_v1_library_time_left_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTimeLeftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Time Left",
         "tags": [
           "tracking"
         ]

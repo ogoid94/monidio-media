@@ -43,6 +43,8 @@ export type {
   LibraryEntryResponse,
   LibraryPageResponse,
   LibraryQuickUpsertRequest,
+  LibraryTimeLeftResponse,
+  TimeLeftItem,
   LibraryBulkActionRequest,
   ListBulkRemoveRequest,
   BulkActionResponse,

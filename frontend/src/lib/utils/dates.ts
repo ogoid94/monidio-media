@@ -128,3 +128,11 @@ export function formatUsdCurrency(amount: number | null | undefined): string | n
   if (!amount || amount <= 0) return null;
   return `$${amount.toLocaleString('en-US')}`;
 }
+
+/** Format a watch duration, e.g. "45 min", "6 h 20 min" or "42 h". */
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours >= 10 || rest === 0 ? `${Math.round(minutes / 60)} h` : `${hours} h ${rest} min`;
+}

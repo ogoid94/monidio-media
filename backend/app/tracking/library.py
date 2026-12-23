@@ -86,6 +86,7 @@ async def ensure_auto_library_entry(
         session.add(entry)
         await session.flush()
     else:
+        was_active = entry.status in ("watching", "completed")
         if unreleased and entry.status != "plan_to_watch":
             entry.status = "plan_to_watch"
             entry.status_updated_at = now
@@ -94,7 +95,8 @@ async def ensure_auto_library_entry(
             entry.status = target_status
             entry.status_updated_at = now
             entry.updated_at = now
-        if entry.status in ("watching", "completed") and not entry.is_followed:
+        # Auto-follow only when tracking starts, so a manual unfollow sticks (T-9)
+        if entry.status in ("watching", "completed") and not was_active:
             entry.is_followed = True
             entry.updated_at = now
         await session.flush()
@@ -391,6 +393,7 @@ async def upsert_library_entry(
             )
             session.add(entry)
         else:
+            was_active = entry.status in ("watching", "completed")
             if requested_status is not None and requested_status != entry.status:
                 entry.status = requested_status
                 entry.status_updated_at = now
@@ -400,10 +403,7 @@ async def upsert_library_entry(
 
             if req.is_followed is not None:
                 entry.is_followed = req.is_followed
-            elif requested_status in ("watching", "completed") or entry.status in (
-                "watching",
-                "completed",
-            ):
+            elif entry.status in ("watching", "completed") and not was_active:
                 entry.is_followed = True
 
             if "notes" in req.model_fields_set:

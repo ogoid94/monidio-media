@@ -72,7 +72,7 @@ All data is written directly to Postgres (INGESTION.md).
 | T-6 | Watch dates editable; "unknown date" allowed for imports. |
 | T-7 | **One notes field per title.** |
 | T-8 | Custom ordered lists. **Favourites is a built-in list** (cannot be deleted/renamed). No tags. |
-| T-9 | Follow toggle, independent of status; drives the calendar. |
+| T-9 | Follow toggle, independent of status; drives the calendar. Titles are followed automatically when they first become Watching or Completed; a manual unfollow is kept. |
 | T-10 | Anime titles in **English**, fallback romaji. |
 | T-11 | 18+ handled per §4.2 (default hidden). |
 | T-12 | Anime pages show MAL and AniList scores, plus links to both. |

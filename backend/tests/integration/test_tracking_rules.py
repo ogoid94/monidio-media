@@ -1,0 +1,61 @@
+"""Tracking rules through the API on real Postgres (T-6, T-9)."""
+
+from __future__ import annotations
+
+import httpx
+import pytest
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.catalog.models import Media
+from app.tracking.models import LibraryEntry
+
+pytestmark = pytest.mark.docker
+
+DATE = "2024-01-01T10:00:00Z"
+
+
+async def _watch(
+    client: httpx.AsyncClient, headers: dict[str, str], media: Media, episode: int, **extra: object
+) -> httpx.Response:
+    body = {"media_id": str(media.id), "season_number": 1, "episode_number": episode, **extra}
+    return await client.post("/api/v1/watch-events", headers=headers, json=body)
+
+
+async def test_first_watch_follows_but_manual_unfollow_sticks(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    session_factory: async_sessionmaker[AsyncSession],
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    show = sample_catalog_media["tv"]
+    await _watch(async_client, user_headers, show, 1)
+    async with session_factory() as session:
+        assert (await session.scalars(select(LibraryEntry.is_followed))).one() is True
+        await session.execute(update(LibraryEntry).values(is_followed=False))
+        await session.commit()
+
+    await _watch(async_client, user_headers, show, 2)
+    async with session_factory() as session:
+        assert (await session.scalars(select(LibraryEntry.is_followed))).one() is False
+
+
+async def test_same_date_twice_is_409_and_unknown_date_edit_works(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    show = sample_catalog_media["tv"]
+    dated = await _watch(async_client, user_headers, show, 1, watched_at=DATE)
+    assert dated.status_code == 201
+    again = await _watch(async_client, user_headers, show, 1, watched_at=DATE)
+    assert again.status_code == 409
+
+    await _watch(async_client, user_headers, show, 1, unknown_date=True)
+    edited = await async_client.patch(
+        f"/api/v1/watch-events/{dated.json()['id']}",
+        headers=user_headers,
+        json={"watched_at": None},
+    )
+    assert edited.status_code == 200
+    assert edited.json()["play_index"] == 2

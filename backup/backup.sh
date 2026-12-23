@@ -83,12 +83,11 @@ perform_backup() {
     log "Starting backup run [${run_id}]: ${dump_filename}"
 
     # 1. Audit log: record running status
-    psql "${DB_URI}" -v ON_ERROR_STOP=0 -v run_id="${run_id}" -c "
+    # SQL goes through stdin: psql does not expand :'variables' in -c commands.
+    psql "${DB_URI}" -v ON_ERROR_STOP=1 -v run_id="${run_id}" >/dev/null <<'SQL' || log "Warning: Could not record initial running state in backup_runs"
         INSERT INTO backup_runs (id, started_at, status, created_at)
         VALUES (:'run_id'::uuid, now(), 'running', now());
-    " >/dev/null 2>&1 || {
-        log "Warning: Could not record initial running state in backup_runs"
-    }
+SQL
 
     # 2. Execute pg_dump with custom format and excluded rebuildable catalog tables
     set +e
@@ -130,11 +129,11 @@ perform_backup() {
 
         log "Backup run [${run_id}] succeeded: ${file_size} bytes in ${duration_ms} ms"
 
-        psql "${DB_URI}" -v ON_ERROR_STOP=0 \
+        psql "${DB_URI}" -v ON_ERROR_STOP=1 \
             -v run_id="${run_id}" \
             -v fname="${dump_filename}" \
             -v fsize="${file_size}" \
-            -v dur="${duration_ms}" -c "
+            -v dur="${duration_ms}" >/dev/null <<'SQL' || err "Could not record 'done' in backup_runs"
             UPDATE backup_runs
             SET status = 'done',
                 finished_at = now(),
@@ -142,7 +141,7 @@ perform_backup() {
                 size_bytes = :fsize,
                 duration_ms = :dur
             WHERE id = :'run_id'::uuid;
-        " >/dev/null 2>&1 || true
+SQL
 
         rm -f "${stderr_file}"
         return 0
@@ -152,17 +151,17 @@ perform_backup() {
 
         err "Backup run [${run_id}] failed: ${error_msg}"
 
-        psql "${DB_URI}" -v ON_ERROR_STOP=0 \
+        psql "${DB_URI}" -v ON_ERROR_STOP=1 \
             -v run_id="${run_id}" \
             -v dur="${duration_ms}" \
-            -v errmsg="${error_msg}" -c "
+            -v errmsg="${error_msg}" >/dev/null <<'SQL' || err "Could not record 'failed' in backup_runs"
             UPDATE backup_runs
             SET status = 'failed',
                 finished_at = now(),
                 duration_ms = :dur,
                 error_message = :'errmsg'
             WHERE id = :'run_id'::uuid;
-        " >/dev/null 2>&1 || true
+SQL
 
         # Clean up corrupted or partial dump file
         rm -f "${dump_filepath}" "${stderr_file}"

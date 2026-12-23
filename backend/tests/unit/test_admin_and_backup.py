@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 import threading
-import time
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
@@ -2148,91 +2147,7 @@ def test_backup_runs_model_and_constraints() -> None:
 # ---------------------------------------------------------------------------
 # Retention Pruning & State Transitions Simulation Tests
 # ---------------------------------------------------------------------------
-def test_backup_retention_pruning_simulation() -> None:
-    """Simulates 14-day cutoff window calculation matching find -mtime +14."""
-    retention_days = 14
-    now = time.time()
-    day_secs = 86400
 
-    simulated_files = [
-        {"name": "backup_today.dump", "age_days": 0},
-        {"name": "backup_5d.dump", "age_days": 5},
-        {"name": "backup_13d.dump", "age_days": 13},
-        {"name": "backup_14d.dump", "age_days": 14},
-        {"name": "backup_15d.dump", "age_days": 15},
-        {"name": "backup_30d.dump", "age_days": 30},
-    ]
-
-    kept: list[str] = []
-    pruned: list[str] = []
-
-    for f in simulated_files:
-        mtime = now - (f["age_days"] * day_secs)
-        # In find -mtime +14, files strictly older than 14*24h are matched for deletion
-        if (now - mtime) > (retention_days * day_secs):
-            pruned.append(f["name"])
-        else:
-            kept.append(f["name"])
-
-    assert "backup_today.dump" in kept
-    assert "backup_5d.dump" in kept
-    assert "backup_13d.dump" in kept
-    assert "backup_14d.dump" in kept
-    assert "backup_15d.dump" in pruned
-    assert "backup_30d.dump" in pruned
-    assert len(kept) == 4
-    assert len(pruned) == 2
-
-
-def test_failing_backup_records_status_failed_simulation() -> None:
-    """FT-8: Simulation of backup failure flow: status='failed', non-null finished_at, error msg."""
-    run_record: dict[str, Any] = {
-        "id": str(uuid.uuid4()),
-        "status": "running",
-        "started_at": time.time(),
-        "finished_at": None,
-        "error_message": None,
-    }
-
-    # Simulate failed pg_dump execution
-    stderr_output = "pg_dump: error: connection to server on socket failed: Connection refused"
-    run_record["status"] = "failed"
-    run_record["finished_at"] = time.time()
-    run_record["error_message"] = stderr_output[-2048:]
-    run_record["duration_ms"] = int((run_record["finished_at"] - run_record["started_at"]) * 1000)
-
-    assert run_record["status"] == "failed"
-    assert run_record["finished_at"] is not None
-    assert "pg_dump: error:" in run_record["error_message"]
-    assert run_record["duration_ms"] >= 0
-
-
-def test_successful_backup_records_status_done_simulation() -> None:
-    """Simulation of successful backup flow: status='done', size, duration, file_name."""
-    run_record: dict[str, Any] = {
-        "id": str(uuid.uuid4()),
-        "status": "running",
-        "started_at": time.time(),
-        "finished_at": None,
-        "file_name": None,
-        "size_bytes": None,
-        "duration_ms": None,
-        "error_message": None,
-    }
-
-    # Simulate completed dump
-    run_record["status"] = "done"
-    run_record["finished_at"] = time.time()
-    run_record["file_name"] = "backup_2026-10-13_030000.dump"
-    run_record["size_bytes"] = 1048576  # 1 MB
-    run_record["duration_ms"] = 350
-
-    assert run_record["status"] == "done"
-    assert run_record["finished_at"] is not None
-    assert run_record["file_name"] == "backup_2026-10-13_030000.dump"
-    assert run_record["size_bytes"] == 1048576
-    assert run_record["duration_ms"] == 350
-    assert run_record["error_message"] is None
 
 # ===========================================================================
 # From backend/tests/unit/test_challenger_m05_cha1.py

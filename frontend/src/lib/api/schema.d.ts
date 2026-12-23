@@ -1986,6 +1986,8 @@ export interface components {
         ComparisonShowMetadata: {
             /** Backdrop Path */
             backdrop_path?: string | null;
+            /** External Ratings */
+            external_ratings?: components["schemas"]["ExternalRatingItem"][];
             /** First Air Date */
             first_air_date?: string | null;
             /** Imdb Id */

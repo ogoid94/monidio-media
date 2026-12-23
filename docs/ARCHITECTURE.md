@@ -260,7 +260,7 @@ One policy for all sources:
 |---|---|
 | Movies, TV shows | TMDB + IMDb (rating and votes); optional MDBList extra ratings (RT, Metacritic, Letterboxd, Trakt, Roger Ebert) on detail pages |
 | TV episodes | TMDB + IMDb (if ≥ 100 votes and numbering matches) |
-| Anime | AniList + MAL (score and members) |
+| Anime | AniList + MAL (score and members); optional MDBList extra ratings of the matched TMDB show, labelled "Whole show" |
 
 ## 8. Frontend routes
 

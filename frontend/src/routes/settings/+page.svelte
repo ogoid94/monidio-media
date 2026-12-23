@@ -420,7 +420,7 @@
           Show extra ratings from MDBList
         </label>
         <p class="text-xs text-slate-400 mt-0.5">
-          Displays Rotten Tomatoes, Metacritic, Letterboxd, and Trakt ratings on Movie and TV Show detail pages when an MDBList API key is configured.
+          Displays Rotten Tomatoes, Metacritic, Letterboxd, and Trakt ratings on Movie, TV Show, and Anime detail pages when an MDBList API key is configured.
         </p>
       </div>
     </div>

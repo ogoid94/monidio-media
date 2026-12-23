@@ -2684,6 +2684,13 @@
             ],
             "title": "Backdrop Path"
           },
+          "external_ratings": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalRatingItem"
+            },
+            "title": "External Ratings",
+            "type": "array"
+          },
           "first_air_date": {
             "anyOf": [
               {

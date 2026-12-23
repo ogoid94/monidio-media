@@ -18,8 +18,10 @@ from app.anime.schemas import (
 )
 from app.anime.service import get_anime_detail, list_anime, list_trending_anime
 from app.core.db import get_db_session
+from app.screen.service import get_mdblist_client
 from app.users.dependencies import get_current_user
 from app.users.models import User
+from app.users.schemas import UserPreferences
 
 router = APIRouter(prefix="/anime", tags=["anime"])
 
@@ -183,10 +185,14 @@ async def get_anime_tmdb_comparison_endpoint(
             detail="anilist_id must be a positive integer.",
         )
     user_prefs = (current_user.settings.preferences or {}) if current_user.settings else None
-    return await build_anime_tmdb_comparison(
+    comparison = await build_anime_tmdb_comparison(
         session,
         focal_anilist_id=anilist_id,
         preferred_tmdb_id=tmdb_id,
         user_id=current_user.id,
         user_preferences=user_prefs,
     )
+    show = comparison.show_metadata
+    if show and UserPreferences.model_validate(user_prefs or {}).show_mdblist_ratings:
+        show.external_ratings = await get_mdblist_client().fetch_ratings("tv", show.tmdb_id)
+    return comparison

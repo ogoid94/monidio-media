@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-23 — MDBList ratings on anime pages
+
+| ID | Topic | Decision |
+|---|---|---|
+| R71 | MDBList ratings on anime detail pages | Amends R68. Anime detail pages (`/anime/[anilistId]`) show the MDBList ratings of the TMDB show matched via AniBridge, labelled "Whole show" because every season shares them. Returned in `show_metadata.external_ratings` of the existing TMDB comparison endpoint; same API key, cache and `show_mdblist_ratings` preference. Anime without a TMDB show match (e.g. movies) show no extra ratings. |
+
 ### 2026-12-13 — Lightweight "For You" recommendations
 
 | ID | Topic | Decision |

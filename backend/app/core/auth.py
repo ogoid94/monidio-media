@@ -207,15 +207,13 @@ async def verify_cf_access_token(token: str, settings: Settings) -> AuthClaims:
         "options": {
             "verify_signature": True,
             "verify_exp": True,
-            "verify_aud": bool(settings.cf_access_aud),
-            "verify_iss": bool(settings.cf_access_team_domain),
-            "require": ["exp", "sub", "email"],
+            "verify_aud": True,
+            "verify_iss": True,
+            "require": ["exp", "sub", "email", "aud", "iss"],
         },
+        "audience": settings.cf_access_aud,
+        "issuer": settings.cf_access_team_url,
     }
-    if settings.cf_access_aud:
-        decode_kwargs["audience"] = settings.cf_access_aud
-    if settings.cf_access_team_domain:
-        decode_kwargs["issuer"] = settings.cf_access_team_url
 
     try:
         payload = jwt.decode(clean_token, key=public_key, **decode_kwargs)

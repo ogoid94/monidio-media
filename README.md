@@ -77,7 +77,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 
 2. **Configure `.env`** (never commit `.env`):
    - `TMDB_API_KEY` — required for Movies & TV metadata/discovery.
-   - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — Cloudflare Access JWT verification in production (for local dev with `ENV=development`, you can set `DEV_AUTH_EMAIL=you@example.com`).
+   - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — required when `ENV=production` (the default); the app refuses to start without them. To try it on your own computer without Cloudflare, set `ENV=development` and `DEV_AUTH_EMAIL=you@example.com`. Never use `development` on a shared network: it disables login.
    - `ADMIN_EMAILS` — comma-separated list of admin email addresses.
    - Optional: `MDBLIST_API_KEY`, `KAGGLE_USERNAME` / `KAGGLE_KEY` (the AniList dataset is public and works without credentials).
 
@@ -88,7 +88,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 
 4. Open `http://localhost:8000` (or route through your Cloudflare Tunnel in production).
 
-5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_ingest`, `mal_seasonal`).
+5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`).
 
 ---
 

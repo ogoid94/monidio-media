@@ -86,6 +86,12 @@ async def perform_health_check(db_engine: AsyncEngine) -> tuple[int, dict[str, s
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan managing startup schema assertions and teardown."""
     settings = get_settings()
+    if settings.env == "production" and not (
+        settings.cf_access_aud.strip() and settings.cf_access_team_url
+    ):
+        raise RuntimeError(
+            "CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD are required when ENV=production."
+        )
     if settings.env != "test":
         await assert_db_at_head(engine)
     try:

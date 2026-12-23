@@ -273,6 +273,28 @@ async def test_verify_cf_access_token_success(
 
 
 @pytest.mark.asyncio
+async def test_verify_cf_access_token_rejected_when_aud_unconfigured(
+    key_helper: RSAKeyHelper, test_settings: Settings
+) -> None:
+    token = key_helper.sign_token(
+        {
+            "iss": "https://test-team.cloudflareaccess.com",
+            "aud": "some-other-access-app",
+            "sub": "sub-123",
+            "email": "user@example.com",
+            "exp": int(time.time()) + 3600,
+        }
+    )
+    cf_access_keys_cache.set("jwks", key_helper.jwks)
+
+    with pytest.raises(HTTPException) as exc:
+        await verify_cf_access_token(
+            token, settings=test_settings.model_copy(update={"cf_access_aud": ""})
+        )
+    assert exc.value.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+@pytest.mark.asyncio
 async def test_verify_cf_access_token_expired_fails(
     key_helper: RSAKeyHelper, test_settings: Settings
 ) -> None:

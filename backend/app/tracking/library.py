@@ -316,6 +316,33 @@ async def hydrate_library_entries(
     return hydrated
 
 
+async def _log_first_movie_watch(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+    now: datetime,
+) -> None:
+    """Log a watch for a movie marked Completed, unless it already has one (T-14)."""
+    has_watch = (
+        await session.execute(
+            select(WatchEvent.id)
+            .where(WatchEvent.user_id == user_id, WatchEvent.media_id == media_id)
+            .limit(1)
+        )
+    ).first()
+    if has_watch is None:
+        session.add(
+            WatchEvent(
+                user_id=user_id,
+                media_id=media_id,
+                watched_at=now,
+                play_index=1,
+                source="app",
+                created_at=now,
+            )
+        )
+
+
 async def upsert_library_entry(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -432,6 +459,9 @@ async def upsert_library_entry(
                 entry.notes = req.notes
                 entry.notes_updated_at = now
             entry.updated_at = now
+
+    if media.kind == "movie" and req.status == "completed":
+        await _log_first_movie_watch(session, user_id, media.id, now)
 
     if mark_all_aired_on_status and not unreleased:
         await mark_all_regular_episodes_watched(session, user_id, media, now)

@@ -2,10 +2,7 @@
 
 Agents: add new questions here (with a suggested default) instead of guessing.
 
-| ID | Question | Suggested default |
-|---|---|---|
-| Q1 | Setting a movie to Completed with the status menu logs no watch, so it is missing from History and Stats. Setting a TV show or anime to Completed does log its aired episodes. Should movies log a watch too? | Yes, one watch dated now, if the movie has none |
-| Q2 | Logging an episode of a Dropped show keeps it Dropped, so it does not return to Continue Watching. Should it go back to Watching? | Yes |
+None open.
 
 ## Decisions log
 
@@ -14,6 +11,8 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | ID | Topic | Decision |
 |---|---|---|
 | R74 | Audit fixes | Removing a title from the library also deletes its watch history, for one title (after a second click) and in bulk (as its dialog already said); ratings and lists are kept. "Unwatch all" also needs a second click. Failed actions on detail pages show an error. Detail pages have one "Back" button that returns to the previous page. History (`kind`, `q`) and the library "Unrated" switch (`unrated`) filter on the server. Calendar items carry `is_watched` and `can_mark_watched`. The home page is called "Home" in the navigation. Removed tracking and refresh code that looked up AniBridge rows under a provider name (`tmdb`) that never exists; anime air dates still come from TMDB live or from stored shows (R62). |
+| R75 | Movie Completed logs a watch | Setting a movie to Completed (status menu, quick add or bulk) logs one watch dated now if it has none, so it counts in History and Stats, like TV and anime. Imports are unchanged. |
+| R76 | Watching a Dropped title | Logging a watch moves a Dropped title back to Watching (or Completed when it is finished). Rating it or removing a watch does not, and the follow setting is kept. |
 
 ### 2026-12-23 — Time left & forgotten shows
 

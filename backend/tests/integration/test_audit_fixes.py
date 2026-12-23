@@ -106,3 +106,72 @@ async def test_calendar_flags_watched_episodes(
     }
     assert flags[11] is True
     assert flags[12] is False
+
+
+async def test_completed_movie_logs_one_watch(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    movie = str(sample_catalog_media["movie"].id)
+
+    async def watches() -> int:
+        res = await async_client.get("/api/v1/watch-events", headers=user_headers)
+        return len(res.json()["items"])
+
+    async def set_status(status: str) -> None:
+        body = {"media_id": movie, "status": status}
+        res = await async_client.put("/api/v1/library", headers=user_headers, json=body)
+        assert res.json()["status"] == status
+
+    await set_status("plan_to_watch")
+    assert await watches() == 0
+    await set_status("completed")
+    await set_status("completed")
+    assert await watches() == 1
+
+
+@pytest.mark.parametrize("bulk", [False, True])
+async def test_watching_dropped_show_resumes_it(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_catalog_media: dict[str, Media],
+    bulk: bool,
+) -> None:
+    show = str(sample_catalog_media["tv"].id)
+    first = {"media_id": show, "season_number": 1, "episode_number": 1}
+    second = {**first, "episode_number": 2}
+    await _watch(async_client, user_headers, **first)
+
+    async def put(**body: object) -> dict[str, object]:
+        res = await async_client.put(
+            "/api/v1/library", headers=user_headers, json={"media_id": show, **body}
+        )
+        return dict(res.json())
+
+    await put(status="dropped", is_followed=False)
+    # A rating does not resume it
+    await async_client.put(
+        "/api/v1/ratings", headers=user_headers, json={"media_id": show, "rating": 3}
+    )
+    assert (await put(notes="x"))["status"] == "dropped"
+
+    if bulk:
+        res = await async_client.post(
+            "/api/v1/watch-events/bulk", headers=user_headers, json={"items": [first]}
+        )
+        assert res.status_code == 201
+    else:
+        await _watch(async_client, user_headers, **first)
+    entry = await put(notes="y")
+    assert (entry["status"], entry["is_followed"]) == ("watching", False)
+
+    # Removing a watch does not resume it
+    await put(status="dropped")
+    await _watch(async_client, user_headers, **second)
+    await put(status="dropped")
+    res = await async_client.post(
+        "/api/v1/watch-events/unwatch", headers=user_headers, json=second
+    )
+    assert res.json()["removed"] >= 1
+    assert (await put(notes="z"))["status"] == "dropped"

@@ -247,6 +247,14 @@ async def _sync_completion_and_follow_after_watch(
     )
 
 
+def _resume_if_dropped(entry: LibraryEntry, now: datetime) -> None:
+    """Move a Dropped title back to Watching when a new watch is logged (T-14)."""
+    if entry.status == "dropped":
+        entry.status = "watching"
+        entry.status_updated_at = now
+        entry.updated_at = now
+
+
 async def record_watch_event(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -272,6 +280,7 @@ async def record_watch_event(
     entry = await ensure_auto_library_entry(
         session, user_id, media, now, mark_completed=is_movie_watch
     )
+    _resume_if_dropped(entry, now)
 
     if req.unknown_date:
         play_index = await _next_undated_play_index(
@@ -346,6 +355,7 @@ async def bulk_record_watch_events(
             if await is_media_unreleased(session, media):
                 raise InvalidPositionError("Cannot log watch events for an unreleased title.")
             entry = await ensure_auto_library_entry(session, user_id, media, now)
+            _resume_if_dropped(entry, now)
             touched_media[item.media_id] = (media, entry)
         else:
             media, entry = touched_media[item.media_id]

@@ -121,7 +121,8 @@ Boundary rules:
 ## 4. Authentication flow
 
 1. Read the `Cf-Access-Jwt-Assertion` header. No cookie fallback. Missing → 401.
-2. Verify RS256 signature with cached team keys, `aud`, `iss`, `exp`.
+2. Verify RS256 signature with cached team keys, `aud`, `iss`, `exp`. With `ENV=production`
+   the app refuses to start unless `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` are set.
 3. Find user by `email`; create if missing (plus Favourites list). Store/update `cf_sub`
    from the JWT `sub` on every login (log when it changes).
 4. `is_admin` = email in `ADMIN_EMAILS` (not stored). Disabled → 403.
@@ -181,6 +182,8 @@ Boundary rules:
   In Production and movies with a future release date → daily (with seasons/episodes and next
   air date). All other stored titles → when `fetched_at` is older than 7 days. One details
   call per title with `append_to_response=credits,keywords,external_ids`. No `/changes`.
+  Movies/shows with a `media` row but no stored details (after a restore) are fetched again.
+  If a season request fails, its stored episodes are kept and the show is retried next night.
 - **Live:** search, discover, trending, cached in process.
 - **`tmdb_external` cache** (`imdb_id`, anime keyword flag per TMDB ID; refreshed after
   30 days). TMDB list endpoints do not return `imdb_id` or keywords, so the server resolves

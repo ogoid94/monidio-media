@@ -11,6 +11,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog.anibridge import AniBridgeMapping
+from app.catalog.service import Media
 from app.screen.client import TmdbApiClient
 from app.screen.models import Movie, Show
 from app.tracking.queries import fetch_followed_anime_anilist_ids, fetch_followed_media_ids
@@ -33,6 +34,7 @@ async def run_tmdb_refresh_library(
     - All other stored movies and shows -> refreshed when fetched_at is older than 7 days.
     - Uses one details call per title with append_to_response=credits,keywords,external_ids
       (plus season details for refreshed shows).
+    - Movies and shows without stored details (after a backup restore) -> fetched again.
     """
     from app.core.db import async_session_maker
 
@@ -97,7 +99,21 @@ async def run_tmdb_refresh_library(
             )
         ).all()
 
-    movies_to_refresh: list[int] = []
+        # Backups exclude movies/shows data, so after a restore only the media rows exist
+        missing_rows = (
+            await session.execute(
+                select(Media.kind, Media.tmdb_id)
+                .outerjoin(Movie, Movie.media_id == Media.id)
+                .outerjoin(Show, Show.media_id == Media.id)
+                .where(
+                    Media.kind.in_(("movie", "tv")),
+                    Movie.media_id.is_(None),
+                    Show.media_id.is_(None),
+                )
+            )
+        ).all()
+
+    movies_to_refresh: list[int] = [tid for kind, tid in missing_rows if tid and kind == "movie"]
     for m_mid, m_tmdb_id, m_rel_date, m_fetched in movie_rows:
         fetched_utc = (
             m_fetched.replace(tzinfo=UTC)
@@ -111,7 +127,7 @@ async def run_tmdb_refresh_library(
         if is_daily or fetched_utc < stale_cutoff:
             movies_to_refresh.append(int(m_tmdb_id))
 
-    shows_to_refresh: list[int] = []
+    shows_to_refresh: list[int] = [tid for kind, tid in missing_rows if tid and kind == "tv"]
     for s_mid, s_tmdb_id, s_status, s_fetched in show_rows:
         fetched_utc = (
             s_fetched.replace(tzinfo=UTC)

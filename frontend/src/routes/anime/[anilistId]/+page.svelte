@@ -8,6 +8,7 @@
   } from '$lib/api';
   import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
+  import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ListPicker from '$lib/components/tracking/ListPicker.svelte';
@@ -423,6 +424,16 @@
                 <span class="text-slate-400 text-[11px]">({showMetadata.tmdb_vote_count.toLocaleString()})</span>
               {/if}
             </a>
+          {/if}
+
+          {#if showMetadata?.external_ratings?.length}
+            <span
+              class="text-[11px] font-semibold text-slate-400"
+              title="These ratings cover the whole show, not just this season"
+            >
+              Whole show
+            </span>
+            <ExternalRatingsRow ratings={showMetadata.external_ratings} />
           {/if}
         </div>
       </svelte:fragment>

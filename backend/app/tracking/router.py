@@ -25,6 +25,7 @@ from app.tracking.schemas import (
     LibraryQuickUpsertRequest,
     LibrarySortBy,
     LibraryStatus,
+    LibraryTimeLeftResponse,
     ListBulkRemoveRequest,
     ListCreateRequest,
     ListItemAddRequest,
@@ -57,6 +58,7 @@ from app.tracking.service import (
     delete_watch_event,
     export_user_data,
     export_user_library_csv,
+    get_library_time_left,
     get_media_tracking_state,
     list_items_in_list,
     list_library_entries,
@@ -84,6 +86,7 @@ async def get_library(
     kind: Literal["movie", "tv", "anime"] | None = Query(default=None),
     status_filter: LibraryStatus | None = Query(default=None, alias="status"),
     is_followed: bool | None = Query(default=None),
+    forgotten: bool = Query(default=False),
     q: str | None = Query(default=None),
     sort_by: LibrarySortBy = Query(default="updated_at"),
     sort_dir: SortDir = Query(default="desc"),
@@ -100,6 +103,7 @@ async def get_library(
             kind=kind,
             status=status_filter,
             is_followed=is_followed,
+            forgotten=forgotten,
             q=q,
             sort_by=sort_by,
             sort_dir=sort_dir,
@@ -110,6 +114,15 @@ async def get_library(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
+
+
+@router.get("/library/time-left", response_model=LibraryTimeLeftResponse)
+async def get_time_left(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> LibraryTimeLeftResponse:
+    """Return released episodes and minutes left on Watching and Plan to watch titles."""
+    return await get_library_time_left(session, current_user.id)
 
 
 @router.post("/library/quick", response_model=LibraryEntryResponse)

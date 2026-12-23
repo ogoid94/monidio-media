@@ -37,6 +37,7 @@ from app.tracking.schemas import (
     ListItemAddRequest,
     SortDir,
 )
+from app.tracking.time_left import get_library_time_left
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +87,7 @@ async def ensure_auto_library_entry(
         session.add(entry)
         await session.flush()
     else:
+        was_active = entry.status in ("watching", "completed")
         if unreleased and entry.status != "plan_to_watch":
             entry.status = "plan_to_watch"
             entry.status_updated_at = now
@@ -94,7 +96,8 @@ async def ensure_auto_library_entry(
             entry.status = target_status
             entry.status_updated_at = now
             entry.updated_at = now
-        if entry.status in ("watching", "completed") and not entry.is_followed:
+        # Auto-follow only when tracking starts, so a manual unfollow sticks (T-9)
+        if entry.status in ("watching", "completed") and not was_active:
             entry.is_followed = True
             entry.updated_at = now
         await session.flush()
@@ -391,6 +394,7 @@ async def upsert_library_entry(
             )
             session.add(entry)
         else:
+            was_active = entry.status in ("watching", "completed")
             if requested_status is not None and requested_status != entry.status:
                 entry.status = requested_status
                 entry.status_updated_at = now
@@ -400,10 +404,7 @@ async def upsert_library_entry(
 
             if req.is_followed is not None:
                 entry.is_followed = req.is_followed
-            elif requested_status in ("watching", "completed") or entry.status in (
-                "watching",
-                "completed",
-            ):
+            elif entry.status in ("watching", "completed") and not was_active:
                 entry.is_followed = True
 
             if "notes" in req.model_fields_set:
@@ -487,6 +488,7 @@ async def list_library_entries(
     kind: Literal["movie", "tv", "anime"] | None = None,
     status: str | None = None,
     is_followed: bool | None = None,
+    forgotten: bool = False,
     q: str | None = None,
     sort_by: LibrarySortBy = "updated_at",
     sort_dir: SortDir = "desc",
@@ -505,6 +507,11 @@ async def list_library_entries(
         stmt = stmt.where(LibraryEntry.status == status)
     if is_followed is not None:
         stmt = stmt.where(LibraryEntry.is_followed.is_(is_followed))
+    if forgotten:
+        time_left = await get_library_time_left(session, user_id)
+        stmt = stmt.where(
+            LibraryEntry.media_id.in_([i.media_id for i in time_left.items if i.is_forgotten])
+        )
 
     joined_screen = False
     if q and q.strip():

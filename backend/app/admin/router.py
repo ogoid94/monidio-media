@@ -13,6 +13,7 @@ from app.admin.schemas import (
     AdminUserItem,
     AdminUsersResponse,
     AdminUserUpdate,
+    ApiKeyStatus,
     BackupHistoryResponse,
     EnqueueJobRequest,
     EnqueueJobResponse,
@@ -101,6 +102,18 @@ async def get_cache_metrics(
 ) -> dict[str, Any]:
     """Inspect in-memory bounded cache metrics and hit/miss rates."""
     return get_admin_cache_metrics()
+
+
+@router.get("/api-keys", response_model=ApiKeyStatus)
+async def get_api_key_status(
+    current_admin: User = Depends(require_admin),
+    settings: Settings = Depends(get_settings),
+) -> ApiKeyStatus:
+    """Report which external API keys are configured, without exposing them."""
+    return ApiKeyStatus(
+        tmdb=bool(settings.tmdb_api_key.strip()),
+        mdblist=bool(settings.mdblist_api_key.strip()),
+    )
 
 
 @router.get("/backups", response_model=BackupHistoryResponse)

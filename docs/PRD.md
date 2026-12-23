@@ -34,7 +34,7 @@ Library. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, A
 | IMDb ratings (movies, shows, **episodes**) + IMDb catalog for Discover | IMDb Non-Commercial Datasets: title.ratings, title.basics, title.episode | Only titles with ≥ 100 votes kept. Downloaded on demand by admin. Personal, non-commercial use only. |
 | Anime (all formats incl. anime movies & airing schedule) | **AniList Kaggle dataset (initial seed) + AniList GraphQL API (daily sync)** | Initial baseline from Kaggle CSV; seasons, non-seasonal formats, and airing entries synced daily via GraphQL. |
 | Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
-| Extra Movie/TV ratings | **MDBList API** (optional, `MDBLIST_API_KEY`) | Detail-page only (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert). Cached in-process; toggleable per user via `show_mdblist_ratings`. |
+| Extra Movie/TV/Anime ratings | **MDBList API** (optional, `MDBLIST_API_KEY`) | Detail-page only (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert). Cached in-process; toggleable per user via `show_mdblist_ratings`. |
 
 All data is written directly to Postgres (INGESTION.md).
 
@@ -72,12 +72,14 @@ All data is written directly to Postgres (INGESTION.md).
 | T-6 | Watch dates editable; "unknown date" allowed for imports. |
 | T-7 | **One notes field per title.** |
 | T-8 | Custom ordered lists. **Favourites is a built-in list** (cannot be deleted/renamed). No tags. |
-| T-9 | Follow toggle, independent of status; drives the calendar. |
+| T-9 | Follow toggle, independent of status; drives the calendar. Titles are followed automatically when they first become Watching or Completed; a manual unfollow is kept. |
 | T-10 | Anime titles in **English**, fallback romaji. |
 | T-11 | 18+ handled per §4.2 (default hidden). |
-| T-12 | Anime pages show MAL and AniList scores, plus links to both. |
+| T-12 | Anime pages show MAL and AniList scores, plus links to both. Anime matched to a TMDB show also show its extra MDBList ratings (same conditions as T-13), labelled "Whole show". |
 | T-13 | Movies, shows and **episodes** show the IMDb rating and vote count next to TMDB when available. Movies and shows optionally show extra MDBList ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert) when `MDBLIST_API_KEY` is configured and enabled in user settings. |
 | T-14 | Logging a watch or a rating for a title not in the library adds it (Completed for movies, Watching otherwise). |
+| T-15 | **Time left** on Watching titles: released, unwatched episodes and their total runtime (specials excluded), plus totals for Watching and Plan to watch. |
+| T-16 | **Forgotten shows**: TV and anime in Watching with released episodes left and no activity (watch or status change) for 60 days, shown as a filter on Continue Watching with a Drop button. |
 
 ## 6. Imports
 
@@ -133,6 +135,7 @@ Stats count every stored watch event (no de-duplication in stats).
 - TMDB anime override list.
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
 - In-memory cache stats (entries, max size, hit rate).
+- API key status (TMDB, MDBList: configured or missing). Keys stay in `.env` and are never shown.
 - Backups: last attempts with status, file name, size, age; warning if the last success is
   older than 36 h or the last attempt failed.
 

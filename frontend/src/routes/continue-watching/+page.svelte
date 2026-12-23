@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { api, type LibraryEntryResponse } from '$lib/api';
+  import { api, type LibraryEntryResponse, type LibraryTimeLeftResponse } from '$lib/api';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
@@ -12,11 +12,14 @@
     setHideFutureContinueWatching,
     continueWatchingSort
   } from '$lib/stores/preferences';
+  import { formatMinutes } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
 
   let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
   let searchQuery = '';
   let followedOnly = false;
+  let forgottenOnly = false;
+  let timeLeft: LibraryTimeLeftResponse | null = null;
   let sortBy: 'last_watched' | 'created_at' | 'updated_at' | 'rating' | 'title' | 'release_year' =
     $continueWatchingSort;
   let sortDir: 'asc' | 'desc' = 'desc';
@@ -41,9 +44,58 @@
       : ordered;
   })();
 
+  $: timeLeftById = new Map((timeLeft?.items ?? []).map((t) => [t.media_id, t]));
+  $: forgottenCount = (timeLeft?.items ?? []).filter((t) => t.is_forgotten).length;
+
+  async function loadTimeLeft() {
+    const { data } = await api.GET('/api/v1/library/time-left');
+    if (data) timeLeft = data;
+  }
+
+  function refresh() {
+    return Promise.all([fetchWatching(true), loadTimeLeft()]);
+  }
+
+  async function setStatus(item: LibraryEntryResponse, status: 'dropped' | 'watching') {
+    const { response } = await api.PUT('/api/v1/library', {
+      body: {
+        media_id: item.media_id,
+        status,
+        // Keep a manual unfollow when a drop is undone
+        is_followed: item.is_followed ? undefined : false
+      }
+    });
+    if (!response.ok) toast.error(`Could not update ${item.title} (${response.status})`);
+    return response.ok;
+  }
+
+  async function dropItem(item: LibraryEntryResponse) {
+    if (busyMediaId) return;
+    busyMediaId = item.media_id;
+    try {
+      if (await setStatus(item, 'dropped')) {
+        toast.success(`Dropped ${item.title}`, {
+          durationMs: 5000,
+          action: {
+            label: 'Undo',
+            onClick: async () => {
+              if (await setStatus(item, 'watching')) await refresh();
+            }
+          }
+        });
+        await refresh();
+      }
+    } catch {
+      toast.error(`Failed to drop ${item.title}`);
+    } finally {
+      busyMediaId = null;
+    }
+  }
+
   function syncUrl() {
     const params = new URLSearchParams();
     if (kindFilter) params.set('kind', kindFilter);
+    if (forgottenOnly) params.set('forgotten', '1');
     const qs = params.toString();
     goto(qs ? `?${qs}` : '/continue-watching', {
       replaceState: true,
@@ -75,6 +127,7 @@
           status: 'watching',
           kind: kindFilter || undefined,
           is_followed: followedOnly ? true : undefined,
+          forgotten: forgottenOnly || undefined,
           q: searchQuery.trim() || undefined,
           sort_by: sortBy,
           sort_dir: sortDir,
@@ -110,7 +163,7 @@
       if (response.ok) {
         const code = epCode(item.next_episode.season_number, item.next_episode.episode_number);
         toast.success(`Marked ${item.title} ${code} watched`);
-        await fetchWatching(true);
+        await refresh();
       } else {
         toast.error(`Could not mark ${item.title} watched (${response.status})`);
       }
@@ -126,7 +179,8 @@
     if (urlKind === 'anime' || urlKind === 'tv' || urlKind === 'movie') {
       kindFilter = urlKind;
     }
-    fetchWatching(true);
+    forgottenOnly = $page.url.searchParams.get('forgotten') === '1';
+    refresh();
   });
 </script>
 
@@ -138,6 +192,13 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Continue Watching</h1>
+      {#if timeLeft && (timeLeft.watching.minutes || timeLeft.plan_to_watch.minutes)}
+        <p class="mt-1 text-xs text-slate-400">
+          {formatMinutes(timeLeft.watching.minutes)} left to watch · {formatMinutes(
+            timeLeft.plan_to_watch.minutes
+          )} in Plan to watch
+        </p>
+      {/if}
     </div>
 
     <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
@@ -171,6 +232,14 @@
         bind:checked={followedOnly}
         label="Following only"
         on:change={() => fetchWatching(true)}
+      />
+      <ToggleSwitch
+        bind:checked={forgottenOnly}
+        label="Forgotten ({forgottenCount})"
+        on:change={() => {
+          syncUrl();
+          fetchWatching(true);
+        }}
       />
 
       <div class="flex items-center gap-1.5">
@@ -260,6 +329,13 @@
         Try Again
       </button>
     </div>
+  {:else if items.length === 0 && forgottenOnly}
+    <div class="glass-card p-12 text-center space-y-2">
+      <p class="text-sm font-medium text-white">No forgotten shows.</p>
+      <p class="text-xs text-slate-400">
+        Shows with episodes left appear here after 60 days without activity.
+      </p>
+    </div>
   {:else if items.length === 0}
     <div class="glass-card p-12 text-center text-slate-400 space-y-2">
       <p class="text-sm font-medium text-white">Nothing currently in progress.</p>
@@ -289,6 +365,9 @@
           busy={busyMediaId === item.media_id}
           showDetailsFallback={true}
           compact={viewMode === 'list'}
+          timeLeft={timeLeftById.get(item.media_id) ?? null}
+          showDrop={forgottenOnly}
+          on:drop={(e) => dropItem(e.detail)}
           on:markNext={(e) => markNextEpisodeWatched(e.detail)}
         />
       {/each}

@@ -14,6 +14,7 @@
 
   let lanes: LanesStatusResponse | null = null;
   let caches: Record<string, CacheMetrics> = {};
+  let apiKeys: { tmdb: boolean; mdblist: boolean } | null = null;
   let backups: BackupHistoryResponse | null = null;
   let ingestionRuns: IngestionRunsResponse | null = null;
   let overrides: TmdbOverrideItem[] = [];
@@ -135,6 +136,7 @@
       const [
         lanesRes,
         cacheRes,
+        apiKeysRes,
         backupsRes,
         ingestionRes,
         overridesRes,
@@ -143,6 +145,7 @@
       ] = await Promise.all([
         api.GET('/api/v1/admin/jobs/lanes'),
         api.GET('/api/v1/admin/cache'),
+        api.GET('/api/v1/admin/api-keys'),
         api.GET('/api/v1/admin/backups', { params: { query: { limit: 20 } } }),
         api.GET('/api/v1/admin/ingestion-runs', { params: { query: { limit: 5 } } }),
         api.GET('/api/v1/admin/overrides'),
@@ -151,6 +154,7 @@
       ]);
       if (lanesRes.data) lanes = lanesRes.data;
       if (cacheRes.data) caches = cacheRes.data;
+      if (apiKeysRes.data) apiKeys = apiKeysRes.data;
       if (backupsRes.data) backups = backupsRes.data;
       if (ingestionRes.data) ingestionRuns = ingestionRes.data;
       if (overridesRes.data) overrides = overridesRes.data.items;
@@ -482,6 +486,34 @@
         {:else}
           <p class="text-xs text-slate-500">No failed background jobs recorded.</p>
         {/if}
+      </div>
+    {/if}
+
+    <!-- API Keys -->
+    {#if apiKeys}
+      <div class="glass-card p-6 space-y-3.5">
+        <h3 class="text-base font-bold text-white">API Keys</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {#each [
+            { name: 'TMDB', env: 'TMDB_API_KEY', ok: apiKeys.tmdb },
+            { name: 'MDBList (optional)', env: 'MDBLIST_API_KEY', ok: apiKeys.mdblist }
+          ] as key (key.env)}
+            <div class="glass-inset p-3.5 text-xs flex items-center justify-between gap-2">
+              <div class="space-y-1">
+                <div class="font-bold text-white">{key.name}</div>
+                <div class="text-slate-400 font-mono">{key.env}</div>
+              </div>
+              <span
+                class="px-2.5 py-1 rounded-full font-medium border {key.ok
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-400/35'}"
+              >
+                {key.ok ? 'Configured' : 'Missing'}
+              </span>
+            </div>
+          {/each}
+        </div>
+        <p class="text-xs text-slate-400">Keys are set in the server's .env file.</p>
       </div>
     {/if}
 

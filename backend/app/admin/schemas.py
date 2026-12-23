@@ -109,6 +109,13 @@ class IngestionRunsResponse(BaseModel):
     items: list[IngestionRunItem]
 
 
+class ApiKeyStatus(BaseModel):
+    """Whether each external API key is configured; never contains the key itself."""
+
+    tmdb: bool
+    mdblist: bool
+
+
 class AdminUserItem(BaseModel):
     """Serialized user record for administrative user management (U-5)."""
 

@@ -302,6 +302,7 @@ async def reconcile_library_entry(
         return True
 
     changed = False
+    was_active = entry.status in ("watching", "completed")
     if status is not None:
         apply_status, reason = should_apply_field_change(
             existing_val=entry.status,
@@ -353,7 +354,7 @@ async def reconcile_library_entry(
             )
 
     if changed:
-        if entry.status in ("watching", "completed") and not entry.is_followed:
+        if entry.status in ("watching", "completed") and not was_active:
             entry.is_followed = True
         await session.flush()
     return changed

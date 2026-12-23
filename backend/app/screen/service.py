@@ -63,6 +63,7 @@ from app.screen.live_params import (
     is_raw_item_unreleased,
     is_talk_show,
 )
+from app.screen.mdblist import get_mdblist_client
 from app.screen.person import (
     _SELF_ROLES,
     _get_user_screen_library_status_map,
@@ -77,6 +78,7 @@ from app.screen.posters import (
     resolve_imdb_posters,
     resolve_imdb_posters_with_status,
 )
+from app.screen.schemas import ExternalRatingItem
 from app.screen.segregation import (
     _batch_upsert_tmdb_externals,
     _clean_imdb_id,
@@ -115,6 +117,7 @@ __all__ = [
     "TALK_SHOW_KEYWORDS",
     "_SELF_ROLES",
     "AnimeSegregationError",
+    "ExternalRatingItem",
     "TmdbApiClient",
     "TmdbApiError",
     "TmdbNotFoundError",
@@ -149,6 +152,7 @@ __all__ = [
     "get_anibridge_mapped_show_ids",
     "get_episode_imdb_ratings",
     "get_imdb_ratings_by_tconsts",
+    "get_mdblist_client",
     "get_movie_detail",
     "get_overrides_map",
     "get_person_detail",

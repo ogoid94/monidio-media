@@ -4,15 +4,24 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
 
+from app.anime.router import get_anime_tmdb_comparison_endpoint
+from app.anime.schemas import (
+    AnimeTmdbComparisonResponse,
+    ComparisonShowMetadata,
+    DatasetStatusInfo,
+)
 from app.core.cache import mdblist_ratings_cache
 from app.screen.details import get_movie_detail, get_season_detail
 from app.screen.mdblist import MdblistClient, parse_mdblist_ratings
 from app.screen.router import _wants_mdblist_ratings
+from app.screen.schemas import ExternalRatingItem
+from app.users.models import User, UserSettings
 from app.users.schemas import UserPreferences
 
 
@@ -323,3 +332,34 @@ async def test_season_detail_does_not_call_mdblist() -> None:
         season = await get_season_detail(mock_session, 1399, 1, tmdb_client=mock_tmdb)
         assert season is not None
         mock_get_mdblist.assert_not_called()
+
+
+async def test_anime_comparison_adds_whole_show_ratings_when_enabled() -> None:
+    def make_comparison(**_: Any) -> AnimeTmdbComparisonResponse:
+        return AnimeTmdbComparisonResponse(
+            focal_anilist_id=101,
+            dataset_status=DatasetStatusInfo(state="ready"),
+            show_metadata=ComparisonShowMetadata(
+                tmdb_id=500, name="Show", tmdb_url="https://www.themoviedb.org/tv/500"
+            ),
+        )
+
+    rating = ExternalRatingItem(source="trakt", label="Trakt", value=85)
+    client = AsyncMock()
+    client.fetch_ratings.return_value = [rating]
+    user = User(id=uuid.uuid4(), email="u@example.com")
+
+    with (
+        patch(
+            "app.anime.router.build_anime_tmdb_comparison",
+            AsyncMock(side_effect=lambda *_a, **kw: make_comparison(**kw)),
+        ),
+        patch("app.anime.router.get_mdblist_client", return_value=client),
+    ):
+        for enabled, expected in ((True, [rating]), (False, [])):
+            user.settings = UserSettings(preferences={"show_mdblist_ratings": enabled})
+            result = await get_anime_tmdb_comparison_endpoint(101, None, user, AsyncMock())
+            assert result.show_metadata is not None
+            assert result.show_metadata.external_ratings == expected
+
+    client.fetch_ratings.assert_awaited_once_with("tv", 500)

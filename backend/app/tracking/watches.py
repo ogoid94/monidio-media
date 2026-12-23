@@ -6,9 +6,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, delete, func, or_, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.service import Media
+from app.core.errors import ConflictError
 from app.screen.models import Episode
 from app.screen.service import get_stored_aired_episode_positions
 from app.tracking.episodes import (
@@ -37,6 +39,35 @@ from app.tracking.schemas import (
     WatchEventUnwatchRequest,
     WatchEventUpdateRequest,
 )
+
+
+async def _flush_watch_event(session: AsyncSession) -> None:
+    """Flush a new or edited watch event, reporting an exact duplicate as 409."""
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise ConflictError("This watch is already logged at that date and time.") from exc
+
+
+async def _next_undated_play_index(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+    season_number: int | None,
+    episode_number: int | None,
+    source: str,
+) -> int:
+    """Return the next free play_index for undated events at one position."""
+    stmt = select(func.coalesce(func.max(WatchEvent.play_index), 0)).where(
+        WatchEvent.user_id == user_id,
+        WatchEvent.media_id == media_id,
+        WatchEvent.season_number.is_not_distinct_from(season_number),
+        WatchEvent.episode_number.is_not_distinct_from(episode_number),
+        WatchEvent.watched_at.is_(None),
+        WatchEvent.source == source,
+    )
+    return int((await session.execute(stmt)).scalar_one() or 0) + 1
 
 
 async def _sync_library_status_after_watch_change(
@@ -165,8 +196,9 @@ async def _sync_library_status_after_watch_change(
                 )
             )
         else:
+            if entry.status not in ("watching", "completed"):
+                entry.is_followed = True
             entry.status = "completed"
-            entry.is_followed = True
             entry.status_updated_at = now
             entry.updated_at = now
     elif has_watches:
@@ -183,10 +215,11 @@ async def _sync_library_status_after_watch_change(
                 )
             )
         else:
+            if entry.status == "plan_to_watch":
+                entry.is_followed = True
             if entry.status in ("completed", "plan_to_watch"):
                 entry.status = "watching"
                 entry.status_updated_at = now
-            entry.is_followed = True
             entry.updated_at = now
     elif entry is not None and entry.status in ("completed", "watching"):
         if not (entry.notes and entry.notes.strip()):
@@ -239,16 +272,9 @@ async def record_watch_event(
     )
 
     if req.unknown_date:
-        max_play_stmt = select(func.coalesce(func.max(WatchEvent.play_index), 0)).where(
-            WatchEvent.user_id == user_id,
-            WatchEvent.media_id == media.id,
-            WatchEvent.season_number.is_not_distinct_from(req.season_number),
-            WatchEvent.episode_number.is_not_distinct_from(req.episode_number),
-            WatchEvent.watched_at.is_(None),
-            WatchEvent.source == "app",
+        play_index = await _next_undated_play_index(
+            session, user_id, media.id, req.season_number, req.episode_number, "app"
         )
-        max_play = int((await session.execute(max_play_stmt)).scalar_one() or 0)
-        play_index = max_play + 1
         watched_at = None
     else:
         watched_at = req.watched_at if req.watched_at is not None else now
@@ -277,7 +303,7 @@ async def record_watch_event(
         created_at=now,
     )
     session.add(event)
-    await session.flush()
+    await _flush_watch_event(session)
 
     await _sync_completion_and_follow_after_watch(session, user_id, media, entry, now)
     await session.flush()
@@ -479,8 +505,19 @@ async def update_watch_event_date(
     if event is None:
         raise TrackingNotFoundError(f"Watch event {event_id} not found.")
 
+    if req.watched_at is not None:
+        event.play_index = 1
+    elif event.watched_at is not None:
+        event.play_index = await _next_undated_play_index(
+            session,
+            user_id,
+            event.media_id,
+            event.season_number,
+            event.episode_number,
+            event.source,
+        )
     event.watched_at = req.watched_at
-    await session.flush()
+    await _flush_watch_event(session)
 
     meta_map = await fetch_media_metadata_map(session, [event.media_id])
     meta = meta_map.get(event.media_id, {})

@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.screen.service import ExternalRatingItem
+
 AnimeSortField = Literal[
     "popularity",
     "anilist_score",
@@ -265,6 +267,7 @@ class ComparisonShowMetadata(BaseModel):
     imdb_votes: int | None = None
     imdb_url: str | None = None
     trailer_url: str | None = None
+    external_ratings: list[ExternalRatingItem] = Field(default_factory=list)
 
 
 class ComparisonSeasonPartItem(BaseModel):

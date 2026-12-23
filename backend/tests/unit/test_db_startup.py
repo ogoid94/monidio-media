@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.config import Settings
 from app.core.db import assert_db_at_head, check_db_revision
+from app.main import create_app, lifespan
 
 
 @pytest.fixture
@@ -153,3 +154,16 @@ def test_settings_dev_auth_rejection_in_production() -> None:
     """Ensure DEV_AUTH_EMAIL is forbidden when ENV=production."""
     with pytest.raises(ValueError, match="forbidden when ENV=production"):
         Settings(env="production", dev_auth_email="dev@example.com")
+
+
+async def test_app_refuses_to_start_in_production_without_cf_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing CF_ACCESS_AUD must stop startup instead of weakening JWT checks (U-3)."""
+    settings = Settings(
+        env="production", cf_access_team_domain="team", cf_access_aud="", dev_auth_email=None
+    )
+    monkeypatch.setattr("app.main.get_settings", lambda: settings)
+    with pytest.raises(RuntimeError, match="CF_ACCESS_AUD"):
+        async with lifespan(create_app()):
+            pass

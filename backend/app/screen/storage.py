@@ -6,7 +6,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -300,61 +300,47 @@ async def ensure_stored(
         existing_show.credits = credits_raw
         existing_show.next_episode_air_date = next_air_date
         existing_show.fetched_at = current_time
+        show_row = existing_show
     else:
-        session.add(
-            Show(
-                media_id=media_id,
-                tmdb_id=tmdb_id,
-                imdb_id=imdb_id,
-                tvdb_id=int(tvdb_id) if isinstance(tvdb_id, int) else None,
-                name=name,
-                original_language=details.get("original_language"),
-                origin_country=origin_country,
-                overview=details.get("overview"),
-                first_air_date=first_air,
-                last_air_date=last_air,
-                status=details.get("status"),
-                networks=networks,
-                genres=genres_list,
-                keywords=keywords_list,
-                poster_path=details.get("poster_path"),
-                backdrop_path=details.get("backdrop_path"),
-                vote_average=vote_avg,
-                vote_count=details.get("vote_count"),
-                credits=credits_raw,
-                next_episode_air_date=next_air_date,
-                fetched_at=current_time,
-            )
+        show_row = Show(
+            media_id=media_id,
+            tmdb_id=tmdb_id,
+            imdb_id=imdb_id,
+            tvdb_id=int(tvdb_id) if isinstance(tvdb_id, int) else None,
+            name=name,
+            original_language=details.get("original_language"),
+            origin_country=origin_country,
+            overview=details.get("overview"),
+            first_air_date=first_air,
+            last_air_date=last_air,
+            status=details.get("status"),
+            networks=networks,
+            genres=genres_list,
+            keywords=keywords_list,
+            poster_path=details.get("poster_path"),
+            backdrop_path=details.get("backdrop_path"),
+            vote_average=vote_avg,
+            vote_count=details.get("vote_count"),
+            credits=credits_raw,
+            next_episode_air_date=next_air_date,
+            fetched_at=current_time,
         )
+        session.add(show_row)
 
     # Show/Season/Episode have no ORM relationship(), so the unit of work does not know the
     # show row must be inserted first. Flush it explicitly before adding children; otherwise
     # an autoflush can emit the episode INSERTs first (episodes_show_media_id_fkey violation).
     await session.flush()
 
-    await session.execute(delete(Episode).where(Episode.show_media_id == media_id))
-    await session.execute(delete(Season).where(Season.show_media_id == media_id))
-
     seasons_raw = [
         s
         for s in (details.get("seasons") or [])
         if isinstance(s, dict) and s.get("season_number") is not None
     ]
-    positive_season_nums: list[int] = []
-    for s_data in seasons_raw:
-        s_num = int(s_data["season_number"])
-        season_obj = Season(
-            show_media_id=media_id,
-            season_number=s_num,
-            name=s_data.get("name"),
-            air_date=_parse_iso_date(s_data.get("air_date")),
-            episode_count=s_data.get("episode_count"),
-            poster_path=s_data.get("poster_path"),
-        )
-        session.add(season_obj)
-        if s_num > 0:
-            positive_season_nums.append(s_num)
-
+    positive_season_nums = [
+        int(s["season_number"]) for s in seasons_raw if int(s["season_number"]) > 0
+    ]
+    season_details: list[tuple[int, dict[str, Any] | None]] = []
     if positive_season_nums:
         season_sem = asyncio.Semaphore(5)
 
@@ -376,26 +362,52 @@ async def ensure_stored(
         season_details = await asyncio.gather(
             *(_fetch_season(s_num) for s_num in positive_season_nums)
         )
-        for s_num, s_detail in season_details:
-            if not s_detail:
+
+    # Keep the stored episodes of seasons that could not be fetched, and mark the show
+    # stale so the next nightly refresh retries it.
+    failed_seasons = [s_num for s_num, s_detail in season_details if s_detail is None]
+    if failed_seasons:
+        show_row.fetched_at = current_time - timedelta(days=7)
+    await session.execute(
+        delete(Episode).where(
+            Episode.show_media_id == media_id,
+            Episode.season_number.not_in(failed_seasons),
+        )
+    )
+    await session.execute(delete(Season).where(Season.show_media_id == media_id))
+
+    for s_data in seasons_raw:
+        s_num = int(s_data["season_number"])
+        season_obj = Season(
+            show_media_id=media_id,
+            season_number=s_num,
+            name=s_data.get("name"),
+            air_date=_parse_iso_date(s_data.get("air_date")),
+            episode_count=s_data.get("episode_count"),
+            poster_path=s_data.get("poster_path"),
+        )
+        session.add(season_obj)
+
+    for s_num, s_detail in season_details:
+        if not s_detail:
+            continue
+        for ep_data in s_detail.get("episodes") or []:
+            if not isinstance(ep_data, dict) or ep_data.get("episode_number") is None:
                 continue
-            for ep_data in s_detail.get("episodes") or []:
-                if not isinstance(ep_data, dict) or ep_data.get("episode_number") is None:
-                    continue
-                ep_obj = Episode(
-                    show_media_id=media_id,
-                    season_number=s_num,
-                    episode_number=int(ep_data["episode_number"]),
-                    name=ep_data.get("name"),
-                    air_date=_parse_iso_date(ep_data.get("air_date")),
-                    runtime=ep_data.get("runtime"),
-                    vote_average=(
-                        Decimal(str(ep_data["vote_average"]))
-                        if ep_data.get("vote_average") is not None
-                        else None
-                    ),
-                )
-                session.add(ep_obj)
+            ep_obj = Episode(
+                show_media_id=media_id,
+                season_number=s_num,
+                episode_number=int(ep_data["episode_number"]),
+                name=ep_data.get("name"),
+                air_date=_parse_iso_date(ep_data.get("air_date")),
+                runtime=ep_data.get("runtime"),
+                vote_average=(
+                    Decimal(str(ep_data["vote_average"]))
+                    if ep_data.get("vote_average") is not None
+                    else None
+                ),
+            )
+            session.add(ep_obj)
 
     await _upsert_tmdb_external(
         session,

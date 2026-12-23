@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Api Key Status
+         * @description Report which external API keys are configured, without exposing them.
+         */
+        get: operations["get_api_key_status_api_v1_admin_api_keys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/backups": {
         parameters: {
             query?: never;
@@ -490,6 +510,26 @@ export interface paths {
          * @description Quick-add or update a library entry by media_id, tmdb_id, or anilist_id.
          */
         post: operations["quick_add_library_entry_api_v1_library_quick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/time-left": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Time Left
+         * @description Return released episodes and minutes left on Watching and Plan to watch titles.
+         */
+        get: operations["get_time_left_api_v1_library_time_left_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1604,6 +1644,16 @@ export interface components {
             tmdb_shows?: components["schemas"]["TmdbShowComparisonItem"][];
         };
         /**
+         * ApiKeyStatus
+         * @description Whether each external API key is configured; never contains the key itself.
+         */
+        ApiKeyStatus: {
+            /** Mdblist */
+            mdblist: boolean;
+            /** Tmdb */
+            tmdb: boolean;
+        };
+        /**
          * BackupHistoryResponse
          * @description Response schema for backup run history inspection.
          */
@@ -1986,6 +2036,8 @@ export interface components {
         ComparisonShowMetadata: {
             /** Backdrop Path */
             backdrop_path?: string | null;
+            /** External Ratings */
+            external_ratings?: components["schemas"]["ExternalRatingItem"][];
             /** First Air Date */
             first_air_date?: string | null;
             /** Imdb Id */
@@ -2662,6 +2714,16 @@ export interface components {
             status: "watching" | "completed" | "plan_to_watch" | "dropped";
             /** Tmdb Id */
             tmdb_id?: number | null;
+        };
+        /**
+         * LibraryTimeLeftResponse
+         * @description Time left per Watching title plus totals per status.
+         */
+        LibraryTimeLeftResponse: {
+            /** Items */
+            items: components["schemas"]["TimeLeftItem"][];
+            plan_to_watch: components["schemas"]["TimeLeftTotal"];
+            watching: components["schemas"]["TimeLeftTotal"];
         };
         /**
          * ListBulkRemoveRequest
@@ -3932,6 +3994,44 @@ export interface components {
             total_active_days: number;
         };
         /**
+         * TimeLeftItem
+         * @description Released, unwatched episodes and minutes left on a Watching title.
+         */
+        TimeLeftItem: {
+            /** Episodes */
+            episodes: number;
+            /** Is Forgotten */
+            is_forgotten: boolean;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Minutes */
+            minutes: number;
+        };
+        /**
+         * TimeLeftTotal
+         * @description Summed time left across titles that still have something released to watch.
+         */
+        TimeLeftTotal: {
+            /**
+             * Episodes
+             * @default 0
+             */
+            episodes: number;
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+            /**
+             * Titles
+             * @default 0
+             */
+            titles: number;
+        };
+        /**
          * TimePeriodBucket
          * @description Aggregated watch time for a week, month, or year bucket.
          */
@@ -4507,6 +4607,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_key_status_api_v1_admin_api_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyStatus"];
                 };
             };
         };
@@ -5200,6 +5320,7 @@ export interface operations {
                 kind?: ("movie" | "tv" | "anime") | null;
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
+                forgotten?: boolean;
                 q?: string | null;
                 sort_by?: "updated_at" | "last_watched" | "created_at" | "rating" | "title" | "release_year";
                 sort_dir?: "asc" | "desc";
@@ -5327,6 +5448,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_time_left_api_v1_library_time_left_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTimeLeftResponse"];
                 };
             };
         };

@@ -6,6 +6,24 @@ None open.
 
 ## Decisions log
 
+### 2026-12-23 — Time left & forgotten shows
+
+| ID | Topic | Decision |
+|---|---|---|
+| R73 | Time left & forgotten shows | Adds T-15 and T-16. Computed on request by one query (`app/tracking/time_left.py`, `GET /api/v1/library/time-left`); no new tables. Forgotten = 60 days, fixed. Caught-up shows are not forgotten. `GET /api/v1/library?forgotten=true` filters the list. |
+
+### 2026-12-23 — API key status on the Admin page
+
+| ID | Topic | Decision |
+|---|---|---|
+| R72 | API key status | API keys stay in `.env` (not editable in the app, not stored in the database). `GET /api/v1/admin/api-keys` and the Admin page show only whether the TMDB and MDBList keys are configured. |
+
+### 2026-12-23 — MDBList ratings on anime pages
+
+| ID | Topic | Decision |
+|---|---|---|
+| R71 | MDBList ratings on anime detail pages | Amends R68. Anime detail pages (`/anime/[anilistId]`) show the MDBList ratings of the TMDB show matched via AniBridge, labelled "Whole show" because every season shares them. Returned in `show_metadata.external_ratings` of the existing TMDB comparison endpoint; same API key, cache and `show_mdblist_ratings` preference. Anime without a TMDB show match (e.g. movies) show no extra ratings. |
+
 ### 2026-12-13 — Lightweight "For You" recommendations
 
 | ID | Topic | Decision |

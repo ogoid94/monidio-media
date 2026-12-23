@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -28,6 +29,7 @@ from app.tracking.exceptions import InvalidPositionError, TrackingNotFoundError
 from app.tracking.library import (
     ensure_auto_library_entry,
     fetch_media_metadata_map,
+    title_matches,
 )
 from app.tracking.models import LibraryEntry, WatchEvent
 from app.tracking.schemas import (
@@ -569,6 +571,8 @@ async def list_watch_events(
     user_id: uuid.UUID,
     *,
     media_id: uuid.UUID | None = None,
+    kind: Literal["movie", "tv", "anime"] | None = None,
+    q: str | None = None,
     limit: int = 50,
     cursor: str | None = None,
 ) -> WatchEventsPageResponse:
@@ -576,6 +580,12 @@ async def list_watch_events(
     stmt = select(WatchEvent).where(WatchEvent.user_id == user_id)
     if media_id is not None:
         stmt = stmt.where(WatchEvent.media_id == media_id)
+    if kind is not None or (q and q.strip()):
+        stmt = stmt.join(Media, Media.id == WatchEvent.media_id)
+        if kind is not None:
+            stmt = stmt.where(Media.kind == kind)
+        if q and q.strip():
+            stmt = stmt.where(title_matches(q))
 
     if cursor:
         raw_ts, raw_id = decode_tracking_cursor(cursor)

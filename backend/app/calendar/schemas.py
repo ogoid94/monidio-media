@@ -29,6 +29,8 @@ class CalendarReleaseItem(BaseModel):
     episode_number: int | None = None
     episode_title: str | None = None
     library_status: LibraryStatus | None = None
+    is_watched: bool = False
+    can_mark_watched: bool = True
 
 
 class CalendarDayBucket(BaseModel):

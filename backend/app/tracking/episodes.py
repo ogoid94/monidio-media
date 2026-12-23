@@ -391,42 +391,6 @@ async def resolve_and_ensure_stored(
                 media.kind,  # type: ignore[arg-type]
                 media.tmdb_id,
             )
-    elif media.kind == "anime" and media.anilist_id is not None:
-        try:
-            from app.catalog.anibridge import AniBridgeMapping
-
-            ab_tid = (
-                await session.execute(
-                    select(AniBridgeMapping.target_id).where(
-                        AniBridgeMapping.source_provider == "anilist",
-                        AniBridgeMapping.source_id == media.anilist_id,
-                        AniBridgeMapping.target_provider == "tmdb",
-                    )
-                )
-            ).scalars().first()
-            if ab_tid is None:
-                ab_tid = (
-                    await session.execute(
-                        select(AniBridgeMapping.source_id).where(
-                            AniBridgeMapping.target_provider == "anilist",
-                            AniBridgeMapping.target_id == media.anilist_id,
-                            AniBridgeMapping.source_provider == "tmdb",
-                        )
-                    )
-                ).scalars().first()
-            if ab_tid is not None:
-                stored = await session.execute(
-                    select(Show.media_id).where(Show.tmdb_id == int(ab_tid))
-                )
-                if stored.scalar_one_or_none() is None:
-                    await ensure_stored(
-                        session,
-                        "tv",
-                        int(ab_tid),
-                        reject_anime=False,
-                    )
-        except Exception as exc:
-            logger.debug("Optional anime TMDB ensure_stored skipped: %s", exc)
     return media
 
 

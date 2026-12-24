@@ -290,7 +290,7 @@ async def assemble_live_page(
                 candidates_to_resolve.append(tmdb_id)
 
         # 2. Batch-fetch cached tmdb_external rows on session (single query)
-        resolved_map = await screen_service._get_cached_tmdb_externals_map(
+        resolved_map = await screen_service.get_cached_tmdb_externals_map(
             session, kind, candidates_to_resolve
         )
 

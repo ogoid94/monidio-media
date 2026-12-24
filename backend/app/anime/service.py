@@ -797,66 +797,6 @@ async def get_anime_summaries_by_media_ids(
     return out
 
 
-async def resolve_anime_by_mal_id(
-    session: AsyncSession,
-    mal_id: int,
-) -> list[dict[str, Any]]:
-    """Return all anime_view rows matching `mal_id` (used for MAL XML import)."""
-    if mal_id <= 0:
-        return []
-    stmt = (
-        select(
-            anime_view.c.media_id,
-            anime_view.c.anilist_id,
-            anime_view.c.display_title,
-            anime_view.c.episodes,
-            anime_view.c.is_adult,
-        )
-        .where(anime_view.c.mal_id == mal_id)
-        .order_by(anime_view.c.anilist_id.asc())
-    )
-    rows = (await session.execute(stmt)).all()
-    results: list[dict[str, Any]] = []
-    for r in rows:
-        row_any: Any = r
-        if hasattr(row_any, "_mapping"):
-            m = row_any._mapping
-            results.append(
-                {
-                    "media_id": m["media_id"],
-                    "anilist_id": int(m["anilist_id"]),
-                    "mal_id": int(m.get("mal_id", mal_id)),
-                    "title": str(m.get("display_title") or f"Anime #{m['anilist_id']}"),
-                    "episodes": m.get("episodes"),
-                    "is_adult": bool(m.get("is_adult", False)),
-                }
-            )
-        elif isinstance(row_any, (tuple, list)):
-            if len(row_any) >= 6:
-                results.append(
-                    {
-                        "media_id": row_any[0],
-                        "anilist_id": int(row_any[1]),
-                        "mal_id": int(row_any[2]),
-                        "title": str(row_any[3] or f"Anime #{row_any[1]}"),
-                        "episodes": row_any[4],
-                        "is_adult": bool(row_any[5]),
-                    }
-                )
-            else:
-                results.append(
-                    {
-                        "media_id": row_any[0],
-                        "anilist_id": int(row_any[1]),
-                        "mal_id": mal_id,
-                        "title": str(row_any[2] or f"Anime #{row_any[1]}"),
-                        "episodes": row_any[3] if len(row_any) > 3 else None,
-                        "is_adult": bool(row_any[4]) if len(row_any) > 4 else False,
-                    }
-                )
-    return results
-
-
 async def resolve_anime_by_mal_ids(
     session: AsyncSession,
     mal_ids: Sequence[int],

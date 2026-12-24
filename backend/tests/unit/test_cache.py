@@ -6,9 +6,7 @@ import pytest
 
 from app.core.cache import (
     BoundedTTLCache,
-    CacheMetrics,
     clear_all_caches,
-    get_all_cache_stats,
     get_cache,
     get_cache_stats,
 )
@@ -257,32 +255,4 @@ def test_bounded_ttl_cache_concurrent_iteration() -> None:
         t.join()
 
     assert not errors
-
-
-def test_cache_aliases_and_computed_hit_ratio() -> None:
-    """Verify get_stats method alias, get_all_cache_stats module export, and hit_ratio property."""
-    cache = BoundedTTLCache("test_alias", maxsize=5, ttl=30.0)
-    cache.set("k1", "v1")
-    assert cache.get("k1") == "v1"
-    assert cache.get("missing") is None
-
-    # Verify get_stats() returns CacheMetrics equivalent to metrics()
-    stats = cache.get_stats()
-    metrics = cache.metrics()
-    assert isinstance(stats, CacheMetrics)
-    assert stats.hits == metrics.hits == 1
-    assert stats.misses == metrics.misses == 1
-    assert stats.hit_rate == 0.5
-    assert stats.hit_ratio == 0.5
-
-    # Verify model_dump / JSON serialization includes both hit_rate and hit_ratio
-    dumped = stats.model_dump()
-    assert "hit_rate" in dumped
-    assert "hit_ratio" in dumped
-    assert dumped["hit_rate"] == 0.5
-    assert dumped["hit_ratio"] == 0.5
-
-    # Verify module-level get_all_cache_stats alias
-    all_stats = get_all_cache_stats()
-    assert all_stats == get_cache_stats()
 

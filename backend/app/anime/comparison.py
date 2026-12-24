@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
@@ -38,7 +37,6 @@ from app.anime.schemas import (
 from app.catalog.anibridge import (
     AniBridgeDatasetMeta,
     AniBridgeMapping,
-    expand_range_episodes,
     map_episode_across_ranges,
     parse_scope,
 )
@@ -55,9 +53,6 @@ __all__ = [
     "translate_edge_episode_pairs",
 ]
 
-_SEASON_RE = re.compile(r"^s(\d+)$", re.IGNORECASE)
-
-
 _ingestion_runs_table = sa.table(
     "ingestion_runs",
     sa.column("source", sa.String),
@@ -65,10 +60,6 @@ _ingestion_runs_table = sa.table(
     sa.column("status", sa.String),
     sa.column("log_tail", sa.Text),
 )
-
-
-def _scope_to_season_number(scope: str | None) -> int | None:
-    return parse_scope(scope)
 
 
 def compress_episodes_to_spans(
@@ -92,23 +83,6 @@ def compress_episodes_to_spans(
             prev = ep
     spans.append(EpisodeRangeSpan(start=start, end=None if open_ended else prev))
     return spans
-
-
-def expand_segments(
-    segments: list[dict[str, Any]],
-    *,
-    max_bound: int | None = None,
-    fallback_open_length: int = 12,
-) -> tuple[list[int], bool, bool]:
-    """Expand JSONB range segments into a flat list of 1-based episode numbers.
-
-    Returns (episodes, is_open_ended, was_unbounded).
-    """
-    return expand_range_episodes(
-        segments,
-        max_bound=max_bound,
-        fallback_open_length=fallback_open_length,
-    )
 
 
 def translate_edge_episode_pairs(
@@ -205,7 +179,7 @@ def expand_atomic_assertions(
         if edge.source_provider == "anilist":
             al_id = edge.source_id
             tm_id = edge.target_id
-            s_num = _scope_to_season_number(edge.target_scope)
+            s_num = parse_scope(edge.target_scope)
             if s_num is None:
                 continue
             al_max = (anime_rows_by_id.get(al_id) or {}).get("episodes")
@@ -226,7 +200,7 @@ def expand_atomic_assertions(
         else:
             tm_id = edge.source_id
             al_id = edge.target_id
-            s_num = _scope_to_season_number(edge.source_scope)
+            s_num = parse_scope(edge.source_scope)
             if s_num is None:
                 continue
             tm_max = season_ep_counts.get((tm_id, s_num))

@@ -10,14 +10,6 @@ class JobError(Exception):
     """Base exception for all background job system errors."""
 
 
-class JobNotFoundError(JobError):
-    """Raised when a referenced job is not found in the database."""
-
-    def __init__(self, job_id: uuid.UUID | str) -> None:
-        self.job_id = job_id
-        super().__init__(f"Job '{job_id}' not found")
-
-
 class JobAlreadyActiveError(JobError):
     """Raised on deduplication collision when identical job is already queued/running."""
 

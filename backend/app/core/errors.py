@@ -31,13 +31,6 @@ class DomainError(Exception):
         self.details = details
 
 
-class NotFoundError(DomainError):
-    """Raised when a requested entity does not exist (HTTP 404)."""
-
-    status_code = status.HTTP_404_NOT_FOUND
-    code = "not_found"
-
-
 class ValidationError(DomainError, ValueError):
     """Raised when input violates domain invariants or cursor/filter rules (HTTP 422/400)."""
 
@@ -50,20 +43,6 @@ class ConflictError(DomainError):
 
     status_code = status.HTTP_409_CONFLICT
     code = "conflict"
-
-
-class ForbiddenError(DomainError):
-    """Raised when the user is not permitted to perform an action (HTTP 403)."""
-
-    status_code = status.HTTP_403_FORBIDDEN
-    code = "forbidden"
-
-
-class UpstreamUnavailableError(DomainError):
-    """Raised when an external provider (e.g. TMDB) fails or times out (HTTP 502)."""
-
-    status_code = status.HTTP_502_BAD_GATEWAY
-    code = "upstream_unavailable"
 
 
 async def domain_error_handler(_request: Request, exc: Exception) -> JSONResponse:

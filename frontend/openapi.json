@@ -1996,11 +1996,6 @@
             "title": "Hit Rate",
             "type": "number"
           },
-          "hit_ratio": {
-            "readOnly": true,
-            "title": "Hit Ratio",
-            "type": "number"
-          },
           "hits": {
             "title": "Hits",
             "type": "integer"
@@ -2033,8 +2028,7 @@
           "ttl",
           "hits",
           "misses",
-          "hit_rate",
-          "hit_ratio"
+          "hit_rate"
         ],
         "title": "CacheMetrics",
         "type": "object"

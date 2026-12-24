@@ -10,8 +10,6 @@ from app.core.errors import ValidationError
 from app.core.pagination import decode_cursor, encode_cursor
 
 TALK_SHOW_GENRE_ID = 10767
-TALK_SHOW_KEYWORDS: tuple[str, ...] = ("talk show", "talk")
-
 TMDB_MOVIE_GENRES: dict[int, str] = {
     28: "Action",
     12: "Adventure",

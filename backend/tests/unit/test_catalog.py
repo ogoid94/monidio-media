@@ -24,7 +24,6 @@ from app.catalog.exceptions import (
     CatalogError,
     InvalidMediaKindError,
     MediaConstraintViolationError,
-    MediaNotFoundError,
 )
 from app.catalog.models import Media
 from app.catalog.schemas import (
@@ -32,7 +31,6 @@ from app.catalog.schemas import (
 )
 from app.catalog.service import (
     bulk_upsert_anime,
-    get_media_by_external_id,
     get_media_by_id,
     get_media_by_ids,
     get_or_create,
@@ -252,7 +250,6 @@ def test_anime_upsert_item_normalization() -> None:
 
 
 def test_exceptions_hierarchy() -> None:
-    assert issubclass(MediaNotFoundError, CatalogError)
     assert issubclass(InvalidMediaKindError, (CatalogError, ValueError))
     assert issubclass(MediaConstraintViolationError, (CatalogError, ValueError))
 
@@ -706,34 +703,6 @@ async def test_get_media_by_ids_batch(
     assert await get_media_by_ids(catalog_session, []) == []
 
 
-@pytest.mark.asyncio
-async def test_get_media_by_external_id(
-    catalog_session: InMemoryCatalogSession,
-) -> None:
-    anime = await get_or_create(
-        catalog_session, kind="anime", anilist_id=404, mal_id=4404
-    )
-    movie = await get_or_create(
-        catalog_session, kind="movie", tmdb_id=505, imdb_id="tt0000505"
-    )
-
-    assert (
-        await get_media_by_external_id(catalog_session, kind="anime", anilist_id=404)
-    ) == anime
-    assert (
-        await get_media_by_external_id(catalog_session, kind="anime", mal_id=4404)
-    ) == anime
-    assert (
-        await get_media_by_external_id(catalog_session, kind="movie", tmdb_id=505)
-    ) == movie
-    assert (
-        await get_media_by_external_id(catalog_session, kind="movie", imdb_id="tt0000505")
-    ) == movie
-    assert (
-        await get_media_by_external_id(catalog_session, kind="anime", anilist_id=999999)
-    ) is None
-
-
 # ===========================================================================
 # 6. Database Model Metadata Constraint Checks
 # ===========================================================================
@@ -794,7 +763,6 @@ def test_catalog_service_facade_reexports() -> None:
 
     assert hasattr(svc, "Media")
     assert hasattr(svc, "AnimeUpsertItem")
-    assert hasattr(svc, "MediaKind")
     assert hasattr(svc, "CatalogError")
     assert hasattr(svc, "get_or_create")
     assert hasattr(svc, "bulk_upsert_anime")

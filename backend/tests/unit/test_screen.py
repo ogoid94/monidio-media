@@ -3287,7 +3287,7 @@ async def test_assemble_live_page_dual_scores_and_unreleased() -> None:
             return_value={},
         ),
         patch(
-            "app.screen.service._get_cached_tmdb_externals_map",
+            "app.screen.service.get_cached_tmdb_externals_map",
             return_value={
                 1: ("tt0000001", False),
                 2: ("tt0000002", False),
@@ -3378,7 +3378,7 @@ async def test_similar_items_resolves_imdb_locally_without_extra_tmdb_http() -> 
     assert matched[603] == ("tt0133093", 8.7, 2000000)
 
     with (
-        patch("app.screen.service._get_cached_tmdb_externals_map", return_value={}),
+        patch("app.screen.service.get_cached_tmdb_externals_map", return_value={}),
         patch("app.screen.service.get_tmdb_client") as mock_get_client,
     ):
         cards = await _extract_and_enrich_similar_items(

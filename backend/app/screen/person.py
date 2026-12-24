@@ -11,16 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.screen.client import TmdbApiClient, TmdbNotFoundError, get_tmdb_client
 from app.screen.imdb_enrichment import (
-    _match_imdb_ratings_by_title_and_year,
-    _parse_year,
     get_imdb_ratings_by_tconsts,
+    match_imdb_ratings_by_title_and_year,
+    parse_year,
 )
 from app.screen.live_params import _map_genre_names, is_talk_show
 from app.screen.schemas import ActorCreditItem, PersonDetailResponse
 from app.screen.segregation import (
-    _clean_imdb_id,
-    _get_cached_tmdb_externals_map,
+    clean_imdb_id,
     filter_anime,
+    get_cached_tmdb_externals_map,
     get_overrides_map,
     is_an_seg_2_fallback_anime,
 )
@@ -66,7 +66,7 @@ async def get_person_detail(
         return None
 
     ext_ids = details.get("external_ids") or {}
-    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+    imdb_id = clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
 
     movie_overrides = await get_overrides_map(session, "movie")
     tv_overrides = await get_overrides_map(session, "tv")
@@ -128,8 +128,8 @@ async def get_person_detail(
     movie_ids = [cid for (k, cid) in dedup_credits if k == "movie"]
     tv_ids = [cid for (k, cid) in dedup_credits if k == "tv"]
 
-    movie_ext_map = await _get_cached_tmdb_externals_map(session, "movie", movie_ids)
-    tv_ext_map = await _get_cached_tmdb_externals_map(session, "tv", tv_ids)
+    movie_ext_map = await get_cached_tmdb_externals_map(session, "movie", movie_ids)
+    tv_ext_map = await get_cached_tmdb_externals_map(session, "tv", tv_ids)
 
     kept_entries: list[tuple[Literal["movie", "tv"], int, dict[str, Any], str | None]] = []
     all_imdb_ids: list[str] = []
@@ -163,12 +163,12 @@ async def get_person_detail(
         if k == "tv" and (not iid or iid not in imdb_ratings_map)
     ]
     movie_title_year_map = (
-        await _match_imdb_ratings_by_title_and_year(session, "movie", unmatched_movie_items)
+        await match_imdb_ratings_by_title_and_year(session, "movie", unmatched_movie_items)
         if unmatched_movie_items
         else {}
     )
     tv_title_year_map = (
-        await _match_imdb_ratings_by_title_and_year(session, "tv", unmatched_tv_items)
+        await match_imdb_ratings_by_title_and_year(session, "tv", unmatched_tv_items)
         if unmatched_tv_items
         else {}
     )
@@ -206,7 +206,7 @@ async def get_person_detail(
                 imdb_id=c_imdb_id,
                 title=title,
                 character=char_str,
-                release_year=_parse_year(date_str),
+                release_year=parse_year(date_str),
                 release_date=date_str or None,
                 poster_path=item.get("poster_path"),
                 backdrop_path=item.get("backdrop_path"),

@@ -234,19 +234,6 @@ async def _sync_library_status_after_watch_change(
     await session.flush()
 
 
-async def _sync_completion_and_follow_after_watch(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-    media: Media,
-    entry: LibraryEntry | None = None,
-    now: datetime | None = None,
-) -> None:
-    """Backwards-compatible wrapper around _sync_library_status_after_watch_change."""
-    await _sync_library_status_after_watch_change(
-        session, user_id, media, now or datetime.now(UTC)
-    )
-
-
 def _resume_if_dropped(entry: LibraryEntry, now: datetime) -> None:
     """Move a Dropped title back to Watching when a new watch is logged (T-14)."""
     if entry.status == "dropped":
@@ -316,7 +303,7 @@ async def record_watch_event(
     session.add(event)
     await _flush_watch_event(session)
 
-    await _sync_completion_and_follow_after_watch(session, user_id, media, entry, now)
+    await _sync_library_status_after_watch_change(session, user_id, media, now)
     await session.flush()
 
     meta_map = await fetch_media_metadata_map(session, [media.id])
@@ -346,7 +333,7 @@ async def bulk_record_watch_events(
 ) -> int:
     """Atomically record multiple episode watch events without race conditions."""
     now = datetime.now(UTC)
-    touched_media: dict[uuid.UUID, tuple[Media, LibraryEntry]] = {}
+    touched_media: dict[uuid.UUID, Media] = {}
     count = 0
 
     for idx, item in enumerate(req.items):
@@ -356,9 +343,9 @@ async def bulk_record_watch_events(
                 raise InvalidPositionError("Cannot log watch events for an unreleased title.")
             entry = await ensure_auto_library_entry(session, user_id, media, now)
             _resume_if_dropped(entry, now)
-            touched_media[item.media_id] = (media, entry)
+            touched_media[item.media_id] = media
         else:
-            media, entry = touched_media[item.media_id]
+            media = touched_media[item.media_id]
 
         validate_position(
             media.kind,
@@ -383,8 +370,8 @@ async def bulk_record_watch_events(
 
     await session.flush()
 
-    for media, entry in touched_media.values():
-        await _sync_completion_and_follow_after_watch(session, user_id, media, entry, now)
+    for media in touched_media.values():
+        await _sync_library_status_after_watch_change(session, user_id, media, now)
 
     if count > 0:
         await session.flush()

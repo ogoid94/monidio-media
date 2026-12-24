@@ -49,4 +49,3 @@ async def get_current_admin(
 
 
 # Alias for alternative naming convention
-get_current_admin_user = get_current_admin

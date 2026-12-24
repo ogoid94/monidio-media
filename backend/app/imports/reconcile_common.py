@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Literal
 
 from sqlalchemy import select, text
@@ -27,7 +27,6 @@ logger = logging.getLogger(__name__)
 # Process-local fallback lock for non-PostgreSQL test environments
 _LOCAL_IMPORT_LOCKS: dict[uuid.UUID, asyncio.Lock] = {}
 
-ONE_HOUR = timedelta(hours=1)
 MAX_REPORT_ENTRIES = 200
 
 

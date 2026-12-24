@@ -1790,8 +1790,6 @@ export interface components {
         CacheMetrics: {
             /** Hit Rate */
             hit_rate: number;
-            /** Hit Ratio */
-            readonly hit_ratio: number;
             /** Hits */
             hits: number;
             /** Maxsize */

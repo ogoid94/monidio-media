@@ -35,7 +35,6 @@ from app.users.models import User, UserSettings
 from app.users.schemas import UserSettingsUpdate
 from app.users.service import (
     get_or_create_user,
-    get_user_favourites_list,
     update_user_settings,
 )
 
@@ -526,8 +525,7 @@ async def test_get_or_create_user_provisions_new_user_with_favourites(
     assert user.settings.timezone == "Europe/Zurich"
     assert user.settings.show_adult is False
 
-    fav_list = await get_user_favourites_list(mock_session, user.id)
-    assert fav_list is not None
+    (fav_list,) = [lst for lst in mock_session.lists if lst.user_id == user.id]
     assert fav_list.kind == "favourites"
     assert fav_list.name == "Favourites"
 
@@ -592,14 +590,8 @@ async def test_get_or_create_user_race_condition_handling(
 async def test_favourites_list_uniqueness_enforcement(
     mock_session: InMemorySession,
 ) -> None:
-    user = await get_or_create_user(
-        mock_session, email="fav@example.com", cf_sub="sub-fav"
-    )
-    fav1 = await get_user_favourites_list(mock_session, user.id)
-    assert fav1 is not None
-
-    fav2 = await get_user_favourites_list(mock_session, user.id)
-    assert fav2.id == fav1.id
+    for _ in range(2):
+        await get_or_create_user(mock_session, email="fav@example.com", cf_sub="sub-fav")
     assert len([lst for lst in mock_session.lists if lst.kind == "favourites"]) == 1
 
 

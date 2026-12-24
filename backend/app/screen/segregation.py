@@ -11,7 +11,6 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.screen.client import TmdbApiClient, get_tmdb_client
 from app.screen.models import (
     ImdbTmdbMap,
     Movie,
@@ -358,55 +357,6 @@ def clean_imdb_id(val: Any) -> str | None:
     return None
 
 
-async def resolve_tmdb_external(
-    session: AsyncSession,
-    kind: Literal["movie", "tv"],
-    tmdb_id: int,
-    *,
-    tmdb_client: TmdbApiClient | None = None,
-) -> tuple[str | None, bool]:
-    """Return (imdb_id, has_anime_keyword) from tmdb_external cache or live TMDB details call.
-
-    Rows older than 30 days are re-checked (ARCHITECTURE §6).
-    """
-    now = datetime.now(UTC)
-    cutoff = now - timedelta(days=TMDB_EXTERNAL_TTL_DAYS)
-
-    stmt = select(TmdbExternal).where(
-        TmdbExternal.kind == kind,
-        TmdbExternal.tmdb_id == tmdb_id,
-    )
-    res = await session.execute(stmt)
-    cached = res.scalar_one_or_none()
-    if cached is not None and cached.checked_at is not None:
-        checked_ts = (
-            cached.checked_at
-            if cached.checked_at.tzinfo
-            else cached.checked_at.replace(tzinfo=UTC)
-        )
-        if checked_ts >= cutoff and cached.has_anime_keyword is not None:
-            return cached.imdb_id, bool(cached.has_anime_keyword)
-
-    client = tmdb_client or get_tmdb_client()
-    details = await client.fetch_details(
-        kind,
-        tmdb_id,
-        append_to_response="external_ids,keywords",
-    )
-    ext_ids = details.get("external_ids") or {}
-    imdb_id = clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
-
-    _, has_anime_kw = extract_keywords_from_details(details)
-    await upsert_tmdb_external(
-        session,
-        kind=kind,
-        tmdb_id=tmdb_id,
-        imdb_id=imdb_id,
-        has_anime_keyword=has_anime_kw,
-    )
-    return imdb_id, has_anime_kw
-
-
 async def get_cached_tmdb_externals_map(
     session: AsyncSession,
     kind: Literal["movie", "tv"],
@@ -477,13 +427,8 @@ async def get_cached_tmdb_externals_map(
                         elif tid_int in valid_map and not valid_map[tid_int][0]:
                             valid_map[tid_int] = (row_tconst, valid_map[tid_int][1])
         except Exception as exc:
-            logger.debug("Failed backfilling IMDb IDs in _get_cached_tmdb_externals_map: %s", exc)
+            logger.debug("Failed backfilling IMDb IDs in get_cached_tmdb_externals_map: %s", exc)
 
     return valid_map
 
 
-# Backwards compatibility aliases
-_upsert_tmdb_external = upsert_tmdb_external
-_batch_upsert_tmdb_externals = batch_upsert_tmdb_externals
-_clean_imdb_id = clean_imdb_id
-_get_cached_tmdb_externals_map = get_cached_tmdb_externals_map

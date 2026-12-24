@@ -49,15 +49,7 @@ from app.stats.schemas import (
 )
 
 SECTIONS: tuple[StatsSectionLiteral, ...] = ("movie", "tv", "anime")
-_resolve_timezone = resolve_user_tz
 
-# Backwards-compatible aliases for private helper symbols
-_round_hours = round_hours
-_format_decade = format_decade
-_extract_credits_people_with_ids = extract_credits_people_with_ids
-_finalize_breakdowns = finalize_breakdowns
-_finalize_people = finalize_people
-_compute_streaks = compute_streaks
 
 
 async def get_user_stats(
@@ -588,12 +580,12 @@ async def get_user_stats(
 
 __all__ = [
     "SECTIONS",
-    "_compute_streaks",
-    "_extract_credits_people_with_ids",
-    "_finalize_breakdowns",
-    "_finalize_people",
-    "_format_decade",
-    "_resolve_timezone",
-    "_round_hours",
+    "compute_streaks",
+    "extract_credits_people_with_ids",
+    "finalize_breakdowns",
+    "finalize_people",
+    "format_decade",
     "get_user_stats",
+    "resolve_user_tz",
+    "round_hours",
 ]

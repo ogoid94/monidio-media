@@ -55,7 +55,6 @@ def is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
     return (now - checked) < timedelta(days=NEGATIVE_CACHE_TTL_DAYS)
 
 
-_is_map_entry_fresh = is_map_entry_fresh
 
 
 async def upsert_imdb_tmdb_map(
@@ -481,6 +480,3 @@ async def resolve_imdb_posters(
     return posters
 
 
-# Aliases for backwards compatibility
-_is_map_entry_fresh = is_map_entry_fresh
-_upsert_imdb_tmdb_map = upsert_imdb_tmdb_map

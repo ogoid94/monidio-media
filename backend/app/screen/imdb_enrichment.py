@@ -174,6 +174,3 @@ async def get_episode_imdb_ratings(
     return out
 
 
-# Aliases for backwards compatibility
-_match_imdb_ratings_by_title_and_year = match_imdb_ratings_by_title_and_year
-_parse_year = parse_year

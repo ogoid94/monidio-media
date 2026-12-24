@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 from cachetools import TTLCache
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel
 
 _SENTINEL = object()
 
@@ -21,12 +21,6 @@ class CacheMetrics(BaseModel):
     hits: int
     misses: int
     hit_rate: float
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def hit_ratio(self) -> float:
-        return self.hit_rate
-
 
 class BoundedTTLCache:
     """Thread-safe, size-bounded TTLCache wrapper with hit/miss counter tracking."""
@@ -171,11 +165,6 @@ class BoundedTTLCache:
                 hit_rate=rate,
             )
 
-    def get_stats(self) -> CacheMetrics:
-        """Alias for metrics() returning current operational cache stats."""
-        return self.metrics()
-
-
 # Global registry of active caches protected by a thread-safe RLock
 _CACHE_REGISTRY_LOCK = threading.RLock()
 CACHE_REGISTRY: dict[str, BoundedTTLCache] = {}
@@ -215,7 +204,6 @@ def get_cache_stats() -> dict[str, CacheMetrics]:
     return {cache.name: cache.metrics() for cache in caches}
 
 
-get_all_cache_stats = get_cache_stats
 
 
 def clear_all_caches() -> None:
@@ -259,7 +247,6 @@ __all__ = [
     "cf_unknown_kids_cache",
     "clear_all_caches",
     "for_you_recs_cache",
-    "get_all_cache_stats",
     "get_cache",
     "get_cache_stats",
     "get_or_create_cache",

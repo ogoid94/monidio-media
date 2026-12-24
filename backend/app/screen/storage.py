@@ -18,11 +18,11 @@ from app.catalog.service import get_or_create as catalog_get_or_create
 from app.screen.client import TmdbApiClient, get_tmdb_client
 from app.screen.models import Episode, Movie, Season, Show, TmdbExternal
 from app.screen.segregation import (
-    _clean_imdb_id,
-    _upsert_tmdb_external,
+    clean_imdb_id,
     extract_keywords_from_details,
     get_overrides_map,
     is_anime_title,
+    upsert_tmdb_external,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,7 +131,7 @@ async def ensure_stored(
     )
 
     ext_ids = details.get("external_ids") or {}
-    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+    imdb_id = clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
 
     keywords_list, has_anime_kw = extract_keywords_from_details(details)
 
@@ -144,7 +144,7 @@ async def ensure_stored(
             details, override_action=ov_action, has_anime_keyword=has_anime_kw
         )
     ):
-        await _upsert_tmdb_external(
+        await upsert_tmdb_external(
             session,
             kind=kind,
             tmdb_id=tmdb_id,
@@ -234,7 +234,7 @@ async def ensure_stored(
                 )
             )
 
-        await _upsert_tmdb_external(
+        await upsert_tmdb_external(
             session,
             kind="movie",
             tmdb_id=tmdb_id,
@@ -409,7 +409,7 @@ async def ensure_stored(
             )
             session.add(ep_obj)
 
-    await _upsert_tmdb_external(
+    await upsert_tmdb_external(
         session,
         kind="tv",
         tmdb_id=tmdb_id,

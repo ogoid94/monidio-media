@@ -12,13 +12,13 @@ import pytest
 from fastapi import FastAPI, status
 from httpx import ASGITransport, AsyncClient
 
-from app.calendar import calendar_router
+from app.calendar.router import router as calendar_router
 from app.calendar.schemas import CalendarResponse
 from app.calendar.service import (
     _as_date,
     compute_calendar_bounds,
     get_user_calendar,
-    resolve_user_zoneinfo,
+    resolve_user_tz,
 )
 from app.core.jobs import (
     Job,
@@ -118,15 +118,15 @@ def test_calendar_bounds_custom_dates_validation() -> None:
 
 def test_resolve_user_zoneinfo() -> None:
     """Valid timezone returned; unknown or invalid falls back to Europe/Zurich."""
-    tz, name = resolve_user_zoneinfo("America/New_York")
+    tz, name = resolve_user_tz("America/New_York")
     assert str(tz) == "America/New_York"
     assert name == "America/New_York"
 
-    tz_fb, name_fb = resolve_user_zoneinfo("Invalid/NonExistent_TZ")
+    tz_fb, name_fb = resolve_user_tz("Invalid/NonExistent_TZ")
     assert str(tz_fb) == "Europe/Zurich"
     assert name_fb == "Europe/Zurich"
 
-    tz_none, name_none = resolve_user_zoneinfo(None)
+    tz_none, name_none = resolve_user_tz(None)
     assert str(tz_none) == "Europe/Zurich"
     assert name_none == "Europe/Zurich"
 

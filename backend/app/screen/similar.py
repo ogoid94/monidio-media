@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.anibridge import get_anibridge_mapped_show_ids
 from app.screen.imdb_enrichment import (
-    _match_imdb_ratings_by_title_and_year,
-    _parse_year,
     get_imdb_ratings_by_tconsts,
+    match_imdb_ratings_by_title_and_year,
+    parse_year,
 )
 from app.screen.live_params import (
     _map_genre_names,
@@ -23,8 +23,8 @@ from app.screen.live_params import (
 from app.screen.person import _get_user_screen_library_status_map
 from app.screen.schemas import ScreenCardItem
 from app.screen.segregation import (
-    _get_cached_tmdb_externals_map,
     filter_anime,
+    get_cached_tmdb_externals_map,
     is_an_seg_2_fallback_anime,
 )
 
@@ -92,7 +92,7 @@ async def _extract_and_enrich_similar_items(
         return []
 
     candidate_ids = [int(it["id"]) for it in filtered_raw]
-    ext_map = await _get_cached_tmdb_externals_map(session, kind, candidate_ids)
+    ext_map = await get_cached_tmdb_externals_map(session, kind, candidate_ids)
 
     kept_items: list[tuple[dict[str, Any], str | None]] = []
     for item in filtered_raw:
@@ -113,7 +113,7 @@ async def _extract_and_enrich_similar_items(
 
     unmatched_sim_items = [it for it, iid in kept_items if not iid or iid not in imdb_lookup]
     sim_title_year_lookup = (
-        await _match_imdb_ratings_by_title_and_year(session, kind, unmatched_sim_items)
+        await match_imdb_ratings_by_title_and_year(session, kind, unmatched_sim_items)
         if unmatched_sim_items
         else {}
     )
@@ -145,7 +145,7 @@ async def _extract_and_enrich_similar_items(
                 tmdb_id=cid,
                 imdb_id=imdb_id,
                 title=title,
-                release_year=_parse_year(date_str),
+                release_year=parse_year(date_str),
                 release_date=date_str if isinstance(date_str, str) and date_str else None,
                 is_unreleased=is_raw_item_unreleased(kind, item, today_iso),
                 overview=item.get("overview"),

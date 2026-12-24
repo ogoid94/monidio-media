@@ -26,8 +26,6 @@ from app.screen.service import get_tmdb_show_seasons_for_comparison
 logger = logging.getLogger(__name__)
 
 MAX_WINDOW_DAYS = 93
-resolve_user_zoneinfo = resolve_user_tz
-_scope_to_season_number = parse_scope
 
 
 def compute_calendar_bounds(
@@ -263,7 +261,7 @@ async def get_user_calendar(
         else:
             user_timezone = DEFAULT_TIMEZONE
 
-    user_tz, canonical_tz = resolve_user_zoneinfo(user_timezone)
+    user_tz, canonical_tz = resolve_user_tz(user_timezone)
     today_local = current_utc.astimezone(user_tz).date()
     ref_date = reference_date or today_local
     win_start, win_end = compute_calendar_bounds(
@@ -550,11 +548,11 @@ async def get_user_calendar(
             if edge["source_provider"] == "anilist":
                 aid = int(edge["source_id"])
                 tid = int(edge["target_id"])
-                parsed_s_num = _scope_to_season_number(edge["target_scope"])
+                parsed_s_num = parse_scope(edge["target_scope"])
             else:
                 aid = int(edge["target_id"])
                 tid = int(edge["source_id"])
-                parsed_s_num = _scope_to_season_number(edge["source_scope"])
+                parsed_s_num = parse_scope(edge["source_scope"])
 
             if parsed_s_num is None or parsed_s_num <= 0:
                 continue
@@ -584,7 +582,7 @@ async def get_user_calendar(
                     if al_id not in anime_by_aid:
                         continue
                     tm_id = int(edge["target_id"])
-                    target_season = _scope_to_season_number(edge["target_scope"])
+                    target_season = parse_scope(edge["target_scope"])
                     if target_season is None or target_season <= 0:
                         continue
                     al_max = anime_by_aid[al_id].get("episodes")
@@ -630,7 +628,7 @@ async def get_user_calendar(
                     if al_id not in anime_by_aid:
                         continue
                     tm_id = int(edge["source_id"])
-                    source_season = _scope_to_season_number(edge["source_scope"])
+                    source_season = parse_scope(edge["source_scope"])
                     if source_season is None or source_season <= 0:
                         continue
                     al_max = anime_by_aid[al_id].get("episodes")

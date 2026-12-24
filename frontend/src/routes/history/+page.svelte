@@ -15,6 +15,7 @@
   import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { toast } from '$lib/stores/toast';
+  import { currentEntry, restoreEntry } from '$lib/utils/quickWatch';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let items: WatchEventResponse[] = [];
@@ -71,6 +72,7 @@
 
   async function handleRemoveEvent(eventId: string) {
     const removed = items.find((i) => i.id === eventId);
+    const entry = removed ? await currentEntry(removed.media_id) : null;
     const { response } = await api.DELETE('/api/v1/watch-events/{event_id}', {
       params: { path: { event_id: eventId } }
     });
@@ -92,6 +94,7 @@
                 }
               });
               if (res.response.ok) {
+                await restoreEntry(entry);
                 await loadHistory(true);
                 toast.success(`Restored ${removed.title}`);
               } else {

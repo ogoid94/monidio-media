@@ -151,3 +151,34 @@ async def test_tmdb_problems_have_a_clear_answer(
     for response in responses:
         assert response.status_code == expected, response.url
         assert message in response.json()["detail"]
+
+
+@pytest.mark.parametrize("kind", ["movie", "tv", "anime"])
+async def test_undo_can_put_the_entry_back(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_catalog_media: dict[str, Media],
+    kind: str,
+) -> None:
+    """Removing the last watch removes the title; the app's Undo restores status and follow."""
+    media_id = str(sample_catalog_media[kind].id)
+    before = {"media_id": media_id, "status": "plan_to_watch", "is_followed": True}
+    event: dict[str, object] = {"media_id": media_id}
+    if kind != "movie":
+        event |= {"season_number": 1 if kind == "tv" else None, "episode_number": 1}
+
+    async def send(method: str, path: str, body: object = None) -> httpx.Response:
+        res = await async_client.request(
+            method, f"/api/v1{path}", headers=user_headers, json=body
+        )
+        assert res.is_success, res.text
+        return res
+
+    await send("PUT", "/library", before)
+    logged = (await send("POST", "/watch-events", event)).json()
+    await send("DELETE", f"/watch-events/{logged['id']}")
+    assert (await send("GET", f"/tracking/{media_id}")).json()["library_entry"] is None
+
+    await send("PUT", "/library", before)
+    entry = (await send("GET", f"/tracking/{media_id}")).json()["library_entry"]
+    assert (entry["status"], entry["is_followed"]) == ("plan_to_watch", True)

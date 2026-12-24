@@ -401,8 +401,8 @@ async def upsert_library_entry(
             # Series is still coming: mark aired episodes watched, but keep status as watching
             requested_status = "watching"
 
-    # Movies do not expose a manual Follow button;
-    # follow automatically iff unreleased + plan_to_watch or completed
+    # Movies have no Follow button: they are followed automatically iff unreleased + plan_to_watch
+    # or completed. An explicit value is only sent to undo a change.
     if media.kind == "movie":
         if entry is None:
             initial_status = (
@@ -436,6 +436,8 @@ async def upsert_library_entry(
                 entry.notes = req.notes
                 entry.notes_updated_at = now
             entry.updated_at = now
+        if req.is_followed is not None:
+            entry.is_followed = req.is_followed
     else:
         # TV & Anime
         if entry is None:

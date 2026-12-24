@@ -20,7 +20,7 @@
     type CalendarLookaheadDays
   } from '$lib/stores/preferences';
   import { todayIso } from '$lib/utils/dates';
-  import { quickWatch } from '$lib/utils/quickWatch';
+  import { currentEntry, quickWatch } from '$lib/utils/quickWatch';
   import {
     WEEKDAYS,
     addMonthsIso,
@@ -58,6 +58,7 @@
     await quickWatch({
       mediaId: item.media_id,
       title: item.title,
+      entry: await currentEntry(item.media_id),
       // Anime watches never carry a season number
       seasonNumber: item.kind === 'tv' ? item.season_number : null,
       episodeNumber: item.episode_number,

@@ -49,6 +49,11 @@ class BoardGameCreate(BaseModel):
         parse_bgg_link(value)
         return value
 
+    @field_validator("release_year")
+    @classmethod
+    def _known_year(cls, value: int | None) -> int | None:
+        return value or None  # BoardGameGeek writes 0 for an unknown year
+
     @model_validator(mode="after")
     def _ordered_ranges(self) -> Self:
         for low, high, name in (

@@ -20,6 +20,7 @@ from app.boardgames.parser import InvalidBoardGameCsvError, parse_boardgame_csv
 from app.catalog.models import Media
 from app.core.config import get_settings
 from app.core.jobs import Job
+from app.core.pagination import encode_cursor
 from app.ingestion.models import IngestionRun
 
 pytestmark = pytest.mark.docker
@@ -135,6 +136,19 @@ async def test_empty_cells_never_erase(session_factory: SessionMaker, tmp_path: 
     assert game.designers == ["Ann A", "Bob B"]
     assert game.description == "Long text"
     assert game.image_url == "https://example.com/1.jpg"
+
+
+async def test_file_saved_by_excel(session_factory: SessionMaker, tmp_path: Path) -> None:
+    """Excel adds a BOM and, depending on the country, writes semicolons and decimal commas."""
+    text = make_csv([{**FULL, "geek_rating": "7,512", "weight": "2,51"}])
+    rows = list(csv.reader(io.StringIO(text)))
+    out = io.StringIO()
+    csv.writer(out, delimiter=";").writerows(rows)
+    counts = await load(session_factory, tmp_path, b"\xef\xbb\xbf" + out.getvalue().encode())
+    assert (counts["added"], counts["rejected"]) == (1, 0)
+    game = (await games(session_factory))[1]
+    assert (float(game.geek_rating or 0), float(game.weight or 0)) == (7.512, 2.51)
+    assert game.designers == ["Ann A", "Bob B"]
 
 
 async def test_bgg_rankings_file_updates_the_rank(
@@ -351,11 +365,19 @@ async def test_browse_filters_sorts_and_pages(
     assert await ids(q="100%") == ["100"]
     assert await ids(q="%") == ["100"]
 
-    for cursor in ("nonsense", "eyJ2IjoieCIsImlkIjoieCJ9", "eyJ2IjoieCIsImlkIjoxfQ"):
+    malformed = [encode_cursor({"v": v, "id": i}) for v, i in (("x", "x"), ("x", 1), (1, 1.5))]
+    for cursor in ("nonsense", *malformed):
         response = await async_client.get(
             "/api/v1/boardgames", headers=user_headers, params={"cursor": cursor}
         )
-        assert response.status_code in (400, 422)
+        assert response.status_code == 400
+    for value in (5, 5.5, True, [1]):
+        response = await async_client.get(
+            "/api/v1/boardgames",
+            headers=user_headers,
+            params={"sort_by": "title", "cursor": encode_cursor({"v": value, "id": 1})},
+        )
+        assert response.status_code == 400
 
 
 async def test_detail_shows_the_year_rank_and_status(
@@ -408,6 +430,10 @@ async def test_add_a_missing_game(
     game = (await games(session_factory))[13]
     assert (game.title, game.min_players, game.max_players) == ("Catan", 3, 4)
     assert game.image_url == "https://example.com/catan.jpg"
+
+    ancient = await add(user_headers, bgg_link=link.replace("13", "14"), title="A", release_year=0)
+    assert ancient.status_code == 201
+    assert (await games(session_factory))[14].release_year is None  # 0 means unknown
 
     for bad in (
         {"bgg_link": "https://example.com/boardgame/13/catan", "title": "X"},

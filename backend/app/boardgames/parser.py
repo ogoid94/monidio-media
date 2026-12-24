@@ -72,12 +72,12 @@ def _year(value: str) -> int | None:
 
 
 def _score(value: str) -> Decimal | None:
-    number = _number(value, "0.001")
+    number = _number(value.replace(",", "."), "0.001")
     return number if number is not None and number <= 10 else None
 
 
 def _weight(value: str) -> Decimal | None:
-    number = _number(value, "0.01")
+    number = _number(value.replace(",", "."), "0.01")
     return number if number is not None and number <= 5 else None
 
 
@@ -150,7 +150,11 @@ def parse_boardgame_csv(path: Path, known_ids: Collection[int], per_year: int) -
 
     try:
         with path.open(encoding="utf-8-sig", newline="") as file:
-            reader = csv.DictReader(file)
+            # Excel writes semicolons in countries with a decimal comma
+            header = file.readline()
+            file.seek(0)
+            delimiter = max(",;\t", key=header.count)
+            reader = csv.DictReader(file, delimiter=delimiter)
             reader.fieldnames = [(name or "").strip().lower() for name in reader.fieldnames or []]
             headers = _resolve_headers(reader.fieldnames)
             for raw in reader:
@@ -185,8 +189,12 @@ def parse_boardgame_csv(path: Path, known_ids: Collection[int], per_year: int) -
                 else:
                     dropped = heapq.heappushpop(best[group], rank)
                     result.left_out += dropped[3]["bgg_id"] not in known_ids
-    except (UnicodeDecodeError, csv.Error) as exc:
-        raise InvalidBoardGameCsvError(f"Not a readable UTF-8 CSV file: {exc}.") from exc
+    except UnicodeDecodeError as exc:
+        raise InvalidBoardGameCsvError(
+            "Not a UTF-8 file. In Excel, save it as \"CSV UTF-8\"."
+        ) from exc
+    except csv.Error as exc:
+        raise InvalidBoardGameCsvError(f"Not a readable CSV file: {exc}.") from exc
 
     selected = {entry[3]["bgg_id"]: entry[3] for heap in best.values() for entry in heap}
     result.games = list((known | selected).values())

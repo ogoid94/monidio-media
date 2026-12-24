@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -24,7 +25,7 @@ from app.boardgames.schemas import (
 from app.catalog.schemas import TitleCardItem, TitlePageResponse
 from app.catalog.service import get_or_create_title, parse_external_id
 from app.core.errors import ValidationError
-from app.core.pagination import decode_cursor, encode_cursor
+from app.core.pagination import decode_cursor, decode_position, encode_cursor
 from app.core.upstream import UpstreamNotFoundError
 from app.tracking.queries import fetch_statuses_by_external_id
 
@@ -58,18 +59,22 @@ def _contains(column: Any, text: str) -> ColumnElement[bool]:
     return result
 
 
+def _cursor_value(column: Any, value: Any) -> str | Decimal | None:
+    """Return the sort value of a cursor in the type of its column."""
+    if value is None or (column is BoardGame.title and isinstance(value, str)):
+        return value
+    if column is not BoardGame.title:
+        with contextlib.suppress(ArithmeticError):
+            return Decimal(str(value))
+    raise ValidationError("Malformed pagination cursor.", status_code=400)
+
+
 def _after(
     stmt: Select[BoardGame], column: Any, descending: bool, cursor: str
 ) -> Select[BoardGame]:
     """Continue after the cursor row; NULLs are last in both directions."""
-    data = decode_cursor(cursor, required_keys=("v", "id"))
-    value, last_id = data["v"], data["id"]
-    try:
-        last_id = int(last_id)
-        if value is not None and column is not BoardGame.title:
-            value = Decimal(str(value))
-    except (ValueError, ArithmeticError) as exc:
-        raise ValidationError("Malformed pagination cursor.") from exc
+    last_id = decode_position(cursor, "id")
+    value = _cursor_value(column, decode_cursor(cursor, required_keys=("v",))["v"])
     if value is None:
         return stmt.where(column.is_(None), BoardGame.bgg_id > last_id)
     return stmt.where(

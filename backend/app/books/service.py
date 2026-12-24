@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -25,7 +25,7 @@ from app.books.schemas import BookDetailResponse
 from app.catalog.schemas import TitleCardItem, TitlePageResponse
 from app.catalog.service import Media, get_or_create_title, parse_external_id
 from app.core.db import async_session_maker
-from app.core.pagination import decode_cursor, encode_cursor
+from app.core.pagination import decode_position, encode_cursor
 from app.tracking.queries import fetch_statuses_by_external_id
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ async def search_books(
     client: OpenLibraryClient | None = None,
 ) -> TitlePageResponse:
     """Search Open Library by title or author."""
-    page = max(1, int(decode_cursor(cursor, required_keys=("page",))["page"])) if cursor else 1
+    page = max(1, decode_position(cursor, "page", default=1))
     books, has_more = await (client or get_openlibrary_client()).search(query, page)
     statuses = await fetch_statuses_by_external_id(
         session, user_id, "book", [b.openlibrary_id for b in books]
@@ -191,6 +191,11 @@ async def run_book_refresh(
                 for column, value in _values(data).items():
                     if value:  # never replace a known value with an empty one
                         setattr(book, column, value)
+                await session.execute(
+                    update(Media)
+                    .where(Media.id == book.media_id)
+                    .values(title=book.title, release_year=book.first_publish_year)
+                )
                 refreshed += 1
             await session.commit()
     return {"refreshed": refreshed, "failed": failed}

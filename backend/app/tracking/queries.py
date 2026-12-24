@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import sqlalchemy as sa
-from sqlalchemy import ScalarSelect, select
+from sqlalchemy import ColumnElement, ScalarSelect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.kinds import TitleKind
@@ -53,6 +53,16 @@ async def is_media_tracked_by_user(
         .limit(1)
     )
     return (await session.execute(stmt)).first() is not None
+
+
+def is_tracked(media_id: Any) -> ColumnElement[bool]:
+    """Condition: any user has the title in the library, a list, the ratings or the history."""
+    return sa.or_(
+        *(
+            sa.exists().where(table.media_id == media_id)
+            for table in (LibraryEntry, ListItem, Rating, WatchEvent)
+        )
+    )
 
 
 async def fetch_followed_media_ids(session: AsyncSession) -> set[uuid.UUID]:

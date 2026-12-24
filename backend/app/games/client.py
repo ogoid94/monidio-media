@@ -116,10 +116,9 @@ def id_list(ids: Sequence[int]) -> str:
     return f"({','.join(str(int(i)) for i in ids)})"
 
 
-def quote(text: str) -> str:
-    """Quote user text for a query. Quotes and backslashes would end the string."""
-    cleaned = "".join(c for c in text if c.isprintable() and c not in '"\\;')
-    return f'"{cleaned.strip()}"'
+def clean_search(text: str) -> str:
+    """Remove what IGDB can't search for. Quotes and backslashes would end the string."""
+    return "".join(c for c in text if c.isprintable() and c not in '"\\;').strip()
 
 
 def base_conditions(game_types: Sequence[int], show_adult: bool) -> list[str]:
@@ -225,7 +224,7 @@ class IgdbClient:
         """Run a query on /games."""
         body = _GAME_FIELDS
         if search is not None:
-            body += f" search {quote(search)};"
+            body += f' search "{clean_search(search)}";'
         body += f" where {' & '.join(conditions)};"
         if sort:
             body += f" sort {sort};"

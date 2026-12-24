@@ -12,9 +12,12 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog.models import Media
+from app.core.pagination import encode_cursor
 from app.games import service as games
 from app.games.client import IgdbClient, parse_game
 from app.games.models import Game
+from app.tracking.models import LibraryEntry
+from app.users.models import User
 
 pytestmark = [pytest.mark.docker, pytest.mark.usefixtures("clean_provider_caches")]
 
@@ -140,6 +143,27 @@ async def test_search_text_cannot_change_the_query(
     assert 'search "zelda where id = 1  limit 9";' in igdb.bodies[0]
     assert igdb.bodies[0].count("where ") == 2  # one of them inside the quoted text
     assert (await get(async_client, user_headers, mode="search", q="  "))["items"] == []
+
+
+async def test_search_without_searchable_text_asks_nothing(
+    async_client: httpx.AsyncClient, user_headers: dict[str, str], igdb: Igdb
+) -> None:
+    for text in ('"', '\\";', " ", "\u202e"):
+        assert (await get(async_client, user_headers, mode="search", q=text))["items"] == []
+    assert igdb.bodies == []
+
+
+async def test_malformed_cursors_are_rejected(
+    async_client: httpx.AsyncClient, user_headers: dict[str, str], igdb: Igdb
+) -> None:
+    for value in ("x", None, [1], -5, 10**40, float("nan")):
+        for mode in ("discover", "trending"):
+            response = await async_client.get(
+                "/api/v1/games",
+                headers=user_headers,
+                params={"mode": mode, "cursor": encode_cursor({"offset": value})},
+            )
+            assert response.status_code == 400, value
 
 
 async def test_adult_games_are_hidden_unless_enabled(
@@ -281,11 +305,28 @@ async def test_refresh_updates_due_games_and_restores_missing_ones(
     sample_titles: dict[str, Media],
 ) -> None:
     fake = Igdb()
-    fake.games = [PORTAL, raw_game(999, name="Next Game", first_release_date=4_000_000_000)]
+    fake.games = [
+        PORTAL,
+        raw_game(999, name="Next Game", first_release_date=4_000_000_000),
+        raw_game(5),
+    ]
     client = make_client(fake)
 
     async def refresh() -> dict[str, int]:
         return await games.run_game_refresh(session_factory=session_factory, client=client)
+
+    async with session_factory() as session:
+        user = User(email="player@example.com")
+        # Opening the page of a game leaves a media row; that alone doesn't store the game
+        session.add_all([user, Media(kind="game", title="Only viewed", igdb_id=5)])
+        await session.flush()
+        for name in ("game", "future_game"):
+            session.add(
+                LibraryEntry(
+                    user_id=user.id, media_id=sample_titles[name].id, status="plan_to_watch"
+                )
+            )
+        await session.commit()
 
     # Only the unreleased game is due
     assert await refresh() == {"refreshed": 1, "failed": 0}

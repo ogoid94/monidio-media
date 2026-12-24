@@ -15,6 +15,7 @@ from app.books import service as books
 from app.books.client import BASE_URL, OpenLibraryClient, parse_description
 from app.books.models import Book
 from app.catalog.models import Media
+from app.core.pagination import encode_cursor
 
 pytestmark = [pytest.mark.docker, pytest.mark.usefixtures("clean_provider_caches")]
 
@@ -149,6 +150,19 @@ async def test_unknown_and_invalid_books(
     assert len(library.requests) == count
 
 
+async def test_malformed_cursors_are_rejected(
+    async_client: httpx.AsyncClient, user_headers: dict[str, str], library: OpenLibrary
+) -> None:
+    for value in ("a", None, -1, 10**30):
+        response = await async_client.get(
+            "/api/v1/books",
+            headers=user_headers,
+            params={"q": "dune", "cursor": encode_cursor({"page": value})},
+        )
+        assert response.status_code == 400, value
+    assert library.requests == []
+
+
 async def test_merged_work_is_followed(
     async_client: httpx.AsyncClient, user_headers: dict[str, str], library: OpenLibrary
 ) -> None:
@@ -191,7 +205,7 @@ async def test_refresh_updates_old_books_in_batches(
 ) -> None:
     fake = OpenLibrary()
     fake.docs = [
-        {"key": "/works/OL893415W", "title": "Dune", "number_of_pages_median": 592},
+        {"key": "/works/OL893415W", "title": "Dune (new)", "number_of_pages_median": 592},
     ]
     client = make_client(fake)
     # Recent books are left alone
@@ -211,5 +225,8 @@ async def test_refresh_updates_old_books_in_batches(
     assert done == {"refreshed": 1, "failed": 0}
     async with session_factory() as session:
         book = (await session.scalars(select(Book))).one()
+        media = await session.get_one(Media, book.media_id)
+    # The library searches and sorts by the title of the media row
+    assert (book.title, media.title, media.release_year) == ("Dune (new)", "Dune (new)", 1965)
     # New values are stored, missing ones don't erase what was known
     assert (book.pages, book.authors, book.first_publish_year) == (592, ["Frank Herbert"], 1965)

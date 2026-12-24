@@ -8,14 +8,14 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog.schemas import TitleCardItem, TitlePageResponse
 from app.catalog.service import Media, get_or_create_title, parse_external_id
 from app.core.db import async_session_maker
-from app.core.pagination import decode_cursor, encode_cursor
+from app.core.pagination import decode_position, encode_cursor
 from app.games.client import (
     SEARCH_GAME_TYPES,
     STANDALONE_GAME_TYPES,
@@ -23,6 +23,7 @@ from app.games.client import (
     IgdbClient,
     IgdbNotConfiguredError,
     base_conditions,
+    clean_search,
     close_igdb_client,
     cover_url,
     get_igdb_client,
@@ -39,6 +40,7 @@ from app.tracking.queries import (
     fetch_followed_media_ids,
     fetch_library_game_ids,
     fetch_statuses_by_external_id,
+    is_tracked,
 )
 
 logger = logging.getLogger(__name__)
@@ -132,10 +134,7 @@ async def list_games(
 ) -> TitlePageResponse:
     """Return one page of Discover, Trending or search results."""
     api = client or get_igdb_client()
-    offset = 0
-    if cursor:
-        offset = int(decode_cursor(cursor, required_keys=("offset",))["offset"])
-        offset = min(max(offset, 0), MAX_OFFSET)
+    offset = min(decode_position(cursor, "offset"), MAX_OFFSET)
     hidden = await fetch_library_game_ids(session, user_id, exclude_statuses)
 
     if mode == "trending":
@@ -150,7 +149,7 @@ async def list_games(
         games = visible[offset : offset + PAGE_SIZE]
         has_more = len(visible) > offset + PAGE_SIZE
     else:
-        text = (q or "").strip()
+        text = clean_search(q or "")
         if mode == "search" and not text:
             return TitlePageResponse()
         if mode == "search":
@@ -320,7 +319,7 @@ async def run_game_refresh(
 ) -> dict[str, int]:
     """Refresh stored games: followed and unreleased ones daily, others weekly.
 
-    Games without stored details (after a backup restore) are fetched again.
+    Tracked games without stored details (after a backup restore) are fetched again.
     """
     maker = session_factory or async_session_maker
     api = client or get_igdb_client()
@@ -333,7 +332,7 @@ async def run_game_refresh(
                 .where(
                     Media.kind == "game",
                     or_(
-                        Game.media_id.is_(None),
+                        and_(Game.media_id.is_(None), is_tracked(Media.id)),
                         Game.fetched_at < datetime.now(UTC) - REFRESH_AFTER,
                         Game.first_release_date > _today(),
                         Media.id.in_(followed),

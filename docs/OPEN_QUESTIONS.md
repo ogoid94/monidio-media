@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Full refactor
+
+| ID | Topic | Decision |
+|---|---|---|
+| R78 | Refactor | No new features, database changes or API routes. Unused code removed, per-title queries batched (library, export, calendar, stats, IMDb Discover), large pages split into shared components. Small UI changes that came with it: the libraries inside Anime, Movies and TV have the same search and "Following only" switch as `/library`; "mark next" on Continue Watching has Undo like Home; failed list and season actions show an error; preferences saved in Settings apply on a new device from the first page, not only after opening Settings. `package-lock.json` regenerated so `npm ci` also works with npm 10 (the image build uses npm 11, which accepted the old file). |
+
 ### 2026-12-24 — Where to watch
 
 | ID | Topic | Decision |

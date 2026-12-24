@@ -11,7 +11,9 @@ description: Frontend conventions for the SvelteKit SPA
   (`npm run gen:api`).
 - Shared components: MediaCard, RatingInput (1–10), StatusPicker,
   FollowToggle, ListPicker, NotesEditor, FilterPanel, RangeSlider,
-  ProgressBar, EpisodeScoreHeatmap, ScreenSectionView. Section differences via props, not copies. Components take a
+  ProgressBar, EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
+  TrackingBar; generic ones in `components/ui/` (SegmentedTabs, ResultsGrid, FilterChips,
+  ToggleSwitch, ConfirmButton). Section differences via props, not copies. Components take a
   mediaId (+ optional season/episode), never section-specific IDs for user actions.
 - No login/sign-up pages; logout links to
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.

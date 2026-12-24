@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Third test round
+
+| ID | Topic | Decision |
+|---|---|---|
+| R80 | Tracking fixes | "Mark All Watched" works on shows that are not in the library yet. Watching only a special adds the show to the library (T-14). Anime episodes count as aired once AniList's airing time has passed, instead of after the next daily sync. Marking a whole season skips episodes that have not aired and accepts up to 2 000 episodes. **Anime seasons:** the next-episode link on Continue Watching opens the season that holds that episode; TMDB episodes without an AniList match can't be tracked (they used to be saved on the open entry); a season made of several entries has no rating of its own, because ratings belong to one entry (T-4); an entry that TMDB does not have gets its own episode list inside its franchise. A TMDB score of 0 means "no votes yet" and is not shown or averaged. |
+
 ### 2026-12-24 — Second test round
 
 | ID | Topic | Decision |

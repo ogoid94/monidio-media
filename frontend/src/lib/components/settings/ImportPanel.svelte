@@ -266,61 +266,46 @@
                 </div>
               {/if}
 
-              {#if (run.report?.warnings?.length ?? 0) > 0 || (run.report?.anime_skipped_count ?? 0) > 0}
-                <div class="p-3 rounded-[10px] border border-amber-500/25 bg-amber-500/[0.07] text-slate-200 space-y-1">
-                  {#each run.report?.warnings ?? [] as warning}
+              {#if run.report?.warnings?.length}
+                <div class="p-3 rounded-[10px] border border-amber-500/25 bg-amber-500/[0.07] space-y-1">
+                  {#each run.report.warnings as warning}
                     <p class="text-xs text-amber-200/90">{warning}</p>
                   {/each}
-                  {#if (run.report?.anime_skipped_titles?.length ?? 0) > 0}
-                    <p class="text-[11px] font-mono text-slate-400 pt-1">
-                      Skipped titles: {run.report?.anime_skipped_titles?.join(', ')}
-                    </p>
-                  {/if}
                 </div>
               {/if}
 
-              {#if run.report?.ambiguous && run.report.ambiguous.length > 0}
-                <div class="space-y-1.5">
-                  <span class="bento-label !text-[10px]">Ambiguous Entries ({run.report.ambiguous.length})</span>
-                  <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-[#06070b]/60">
-                    {#each run.report.ambiguous as item}
-                      <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-                        <span class="font-medium text-slate-200">
-                          {item.title}
-                          {#if item.external_id}
-                            <span class="font-mono text-slate-500">(#{item.external_id})</span>
-                          {/if}
-                        </span>
-                        <span class="text-slate-400 font-mono">
-                          {item.reason}
-                          {#if item.matching_anilist_ids?.length}
-                            (AniList: {item.matching_anilist_ids.join(', ')})
-                          {/if}
-                        </span>
-                      </div>
-                    {/each}
+              {#each [
+                { label: 'Anime Not Imported', items: run.report?.anime_skipped },
+                { label: 'Ambiguous Entries', items: run.report?.ambiguous },
+                { label: 'Unmatched Entries', items: run.report?.unmatched }
+              ] as group (group.label)}
+                {#if group.items?.length}
+                  <div class="space-y-1.5">
+                    <span class="bento-label !text-[10px]">{group.label} ({group.items.length})</span>
+                    <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-[#06070b]/60">
+                      {#each group.items as item}
+                        <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-x-4 gap-y-1 text-[11px]">
+                          <span class="font-medium text-slate-200">
+                            {item.title}
+                            {#if item.external_id}
+                              <span class="font-mono text-slate-500">(#{item.external_id})</span>
+                            {/if}
+                            {#if item.field}
+                              <span class="font-normal text-slate-400">{item.field}</span>
+                            {/if}
+                          </span>
+                          <span class="text-slate-400 sm:text-right">
+                            {item.reason}
+                            {#if item.matching_anilist_ids?.length}
+                              (AniList: {item.matching_anilist_ids.join(', ')})
+                            {/if}
+                          </span>
+                        </div>
+                      {/each}
+                    </div>
                   </div>
-                </div>
-              {/if}
-
-              {#if run.report?.unmatched && run.report.unmatched.length > 0}
-                <div class="space-y-1.5">
-                  <span class="bento-label !text-[10px]">Unmatched Entries ({run.report.unmatched.length})</span>
-                  <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-[#06070b]/60">
-                    {#each run.report.unmatched as item}
-                      <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-                        <span class="font-medium text-slate-200">
-                          {item.title}
-                          {#if item.external_id}
-                            <span class="font-mono text-slate-500">(#{item.external_id})</span>
-                          {/if}
-                        </span>
-                        <span class="text-slate-400">{item.reason}</span>
-                      </div>
-                    {/each}
-                  </div>
-                </div>
-              {/if}
+                {/if}
+              {/each}
             </div>
           {/if}
         </div>

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -275,6 +275,25 @@ async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
         return len(end_date) >= 10 and end_date[:10] > today.isoformat()
 
     return False
+
+
+async def is_anime_complete(
+    session: AsyncSession, media: Media, watched_episodes: Collection[int | None]
+) -> bool:
+    """Return True if these watches (episode numbers) finish an anime entry that has ended."""
+    if not watched_episodes or await is_series_still_airing(session, media):
+        return False
+    row = (
+        await session.execute(
+            text("SELECT episodes, format FROM anime_entries WHERE media_id = :mid"),
+            {"mid": media.id},
+        )
+    ).mappings().first()
+    if row is None:
+        return False
+    if str(row["format"] or "").upper() == "MOVIE":
+        return True
+    return bool(row["episodes"]) and len(set(watched_episodes) - {None}) >= row["episodes"]
 
 
 # ---------------------------------------------------------------------------

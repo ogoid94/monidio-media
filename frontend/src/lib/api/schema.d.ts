@@ -2801,6 +2801,8 @@ export interface components {
         ImportReport: {
             /** Ambiguous */
             ambiguous?: components["schemas"]["ImportDecisionEntry"][];
+            /** Anime Skipped */
+            anime_skipped?: components["schemas"]["ImportDecisionEntry"][];
             /**
              * Anime Skipped Count
              * @default 0

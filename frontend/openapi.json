@@ -4287,6 +4287,13 @@
             "title": "Ambiguous",
             "type": "array"
           },
+          "anime_skipped": {
+            "items": {
+              "$ref": "#/components/schemas/ImportDecisionEntry"
+            },
+            "title": "Anime Skipped",
+            "type": "array"
+          },
           "anime_skipped_count": {
             "default": 0,
             "title": "Anime Skipped Count",

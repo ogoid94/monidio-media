@@ -43,6 +43,8 @@ class ImportReport(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     anime_skipped_count: int = 0
     anime_skipped_titles: list[str] = Field(default_factory=list)
+    #: Anime without a match: `field` lists the episodes, ratings or lists that were left out
+    anime_skipped: list[ImportDecisionEntry] = Field(default_factory=list)
     ambiguous: list[ImportDecisionEntry] = Field(default_factory=list)
     unmatched: list[ImportDecisionEntry] = Field(default_factory=list)
     skipped: list[ImportDecisionEntry] = Field(default_factory=list)

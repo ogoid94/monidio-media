@@ -52,7 +52,8 @@ All data is written directly to Postgres (INGESTION.md).
 - AN-SEG-2 Fallback, applied immediately on every list: hide TMDB items with genre
   _Animation_ **and** Japanese original language / origin country.
 - AN-SEG-3 Admin override table to force-show or force-hide TMDB IDs.
-- AN-SEG-4 Trakt-imported anime items are skipped and listed in the import report with a
+- AN-SEG-4 Anime in a Trakt export is imported onto the AniList entries (I-10), never as a TMDB
+  title. Anime without an exact match is left out and listed in the import report with a
   prominent warning and count.
 
 ### 4.2 Adult content
@@ -97,9 +98,10 @@ All data is written directly to Postgres (INGESTION.md).
 | I-4 | Import report: imported, updated, skipped, unmatched, ambiguous (with reasons). |
 | I-5 | No push back. |
 | I-6 | MAL statuses map directly; **On-Hold → Watching**. |
-| I-7 | An imported watch is skipped if the same title/position already has a watch within ±1 h (any source). |
+| I-7 | An imported watch is skipped if the same title/position already has a watch within ±1 h (any source). An imported watch without a date, and any watch from MAL (which only knows how often an episode was seen), is skipped if there are already that many watches. |
 | I-8 | Upload limits: 50 MB per file, 500 MB / 1 000 files after decompression; unsafe ZIP paths rejected; files deleted after the import finishes; abandoned files removed after 24 h (ARCHITECTURE §11). |
 | I-9 | Two imports for the same user are reconciled one after the other, so they can't create duplicate watches. |
+| I-10 | **Anime in Trakt exports:** each watched or rated episode is saved on its AniList entry, using the AniBridge mapping (S3E13 → "Season 3 Part 2", episode 1). Season and show ratings are imported only if the season or show is a single AniList entry. A show on the watchlist or a list stands for its first entry; a season that was already watched is not set back to Plan to watch. A Trakt watch replaces the MAL watch of the same episode that has no date or one within a day, so using both imports counts every episode once, in either order. Anime movies and everything without an exact match stay in the report. |
 
 ## 7. Discovery
 

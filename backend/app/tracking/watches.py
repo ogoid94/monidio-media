@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, delete, func, or_, select, text
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ from app.tracking.episodes import (
     decode_tracking_cursor,
     encode_tracking_cursor,
     get_aired_anime_episode_count,
+    is_anime_complete,
     is_episode_released,
     is_media_unreleased,
     is_series_still_airing,
@@ -133,10 +134,8 @@ async def _sync_library_status_after_watch_change(
         await session.flush()
         return
 
-    # TV or Anime
-    still_airing = await is_series_still_airing(session, media)
-
     if media.kind == "tv":
+        still_airing = await is_series_still_airing(session, media)
         aired_positions = await get_stored_aired_episode_positions(session, media.id)
         watched_tv_rows = (
             await session.execute(
@@ -157,15 +156,6 @@ async def _sync_library_status_after_watch_change(
             and aired_positions.issubset(watched_tv_set)
         )
     else:
-        # Anime
-        res = await session.execute(
-            text("SELECT episodes, format FROM anime_entries WHERE media_id = :mid"),
-            {"mid": media.id},
-        )
-        row = res.mappings().first()
-        total_eps = int(row["episodes"]) if row and row.get("episodes") is not None else None
-        is_movie_fmt = bool(row and str(row.get("format") or "").upper() == "MOVIE")
-
         watched_anime_eps = (
             await session.scalars(
                 select(WatchEvent.episode_number).where(
@@ -176,17 +166,7 @@ async def _sync_library_status_after_watch_change(
             )
         ).all()
         has_watches = len(watched_anime_eps) > 0
-        watched_eps = {int(e) for e in watched_anime_eps if e is not None}
-
-        if (is_movie_fmt and has_watches and not still_airing) or (
-            not still_airing
-            and total_eps is not None
-            and total_eps > 0
-            and len(watched_eps) >= total_eps
-        ):
-            all_completed = True
-        else:
-            all_completed = False
+        all_completed = await is_anime_complete(session, media, watched_anime_eps)
 
     if all_completed:
         if entry is None:

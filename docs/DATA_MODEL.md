@@ -247,9 +247,13 @@ Applies to status, rating, notes.
 - **Watch events are additive and never overwritten**, with these import-time rules:
   - A dated imported event is **skipped** if the user already has an event (any source) at the
     same media + position with `watched_at` within ±1 h.
-  - An undated imported event is de-duplicated by the unique key (`play_index`).
+  - An undated imported event with `play_index` n is skipped if the position already has n
+    events (any source). The same goes for every MAL event: MAL only tells how often an episode
+    was seen, and a day at most.
   - If an import now has a date for an event that the same source previously imported
     undated (same position and play_index), the existing event's `watched_at` is filled in.
+  - A dated Trakt event takes over a MAL event at the same position that is undated or within
+    24 h (MAL dates are stored as 12:00): `watched_at`, `source` and `play_index` become Trakt's.
 - **Concurrency:** each import's reconciliation runs in transactions that first take
   `pg_advisory_xact_lock(hashtext('import'), user_id)`, so two imports for the same user are
   reconciled one after the other (imports for different users still run in parallel). App

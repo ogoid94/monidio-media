@@ -4,10 +4,16 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 | # | Question | Suggested default |
 |---|---|---|
-| Q1 | **Anime in Trakt imports** are skipped and only listed (AN-SEG-4, R29). Import them instead? | Yes: use the AniBridge mapping to log each watched episode on its AniList entry (e.g. S3E13 → "Season 3 Part 2" episode 1). Season and show ratings only when they map to a single entry. If a MAL import already logged the same episode without a date, fill in the date instead of adding a second watch. Anything without an exact match stays in the report. Anime movies need a check first: the app only stores mappings for shows. |
+| Q3 | **Anime movies in Trakt imports** stay in the report (I-10). Match them too? | Yes, if the AniBridge file contains TMDB movies: extend the sync to store them. Not confirmed yet; the app currently ignores every provider except AniList and TMDB shows. |
 | Q2 | **HowLongToBeat import** for video games? Only Trakt and MAL files are supported (I-1), and other account imports are out of scope (PRD §12). | Yes, as a file upload like Trakt: status, hours played, platform, rating, completion date. Titles are matched with IGDB by name and platform, unclear ones are reported. Needs a real export file to confirm the columns. Completion times on the game page are a separate, smaller option and could come from IGDB (`game_time_to_beats`), without contacting HowLongToBeat. |
 
 ## Decisions log
+
+### 2026-12-24 — Anime in Trakt imports
+
+| ID | Topic | Decision |
+|---|---|---|
+| R91 | Trakt anime | Supersedes R29 and amends AN-SEG-4, I-7; adds I-10. Trakt episodes are saved on their AniList entry through the AniBridge mapping; anything without an exact match stays in the report. Because both imports now reach the same entries, MAL and Trakt watches of one episode count once: Trakt's exact time wins, and MAL adds nothing that is already logged. Watchlist and lists hold whole shows, so the show's first entry is used. |
 
 ### 2026-12-24 — Retest of the whole app
 
@@ -213,7 +219,7 @@ later decision refined one, the later decision stays. Only these changes were ma
 | R26 | Backups | `backup` sidecar, nightly pg_dump (catalog tables schema-only), 14 days. NF-1 raised to ~2.6 GB |
 | R27 | Anime airing data | `anilist_ingest` stays primary; `anilist_airing` GraphQL job for followed airing entries, delivered in M7 |
 | R28 | MAL data | MAL API v2 only (job renamed `mal_sync`, R49); scraper dropped, BeautifulSoup4 removed; lxml kept only for MAL XML import (R50) |
-| R29 | Trakt anime | Still skipped; prominent warning + count in report |
+| R29 | Trakt anime | Still skipped; prominent warning + count in report. **Superseded by R91** |
 | R30 | Docs | Rewritten as proper multi-line markdown; memory checks moved into M1/M2 |
 | R31 | Small fixes | Logout URL includes team domain; MAL date-only → 12:00 user tz; XML parsed without entity resolution |
 

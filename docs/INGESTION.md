@@ -140,9 +140,17 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 | `watched-movies*` / `watched-shows*` | only to derive status when history is incomplete (`watched-playback.json` ignored) |
 
 - Matching by TMDB ID (fallback IMDb/TVDB via TMDB `find`).
-- **Anime items are skipped.** The report shows a prominent warning with the count and the
-  list of skipped titles, suggesting a MAL import for anime history.
-- Status: all aired episodes watched → Completed; some → Watching.
+- **Anime** (PRD I-10): titles that AN-SEG-1/2/3 or AniBridge identify as anime are not stored as
+  TMDB titles. `app/anime/tmdb_lookup.py` turns each TMDB episode into its AniList episode with
+  `anibridge_mappings`, in both directions of the mapping:
+  - One TMDB episode that AniList splits logs all its parts. An AniList episode that TMDB splits
+    is logged with its last part.
+  - A TMDB episode that several AniList entries claim is not guessed.
+  - Mappings without an end are followed up to the last episode in the export.
+  - Left out and reported per title, with the episodes and the reason: no exact match, season or
+    show ratings of several entries, anime movies (the mappings only cover shows). If no mappings
+    are loaded at all, the report says to run the AniBridge sync first.
+- Status: all aired episodes watched → Completed; some → Watching (anime: per AniList entry).
 
 ### MAL (`animelist_*.xml` or `.xml.gz`)
 

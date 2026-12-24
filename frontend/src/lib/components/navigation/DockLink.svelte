@@ -28,7 +28,7 @@
   href={item.path}
   aria-label={collapsed ? item.label : undefined}
   aria-current={active ? 'page' : undefined}
-  class="group relative flex items-center gap-3 h-10 shrink-0 [@media(max-height:800px)]:h-8 rounded-[10px] border text-[13px] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 {collapsed
+  class="group relative flex items-center gap-3 h-10 shrink-0 [@media(max-height:800px)]:h-8 [@media(max-height:640px)]:!h-7 rounded-[10px] border text-[13px] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 {collapsed
     ? 'justify-center px-0'
     : 'px-3'} {active ? activeClass : idleClass}"
 >

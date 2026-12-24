@@ -208,6 +208,7 @@
         />
       {:else}
         <div
+          data-on-dark
           class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-indigo-950/50 via-[#0d111e] to-[#080a12] gap-2"
         >
           <div

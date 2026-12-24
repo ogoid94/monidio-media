@@ -10,7 +10,7 @@ from starlette.responses import RedirectResponse
 
 from app.core.db import get_db_session
 from app.core.errors import ValidationError
-from app.screen.client import TmdbNotFoundError
+from app.screen.client import TmdbApiError, TmdbNotFoundError
 from app.screen.recommendations import get_screen_recommendations
 from app.screen.schemas import (
     ImdbPostersResponse,
@@ -21,6 +21,7 @@ from app.screen.schemas import (
     ScreenRecommendationsResponse,
     SeasonDetailResponse,
     ShowDetailResponse,
+    WatchProvidersResponse,
 )
 from app.screen.service import (
     assemble_live_page,
@@ -32,6 +33,7 @@ from app.screen.service import (
     get_show_detail,
     resolve_imdb_posters,
 )
+from app.screen.watch_providers import get_watch_providers
 from app.users.dependencies import get_current_user
 from app.users.models import User
 from app.users.schemas import UserPreferences
@@ -110,9 +112,29 @@ async def list_movies(
         ) from exc
 
 
-def _wants_mdblist_ratings(user: User) -> bool:
+def _preferences(user: User) -> UserPreferences:
     prefs = user.settings.preferences if user.settings and user.settings.preferences else {}
-    return UserPreferences.model_validate(prefs).show_mdblist_ratings
+    return UserPreferences.model_validate(prefs)
+
+
+def _wants_mdblist_ratings(user: User) -> bool:
+    return _preferences(user).show_mdblist_ratings
+
+
+@router.get("/watch-providers/{kind}/{tmdb_id}", response_model=WatchProvidersResponse)
+async def get_watch_provider_offers(
+    kind: Literal["movie", "tv"],
+    tmdb_id: int,
+    current_user: User = Depends(get_current_user),
+) -> WatchProvidersResponse:
+    """Return where to watch a title in the user's country (T-17)."""
+    try:
+        return await get_watch_providers(kind, tmdb_id, _preferences(current_user).watch_region)
+    except TmdbApiError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Streaming services could not be loaded from TMDB.",
+        ) from exc
 
 
 @router.get("/movies/for-you", response_model=ScreenRecommendationsResponse)

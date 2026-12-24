@@ -18,6 +18,7 @@
     setContinueWatchingSort,
     normalizeContinueWatchingSort
   } from '$lib/stores/preferences';
+  import { DEFAULT_WATCH_REGION, WATCH_REGIONS } from '$lib/utils/regions';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 
@@ -58,6 +59,7 @@
   let showAdult = false;
   let hideUnmappedAnime = false;
   let showMdblistRatings = true;
+  let watchRegion = DEFAULT_WATCH_REGION;
   let saving = false;
   let statusMessage: string | null = null;
   let errorMessage: string | null = null;
@@ -152,6 +154,8 @@
     );
     showMdblistRatings =
       typeof prefs?.show_mdblist_ratings === 'boolean' ? prefs.show_mdblist_ratings : true;
+    watchRegion =
+      typeof prefs?.watch_region === 'string' ? prefs.watch_region : DEFAULT_WATCH_REGION;
     if (typeof prefs?.hide_spoilers === 'boolean' && typeof window !== 'undefined') {
       try {
         if (window.localStorage.getItem('monidio_hide_spoilers') === null) {
@@ -208,6 +212,7 @@
           ...existingPrefs,
           hide_unmapped_anime: hideUnmappedAnime,
           show_mdblist_ratings: showMdblistRatings,
+          watch_region: watchRegion,
           hide_spoilers: $hideSpoilers,
           hide_future_continue_watching: $hideFutureContinueWatching,
           calendar_lookahead_days: $calendarLookaheadDays,
@@ -389,6 +394,18 @@
           <option value={tz}></option>
         {/each}
       </datalist>
+    </div>
+
+    <div>
+      <label for="watch-region" class="block text-xs font-medium text-slate-300 mb-1.5">Country</label>
+      <select id="watch-region" bind:value={watchRegion} class="glass-input w-full sm:w-72 scroll-mt-28">
+        {#each WATCH_REGIONS as region (region.code)}
+          <option value={region.code}>{region.name}</option>
+        {/each}
+      </select>
+      <p class="text-xs text-slate-400 mt-1.5">
+        Used for &quot;Where to Watch&quot; on movie, TV show and anime pages.
+      </p>
     </div>
 
     <div class="flex items-start gap-3 pt-2">

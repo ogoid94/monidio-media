@@ -30,6 +30,7 @@ export type {
   ScreenRecommendationItem,
   ScreenRecommendationsResponse,
   ExternalRatingItem,
+  WatchProvidersResponse,
   MovieDetailResponse,
   ShowDetailResponse,
   ActorCreditItem,

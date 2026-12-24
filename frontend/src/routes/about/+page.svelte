@@ -16,6 +16,13 @@
     </div>
 
     <div class="p-5 space-y-1.5">
+      <h2 class="text-sm font-bold text-white">JustWatch</h2>
+      <p class="text-xs text-slate-300/90 leading-relaxed">
+        &quot;Where to Watch&quot; information is provided by JustWatch (https://www.justwatch.com) through the TMDB API.
+      </p>
+    </div>
+
+    <div class="p-5 space-y-1.5">
       <h2 class="text-sm font-bold text-white">IMDb</h2>
       <p class="text-xs text-slate-300/90 leading-relaxed">
         Information courtesy of IMDb (https://www.imdb.com). Used with permission. Non-commercial dataset dumps provide title ratings and external identifiers.

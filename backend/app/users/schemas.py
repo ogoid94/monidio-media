@@ -6,7 +6,9 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+DEFAULT_WATCH_REGION = "CH"
 
 
 class UserPreferences(BaseModel):
@@ -16,6 +18,14 @@ class UserPreferences(BaseModel):
 
     hide_unmapped_anime: bool = False
     show_mdblist_ratings: bool = True
+    watch_region: str = DEFAULT_WATCH_REGION
+
+    @field_validator("watch_region", mode="before")
+    @classmethod
+    def _valid_region(cls, value: Any) -> str:
+        code = value.strip().upper() if isinstance(value, str) else ""
+        is_valid = len(code) == 2 and code.isascii() and code.isalpha()
+        return code if is_valid else DEFAULT_WATCH_REGION
 
     @model_validator(mode="before")
     @classmethod

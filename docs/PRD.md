@@ -34,6 +34,7 @@ Library. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, A
 | IMDb ratings (movies, shows, **episodes**) + IMDb catalog for Discover | IMDb Non-Commercial Datasets: title.ratings, title.basics, title.episode | Only titles with ≥ 100 votes kept. Downloaded on demand by admin. Personal, non-commercial use only. |
 | Anime (all formats incl. anime movies & airing schedule) | **AniList Kaggle dataset (initial seed) + AniList GraphQL API (daily sync)** | Initial baseline from Kaggle CSV; seasons, non-seasonal formats, and airing entries synced daily via GraphQL. |
 | Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
+| Where to watch | **TMDB API** (data by JustWatch) | Detail-page only, never stored; JustWatch is credited next to the offers and on the About page. |
 | Extra Movie/TV/Anime ratings | **MDBList API** (optional, `MDBLIST_API_KEY`) | Detail-page only (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert). Cached in-process; toggleable per user via `show_mdblist_ratings`. |
 
 All data is written directly to Postgres (INGESTION.md).
@@ -80,6 +81,7 @@ All data is written directly to Postgres (INGESTION.md).
 | T-14 | Logging a watch or a rating for a title not in the library adds it (Completed for movies, Watching otherwise). Setting a movie to Completed logs a watch dated now if it has none. Logging a watch for a Dropped title moves it back to Watching. |
 | T-15 | **Time left** on Watching titles: released, unwatched episodes and their total runtime (specials excluded), plus totals for Watching and Plan to watch. |
 | T-16 | **Forgotten shows**: TV and anime in Watching with released episodes left and no activity (watch or status change) for 60 days, shown as a filter on Continue Watching with a Drop button. |
+| T-17 | **Where to watch** on movie, TV and anime detail pages: services to stream, watch free, rent or buy the title in the user's country (Settings, default Switzerland). Anime shows the offers of the matched TMDB show, labelled "Whole show"; anime without a match shows none. |
 
 ## 6. Imports
 
@@ -155,7 +157,7 @@ Stats count every stored watch event (no de-duplication in stats).
 
 ## 12. Out of scope (v1)
 
-Social, notifications, LLMs/embeddings, streaming availability, offline, native apps,
+Social, notifications, LLMs/embeddings, offline, native apps,
 push-back sync, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,

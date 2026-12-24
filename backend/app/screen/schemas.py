@@ -114,6 +114,24 @@ class ExternalRatingItem(BaseModel):
     url: str | None = None
 
 
+class WatchProviderItem(BaseModel):
+    """One service that offers a title."""
+
+    id: int
+    name: str
+    logo_path: str | None = None
+
+
+class WatchProvidersResponse(BaseModel):
+    """Where to watch a title in one country (T-17)."""
+
+    region: str
+    link: str | None = None
+    stream: list[WatchProviderItem] = Field(default_factory=list)
+    free: list[WatchProviderItem] = Field(default_factory=list)
+    rent_or_buy: list[WatchProviderItem] = Field(default_factory=list)
+
+
 class MovieDetailResponse(BaseModel):
     """Full Movie detail response combining TMDB and IMDb community ratings (T-13)."""
 

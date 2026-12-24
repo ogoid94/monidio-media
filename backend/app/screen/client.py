@@ -250,6 +250,12 @@ class TmdbApiClient:
             self._details_cache.set(cache_key, data)
         return data
 
+    async def fetch_watch_providers(
+        self, kind: Literal["movie", "tv"], tmdb_id: int
+    ) -> dict[str, Any]:
+        """Fetch streaming, rental and purchase offers for all countries (not cached here)."""
+        return await self._request(f"/{kind}/{tmdb_id}/watch/providers")
+
     async def fetch_collection(
         self,
         collection_id: int,

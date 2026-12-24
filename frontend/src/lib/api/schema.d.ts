@@ -1096,6 +1096,26 @@ export interface paths {
         patch: operations["patch_watch_event_api_v1_watch_events__event_id__patch"];
         trace?: never;
     };
+    "/api/v1/watch-providers/{kind}/{tmdb_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Watch Provider Offers
+         * @description Return where to watch a title in the user's country (T-17).
+         */
+        get: operations["get_watch_provider_offers_api_v1_watch_providers__kind___tmdb_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -4460,6 +4480,34 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * WatchProviderItem
+         * @description One service that offers a title.
+         */
+        WatchProviderItem: {
+            /** Id */
+            id: number;
+            /** Logo Path */
+            logo_path?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * WatchProvidersResponse
+         * @description Where to watch a title in one country (T-17).
+         */
+        WatchProvidersResponse: {
+            /** Free */
+            free?: components["schemas"]["WatchProviderItem"][];
+            /** Link */
+            link?: string | null;
+            /** Region */
+            region: string;
+            /** Rent Or Buy */
+            rent_or_buy?: components["schemas"]["WatchProviderItem"][];
+            /** Stream */
+            stream?: components["schemas"]["WatchProviderItem"][];
+        };
+        /**
          * WatchTimeTotals
          * @description Overall watch time summary and temporal series (PRD §9, DATA_MODEL §7).
          */
@@ -6524,6 +6572,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_watch_provider_offers_api_v1_watch_providers__kind___tmdb_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "movie" | "tv";
+                tmdb_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchProvidersResponse"];
                 };
             };
             /** @description Validation Error */

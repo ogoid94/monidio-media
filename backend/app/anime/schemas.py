@@ -162,7 +162,6 @@ class TmdbEpisodeComparisonItem(BaseModel):
     imdb_votes: int | None = None
     is_mapped: bool = False
     is_conflicting: bool = False
-    fallback_media_id: uuid.UUID | None = None
     mapped_anilist_episodes: list[MappedEpisodeRef] = Field(default_factory=list)
 
 

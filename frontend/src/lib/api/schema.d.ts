@@ -4104,8 +4104,6 @@ export interface components {
             air_date?: string | null;
             /** Episode Number */
             episode_number: number;
-            /** Fallback Media Id */
-            fallback_media_id?: string | null;
             /** Imdb Rating */
             imdb_rating?: number | null;
             /** Imdb Votes */

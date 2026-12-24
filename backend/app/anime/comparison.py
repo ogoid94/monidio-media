@@ -386,7 +386,7 @@ async def build_anime_tmdb_comparison(
         await session.execute(
             text(
                 """
-                SELECT format, episodes
+                SELECT format, episodes, status
                 FROM anime_view
                 WHERE anilist_id = :aid
                 """
@@ -404,6 +404,8 @@ async def build_anime_tmdb_comparison(
         if focal_meta_row and focal_meta_row.get("episodes") is not None
         else None
     )
+
+    focal_airing = bool(focal_meta_row and focal_meta_row.get("status") == "RELEASING")
 
     is_movie_format = focal_format == "MOVIE"
 
@@ -471,7 +473,7 @@ async def build_anime_tmdb_comparison(
     is_standalone_movie = is_movie_format or (
         focal_format in _NON_TV_STANDALONE_FORMATS
         and not candidate_tmdb_ids
-        and (focal_episodes_count == 1 or focal_episodes_count is None)
+        and (focal_episodes_count == 1 or (focal_episodes_count is None and not focal_airing))
     )
 
     has_conflicting_tmdb_shows = len(candidate_tmdb_ids) > 1
@@ -644,7 +646,6 @@ async def build_anime_tmdb_comparison(
                         name=f"Episode {ep_n}",
                         is_mapped=True,
                         is_conflicting=(tid, s_num, ep_n) in conflicting_tmdb_eps,
-                        fallback_media_id=resolved_media_ids.get(focal_anilist_id),
                         mapped_anilist_episodes=[
                             MappedEpisodeRef(
                                 anilist_id=aid,
@@ -732,7 +733,6 @@ async def build_anime_tmdb_comparison(
                         imdb_votes=ep_meta.get("imdb_votes"),
                         is_mapped=is_mapped,
                         is_conflicting=is_conf,
-                        fallback_media_id=resolved_media_ids.get(focal_anilist_id),
                         mapped_anilist_episodes=[
                             MappedEpisodeRef(
                                 anilist_id=aid,

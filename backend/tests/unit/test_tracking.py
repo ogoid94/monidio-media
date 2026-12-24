@@ -303,7 +303,7 @@ class MockTrackingSession:
                 and ep.air_date <= today
             ]
             if "count" in sql.lower():
-                return _MockResult(scalar_val=len(valid_eps))
+                return _MockResult(scalar_val=len(valid_eps), rows=[(mid, len(valid_eps))])
             select_part = sql.split("FROM")[0]
             sorted_eps = sorted(valid_eps, key=lambda e: (e.season_number, e.episode_number))
             if "episodes.season_number" not in select_part:
@@ -328,6 +328,7 @@ class MockTrackingSession:
                     "status": None,
                     "episodes": None,
                     "next_airing_episode": None,
+                    "aired": data.get("episodes"),
                     **data,
                 }
             return _MockResult(mappings_data=[data] if data else [])

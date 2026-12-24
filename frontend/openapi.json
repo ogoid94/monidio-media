@@ -7787,18 +7787,6 @@
             "title": "Episode Number",
             "type": "integer"
           },
-          "fallback_media_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fallback Media Id"
-          },
           "imdb_rating": {
             "anyOf": [
               {
@@ -8379,7 +8367,7 @@
             "items": {
               "$ref": "#/components/schemas/WatchEventBulkEpisodeItem"
             },
-            "maxItems": 500,
+            "maxItems": 2000,
             "minItems": 1,
             "title": "Items",
             "type": "array"

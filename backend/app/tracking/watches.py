@@ -19,6 +19,7 @@ from app.tracking.episodes import (
     decode_tracking_cursor,
     encode_tracking_cursor,
     get_aired_anime_episode_count,
+    is_episode_released,
     is_media_unreleased,
     is_series_still_airing,
     resolve_and_ensure_stored,
@@ -137,7 +138,6 @@ async def _sync_library_status_after_watch_change(
                 select(WatchEvent.season_number, WatchEvent.episode_number).where(
                     WatchEvent.user_id == user_id,
                     WatchEvent.media_id == media.id,
-                    WatchEvent.season_number > 0,
                     WatchEvent.episode_number.is_not(None),
                 )
             )
@@ -145,7 +145,7 @@ async def _sync_library_status_after_watch_change(
         watched_tv_set = {
             (int(s), int(e)) for s, e in watched_tv_rows if s is not None and e is not None
         }
-        has_watches = len(watched_tv_set) > 0
+        has_watches = len(watched_tv_set) > 0  # specials count: they keep the show in the library
         all_completed = (
             not still_airing
             and bool(aired_positions)
@@ -352,7 +352,10 @@ async def bulk_record_watch_events(
             item.episode_number,
             target_type="watch_event",
         )
-        await assert_episode_released(session, media, item.season_number, item.episode_number)
+        if not await is_episode_released(
+            session, media, item.season_number, item.episode_number
+        ):
+            continue
 
         event = WatchEvent(
             user_id=user_id,
@@ -367,14 +370,14 @@ async def bulk_record_watch_events(
         session.add(event)
         count += 1
 
+    if count == 0:
+        raise InvalidPositionError("Cannot log watch events for an unreleased episode.")
     await session.flush()
 
     for media in touched_media.values():
         await _sync_library_status_after_watch_change(session, user_id, media, now)
 
-    if count > 0:
-        await session.flush()
-
+    await session.flush()
     return count
 
 
@@ -419,9 +422,7 @@ async def record_full_title_watch(
     media_id: uuid.UUID,
 ) -> int:
     """Complete all unwatched aired episodes for a TV show or Anime, or log a full rewatch pass."""
-    media = await session.get(Media, media_id)
-    if media is None:
-        raise TrackingNotFoundError(f"Media {media_id} not found.")
+    media = await resolve_and_ensure_stored(session, media_id)
     if await is_media_unreleased(session, media):
         raise InvalidPositionError("Cannot log watch events for an unreleased title.")
 

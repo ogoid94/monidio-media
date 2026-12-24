@@ -664,6 +664,18 @@ async def test_live_page_timeout_returns_partial_and_skips_nothing(
 
 
 @pytest.mark.asyncio
+async def test_tmdb_client_reads_zero_scores_as_unrated() -> None:
+    """TMDB's 0.0 means "no votes yet", so it must not be shown or averaged (T-13)."""
+    season = {"vote_average": 0, "episodes": [{"vote_average": 0.0}, {"vote_average": 7.5}]}
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=season))
+    client = TmdbApiClient(api_key="test", http_client=httpx.AsyncClient(transport=transport))
+    assert await client._request("/tv/1/season/1") == {
+        "vote_average": None,
+        "episodes": [{"vote_average": None}, {"vote_average": 7.5}],
+    }
+
+
+@pytest.mark.asyncio
 async def test_tmdb_client_backoff_on_429_and_503() -> None:
     """FT-M2-3: TMDB 429/5xx triggers exponential backoff and recovers."""
     attempts = 0

@@ -113,6 +113,22 @@ _ONGOING_TV_STATUSES = frozenset(
 )
 _ONGOING_ANIME_STATUSES = frozenset({"RELEASING", "NOT_YET_RELEASED", "HIATUS"})
 
+# Aired episodes of `anime_entries ae` (NULL when unknown). AniList is synced once a day, so
+# the "next" episode counts as aired as soon as its airing time has passed. Put into queries
+# with `.replace(":aired", ...)`.
+AIRED_ANIME_EPISODES_SQL = """
+    CASE
+        WHEN ae.status IN ('RELEASING', 'NOT_YET_RELEASED') AND ae.next_airing_episode IS NOT NULL
+            THEN LEAST(
+                GREATEST(0, ae.next_airing_episode
+                    - CASE WHEN ae.next_airing_at <= now() THEN 0 ELSE 1 END),
+                NULLIF(ae.episodes, 0)
+            )
+        WHEN ae.status = 'NOT_YET_RELEASED' THEN 0
+        ELSE ae.episodes
+    END
+"""
+
 
 async def _get_show_airing(session: AsyncSession, media_id: uuid.UUID) -> Any:
     """Return the stored (first_air_date, status, next_episode_air_date) row of a show."""
@@ -131,7 +147,8 @@ async def _get_anime_airing(session: AsyncSession, media_id: uuid.UUID) -> Any:
         await session.execute(
             text(
                 """
-                SELECT status, start_date, end_date, season_year, episodes, next_airing_episode
+                SELECT status, start_date, end_date, season_year, episodes, next_airing_episode,
+                       next_airing_at <= now() AS next_has_aired
                 FROM anime_entries
                 WHERE media_id = :mid
                 """
@@ -182,7 +199,7 @@ async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
         return first_air is None or first_air > today
 
     row = await _get_anime_airing(session, media.id)
-    if not row:
+    if not row or row.get("next_has_aired"):
         return False
     if str(row.get("status") or "").upper() in ("NOT_YET_RELEASED", "NOT_YET_AIRED"):
         return True
@@ -285,27 +302,15 @@ async def get_aired_anime_episode_counts(
         await session.execute(
             text(
                 """
-                SELECT media_id, episodes, next_airing_episode, status
-                FROM anime_entries
-                WHERE media_id = ANY(:mids)
-                """
+                SELECT ae.media_id, :aired AS aired
+                FROM anime_entries ae
+                WHERE ae.media_id = ANY(:mids)
+                """.replace(":aired", AIRED_ANIME_EPISODES_SQL)
             ),
             {"mids": list(media_ids)},
         )
     ).mappings().all()
-    counts: dict[uuid.UUID, int | None] = {}
-    for row in rows:
-        status = str(row["status"] or "").upper()
-        episodes = row["episodes"]
-        next_ep = row["next_airing_episode"]
-        if status == "NOT_YET_RELEASED":
-            counts[row["media_id"]] = 0
-        elif status == "RELEASING" and next_ep is not None:
-            aired = max(0, next_ep - 1)
-            counts[row["media_id"]] = min(aired, episodes) if episodes else aired
-        else:
-            counts[row["media_id"]] = episodes
-    return counts
+    return {row["media_id"]: row["aired"] for row in rows}
 
 
 async def get_aired_anime_episode_count(
@@ -316,20 +321,19 @@ async def get_aired_anime_episode_count(
     return (await get_aired_anime_episode_counts(session, [media_id])).get(media_id)
 
 
-async def assert_episode_released(
+async def is_episode_released(
     session: AsyncSession,
     media: Media,
     season_number: int | None,
     episode_number: int | None,
-) -> None:
-    """Reject watch events for individual episodes that have not aired yet (T-4)."""
+) -> bool:
+    """Return False for an individual episode that has not aired yet."""
     if episode_number is None:
-        return
+        return True
     if media.kind == "anime" and season_number is None:
         aired = await get_aired_anime_episode_count(session, media.id)
-        if aired is not None and episode_number > aired:
-            raise InvalidPositionError("Cannot log watch events for an unreleased episode.")
-    elif media.kind == "tv" and season_number is not None and season_number > 0:
+        return aired is None or episode_number <= aired
+    if media.kind == "tv" and season_number is not None and season_number > 0:
         air_date = (
             await session.execute(
                 select(Episode.air_date).where(
@@ -339,8 +343,19 @@ async def assert_episode_released(
                 )
             )
         ).scalar_one_or_none()
-        if air_date is not None and air_date > datetime.now(UTC).date():
-            raise InvalidPositionError("Cannot log watch events for an unreleased episode.")
+        return air_date is None or air_date <= datetime.now(UTC).date()
+    return True
+
+
+async def assert_episode_released(
+    session: AsyncSession,
+    media: Media,
+    season_number: int | None,
+    episode_number: int | None,
+) -> None:
+    """Reject watch events for individual episodes that have not aired yet (T-4)."""
+    if not await is_episode_released(session, media, season_number, episode_number):
+        raise InvalidPositionError("Cannot log watch events for an unreleased episode.")
 
 
 async def mark_all_regular_episodes_watched(

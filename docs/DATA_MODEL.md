@@ -224,6 +224,9 @@ user_source_sync(user_id, source, last_import_at, PK(user_id, source))
 - `hours_played` and `platform` are only accepted for video games (PRD S-6).
 - Books, board games and video games have title-level events and ratings only. A first event or
   rating creates the entry as Completed; removing events never changes or deletes it (PRD S-5).
+- **Concurrency:** every request that changes tracking data first takes
+  `pg_advisory_xact_lock(hashtext('tracking'), user_id)`, so one user's changes run one after
+  the other. Imports use their own lock (§8).
 - Validation in the service layer: season ratings only for TV; anime events/ratings never set
   season_number; movies never set either.
 
@@ -250,6 +253,6 @@ Applies to status, rating, notes.
 - **Concurrency:** each import's reconciliation runs in transactions that first take
   `pg_advisory_xact_lock(hashtext('import'), user_id)`, so two imports for the same user are
   reconciled one after the other (imports for different users still run in parallel). App
-  writes don't take the lock: a manual watch logged during an import is checked against by
+  writes don't take this lock: a manual watch logged during an import is checked against by
   later import batches, and the ±1 h rule only applies to imported events.
 - Every decision goes into the import report.

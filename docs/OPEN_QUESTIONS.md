@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Retest of the whole app
+
+| ID | Topic | Decision |
+|---|---|---|
+| R90 | Fixes after retesting all sections | **Simultaneous changes:** one user's tracking changes run one after the other (advisory lock, DATA_MODEL §6), so a double tap no longer fails with an error. **TMDB problems:** a TMDB outage answers 502 and an unknown title 404, and detail pages show that message instead of "not found". Malformed page cursors return 400 everywhere. **Undo** (Home, Continue Watching, Calendar, History) puts back the status and the follow setting. Removing the last watch of a movie, show or anime by any other way still takes it out of the library, unless it has notes. **Settings:** the form can be used once the saved settings have loaded, and a failed save keeps what was entered. **Start without internet:** new containers no longer download development tools when they start. Cards without a poster are readable in the light theme, and the side menu fits windows from 600 px height. |
+
 ### 2026-12-24 — Books, board games and video games
 
 | ID | Topic | Decision |

@@ -61,6 +61,7 @@ flowchart LR
 `depends_on: { migrate: { condition: service_completed_successfully } }`.
 Only `migrate` runs Alembic; `app` and `worker` never migrate. At startup both check that
 the DB revision equals the code's Alembic head and exit with an error otherwise.
+Containers run the packages built into the image (`UV_NO_SYNC=1`) and start without internet.
 
 Secrets/config in `.env`: `TMDB_API_KEY`, `DATABASE_URL`,
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
@@ -240,7 +241,8 @@ Since nothing is ever removed after rendering, a card that appears is final.
   - If several results of the right kind exist, take the first.
   - "No match" rows (`tmdb_id IS NULL`) are re-checked when `checked_at` is older than 30 days.
     Positive matches are kept.
-- Retry with backoff on 429/5xx; one anime-exclusion function (`screen.service.filter_anime()`)
+- Retry with backoff on 429/5xx, then `502`; a title TMDB doesn't know → `404`. Lists return the
+  items found so far instead. One anime-exclusion function (`screen.service.filter_anime()`)
   on every TMDB result path.
 
 ### Open Library and IGDB

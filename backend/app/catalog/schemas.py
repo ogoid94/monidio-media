@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.catalog.kinds import TitleKind
+
 
 class AnimeUpsertItem(BaseModel):
     """Item payload for bulk anime identity ingestion."""
@@ -18,3 +20,33 @@ class AnimeUpsertItem(BaseModel):
     mal_id: int | None = Field(
         default=None, gt=0, description="MyAnimeList cross-reference ID"
     )
+
+
+class BoardGameUpsertItem(BaseModel):
+    """Item payload for bulk board game identity ingestion."""
+
+    bgg_id: int
+    title: str
+    release_year: int | None = None
+
+
+class TitleCardItem(BaseModel):
+    """Card of a book, board game or video game in search and browse results."""
+
+    kind: TitleKind
+    external_id: str
+    title: str
+    subtitle: str | None = None
+    release_year: int | None = None
+    poster_path: str | None = None
+    #: Community score on a 0-10 scale
+    score: float | None = None
+    is_unreleased: bool = False
+    library_status: str | None = None
+
+
+class TitlePageResponse(BaseModel):
+    """One page of cards with an opaque cursor for the next one."""
+
+    items: list[TitleCardItem] = Field(default_factory=list)
+    next_cursor: str | None = None

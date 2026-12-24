@@ -3,23 +3,27 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.exceptions import (
     CatalogError,
+    InvalidExternalIdError,
     InvalidMediaKindError,
     MediaConstraintViolationError,
 )
+from app.catalog.kinds import TitleKind
 from app.catalog.models import Media
 from app.catalog.schemas import (
     AnimeUpsertItem,
+    BoardGameUpsertItem,
 )
 
 logger = logging.getLogger(__name__)
@@ -29,14 +33,18 @@ VALID_KINDS = {"movie", "tv", "anime"}
 
 __all__ = [
     "AnimeUpsertItem",
+    "BoardGameUpsertItem",
     "CatalogError",
     "InvalidMediaKindError",
     "Media",
     "MediaConstraintViolationError",
     "bulk_upsert_anime",
+    "bulk_upsert_boardgames",
     "get_media_by_id",
     "get_media_by_ids",
     "get_or_create",
+    "get_or_create_title",
+    "parse_external_id",
 ]
 
 
@@ -362,3 +370,74 @@ async def get_media_by_ids(
     result = await session.execute(stmt)
     return list(result.scalars().all())
 
+
+_ID_COLUMNS = {
+    "book": Media.openlibrary_id,
+    "boardgame": Media.bgg_id,
+    "game": Media.igdb_id,
+}
+_OPENLIBRARY_WORK_ID = re.compile(r"OL[0-9]{1,12}W")
+_MAX_INT32 = 2**31 - 1
+
+
+def parse_external_id(kind: TitleKind, external_id: str) -> str | int:
+    """Validate the provider ID of a book, board game or video game."""
+    if kind == "book":
+        if _OPENLIBRARY_WORK_ID.fullmatch(external_id):
+            return external_id
+    elif external_id.isascii() and external_id.isdigit() and 0 < int(external_id) <= _MAX_INT32:
+        return int(external_id)
+    raise InvalidExternalIdError(f"Invalid {kind} ID: {external_id!r}.")
+
+
+async def get_or_create_title(
+    session: AsyncSession,
+    kind: TitleKind,
+    external_id: str,
+    *,
+    title: str | None = None,
+    release_year: int | None = None,
+) -> Media:
+    """Return the identity row of a book, board game or video game, creating it if missing.
+
+    `title` and `release_year` are only used for a new row or to fill in empty values.
+    """
+    column = _ID_COLUMNS[kind]
+    value = parse_external_id(kind, external_id)
+    await session.execute(
+        pg_insert(Media)
+        .values({"kind": kind, column.key: value, "title": title, "release_year": release_year})
+        .on_conflict_do_nothing(index_elements=[column])
+    )
+    media = (await session.execute(select(Media).where(column == value))).scalar_one()
+    if media.title is None and title is not None:
+        media.title = title
+    if media.release_year is None and release_year is not None:
+        media.release_year = release_year
+    return media
+
+
+async def bulk_upsert_boardgames(
+    session: AsyncSession,
+    items: Sequence[BoardGameUpsertItem],
+    *,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+) -> dict[int, uuid.UUID]:
+    """Upsert board game identity rows (unique `bgg_id`s) and return {bgg_id: media_id}."""
+    mapping: dict[int, uuid.UUID] = {}
+    for start in range(0, len(items), chunk_size):
+        chunk = items[start : start + chunk_size]
+        stmt = pg_insert(Media).values(
+            [{"kind": "boardgame", **item.model_dump()} for item in chunk]
+        )
+        rows = await session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[Media.bgg_id],
+                set_={
+                    "title": stmt.excluded.title,
+                    "release_year": func.coalesce(stmt.excluded.release_year, Media.release_year),
+                },
+            ).returning(Media.bgg_id, Media.id)
+        )
+        mapping.update({bgg_id: media_id for bgg_id, media_id in rows if bgg_id is not None})
+    return mapping

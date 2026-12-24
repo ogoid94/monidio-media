@@ -29,7 +29,7 @@ class IngestionRun(Base):
     __tablename__ = "ingestion_runs"
     __table_args__ = (
         CheckConstraint(
-            "source IN ('anilist', 'mal', 'imdb', 'anibridge')",
+            "source IN ('anilist', 'mal', 'imdb', 'anibridge', 'boardgames')",
             name="ck_ingestion_runs_source",
         ),
         CheckConstraint(

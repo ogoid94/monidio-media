@@ -1354,7 +1354,7 @@ class TestChallenge6DatabaseConstraintsAndMetadataParity:
         # ck_media_kind_values
         assert "ck_media_kind_values" in constraints
         ck_kind = constraints["ck_media_kind_values"]
-        assert "kind IN ('movie', 'tv', 'anime')" in str(ck_kind.sqltext)
+        assert "'movie', 'tv', 'anime', 'book', 'boardgame', 'game'" in str(ck_kind.sqltext)
 
         # ck_media_anime_anilist
         assert "ck_media_anime_anilist" in constraints
@@ -1364,7 +1364,7 @@ class TestChallenge6DatabaseConstraintsAndMetadataParity:
         # ck_media_screen_tmdb
         assert "ck_media_screen_tmdb" in constraints
         ck_screen = constraints["ck_media_screen_tmdb"]
-        assert "(kind <> 'anime') = (tmdb_id IS NOT NULL)" in str(ck_screen.sqltext)
+        assert "(kind IN ('movie', 'tv')) = (tmdb_id IS NOT NULL)" in str(ck_screen.sqltext)
 
     def test_media_table_unique_constraints(self) -> None:
         """Verify unique constraints uq_media_kind_tmdb_id and uq_media_anilist_id."""

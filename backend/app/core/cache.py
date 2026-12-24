@@ -239,6 +239,21 @@ mdblist_ratings_cache = register_cache(
 for_you_recs_cache = register_cache(
     BoundedTTLCache(name="for_you_recs", maxsize=200, ttl=900)
 )
+openlibrary_search_cache = register_cache(
+    BoundedTTLCache(name="openlibrary_search", maxsize=500, ttl=3600)
+)
+openlibrary_details_cache = register_cache(
+    BoundedTTLCache(name="openlibrary_details", maxsize=1000, ttl=86400)
+)
+igdb_lists_cache = register_cache(
+    BoundedTTLCache(name="igdb_lists", maxsize=500, ttl=3600)
+)
+igdb_trending_cache = register_cache(
+    BoundedTTLCache(name="igdb_trending", maxsize=10, ttl=21600)
+)
+igdb_details_cache = register_cache(
+    BoundedTTLCache(name="igdb_details", maxsize=1000, ttl=86400)
+)
 
 __all__ = [
     "BoundedTTLCache",
@@ -250,7 +265,12 @@ __all__ = [
     "get_cache",
     "get_cache_stats",
     "get_or_create_cache",
+    "igdb_details_cache",
+    "igdb_lists_cache",
+    "igdb_trending_cache",
     "mdblist_ratings_cache",
+    "openlibrary_details_cache",
+    "openlibrary_search_cache",
     "register_cache",
     "tmdb_details_cache",
     "tmdb_search_cache",

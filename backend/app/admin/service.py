@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.schemas import (
@@ -223,29 +224,17 @@ async def upsert_admin_tmdb_override(
     body: TmdbOverrideCreate,
 ) -> TmdbOverrideItem:
     """Create or update a TMDB anime override (force_show or force_hide)."""
-    now = datetime.now(UTC)
-    stmt = select(TmdbOverride).where(
-        TmdbOverride.kind == body.kind,
-        TmdbOverride.tmdb_id == body.tmdb_id,
-    )
-    existing = (await session.execute(stmt)).scalar_one_or_none()
-    if existing is not None:
-        existing.action = body.action
-        existing.note = body.note
-        existing.updated_at = now
-        obj = existing
-    else:
-        obj = TmdbOverride(
-            kind=body.kind,
-            tmdb_id=body.tmdb_id,
-            action=body.action,
-            note=body.note,
-            updated_at=now,
+    changes = {"action": body.action, "note": body.note, "updated_at": datetime.now(UTC)}
+    result = await session.execute(
+        pg_insert(TmdbOverride)
+        .values(kind=body.kind, tmdb_id=body.tmdb_id, **changes)
+        .on_conflict_do_update(
+            index_elements=[TmdbOverride.kind, TmdbOverride.tmdb_id], set_=changes
         )
-        session.add(obj)
-
-    await session.flush()
-    return TmdbOverrideItem.model_validate(obj)
+        .returning(TmdbOverride)
+        .execution_options(populate_existing=True)
+    )
+    return TmdbOverrideItem.model_validate(result.scalar_one())
 
 
 async def delete_admin_tmdb_override(

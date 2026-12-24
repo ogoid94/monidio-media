@@ -12,7 +12,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.boardgames import service as boardgames
@@ -60,35 +59,25 @@ async def is_title_unreleased(session: AsyncSession, media: Media) -> bool:
 async def _get_or_create_entry(
     session: AsyncSession, user_id: uuid.UUID, media: Media, status: str, now: datetime
 ) -> tuple[LibraryEntry, bool]:
-    """Return (locked entry, created). `status` is only used for a new entry.
-
-    The lock makes a second request for the same title wait (a double tap), so it sees what
-    the first one saved instead of failing or logging a second finish.
-    """
-    inserted = await session.execute(
-        pg_insert(LibraryEntry)
-        .values(
-            user_id=user_id,
-            media_id=media.id,
-            status=status,
-            is_followed=False,
-            status_updated_at=now,
-            created_at=now,
-            updated_at=now,
+    """Return (entry, created). `status` is only used for a new entry."""
+    entry = await session.scalar(
+        select(LibraryEntry).where(
+            LibraryEntry.user_id == user_id, LibraryEntry.media_id == media.id
         )
-        .on_conflict_do_nothing(index_elements=[LibraryEntry.user_id, LibraryEntry.media_id])
-        .returning(LibraryEntry.id)
     )
-    created = inserted.first() is not None
-    entry = (
-        await session.execute(
-            select(LibraryEntry)
-            .where(LibraryEntry.user_id == user_id, LibraryEntry.media_id == media.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-    ).scalar_one()
-    return entry, created
+    if entry is not None:
+        return entry, False
+    entry = LibraryEntry(
+        user_id=user_id,
+        media_id=media.id,
+        status=status,
+        is_followed=False,
+        status_updated_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(entry)
+    return entry, True
 
 
 def _set_status(entry: LibraryEntry, status: str, now: datetime) -> None:
@@ -187,5 +176,4 @@ async def save_title_entry(
     if req.status == "completed" and media.kind != "boardgame":
         await _log_finish_if_new(session, user_id, media, previous_status, now)
     await session.flush()
-    await session.refresh(entry)  # the database sets updated_at itself on a new entry
     return entry

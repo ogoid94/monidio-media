@@ -6,9 +6,11 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from fastapi import status
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import ValidationError
 from app.tracking.episodes import (
     decode_tracking_cursor,
     encode_tracking_cursor,
@@ -311,9 +313,14 @@ async def list_items_in_list(
 
     stmt = select(ListItem).where(ListItem.list_id == list_id)
     if cursor:
-        raw_pos, raw_id = decode_tracking_cursor(cursor)
-        cursor_pos = int(raw_pos)
-        cursor_mid = uuid.UUID(raw_id)
+        try:
+            raw_pos, raw_id = decode_tracking_cursor(cursor)
+            cursor_pos = int(raw_pos)
+            cursor_mid = uuid.UUID(raw_id)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(
+                "Malformed pagination cursor.", status_code=status.HTTP_400_BAD_REQUEST
+            ) from exc
         stmt = stmt.where(
             or_(
                 ListItem.position > cursor_pos,

@@ -21,6 +21,7 @@ from app.catalog.anibridge import (
 )
 from app.screen.client import (
     TmdbApiClient,
+    TmdbNotFoundError,
     get_tmdb_client,
 )
 from app.screen.comparison import (
@@ -79,6 +80,7 @@ __all__ = [
     "TALK_SHOW_GENRE_ID",
     "ExternalRatingItem",
     "TmdbApiClient",
+    "TmdbNotFoundError",
     "_extract_and_enrich_similar_items",
     "assemble_live_page",
     "decode_live_cursor",

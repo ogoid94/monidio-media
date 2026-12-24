@@ -30,6 +30,7 @@ from app.imports.trakt import ParsedTraktExport, TraktMediaRef
 from app.imports.trakt_anime import MediaKey, Target, TraktAnimeMatcher, media_key
 from app.screen.service import (
     TmdbApiClient,
+    TmdbNotFoundError,
     ensure_stored,
     find_tmdb_by_external_id,
     get_overrides_map,
@@ -87,13 +88,16 @@ async def reconcile_trakt_export(
                     )
                 if tmdb_id is None:
                     resolved_cache[key] = None
-                    unmatched_reasons[key] = "Could not resolve TMDB ID for Trakt item"
+                    unmatched_reasons[key] = "Not found on TMDB"
                     return
                 resolved_cache[key] = await ensure_stored(
                     session, ref.kind, tmdb_id, tmdb_client=effective_client, reject_anime=True
                 )
         except AnimeSegregationError:
             anime_tmdb_ids[key] = cast(int, tmdb_id)
+        except TmdbNotFoundError:
+            resolved_cache[key] = None
+            unmatched_reasons[key] = "Not found on TMDB"
         except Exception as exc:
             resolved_cache[key] = None
             unmatched_reasons[key] = f"Failed to fetch TMDB details: {exc}"
@@ -208,7 +212,7 @@ async def reconcile_trakt_export(
                 ImportDecisionEntry(
                     title=ref.title,
                     external_id=ref.tmdb_id or ref.imdb_id or ref.tvdb_id,
-                    reason=unmatched_reasons.get(key, "Could not resolve TMDB ID for Trakt item"),
+                    reason=unmatched_reasons.get(key, "Not found on TMDB"),
                 )
             )
         return media_id

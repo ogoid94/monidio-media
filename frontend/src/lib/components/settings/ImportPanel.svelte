@@ -233,14 +233,16 @@
 
             <!-- Right: Uniform Monochrome Metric Strip + Report Toggle -->
             <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-              <div class="w-full sm:w-auto grid grid-cols-3 sm:grid-cols-6 divide-x divide-white/[0.07] border border-white/[0.07] rounded-[10px] bg-black/30 text-[11px]">
+              <div class="w-full sm:w-auto grid grid-cols-3 sm:flex divide-x divide-white/[0.07] border border-white/[0.07] rounded-[10px] bg-black/30 text-[11px]">
                 {#each [
                   { label: 'Imported', val: run.counts?.imported ?? 0 },
                   { label: 'Updated', val: run.counts?.updated ?? 0 },
                   { label: 'Skipped', val: run.counts?.skipped ?? 0 },
                   { label: 'Unmatched', val: run.counts?.unmatched ?? 0 },
                   { label: 'Ambiguous', val: run.counts?.ambiguous ?? 0 },
-                  { label: 'Anime Skip', val: run.counts?.anime_skipped ?? 0 }
+                  ...(run.source === 'trakt'
+                    ? [{ label: 'Anime Skip', val: run.counts?.anime_skipped ?? 0 }]
+                    : [])
                 ] as stat (stat.label)}
                   <div class="px-2.5 py-1.5 flex flex-col items-center justify-center">
                     <span class="text-[10px] text-slate-500">{stat.label}</span>
@@ -289,7 +291,7 @@
                 {#if group.items?.length}
                   <div class="space-y-1.5">
                     <span class="bento-label !text-[10px]">{group.label} ({group.items.length})</span>
-                    <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-[#06070b]/60">
+                    <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-black/30">
                       {#each group.items as item}
                         <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-x-4 gap-y-1 text-[11px]">
                           <span class="font-medium text-slate-200">

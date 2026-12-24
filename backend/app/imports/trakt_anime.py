@@ -148,15 +148,16 @@ class TraktAnimeMatcher:
         if not counts.anime_skipped:
             return
         titles = ", ".join(report.anime_skipped_titles[:10])
-        report.warnings.append(
-            f"{counts.anime_skipped} anime item(s) in your Trakt export have no exact match on "
-            f"AniList and were not imported ({titles}). Add them by hand or import them with a "
-            "MyAnimeList (MAL) export."
-        )
         has_shows = any(kind == "tv" for kind, *_ in self._tmdb_ids)
         mappings = await session.execute(select(AniBridgeMapping.id).limit(1))
         if has_shows and mappings.first() is None:
-            report.warnings.append(
+            advice = (
                 "The anime episode mappings are not loaded yet. Ask an admin to run the "
                 "AniBridge sync, then upload the file again."
             )
+        else:
+            advice = "Add them by hand or import them with a MyAnimeList (MAL) export."
+        report.warnings.append(
+            f"{counts.anime_skipped} anime item(s) in your Trakt export have no exact match on "
+            f"AniList and were not imported ({titles}). {advice}"
+        )

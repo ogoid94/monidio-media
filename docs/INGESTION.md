@@ -166,7 +166,8 @@ Module: `backend/app/boardgames/`. An admin uploads a CSV on the Admin page (lim
 ARCHITECTURE §11); the job runs in lane `other` and writes an `ingestion_runs` row with source
 `boardgames`. The app never requests anything from BoardGameGeek.
 
-- UTF-8 CSV with a header. Required columns: ID, title, year. Two layouts are understood:
+- UTF-8 CSV with a header, separated by commas, semicolons or tabs (Excel writes semicolons in
+  many countries). Required columns: ID, title, year. Two layouts are understood:
 
 | Field | Own file | BGG rankings CSV |
 |---|---|---|
@@ -188,6 +189,6 @@ ARCHITECTURE §11); the job runs in lane `other` and writes an `ingestion_runs` 
 
 - `book_refresh`: books older than 30 days, 50 per `search.json` request (authors, year, pages,
   cover). The description is only fetched when a book is stored.
-- `game_refresh`: 200 per IGDB request; also stores `media` rows of kind `game` without details
-  (after a restore).
+- `game_refresh`: 200 per IGDB request; also stores tracked games without details (after a
+  restore). Games that were only viewed are never stored.
 - Failed batches keep the stored data and are retried the next night.

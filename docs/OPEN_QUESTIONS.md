@@ -16,6 +16,7 @@ None open.
 | R86 | Video games: IGDB | Free for non-commercial use; storing data locally is allowed. Needs a Twitch developer app (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`). |
 | R87 | One ID field in the API | The three new kinds use `external_id` in API responses and quick add, instead of one field per provider. |
 | R88 | Screens of the new sections | Where all sections are mixed, the statuses are called In Progress / Completed / Planned / Dropped. Home has a "Reading & Playing" block next to Continue Watching, which stays limited to movies, TV and anime. On phones the bottom bar shows Home and the first three visible sections; the others are under More. `GET /library` accepts several kinds. |
+| R89 | Fixes after testing the new sections | Watch dates must be between 1900 and 2100: a half-typed year was saved, and year 1 broke the Stats page (all sections). Several identical requests at once (a double tap) save a book, board game or video game once. Malformed page cursors return 400 instead of 500. Covers that can't be loaded show the section's icon in every list. |
 
 ### 2026-12-24 — Cloudflare setup check
 

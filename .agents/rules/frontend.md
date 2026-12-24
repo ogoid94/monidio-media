@@ -9,7 +9,7 @@ description: Frontend conventions for the SvelteKit SPA
 - SvelteKit adapter-static with SPA fallback; no +page.server.ts or +server.ts.
 - TypeScript strict. API calls only via the generated client in src/lib/api/
   (`npm run gen:api`).
-- Shared components: MediaCard, RatingInput (1–10), StatusPicker,
+- Shared components: MediaCard, Cover (small covers with a fallback icon), RatingInput (1–10), StatusPicker,
   FollowToggle, ListPicker, NotesEditor, FilterPanel, RangeSlider,
   ProgressBar, EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
   TrackingBar, TitleResults and TitleDetailPage (books, board games, video games); generic ones

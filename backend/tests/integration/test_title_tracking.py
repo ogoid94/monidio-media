@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import uuid
@@ -117,6 +118,25 @@ async def test_finishing_a_reread_logs_again(
     await api.save(book, status="watching")
     await api.save(book, status="completed")
     assert (await api.state(book))["library_entry"]["play_count"] == 2
+
+
+@pytest.mark.parametrize("name", ["book", "boardgame", "game"])
+async def test_double_tap_saves_once(api: Api, sample_titles: Titles, name: str) -> None:
+    media = sample_titles[name]
+    responses = await asyncio.gather(*(api.save(media, status="completed") for _ in range(5)))
+    assert [r.status_code for r in responses] == [200] * 5
+    assert len((await api.state(media))["watch_events"]) == (0 if name == "boardgame" else 1)
+
+
+async def test_half_typed_years_are_rejected(api: Api, sample_titles: Titles) -> None:
+    book = sample_titles["book"]
+    for value in ("0001-01-01T00:00:00Z", "0002-12-24T10:00:00Z", "9999-12-31T23:59:59Z"):
+        assert (await api.log(book, watched_at=value)).status_code == 422
+    event = (await api.log(book, watched_at="1999-12-31T12:00:00Z")).json()
+    path = f"/watch-events/{event['id']}"
+    edited = await api.call("PATCH", path, watched_at="0001-01-01T00:00:00Z")
+    assert edited.status_code == 422
+    assert (await api.call("GET", "/stats")).status_code == 200
 
 
 async def test_board_game_played_logs_nothing(api: Api, sample_titles: Titles) -> None:

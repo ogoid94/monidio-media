@@ -5,9 +5,9 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.catalog.kinds import MediaKind
 
@@ -21,6 +21,16 @@ LibrarySortBy = Literal[
     "release_year",
 ]
 SortDir = Literal["asc", "desc"]
+
+
+def _plausible_date(value: datetime) -> datetime:
+    # A half-typed year ("0002") would otherwise be saved; year 1 even breaks the statistics
+    if not 1900 <= value.year <= 2100:
+        raise ValueError("Enter a date between 1900 and 2100.")
+    return value
+
+
+WatchDate = Annotated[datetime, AfterValidator(_plausible_date)]
 
 
 class EpisodePosition(BaseModel):
@@ -119,7 +129,7 @@ class WatchEventCreateRequest(BaseModel):
     media_id: uuid.UUID
     season_number: int | None = Field(default=None, ge=0)
     episode_number: int | None = Field(default=None, ge=1)
-    watched_at: datetime | None = None
+    watched_at: WatchDate | None = None
     unknown_date: bool | None = None
 
 
@@ -128,7 +138,7 @@ class WatchEventUpdateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    watched_at: datetime | None = None
+    watched_at: WatchDate | None = None
 
 
 class WatchEventBulkEpisodeItem(BaseModel):

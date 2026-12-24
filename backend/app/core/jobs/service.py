@@ -196,11 +196,8 @@ async def claim_next_job(
         )
         .order_by(Job.run_after.asc(), Job.id.asc())
         .limit(1)
+        .with_for_update(skip_locked=True)
     )
-
-    bind = getattr(session, "bind", None)
-    if bind is not None and hasattr(bind, "dialect") and bind.dialect.name == "postgresql":
-        stmt = stmt.with_for_update(skip_locked=True)
 
     result = await session.execute(stmt)
     candidate = result.scalar_one_or_none()
@@ -310,11 +307,8 @@ async def reap_stale_jobs(
             Job.status == JobStatus.RUNNING.value,
             func.coalesce(Job.heartbeat_at, Job.started_at, Job.created_at) < cutoff,
         )
+        .with_for_update(skip_locked=True)
     )
-
-    bind = getattr(session, "bind", None)
-    if bind is not None and hasattr(bind, "dialect") and bind.dialect.name == "postgresql":
-        stale_stmt = stale_stmt.with_for_update(skip_locked=True)
 
     res = await session.execute(stale_stmt)
     stale_jobs = res.scalars().all()

@@ -30,7 +30,6 @@ from app.screen.imdb_enrichment import (
 from app.screen.live_params import (
     _map_genre_names,
     is_raw_item_unreleased,
-    is_talk_show,
 )
 from app.screen.models import Movie, Show
 from app.screen.schemas import ScreenRecommendationItem, ScreenRecommendationsResponse
@@ -42,6 +41,7 @@ from app.screen.segregation import (
     get_cached_tmdb_externals_map,
     get_overrides_map,
     is_an_seg_2_fallback_anime,
+    is_talk_show,
 )
 from app.tracking.queries import fetch_user_recommendation_profile
 

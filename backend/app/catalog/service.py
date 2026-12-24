@@ -172,11 +172,7 @@ async def get_or_create(
     )
 
     try:
-        if hasattr(session, "begin_nested"):
-            async with session.begin_nested():
-                session.add(new_media)
-                await session.flush()
-        else:
+        async with session.begin_nested():
             session.add(new_media)
             await session.flush()
         return new_media

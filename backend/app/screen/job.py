@@ -128,8 +128,7 @@ async def run_tmdb_refresh_library(
                     force_refresh=True,
                     now=current_time,
                 )
-                if hasattr(session, "commit"):
-                    await session.commit()
+                await session.commit()
                 movies_refreshed += 1
         except Exception as exc:
             logger.warning("Failed to refresh movie tmdb_id=%s: %s", tmdb_id, exc)
@@ -149,8 +148,7 @@ async def run_tmdb_refresh_library(
                     reject_anime=False,
                     now=current_time,
                 )
-                if hasattr(session, "commit"):
-                    await session.commit()
+                await session.commit()
                 shows_refreshed += 1
         except Exception as exc:
             logger.warning("Failed to refresh show tmdb_id=%s: %s", tmdb_id, exc)

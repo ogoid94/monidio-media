@@ -26,7 +26,6 @@ from app.screen.live_params import (
     decode_live_cursor,
     encode_live_cursor,
     is_raw_item_unreleased,
-    is_talk_show,
 )
 from app.screen.schemas import (
     ScreenCardItem,
@@ -37,6 +36,7 @@ from app.screen.segregation import (
     clean_imdb_id,
     extract_keywords_from_details,
     filter_anime,
+    is_talk_show,
 )
 from app.tracking.queries import (
     fetch_excluded_screen_ids,

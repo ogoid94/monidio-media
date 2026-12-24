@@ -204,15 +204,6 @@ async def _get_user_anime_library_map(
     return dict(maps["by_media_id"])
 
 
-async def _is_media_tracked_by_user(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-    media_id: uuid.UUID,
-) -> bool:
-    """Return True if the user tracks this media in library (AD-4)."""
-    return await is_media_tracked_by_user(session, user_id, media_id)
-
-
 def _row_to_card(row: Any, lib_map: dict[uuid.UUID, str] | None = None) -> AnimeCardItem:
     m = row._mapping
     mid: uuid.UUID = m["media_id"]
@@ -519,9 +510,7 @@ async def get_anime_detail(
 ) -> AnimeDetailResponse | None:
     """Return full standalone anime entry detail with tags and related anime links."""
     stmt = select(anime_view).where(anime_view.c.anilist_id == anilist_id)
-    exec_res = await session.execute(stmt)
-    first_fn = getattr(exec_res, "first", None) or getattr(exec_res, "fetchone", None)
-    row = first_fn() if first_fn else None
+    row = (await session.execute(stmt)).first()
     if row is None:
         return None
 
@@ -531,7 +520,7 @@ async def get_anime_detail(
         and not show_adult
         and (
             user_id is None
-            or not await _is_media_tracked_by_user(session, user_id, m["media_id"])
+            or not await is_media_tracked_by_user(session, user_id, m["media_id"])
         )
     ):
         return None
@@ -567,53 +556,24 @@ async def get_anime_detail(
         .where(AnimeRelation.anilist_id == anilist_id)
         .order_by(AnimeRelation.relation_type.asc(), AnimeRelation.related_anilist_id.asc())
     )
-    rel_rows = (await session.execute(rel_stmt)).all()
-    relations: list[RelatedAnimeItem] = []
-    for r in rel_rows:
-        if hasattr(r, "_mapping"):
-            rm = r._mapping
-            rel_aid = rm["related_anilist_id"]
-            rel_type = rm["relation_type"]
-            rel_mid = rm.get("media_id")
-            rel_title = rm.get("display_title") or f"Anime #{rel_aid}"
-            rel_eng = rm.get("title_english")
-            rel_rom = rm.get("title_romaji")
-            rel_fmt = rm.get("format")
-            rel_status = rm.get("status")
-            rel_year = rm.get("season_year")
-            rel_img = rm.get("cover_image")
-            rel_adult = bool(rm.get("is_adult", False))
-        elif isinstance(r, (tuple, list)):
-            rel_adult = bool(r[10]) if len(r) > 10 and r[10] is not None else False
-            rel_aid = r[0]
-            rel_type = r[1]
-            rel_mid = r[2] if len(r) > 2 else None
-            rel_title = (r[3] if len(r) > 3 else None) or f"Anime #{r[0]}"
-            rel_eng = r[4] if len(r) > 4 else None
-            rel_rom = r[5] if len(r) > 5 else None
-            rel_fmt = r[6] if len(r) > 6 else None
-            rel_status = r[7] if len(r) > 7 else None
-            rel_year = r[8] if len(r) > 8 else None
-            rel_img = r[9] if len(r) > 9 else None
-        else:
-            continue
-        if rel_adult and not show_adult:
-            continue
-        relations.append(
-            RelatedAnimeItem(
-                anilist_id=rel_aid,
-                relation_type=rel_type,
-                media_id=rel_mid,
-                display_title=rel_title,
-                title_english=rel_eng,
-                title_romaji=rel_rom,
-                format=rel_fmt,
-                status=rel_status,
-                season_year=rel_year,
-                cover_image=rel_img,
-                is_adult=rel_adult,
-            )
+    rel_rows = (await session.execute(rel_stmt)).mappings().all()
+    relations = [
+        RelatedAnimeItem(
+            anilist_id=r["related_anilist_id"],
+            relation_type=r["relation_type"],
+            media_id=r["media_id"],
+            display_title=r["display_title"] or f"Anime #{r['related_anilist_id']}",
+            title_english=r["title_english"],
+            title_romaji=r["title_romaji"],
+            format=r["format"],
+            status=r["status"],
+            season_year=r["season_year"],
+            cover_image=r["cover_image"],
+            is_adult=bool(r["is_adult"]),
         )
+        for r in rel_rows
+        if show_adult or not r["is_adult"]
+    ]
 
     similar = await _get_similar_anime_cards(
         session,
@@ -656,95 +616,50 @@ async def _get_similar_anime_cards(
     user_id: uuid.UUID | None,
 ) -> list[AnimeCardItem]:
     """Return up to 12 similar anime entries from anime_recommendations + genre fallback."""
-    kept_rows: list[Any] = []
-    seen_aids: set[int] = set(excluded_anilist_ids)
-
-    try:
-        rec_stmt = (
-            select(AnimeRecommendation)
-            .where(AnimeRecommendation.anilist_id == anilist_id)
-            .order_by(
-                AnimeRecommendation.rating.desc(),
-                AnimeRecommendation.rec_anilist_id.asc(),
-            )
-            .limit(MAX_SIMILAR_ANIME * 2)
+    rec_stmt = (
+        select(anime_view)
+        .join(
+            AnimeRecommendation,
+            AnimeRecommendation.rec_anilist_id == anime_view.c.anilist_id,
         )
-        rec_objs = (await session.execute(rec_stmt)).scalars().all()
-        rec_ids: list[int] = []
-        for robj in rec_objs:
-            rec_aid = getattr(robj, "rec_anilist_id", None)
-            if isinstance(rec_aid, int) and rec_aid not in seen_aids:
-                rec_ids.append(rec_aid)
-
-        if rec_ids:
-            v_stmt = select(anime_view).where(anime_view.c.anilist_id.in_(rec_ids))
-            if not show_adult:
-                v_stmt = v_stmt.where(anime_view.c.is_adult.is_(False))
-            v_rows = (await session.execute(v_stmt)).all()
-            by_aid: dict[int, Any] = {}
-            for vr in v_rows:
-                if hasattr(vr, "_mapping") and "anilist_id" in vr._mapping:
-                    by_aid[int(vr._mapping["anilist_id"])] = vr
-            for rid in rec_ids:
-                if rid in by_aid and rid not in seen_aids:
-                    vr = by_aid[rid]
-                    if not show_adult and bool(vr._mapping.get("is_adult")):
-                        continue
-                    seen_aids.add(rid)
-                    kept_rows.append(vr)
-                    if len(kept_rows) >= MAX_SIMILAR_ANIME:
-                        break
-    except Exception as exc:
-        logger.debug("Failed to query anime_recommendations for %s: %s", anilist_id, exc)
+        .where(
+            AnimeRecommendation.anilist_id == anilist_id,
+            anime_view.c.anilist_id.not_in(excluded_anilist_ids),
+        )
+        .order_by(AnimeRecommendation.rating.desc(), AnimeRecommendation.rec_anilist_id.asc())
+        .limit(MAX_SIMILAR_ANIME)
+    )
+    if not show_adult:
+        rec_stmt = rec_stmt.where(anime_view.c.is_adult.is_(False))
+    kept_rows = list((await session.execute(rec_stmt)).all())
 
     if len(kept_rows) < MAX_SIMILAR_ANIME and genres:
-        try:
-            genre_set = {g for g in genres if g}
-            g_stmt = select(anime_view).where(
-                or_(*[anime_view.c.genres.any(g) for g in list(genre_set)[:4]])
-            )
-            if not show_adult:
-                g_stmt = g_stmt.where(anime_view.c.is_adult.is_(False))
-            g_stmt = g_stmt.order_by(
-                anime_view.c.anilist_popularity.desc().nulls_last(),
-                anime_view.c.anilist_id.asc(),
-            ).limit(40)
-            g_rows = (await session.execute(g_stmt)).all()
-            scored_candidates: list[tuple[int, int, Any]] = []
-            for gr in g_rows:
-                if not hasattr(gr, "_mapping"):
-                    continue
-                gm = gr._mapping
-                gaid = gm.get("anilist_id")
-                if not isinstance(gaid, int) or gaid in seen_aids:
-                    continue
-                if not show_adult and bool(gm.get("is_adult")):
-                    continue
-                row_genres = set(gm.get("genres") or [])
-                overlap = len(genre_set & row_genres)
-                if overlap <= 0:
-                    continue
-                pop = int(gm.get("anilist_popularity") or 0)
-                scored_candidates.append((overlap, pop, gr))
-
-            scored_candidates.sort(key=lambda t: (t[0], t[1]), reverse=True)
-            for _, _, gr in scored_candidates:
-                gaid = int(gr._mapping["anilist_id"])
-                if gaid not in seen_aids:
-                    seen_aids.add(gaid)
-                    kept_rows.append(gr)
-                    if len(kept_rows) >= MAX_SIMILAR_ANIME:
-                        break
-        except Exception as exc:
-            logger.debug("Failed to query genre fallback for anime %s: %s", anilist_id, exc)
+        genre_set = set(genres)
+        seen = excluded_anilist_ids | {r._mapping["anilist_id"] for r in kept_rows}
+        genre_stmt = select(anime_view).where(
+            or_(*[anime_view.c.genres.any(g) for g in list(genre_set)[:4]])
+        )
+        if not show_adult:
+            genre_stmt = genre_stmt.where(anime_view.c.is_adult.is_(False))
+        genre_stmt = genre_stmt.order_by(
+            anime_view.c.anilist_popularity.desc().nulls_last(),
+            anime_view.c.anilist_id.asc(),
+        ).limit(40)
+        candidates = [
+            r
+            for r in (await session.execute(genre_stmt)).all()
+            if r._mapping["anilist_id"] not in seen
+        ]
+        # Most shared genres first; the query already sorts by popularity
+        candidates.sort(
+            key=lambda r: len(genre_set & set(r._mapping["genres"] or [])), reverse=True
+        )
+        kept_rows += candidates[: MAX_SIMILAR_ANIME - len(kept_rows)]
 
     if not kept_rows:
         return []
-
     lib_map = await _get_user_anime_library_map(
-        session,
-        user_id,
-        [r._mapping["media_id"] for r in kept_rows if hasattr(r, "_mapping")],
+        session, user_id, [r._mapping["media_id"] for r in kept_rows]
     )
     return [_row_to_card(r, lib_map) for r in kept_rows]
 
@@ -767,34 +682,20 @@ async def get_anime_summaries_by_media_ids(
         anime_view.c.duration_min,
     ).where(anime_view.c.media_id.in_(list(media_ids)))
 
-    rows = (await session.execute(stmt)).all()
-    out: dict[uuid.UUID, dict[str, Any]] = {}
-    for r in rows:
-        if hasattr(r, "_mapping"):
-            m = r._mapping
-            mid = m["media_id"]
-            out[mid] = {
-                "anilist_id": int(m["anilist_id"]),
-                "title": m.get("display_title"),
-                "release_year": m.get("season_year"),
-                "poster_path": m.get("cover_image"),
-                "is_adult": bool(m.get("is_adult", False)),
-                "episodes": m.get("episodes"),
-                "total_episodes": m.get("episodes"),
-                "duration_min": m.get("duration_min"),
-            }
-        elif isinstance(r, (tuple, list)) and len(r) >= 8:
-            out[r[0]] = {
-                "anilist_id": int(r[1]),
-                "title": r[2],
-                "release_year": r[3],
-                "poster_path": r[4],
-                "is_adult": bool(r[5]),
-                "episodes": r[6],
-                "total_episodes": r[6],
-                "duration_min": r[7],
-            }
-    return out
+    rows = (await session.execute(stmt)).mappings().all()
+    return {
+        m["media_id"]: {
+            "anilist_id": m["anilist_id"],
+            "title": m["display_title"],
+            "release_year": m["season_year"],
+            "poster_path": m["cover_image"],
+            "is_adult": m["is_adult"],
+            "episodes": m["episodes"],
+            "total_episodes": m["episodes"],
+            "duration_min": m["duration_min"],
+        }
+        for m in rows
+    }
 
 
 async def resolve_anime_by_mal_ids(
@@ -817,34 +718,18 @@ async def resolve_anime_by_mal_ids(
         .where(anime_view.c.mal_id.in_(clean_ids))
         .order_by(anime_view.c.anilist_id.asc())
     )
-    rows = (await session.execute(stmt)).all()
+    rows = (await session.execute(stmt)).mappings().all()
     grouped: dict[int, list[dict[str, Any]]] = {}
-    for r in rows:
-        row_any: Any = r
-        if hasattr(row_any, "_mapping"):
-            m = row_any._mapping
-            mid_val = int(m["mal_id"])
-            grouped.setdefault(mid_val, []).append(
-                {
-                    "media_id": m["media_id"],
-                    "anilist_id": int(m["anilist_id"]),
-                    "mal_id": mid_val,
-                    "title": str(m.get("display_title") or f"Anime #{m['anilist_id']}"),
-                    "episodes": m.get("episodes"),
-                    "is_adult": bool(m.get("is_adult", False)),
-                }
-            )
-        elif isinstance(row_any, (tuple, list)) and len(row_any) >= 6:
-            mid_val = int(row_any[2])
-            grouped.setdefault(mid_val, []).append(
-                {
-                    "media_id": row_any[0],
-                    "anilist_id": int(row_any[1]),
-                    "mal_id": mid_val,
-                    "title": str(row_any[3] or f"Anime #{row_any[1]}"),
-                    "episodes": row_any[4],
-                    "is_adult": bool(row_any[5]),
-                }
-            )
+    for m in rows:
+        grouped.setdefault(m["mal_id"], []).append(
+            {
+                "media_id": m["media_id"],
+                "anilist_id": m["anilist_id"],
+                "mal_id": m["mal_id"],
+                "title": m["display_title"] or f"Anime #{m['anilist_id']}",
+                "episodes": m["episodes"],
+                "is_adult": m["is_adult"],
+            }
+        )
     return grouped
 

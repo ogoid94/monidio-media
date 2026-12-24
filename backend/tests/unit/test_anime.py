@@ -28,7 +28,6 @@ from app.anime.models import (
     AniBridgeDatasetMeta,
     AniBridgeMapping,
     AnimeEntry,
-    AnimeRecommendation,
     AnimeTag,
     MalStat,
 )
@@ -139,6 +138,9 @@ class InMemoryResult:
 
     def first(self) -> Any:
         return self.fetchone()
+
+    def mappings(self) -> InMemoryResult:
+        return InMemoryResult([row._mapping for row in self.all()])
 
 
 class _RowMappingDouble:
@@ -393,7 +395,7 @@ class InMemoryAnimeSession:
             or "from ratings" in stmt_sql
             or "from list_items" in stmt_sql
         ):
-            return InMemoryResult(getattr(self, "_tracked_scalar_result", None))
+            return InMemoryResult(getattr(self, "_tracked_rows", None))
 
         # Select MalStat
         if target_table_name == "mal_stats" or target_entity is MalStat or (
@@ -434,31 +436,6 @@ class InMemoryAnimeSession:
                 if target_aid is None or t["anilist_id"] == target_aid
             ]
             return InMemoryResult(tags)
-
-        # Select AnimeRecommendation
-        if (
-            target_table_name == "anime_recommendations"
-            or target_entity is AnimeRecommendation
-            or (hasattr(target_entity, "class_") and target_entity.class_ is AnimeRecommendation)
-        ):
-            target_aid = None
-            if hasattr(stmt, "_where_criteria") and stmt._where_criteria:
-                for crit in stmt._where_criteria:
-                    right_val = getattr(crit.right, "value", None)
-                    if right_val is not None:
-                        target_aid = right_val
-                        break
-            recs = [
-                AnimeRecommendation(
-                    anilist_id=r["anilist_id"],
-                    rec_anilist_id=r["rec_anilist_id"],
-                    rating=int(r.get("rating") or 0),
-                )
-                for r in self.anime_recommendations.values()
-                if target_aid is None or r["anilist_id"] == target_aid
-            ]
-            recs.sort(key=lambda x: (-x.rating, x.rec_anilist_id))
-            return InMemoryResult(recs)
 
         # Select AnimeRelation
         if (
@@ -561,6 +538,14 @@ class InMemoryAnimeSession:
                 "mal_url": mal_url,
             }
             view_rows.append(_RowMappingDouble(v_row))
+
+        if "join anime_recommendations" in stmt_sql:
+            ratings = {rec: r["rating"] for (_, rec), r in self.anime_recommendations.items()}
+            view_rows = sorted(
+                (r for r in view_rows if r["anilist_id"] in ratings),
+                key=lambda r: -ratings[r["anilist_id"]],
+            )
+            return InMemoryResult(view_rows)
 
         # Check where conditions
         filtered_view = []
@@ -1342,7 +1327,7 @@ async def test_anime_detail_adult_tracked_visibility() -> None:
     assert res2.anilist_id == 999
 
     # 3. Tracked, show_adult=False -> Visible because tracked!
-    session._tracked_scalar_result = 1
+    session._tracked_rows = [(session.anime_entries[999]["media_id"], "watching")]
     res3 = await get_anime_detail(session, 999, show_adult=False, user_id=user_id)
     assert res3 is not None
     assert res3.anilist_id == 999

@@ -43,11 +43,9 @@ from app.screen.live_browse import (
     assemble_live_page,
 )
 from app.screen.live_params import (
-    TALK_SHOW_GENRE_ID,
     decode_live_cursor,
     extract_youtube_trailer_url,
     is_raw_item_unreleased,
-    is_talk_show,
 )
 from app.screen.mdblist import get_mdblist_client
 from app.screen.person import (
@@ -58,10 +56,12 @@ from app.screen.posters import (
 )
 from app.screen.schemas import ExternalRatingItem
 from app.screen.segregation import (
+    TALK_SHOW_GENRE_ID,
     extract_credit_stingers,
     filter_anime,
     get_cached_tmdb_externals_map,
     get_overrides_map,
+    is_talk_show,
     map_tmdb_genre_to_imdb,
 )
 from app.screen.similar import (

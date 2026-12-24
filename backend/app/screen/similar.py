@@ -18,7 +18,6 @@ from app.screen.imdb_enrichment import (
 from app.screen.live_params import (
     _map_genre_names,
     is_raw_item_unreleased,
-    is_talk_show,
 )
 from app.screen.person import _get_user_screen_library_status_map
 from app.screen.schemas import ScreenCardItem
@@ -26,6 +25,7 @@ from app.screen.segregation import (
     filter_anime,
     get_cached_tmdb_externals_map,
     is_an_seg_2_fallback_anime,
+    is_talk_show,
 )
 
 logger = logging.getLogger(__name__)

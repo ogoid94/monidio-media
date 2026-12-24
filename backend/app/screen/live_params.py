@@ -9,7 +9,6 @@ from typing import Any, Literal
 from app.core.errors import ValidationError
 from app.core.pagination import decode_cursor, encode_cursor
 
-TALK_SHOW_GENRE_ID = 10767
 TMDB_MOVIE_GENRES: dict[int, str] = {
     28: "Action",
     12: "Adventure",
@@ -50,27 +49,6 @@ TMDB_TV_GENRES: dict[int, str] = {
     10768: "War & Politics",
     37: "Western",
 }
-
-
-def is_talk_show(raw_item: dict[str, Any], details: dict[str, Any] | None = None) -> bool:
-    """Return True if a TMDB TV item is a Talk Show (type='Talk Show' or genre 10767)."""
-    genre_ids = raw_item.get("genre_ids") or []
-    if isinstance(genre_ids, list) and TALK_SHOW_GENRE_ID in genre_ids:
-        return True
-    for src in (raw_item, details or {}):
-        show_type = str(src.get("type") or "").strip().lower()
-        if show_type == "talk show":
-            return True
-        genres = src.get("genres") or []
-        for g in genres:
-            if isinstance(g, dict) and (
-                g.get("id") == TALK_SHOW_GENRE_ID
-                or str(g.get("name") or "").strip().lower() == "talk"
-            ):
-                return True
-            if isinstance(g, str) and g.strip().lower() in ("talk", "talk show"):
-                return True
-    return False
 
 
 def extract_youtube_trailer_url(raw_details: dict[str, Any]) -> str | None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import tracemalloc
 import uuid
 from collections import namedtuple
@@ -147,6 +148,9 @@ class InMemoryM2Session:
             dialect = _Dialect()
 
         return _Bind()
+
+    def begin_nested(self) -> Any:
+        return contextlib.nullcontext()
 
     def add(self, obj: Any) -> None:
         self._pending.append(obj)

@@ -701,6 +701,9 @@ async def test_tmdb_refresh_library_daily_and_stale_selection() -> None:
         async def __aexit__(self, *args: Any) -> None:
             pass
 
+        async def commit(self) -> None:
+            pass
+
         async def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> Any:
             s_str = str(stmt).lower()
             if "select distinct" in s_str and "is_followed" in s_str:
@@ -731,6 +734,9 @@ async def test_tmdb_refresh_library_daily_and_stale_selection() -> None:
 
         def all(self) -> list[Any]:
             return self._rows
+
+        def scalars(self) -> Any:
+            return _MockTestResult([row[0] for row in self._rows])
 
     def mock_session_factory() -> _MockRefreshSession:
         return _MockRefreshSession()

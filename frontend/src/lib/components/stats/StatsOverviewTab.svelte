@@ -63,7 +63,7 @@
       {stats.watch_time.total_hours.toLocaleString()} h
     </div>
     <p class="text-xs text-slate-400 font-mono">
-      {stats.watch_time.total_days} days · {stats.watch_time.total_events.toLocaleString()} plays
+      {stats.watch_time.total_days} days · {stats.watch_time.total_events.toLocaleString()} {stats.watch_time.total_events === 1 ? 'play' : 'plays'}
     </p>
   </div>
 
@@ -185,7 +185,7 @@
         <div class="glass-inset p-2">
           <div class="text-[10px] font-bold uppercase text-slate-400">{sec.section}</div>
           <div class="text-sm font-bold text-white font-mono mt-0.5">{sec.hours}h</div>
-          <div class="text-[10px] text-slate-500">{sec.distinct_titles} titles</div>
+          <div class="text-[10px] text-slate-500">{sec.distinct_titles} {sec.distinct_titles === 1 ? 'title' : 'titles'}</div>
         </div>
       {/each}
     </div>

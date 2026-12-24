@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { todayIso } from '$lib/utils/dates';
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -48,7 +49,7 @@
     statusUpdated: { status: string; mediaId: string };
   }>();
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const currentYear = new Date().getFullYear();
 
   let quickMenuOpen = false;
@@ -73,7 +74,7 @@
       : airingStatus === 'NOT_YET_RELEASED' ||
         airingStatus === 'NOT_YET_AIRED' ||
         airingStatus === 'not_yet_released' ||
-        (releaseDate != null && releaseDate !== '' && releaseDate > todayIso) ||
+        (releaseDate != null && releaseDate !== '' && releaseDate > today) ||
         (releaseDate == null && releaseYear != null && releaseYear > currentYear);
 
   $: href = mediaHref({ kind, tmdb_id: tmdbId, anilist_id: anilistId, tconst });
@@ -344,7 +345,7 @@
         on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
         aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
-        class="w-8 h-8 md:w-6 md:h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
+        class="w-9 h-9 md:w-6 md:h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {quickMenuOpen
           ? '!opacity-100 bg-indigo-600 border-indigo-400'
           : ''}"
       >

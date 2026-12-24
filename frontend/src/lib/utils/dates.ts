@@ -1,3 +1,8 @@
+/** Today as YYYY-MM-DD on the user's clock (toISOString would give the UTC day). */
+export function todayIso(): string {
+  return toDatetimeLocalValue(new Date().toISOString()).slice(0, 10);
+}
+
 export function formatIsoDateLong(d: string | null | undefined): string | null {
   if (!d) return null;
   try {
@@ -16,7 +21,7 @@ export function formatIsoDateLong(d: string | null | undefined): string | null {
 export function formatShortDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   try {
-    return new Date(iso).toLocaleDateString('en-US', {
+    return new Date(iso.includes('T') ? iso : `${iso}T00:00:00`).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric'
@@ -64,8 +69,6 @@ export function getRelativeDayKey(dateStr: string | null | undefined): string {
   }
 }
 
-export const getDayKey = getRelativeDayKey;
-
 export function toDatetimeLocalValue(isoString: string | null | undefined): string {
   if (!isoString) return '';
   const d = new Date(isoString);
@@ -109,8 +112,7 @@ export function isAirDateReleased(
   defaultWhenMissing = false
 ): boolean {
   if (!airDate) return defaultWhenMissing;
-  const todayStr = new Date().toISOString().slice(0, 10);
-  return airDate <= todayStr;
+  return airDate <= todayIso();
 }
 
 export function getDaysUntilAirDate(airDate: string | null | undefined): number | null {
@@ -135,4 +137,22 @@ export function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return hours >= 10 || rest === 0 ? `${Math.round(minutes / 60)} h` : `${hours} h ${rest} min`;
+}
+
+export const MONTH_NAMES = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+
+/** Label for a statistics period, e.g. "2026-09" → "Sep 2026" and "2026-W42" → "W42 2026". */
+export function formatPeriod(period: string): string {
+  const [year, part] = period.split('-');
+  if (!part) return year;
+  return `${part.startsWith('W') ? part : MONTH_NAMES[Number(part) - 1]} ${year}`;
+}
+
+/** Compact duration for statistics, e.g. "95h 53m". */
+export function formatHours(minutes: number): string {
+  const rounded = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(rounded / 60);
+  const rest = rounded % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours.toLocaleString()}h` : `${hours.toLocaleString()}h ${rest}m`;
 }

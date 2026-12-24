@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
-  import { computePopoverOffset } from '$lib/utils/media';
+  import { computePopoverOffset, reveal } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -134,6 +134,7 @@
   <!-- Dropdown Menu -->
   {#if open}
     <div
+      use:reveal
       class="glass-popover absolute top-full mt-2 w-52 p-1.5 z-50 space-y-1"
       style="left: {popoverLeftPx}px;"
       role="listbox"

@@ -5,10 +5,6 @@ class CatalogError(Exception):
     """Base exception for all catalog domain operations."""
 
 
-class MediaNotFoundError(CatalogError):
-    """Raised when media record matching requested criteria does not exist."""
-
-
 class InvalidMediaKindError(CatalogError, ValueError):
     """Raised when media kind is not one of ('movie', 'tv', 'anime')."""
 

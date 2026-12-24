@@ -197,10 +197,7 @@ async def _upsert_anime_batch(
 async def _has_existing_anime(session: AsyncSession) -> bool:
     """Return True if anime_entries already contains at least one row."""
     stmt = select(anime_entries_table.c.anilist_id).limit(1)
-    res = await session.execute(stmt)
-    first_fn = getattr(res, "first", None) or getattr(res, "fetchone", None)
-    row = first_fn() if first_fn else None
-    return row is not None
+    return (await session.execute(stmt)).first() is not None
 
 
 async def _get_last_watermark(session: AsyncSession) -> tuple[int, str]:

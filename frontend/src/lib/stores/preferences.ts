@@ -1,94 +1,65 @@
-import { writable } from 'svelte/store';
-
-const HIDE_SPOILERS_KEY = 'monidio_hide_spoilers';
-const HIDE_FUTURE_CW_KEY = 'monidio_hide_future_cw';
-const CALENDAR_LOOKAHEAD_KEY = 'monidio_calendar_lookahead_days';
-const CW_SORT_KEY = 'monidio_cw_sort';
+import { writable, type Writable } from 'svelte/store';
 
 export const CALENDAR_LOOKAHEAD_OPTIONS = [7, 14, 30, 60, 90] as const;
 export type CalendarLookaheadDays = (typeof CALENDAR_LOOKAHEAD_OPTIONS)[number];
 export type ContinueWatchingSort = 'last_watched' | 'created_at';
 
-export function normalizeContinueWatchingSort(value: unknown): ContinueWatchingSort {
-  return value === 'created_at' ? 'created_at' : 'last_watched';
-}
-
 export function normalizeLookaheadDays(value: unknown): CalendarLookaheadDays {
-  const num = typeof value === 'number' ? value : Number(value);
-  return CALENDAR_LOOKAHEAD_OPTIONS.includes(num as CalendarLookaheadDays)
-    ? (num as CalendarLookaheadDays)
-    : 30;
+  return CALENDAR_LOOKAHEAD_OPTIONS.find((days) => days === Number(value)) ?? 30;
 }
 
-function readBoolean(key: string): boolean {
-  if (typeof window === 'undefined') return false;
+const toBoolean = (value: unknown) => value === true || value === 'true';
+const toSort = (value: unknown): ContinueWatchingSort =>
+  value === 'created_at' ? 'created_at' : 'last_watched';
+
+/** A setting kept in this browser. `parse` also supplies the default. */
+function browserSetting<T>(key: string, parse: (value: unknown) => T) {
+  let stored: string | null = null;
   try {
-    return window.localStorage.getItem(key) === 'true';
+    stored = window.localStorage.getItem(key);
   } catch {
-    return false;
+    // Storage is blocked: use the default
   }
-}
+  const store: Writable<T> = writable(parse(stored));
 
-function writeBoolean(key: string, value: boolean) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(key, value ? 'true' : 'false');
-  } catch {
-    // ignore storage quota errors
+  function set(value: unknown) {
+    const parsed = parse(value);
+    store.set(parsed);
+    stored = String(parsed);
+    try {
+      window.localStorage.setItem(key, stored);
+    } catch {
+      // Storage is blocked or full: the setting lasts until the page closes
+    }
   }
-}
 
-function readLookaheadDays(): CalendarLookaheadDays {
-  if (typeof window === 'undefined') return 30;
-  try {
-    return normalizeLookaheadDays(window.localStorage.getItem(CALENDAR_LOOKAHEAD_KEY));
-  } catch {
-    return 30;
+  /** Take the value saved on the server, unless this browser already has its own. */
+  function adopt(value: unknown) {
+    if (stored === null && value != null) set(value);
   }
+
+  return { store, set, adopt };
 }
 
-function readContinueWatchingSort(): ContinueWatchingSort {
-  if (typeof window === 'undefined') return 'last_watched';
-  try {
-    return normalizeContinueWatchingSort(window.localStorage.getItem(CW_SORT_KEY));
-  } catch {
-    return 'last_watched';
-  }
-}
+const spoilers = browserSetting('monidio_hide_spoilers', toBoolean);
+const futureContinueWatching = browserSetting('monidio_hide_future_cw', toBoolean);
+const lookahead = browserSetting('monidio_calendar_lookahead_days', normalizeLookaheadDays);
+const watchingSort = browserSetting('monidio_cw_sort', toSort);
 
-export const hideSpoilers = writable<boolean>(readBoolean(HIDE_SPOILERS_KEY));
-export const hideFutureContinueWatching = writable<boolean>(readBoolean(HIDE_FUTURE_CW_KEY));
-export const calendarLookaheadDays = writable<CalendarLookaheadDays>(readLookaheadDays());
-export const continueWatchingSort = writable<ContinueWatchingSort>(readContinueWatchingSort());
+export const hideSpoilers = spoilers.store;
+export const hideFutureContinueWatching = futureContinueWatching.store;
+export const calendarLookaheadDays = lookahead.store;
+export const continueWatchingSort = watchingSort.store;
 
-export function setHideSpoilers(value: boolean) {
-  hideSpoilers.set(value);
-  writeBoolean(HIDE_SPOILERS_KEY, value);
-}
+export const setHideSpoilers: (value: boolean) => void = spoilers.set;
+export const setHideFutureContinueWatching: (value: boolean) => void = futureContinueWatching.set;
+export const setCalendarLookaheadDays: (days: CalendarLookaheadDays) => void = lookahead.set;
+export const setContinueWatchingSort: (sort: ContinueWatchingSort) => void = watchingSort.set;
 
-export function setHideFutureContinueWatching(value: boolean) {
-  hideFutureContinueWatching.set(value);
-  writeBoolean(HIDE_FUTURE_CW_KEY, value);
-}
-
-export function setCalendarLookaheadDays(days: CalendarLookaheadDays) {
-  const normalized = normalizeLookaheadDays(days);
-  calendarLookaheadDays.set(normalized);
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(CALENDAR_LOOKAHEAD_KEY, String(normalized));
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-export function setContinueWatchingSort(sort: ContinueWatchingSort) {
-  const normalized = normalizeContinueWatchingSort(sort);
-  continueWatchingSort.set(normalized);
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(CW_SORT_KEY, normalized);
-  } catch {
-    // ignore storage quota errors
-  }
+/** On a new device, start with the preferences saved in Settings elsewhere. */
+export function adoptSavedPreferences(preferences: Record<string, unknown> | null | undefined) {
+  spoilers.adopt(preferences?.hide_spoilers);
+  futureContinueWatching.adopt(preferences?.hide_future_continue_watching);
+  lookahead.adopt(preferences?.calendar_lookahead_days);
+  watchingSort.adopt(preferences?.continue_watching_sort);
 }

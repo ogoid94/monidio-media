@@ -1790,8 +1790,6 @@ export interface components {
         CacheMetrics: {
             /** Hit Rate */
             hit_rate: number;
-            /** Hit Ratio */
-            readonly hit_ratio: number;
             /** Hits */
             hits: number;
             /** Maxsize */
@@ -4106,8 +4104,6 @@ export interface components {
             air_date?: string | null;
             /** Episode Number */
             episode_number: number;
-            /** Fallback Media Id */
-            fallback_media_id?: string | null;
             /** Imdb Rating */
             imdb_rating?: number | null;
             /** Imdb Votes */

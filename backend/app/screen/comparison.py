@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import date
 from decimal import Decimal
 from typing import Any, cast
 
@@ -15,6 +16,40 @@ from app.screen.live_params import extract_youtube_trailer_url
 from app.screen.models import ImdbEpisode, ImdbRating, Show, TmdbExternal
 
 logger = logging.getLogger(__name__)
+
+
+async def fetch_tmdb_episode_dates(
+    client: TmdbApiClient,
+    tmdb_id: int,
+    *,
+    from_date: date,
+) -> dict[tuple[int, int], tuple[str, str | None]]:
+    """Return {(season, episode): (air_date, name)} of a TMDB show, without the database.
+
+    A show that ended before `from_date` is skipped without loading its seasons.
+    """
+    show = await client.fetch_details("tv", tmdb_id, append_to_response="external_ids,videos")
+    last_air_date = show.get("last_air_date")
+    if (
+        last_air_date
+        and last_air_date < from_date.isoformat()
+        and not show.get("next_episode_to_air")
+    ):
+        return {}
+    seasons = [
+        s["season_number"] for s in show.get("seasons") or [] if s.get("season_number") is not None
+    ]
+    details = await asyncio.gather(
+        *(client.fetch_season_details(tmdb_id, number) for number in seasons),
+        return_exceptions=True,
+    )
+    return {
+        (number, ep["episode_number"]): (ep["air_date"], ep.get("name"))
+        for number, detail in zip(seasons, details, strict=True)
+        if not isinstance(detail, BaseException)
+        for ep in detail.get("episodes") or []
+        if ep.get("air_date") and ep.get("episode_number")
+    }
 
 
 async def get_tmdb_show_seasons_for_comparison(
@@ -31,20 +66,11 @@ async def get_tmdb_show_seasons_for_comparison(
     client = tmdb_client or get_tmdb_client()
     raw_show: dict[str, Any] | None = None
     try:
-        if hasattr(client, "fetch_details"):
-            raw_show = await client.fetch_details(
-                "tv",
-                tmdb_id,
-                append_to_response="external_ids,videos",
-            )
-        elif hasattr(client, "get_tv_details"):
-            try:
-                raw_show = await client.get_tv_details(
-                    tmdb_id,
-                    append_to_response="external_ids,videos",
-                )
-            except TypeError:
-                raw_show = await client.get_tv_details(tmdb_id)
+        raw_show = await client.fetch_details(
+            "tv",
+            tmdb_id,
+            append_to_response="external_ids,videos",
+        )
     except Exception as exc:
         logger.warning(
             "TMDB TV comparison lookup failed for tmdb_id=%d: %s",
@@ -203,7 +229,7 @@ async def get_tmdb_show_seasons_for_comparison(
     ]
 
     season_details_map: dict[int, dict[str, Any] | None] = {}
-    if valid_season_numbers and hasattr(client, "fetch_season_details"):
+    if valid_season_numbers:
         sem = asyncio.Semaphore(5)
 
         async def _fetch_one_season(num: int) -> tuple[int, dict[str, Any] | None]:

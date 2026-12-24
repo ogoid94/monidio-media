@@ -511,7 +511,7 @@ async def test_admin_api_key_status_never_exposes_keys(
 
 @pytest.mark.asyncio
 async def test_admin_cache_metrics(api_client: httpx.AsyncClient) -> None:
-    """Admin inspects in-process caches, verifying all 6 specification caches and hit_ratio."""
+    """Admin inspects in-process caches, verifying all 6 specification caches and hit_rate."""
     app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(
         email="admin@example.com", sub="admin-sub"
     )
@@ -536,8 +536,7 @@ async def test_admin_cache_metrics(api_client: httpx.AsyncClient) -> None:
         assert "hits" in c_stats
         assert "misses" in c_stats
         assert "hit_rate" in c_stats
-        assert "hit_ratio" in c_stats
-        assert c_stats["hit_ratio"] == c_stats["hit_rate"]
+        assert "hit_rate" in c_stats
 
 
 # ---------------------------------------------------------------------------
@@ -2665,13 +2664,13 @@ def test_bounded_ttl_cache_eviction_and_maxsize_enforcement() -> None:
         assert len(cache_lru) <= 3
 
 
-def test_bounded_ttl_cache_hit_ratio_calculation() -> None:
-    """Test hit_ratio and hit_rate calculations, zero-division guard, and serialization."""
+def test_bounded_ttl_cache_hit_rate_calculation() -> None:
+    """Test hit_rate calculations, zero-division guard, and serialization."""
     cache = BoundedTTLCache("test_ratio", maxsize=10, ttl=60.0)
 
     # 0 hits, 0 misses
     assert cache.hit_rate == 0.0
-    assert cache.metrics().hit_ratio == 0.0
+    assert cache.metrics().hit_rate == 0.0
 
     # 1 hit, 3 misses -> 1/4 = 0.25
     cache.set("k", "v")
@@ -2686,12 +2685,12 @@ def test_bounded_ttl_cache_hit_ratio_calculation() -> None:
 
     m = cache.metrics()
     assert m.hit_rate == 0.25
-    assert m.hit_ratio == 0.25
+    assert m.hit_rate == 0.25
 
     # Pydantic serialization
     dumped = m.model_dump()
     assert dumped["hit_rate"] == 0.25
-    assert dumped["hit_ratio"] == 0.25
+    assert dumped["hit_rate"] == 0.25
 
 
 def test_bounded_ttl_cache_thread_safety_stress_harness() -> None:

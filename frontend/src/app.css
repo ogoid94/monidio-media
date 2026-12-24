@@ -94,6 +94,7 @@
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.78);
+    scroll-margin-bottom: 8rem;
   }
 
   /* 4. Inset container wells (tracker bar, segmented switchers, form wells) */
@@ -134,7 +135,7 @@
 
   /* 6b. Back / breadcrumb pill (readable above full-bleed hero backdrops) */
   .back-pill {
-    @apply relative z-30 inline-flex items-center gap-1 h-8 pl-2 pr-3.5 rounded-full text-xs font-medium text-slate-200 backdrop-blur-md transition-colors;
+    @apply relative z-30 inline-flex items-center gap-1 min-h-8 py-1 pl-2 pr-3.5 rounded-2xl text-xs font-medium text-slate-200 backdrop-blur-md transition-colors;
     background: rgba(6, 7, 11, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
@@ -196,12 +197,83 @@
     color: #e0e7ff;
   }
 
+  /* Segmented tab (SegmentedTabs.svelte): finger-sized on phones */
+  .segment {
+    @apply shrink-0 whitespace-nowrap h-9 sm:h-8 px-3 sm:px-3.5 rounded-[10px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150;
+  }
+
+  /* Small selectable chip for filters */
+  .filter-chip {
+    @apply inline-flex items-center gap-1 h-8 sm:h-7 px-3 sm:px-2.5 rounded-full border text-[11px] font-medium touch-manipulation transition-colors duration-150;
+  }
+  .filter-chip:not([aria-pressed='true']) {
+    border-color: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgb(203 213 225);
+  }
+  .filter-chip:not([aria-pressed='true']):hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+  html.light .filter-chip:not([aria-pressed='true']) {
+    background: rgba(15, 23, 42, 0.04);
+    border-color: rgba(15, 23, 42, 0.1);
+    color: #334155;
+  }
+  html.light .filter-chip:not([aria-pressed='true']):hover {
+    background: rgba(15, 23, 42, 0.08);
+  }
+
+  .current-badge {
+    @apply text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/35 font-bold uppercase;
+  }
+
+  /* Handles of the two-ended range slider */
+  .range-thumb::-webkit-slider-thumb {
+    @apply pointer-events-auto appearance-none w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-indigo-500 shadow-md;
+  }
+  .range-thumb::-moz-range-thumb {
+    @apply pointer-events-auto w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-indigo-500 shadow-md;
+  }
+
+  /* Round icon buttons */
+  .round-action {
+    @apply w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-white/15 bg-white/[0.04] text-slate-200 inline-flex items-center justify-center touch-manipulation transition-colors duration-150 disabled:opacity-50;
+  }
+  .shelf-arrow {
+    @apply w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 inline-flex items-center justify-center transition-colors;
+  }
+  html.light .round-action,
+  html.light .shelf-arrow {
+    border-color: rgba(15, 23, 42, 0.15);
+    background-color: rgba(15, 23, 42, 0.03);
+    color: #334155;
+  }
+
+  /* Page frame */
+  .page-header {
+    @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4;
+  }
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-white;
+  }
+  html.light .page-title {
+    color: #0f172a;
+  }
+
+  /* Poster grids */
+  .media-grid {
+    @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5;
+  }
+  .media-grid-compact {
+    @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4;
+  }
+
   /* 8. Bento card section heading */
   .bento-label {
     @apply text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400/90;
   }
 
-  /* 9. Form inputs & selects (16px on mobile prevents iOS Safari auto-zoom on focus) */
+  /* 9. Form inputs & selects (16px on touch screens, see the end of this file) */
   .glass-input {
     @apply rounded-full px-3.5 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
     background-color: #080a12;
@@ -378,8 +450,7 @@ html.light .text-sky-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-sky-400:not([data-on-dark]):not([data-on-dark] *) {
   color: #0369a1;
 }
-html.light .text-cyan-300:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-cyan-400:not([data-on-dark]):not([data-on-dark] *) {
+html.light .text-cyan-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #0e7490;
 }
 html.light .text-teal-200:not([data-on-dark]):not([data-on-dark] *) {
@@ -446,12 +517,6 @@ html.light .\!text-sky-300:not([data-on-dark]):not([data-on-dark] *) {
 html.light .\!text-emerald-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #047857 !important;
 }
-html.light .text-purple-200:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-purple-300:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-purple-300\/80:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-purple-400:not([data-on-dark]):not([data-on-dark] *) {
-  color: #6d28d9;
-}
 html.light .hover\:bg-white\/\[0\.06\]:hover,
 html.light .hover\:bg-white\/\[0\.07\]:hover,
 html.light .hover\:bg-white\/\[0\.08\]:hover,
@@ -471,13 +536,46 @@ html.light .hover\:bg-white\/10:hover {
     padding-top: env(safe-area-inset-top, 0px);
     height: calc(4rem + env(safe-area-inset-top, 0px));
   }
+  /* iOS always draws a white clock over the page: keep that strip dark in both themes */
+  .safe-top-strip {
+    height: env(safe-area-inset-top, 0px);
+    background-color: #06070b;
+  }
+  .safe-x {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
   .safe-bottom-dock {
     bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+  .safe-bottom-toast {
+    bottom: calc(4.75rem + max(0.75rem, env(safe-area-inset-bottom, 0px)));
   }
   .safe-pb-drawer {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
   }
   .safe-pb-main {
     padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Touch screens: finger-sized buttons, readable small print, and 16px fields (iOS zooms in on
+   anything smaller) */
+@media (pointer: coarse) {
+  .glass-control,
+  .btn-primary-action {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+  :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range']) {
+    font-size: 16px;
+  }
+  .text-\[9px\] {
+    font-size: 10px;
+  }
+  .text-\[10px\] {
+    font-size: 11px;
   }
 }

@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
-  import { Chart, registerables } from 'chart.js';
+  import { createEventDispatcher } from 'svelte';
   import type { StatsResponse } from '$lib/api';
-  import { resolvedTheme } from '$lib/stores/theme';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
-
-  Chart.register(...registerables);
+  import { MONTH_NAMES } from '$lib/utils/dates';
+  import StatsChart from './StatsChart.svelte';
+  import { watchTimeBars } from './charts';
 
   export let stats: StatsResponse;
   export let selectedRecapYear: number | null = null;
@@ -13,65 +12,7 @@
 
   const dispatch = createEventDispatcher<{ yearChange: number }>();
 
-  let recapMonthlyCanvas: HTMLCanvasElement;
-  let recapMonthlyChart: Chart | null = null;
-
-  const COLOR_MOVIES = 'rgba(52, 211, 153, 0.85)';
-  const COLOR_TV = 'rgba(129, 140, 248, 0.85)';
-  const COLOR_ANIME = 'rgba(56, 189, 248, 0.85)';
-
-  $: isLight = $resolvedTheme === 'light';
-  $: colorGrid = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)';
-  $: colorTick = isLight ? '#475569' : '#94a3b8';
-  $: colorLegend = isLight ? '#334155' : '#cbd5e1';
-
-  function renderRecapMonthlyChart() {
-    if (!stats || !recapMonthlyCanvas) return;
-    recapMonthlyChart?.destroy();
-
-    const months = stats.recap?.by_month ?? [];
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-    recapMonthlyChart = new Chart(recapMonthlyCanvas, {
-      type: 'bar',
-      data: {
-        labels: months.map((m, idx) => monthNames[idx] ?? m.period),
-        datasets: [
-          {
-            label: 'Movies (h)',
-            data: months.map((m) => +(m.movie_minutes / 60).toFixed(1)),
-            backgroundColor: COLOR_MOVIES,
-            borderRadius: 4
-          },
-          {
-            label: 'TV Shows (h)',
-            data: months.map((m) => +(m.tv_minutes / 60).toFixed(1)),
-            backgroundColor: COLOR_TV,
-            borderRadius: 4
-          },
-          {
-            label: 'Anime (h)',
-            data: months.map((m) => +(m.anime_minutes / 60).toFixed(1)),
-            backgroundColor: COLOR_ANIME,
-            borderRadius: 4
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: { stacked: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { display: false } },
-          y: { stacked: true, beginAtZero: true, ticks: { color: colorTick, font: { size: 11 } }, grid: { color: colorGrid } }
-        },
-        plugins: { legend: { labels: { color: colorLegend, font: { size: 11 } } } }
-      }
-    });
-  }
-
-  $: if (stats?.recap && recapMonthlyCanvas && $resolvedTheme) {
-    tick().then(renderRecapMonthlyChart);
-  }
+  $: months = stats.recap?.by_month ?? [];
 
   function handleYearChange(e: Event) {
     const val = Number((e.currentTarget as HTMLSelectElement).value);
@@ -79,9 +20,6 @@
       dispatch('yearChange', val);
     }
   }
-
-  onMount(renderRecapMonthlyChart);
-  onDestroy(() => recapMonthlyChart?.destroy());
 </script>
 
 <div class="space-y-6">
@@ -158,7 +96,13 @@
       <p class="text-xs text-slate-400">Hours watched per month across sections</p>
     </div>
     <div class="h-64 w-full">
-      <canvas bind:this={recapMonthlyCanvas}></canvas>
+      <StatsChart
+        label="Hours watched per month"
+        build={watchTimeBars(
+          months,
+          months.map((m, i) => MONTH_NAMES[i] ?? m.period)
+        )}
+      />
     </div>
   </div>
 
@@ -185,7 +129,7 @@
         <p class="text-xs text-slate-500">No studios or networks logged in {stats.recap.year}.</p>
       {:else}
         <div class="space-y-2">
-          {#each [...(stats.recap.top_studios ?? []).slice(0, 3), ...(stats.recap.top_networks ?? []).slice(0, 3)] as st (st.label)}
+          {#each [...(stats.recap.top_studios ?? []).slice(0, 3), ...(stats.recap.top_networks ?? []).slice(0, 3)] as st, i (i)}
             <div class="flex items-center justify-between text-xs p-2.5 glass-inset">
               <span class="font-medium text-slate-200 truncate">{st.label}</span>
               <span class="font-mono text-sky-300 shrink-0">{st.hours} h</span>
@@ -201,7 +145,7 @@
         <p class="text-xs text-slate-500">No cast or crew logged in {stats.recap.year}.</p>
       {:else}
         <div class="space-y-2">
-          {#each [...(stats.recap.top_actors ?? []).slice(0, 3), ...(stats.recap.top_directors ?? []).slice(0, 3)] as p (p.name)}
+          {#each [...(stats.recap.top_actors ?? []).slice(0, 3), ...(stats.recap.top_directors ?? []).slice(0, 3)] as p, i (i)}
             <svelte:element
               this={p.person_id ? 'a' : 'div'}
               href={p.person_id ? `/actors/${p.person_id}` : undefined}

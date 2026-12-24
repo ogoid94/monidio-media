@@ -1,8 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import RedditLink from './RedditLink.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import { hideSpoilers } from '$lib/stores/preferences';
+  import { formatShortDate } from '$lib/utils/dates';
   import { tmdbImageUrl } from '$lib/utils/media';
 
   export let episodeNumber: number;
@@ -155,8 +157,7 @@
       </div>
 
       <p class="text-[11px] font-mono text-slate-400">
-        {#if airDate}{airDate}{/if}
-        {#if runtime} · {runtime} min{/if}
+        {[formatShortDate(airDate), runtime ? `${runtime} min` : null].filter(Boolean).join(' · ')}
       </p>
 
       {#if overview}
@@ -210,15 +211,7 @@
             {/if}
 
             {#if redditSearchQuery}
-              <a
-                href={`https://www.google.com/search?q=${encodeURIComponent(redditSearchQuery)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Search Reddit episode discussion on Google"
-                class="glass-control !h-8 !w-8 !px-0 hover:!border-orange-400/50"
-              >
-                <Icon name="reddit" className="w-3.5 h-3.5 text-[#FF4500]" />
-              </a>
+              <RedditLink query={redditSearchQuery} small />
             {/if}
 
             <slot name="actions" />
@@ -238,7 +231,7 @@
       </slot>
     {:else}
       <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-500 italic">
-        Airs on {airDate ?? 'a future date'} — tracking available upon release
+        Airs on {formatShortDate(airDate) ?? 'a future date'} — tracking available upon release
       </div>
     {/if}
   </div>

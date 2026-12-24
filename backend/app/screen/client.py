@@ -69,6 +69,13 @@ class TmdbNotFoundError(TmdbApiError):
     """Raised when TMDB returns 404 Not Found."""
 
 
+def _unrated_as_none(obj: dict[str, Any]) -> dict[str, Any]:
+    """TMDB sends a score of 0 for titles, seasons and episodes nobody has voted on yet."""
+    if obj.get("vote_average") == 0:
+        obj["vote_average"] = None
+    return obj
+
+
 class TmdbApiClient:
     """Async TMDB v3 client enforcing AD-1 (include_adult=false) and 429/5xx backoff."""
 
@@ -155,7 +162,7 @@ class TmdbApiClient:
             if resp.status_code >= 400:
                 raise TmdbApiError(f"TMDB HTTP {resp.status_code} on {path}")
 
-            data: dict[str, Any] = resp.json()
+            data: dict[str, Any] = resp.json(object_hook=_unrated_as_none)
             return data
         raise TmdbApiError(f"Exhausted retries on {path}")
 

@@ -3,8 +3,6 @@
 from app.core.jobs.exceptions import (
     InvalidJobTypeError,
     JobAlreadyActiveError,
-    JobError,
-    JobNotFoundError,
     LeaseLostError,
 )
 from app.core.jobs.models import Job
@@ -12,7 +10,6 @@ from app.core.jobs.service import (
     claim_next_job,
     enqueue_job,
     finish_job,
-    get_active_jobs_count,
     get_lane_status,
     reap_stale_jobs,
     update_heartbeat,
@@ -35,8 +32,6 @@ __all__ = [
     "InvalidJobTypeError",
     "Job",
     "JobAlreadyActiveError",
-    "JobError",
-    "JobNotFoundError",
     "JobStatus",
     "JobType",
     "Lane",
@@ -44,7 +39,6 @@ __all__ = [
     "claim_next_job",
     "enqueue_job",
     "finish_job",
-    "get_active_jobs_count",
     "get_lane_status",
     "reap_stale_jobs",
     "update_heartbeat",

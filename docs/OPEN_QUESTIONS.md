@@ -6,6 +6,36 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Cloudflare setup check
+
+| ID | Topic | Decision |
+|---|---|---|
+| R82 | Updates reach phones | Pages, `sw.js` and the manifest are sent with `Cache-Control: no-cache`; files with a content hash (`_app/immutable`) are kept for a year, icons for a day. Before, an installed app could keep opening the version from before an update (NF-2). Still no offline caching. The README lists the Tunnel and Access steps. |
+
+### 2026-12-24 — Phone and installed-app check
+
+| ID | Topic | Decision |
+|---|---|---|
+| R81 | Phone and PWA polish (NF-2) | Screens narrower than 1024 px (phones in both orientations, portrait tablets) use the phone layout with the bottom bar; the side menu starts at 1024 px. The strip behind the iPhone clock stays dark in both themes, and content keeps clear of the notch in landscape. When the server can't be reached or the Cloudflare Access login has expired, a message with a **Reload** button stays until the connection is back, because an installed app has no reload button. Touch screens: buttons are at least 36 px, text fields 16 px, small print 1 px larger, rating stars in two rows of five, and menus scroll out from behind the bottom bar. Larger logo in the Android icon; no dark edge around the logo on light backgrounds. |
+
+### 2026-12-24 — Third test round
+
+| ID | Topic | Decision |
+|---|---|---|
+| R80 | Tracking fixes | "Mark All Watched" works on shows that are not in the library yet. Watching only a special adds the show to the library (T-14). Anime episodes count as aired once AniList's airing time has passed, instead of after the next daily sync. Marking a whole season skips episodes that have not aired and accepts up to 2 000 episodes. **Anime seasons:** the next-episode link on Continue Watching opens the season that holds that episode; TMDB episodes without an AniList match can't be tracked (they used to be saved on the open entry); a season made of several entries has no rating of its own, because ratings belong to one entry (T-4); an entry that TMDB does not have gets its own episode list inside its franchise. A TMDB score of 0 means "no votes yet" and is not shown or averaged. |
+
+### 2026-12-24 — Second test round
+
+| ID | Topic | Decision |
+|---|---|---|
+| R79 | Fixes and small UX wins | Season pages: marking an episode offers to mark the skipped earlier ones (T-2), and a button jumps to the next unwatched episode. Values the database can't store (invalid characters, huge numbers or dates) return 422 instead of 500. The watch-time chart keeps periods without watches. Anime pages no longer repeat franchise titles under "Other Related Entries". "Today" follows the user's clock, not UTC. History and the activity heatmap start the week on Monday, like the calendar. On phones the cast is a row that scrolls sideways and Stats is more compact. |
+
+### 2026-12-24 — Full refactor
+
+| ID | Topic | Decision |
+|---|---|---|
+| R78 | Refactor | No new features, database changes or API routes. Unused code removed, per-title queries batched (library, export, calendar, stats, IMDb Discover), large pages split into shared components. Small UI changes that came with it: the libraries inside Anime, Movies and TV have the same search and "Following only" switch as `/library`; "mark next" on Continue Watching has Undo like Home; failed list and season actions show an error; preferences saved in Settings apply on a new device from the first page, not only after opening Settings. `package-lock.json` regenerated so `npm ci` also works with npm 10 (the image build uses npm 11, which accepted the old file). |
+
 ### 2026-12-24 — Where to watch
 
 | ID | Topic | Decision |

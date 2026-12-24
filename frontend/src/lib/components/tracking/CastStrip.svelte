@@ -13,12 +13,14 @@
 {#if cast && cast.length > 0}
   <div class="space-y-4">
     <h2 class="text-lg font-semibold text-white">{title}</h2>
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+    <div
+      class="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:gap-4"
+    >
       {#each cast as c, i (c.id ?? c.name + i)}
         <svelte:element
           this={c.id ? 'a' : 'div'}
           href={c.id ? `/actors/${c.id}` : undefined}
-          class="glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group hover:-translate-y-1"
+          class="w-32 sm:w-auto shrink-0 glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group hover:-translate-y-1"
         >
           <div class="aspect-[3/4] bg-[#080a12] relative overflow-hidden">
             {#if c.profile_path}

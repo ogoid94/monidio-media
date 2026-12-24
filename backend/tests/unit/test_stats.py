@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.anime.models import AnimeEntry, MalStat
 from app.catalog.service import get_or_create
 from app.screen.models import Episode, ImdbEpisode, ImdbRating, Movie, Show
-from app.stats.aggregators import compute_screen_time_period
+from app.stats.aggregators import compute_screen_time_period, group_days
 from app.stats.service import get_user_stats
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.users.service import get_or_create_user
@@ -433,9 +433,9 @@ def test_compute_screen_time_period_deltas_and_peak_wrap() -> None:
     """Verify previous-period percentage deltas and circular 24h peak window calculation."""
     today = date(2026, 12, 13)
     daily_activity = {
-        date(2026, 12, 5): {"events": 1, "minutes": 100},  # previous 7d window (Nov 30..Dec 6)
-        date(2026, 12, 12): {"events": 2, "minutes": 90},  # current 7d window (Dec 7..Dec 13)
-        date(2026, 12, 13): {"events": 1, "minutes": 60},  # current 7d window
+        date(2026, 12, 5): {"movie": 100, "tv": 0, "anime": 0, "events": 1},  # previous 7d window
+        date(2026, 12, 12): {"movie": 90, "tv": 0, "anime": 0, "events": 2},  # current 7d window
+        date(2026, 12, 13): {"movie": 60, "tv": 0, "anime": 0, "events": 1},  # current 7d window
     }
     dated_events = [
         (date(2026, 12, 12), 23, 60),
@@ -452,3 +452,15 @@ def test_compute_screen_time_period_deltas_and_peak_wrap() -> None:
     assert res.peak_hour_start == 23
     assert res.peak_hour_end == 2
     assert res.waking_hours_pct == round((150 / (7 * 16 * 60)) * 100.0, 1)
+
+
+def test_group_days_keeps_empty_periods_up_to_today() -> None:
+    days = {
+        date(2026, 9, 30): {"movie": 90, "tv": 0, "anime": 0, "events": 1},
+        date(2026, 11, 2): {"movie": 0, "tv": 40, "anime": 0, "events": 1},
+    }
+    months = group_days(days, lambda d: f"{d:%Y-%m}", date(2026, 12, 24))
+
+    assert list(months) == ["2026-09", "2026-10", "2026-11", "2026-12"]
+    assert months["2026-10"]["events"] == 0
+    assert months["2026-11"]["tv"] == 40

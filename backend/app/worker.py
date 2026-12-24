@@ -184,7 +184,6 @@ def setup_scheduler(
     return scheduler
 
 
-create_scheduler = setup_scheduler
 
 
 def start_scheduler(

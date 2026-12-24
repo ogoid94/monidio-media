@@ -82,30 +82,7 @@
       aria-label="{label || 'Range'} minimum"
       on:pointerdown={() => (activeThumb = 'min')}
       on:input={handleMinInput}
-      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {minThumbZ}
-        [&::-webkit-slider-thumb]:pointer-events-auto
-        [&::-webkit-slider-thumb]:appearance-none
-        [&::-webkit-slider-thumb]:w-5
-        [&::-webkit-slider-thumb]:h-5
-        sm:[&::-webkit-slider-thumb]:w-4
-        sm:[&::-webkit-slider-thumb]:h-4
-        [&::-webkit-slider-thumb]:rounded-full
-        [&::-webkit-slider-thumb]:bg-white
-        [&::-webkit-slider-thumb]:border-2
-        [&::-webkit-slider-thumb]:border-indigo-500
-        [&::-webkit-slider-thumb]:shadow-md
-        [&::-webkit-slider-thumb]:transition-transform
-        [&::-webkit-slider-thumb]:hover:scale-110
-        [&::-moz-range-thumb]:pointer-events-auto
-        [&::-moz-range-thumb]:w-5
-        [&::-moz-range-thumb]:h-5
-        sm:[&::-moz-range-thumb]:w-4
-        sm:[&::-moz-range-thumb]:h-4
-        [&::-moz-range-thumb]:rounded-full
-        [&::-moz-range-thumb]:bg-white
-        [&::-moz-range-thumb]:border-2
-        [&::-moz-range-thumb]:border-indigo-500
-        [&::-moz-range-thumb]:shadow-md"
+      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer range-thumb {minThumbZ}"
     />
 
     <!-- Right thumb input -->
@@ -118,30 +95,7 @@
       aria-label="{label || 'Range'} maximum"
       on:pointerdown={() => (activeThumb = 'max')}
       on:input={handleMaxInput}
-      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer {maxThumbZ}
-        [&::-webkit-slider-thumb]:pointer-events-auto
-        [&::-webkit-slider-thumb]:appearance-none
-        [&::-webkit-slider-thumb]:w-5
-        [&::-webkit-slider-thumb]:h-5
-        sm:[&::-webkit-slider-thumb]:w-4
-        sm:[&::-webkit-slider-thumb]:h-4
-        [&::-webkit-slider-thumb]:rounded-full
-        [&::-webkit-slider-thumb]:bg-white
-        [&::-webkit-slider-thumb]:border-2
-        [&::-webkit-slider-thumb]:border-indigo-500
-        [&::-webkit-slider-thumb]:shadow-md
-        [&::-webkit-slider-thumb]:transition-transform
-        [&::-webkit-slider-thumb]:hover:scale-110
-        [&::-moz-range-thumb]:pointer-events-auto
-        [&::-moz-range-thumb]:w-5
-        [&::-moz-range-thumb]:h-5
-        sm:[&::-moz-range-thumb]:w-4
-        sm:[&::-moz-range-thumb]:h-4
-        [&::-moz-range-thumb]:rounded-full
-        [&::-moz-range-thumb]:bg-white
-        [&::-moz-range-thumb]:border-2
-        [&::-moz-range-thumb]:border-indigo-500
-        [&::-moz-range-thumb]:shadow-md"
+      class="absolute w-full h-1.5 bg-transparent appearance-none pointer-events-none cursor-pointer range-thumb {maxThumbZ}"
     />
   </div>
 </div>

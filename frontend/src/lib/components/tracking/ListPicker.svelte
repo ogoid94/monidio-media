@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from 'svelte';
   import { api, type ListSummaryResponse } from '$lib/api';
-  import { computePopoverOffset } from '$lib/utils/media';
+  import { computePopoverOffset, reveal } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let mediaId: string;
@@ -133,6 +133,7 @@
 
   {#if open}
     <div
+      use:reveal
       class="glass-popover absolute top-full mt-2 w-60 p-2 z-50 space-y-1"
       style="left: {popoverLeftPx}px;"
       role="menu"

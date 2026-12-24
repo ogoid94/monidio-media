@@ -9,8 +9,8 @@
     type CalendarReleaseItem as ReleaseItem
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import CalendarDayCard from '$lib/components/tracking/CalendarDayCard.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
-  import { toast } from '$lib/stores/toast';
   import {
     calendarLookaheadDays,
     setCalendarLookaheadDays,
@@ -18,7 +18,8 @@
     normalizeLookaheadDays,
     type CalendarLookaheadDays
   } from '$lib/stores/preferences';
-  import { epCode } from '$lib/utils/episodes';
+  import { todayIso } from '$lib/utils/dates';
+  import { quickWatch } from '$lib/utils/quickWatch';
   import {
     WEEKDAYS,
     addMonthsIso,
@@ -26,10 +27,12 @@
     formatFullDayLabel,
     formatCalendarPeriodHeading
   } from '$lib/utils/calendarGrid';
+  import { KIND_TABS, type MediaKind } from '$lib/utils/media';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let view: 'month' | 'week' | 'list' = 'month';
   let anchorDate: string = '';
-  let sectionFilter: 'all' | 'anime' | 'tv' | 'movie' = 'all';
+  let sectionFilter: MediaKind | '' = '';
   let lookaheadDays: CalendarLookaheadDays = $calendarLookaheadDays;
 
   let calendarData: CalendarResponse | null = null;
@@ -38,61 +41,26 @@
   let activeRequestId = 0;
 
   let expandedDayDate: string | null = null;
-  let watchedEventByItemId: Record<string, string> = {};
+  let watchedItemIds: Record<string, boolean> = {};
   let busyItemIds: Record<string, boolean> = {};
 
-  $: todayIso = calendarData?.today ?? new Date().toISOString().slice(0, 10);
+  $: today = calendarData?.today ?? todayIso();
   $: expandedDay = expandedDayDate
     ? filteredDays.find((d) => d.date === expandedDayDate) ?? null
     : null;
 
   async function handleQuickWatch(item: ReleaseItem) {
-    if (busyItemIds[item.id] || watchedEventByItemId[item.id]) return;
+    if (busyItemIds[item.id] || watchedItemIds[item.id]) return;
     busyItemIds = { ...busyItemIds, [item.id]: true };
-    try {
-      const { data, response } = await api.POST('/api/v1/watch-events', {
-        body: {
-          media_id: item.media_id,
-          // Anime watches never carry a season number
-          season_number: item.kind === 'tv' ? (item.season_number ?? undefined) : undefined,
-          episode_number: item.episode_number ?? undefined
-        }
-      });
-      if (!response.ok || !data) {
-        toast.error(`Could not mark ${item.title} watched (${response.status})`);
-        return;
-      }
-      watchedEventByItemId = { ...watchedEventByItemId, [item.id]: data.id };
-      const code =
-        item.episode_number != null
-          ? ` ${epCode(item.season_number, item.episode_number)}`
-          : '';
-      toast.success(`Marked ${item.title}${code} watched`, {
-        durationMs: 5000,
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            const eventId = watchedEventByItemId[item.id];
-            if (!eventId) return;
-            const undoRes = await api.DELETE('/api/v1/watch-events/{event_id}', {
-              params: { path: { event_id: eventId } }
-            });
-            if (undoRes.response.ok) {
-              const next = { ...watchedEventByItemId };
-              delete next[item.id];
-              watchedEventByItemId = next;
-              toast.info(`Undid watch for ${item.title}${code}`);
-            } else {
-              toast.error(`Could not undo watch (${undoRes.response.status})`);
-            }
-          }
-        }
-      });
-    } catch {
-      toast.error(`Failed to mark ${item.title} watched`);
-    } finally {
-      busyItemIds = { ...busyItemIds, [item.id]: false };
-    }
+    await quickWatch({
+      mediaId: item.media_id,
+      title: item.title,
+      // Anime watches never carry a season number
+      seasonNumber: item.kind === 'tv' ? item.season_number : null,
+      episodeNumber: item.episode_number,
+      onChange: (watched) => (watchedItemIds = { ...watchedItemIds, [item.id]: watched })
+    });
+    busyItemIds = { ...busyItemIds, [item.id]: false };
   }
 
   function syncUrl() {
@@ -109,7 +77,7 @@
     loading = true;
     error = null;
 
-    const listStart = view === 'list' ? (anchorDate || new Date().toISOString().slice(0, 10)) : undefined;
+    const listStart = view === 'list' ? (anchorDate || todayIso()) : undefined;
     const listEnd = listStart ? addDaysIso(listStart, lookaheadDays) : undefined;
 
     try {
@@ -162,8 +130,14 @@
     }
   }
 
+  // The saved look-ahead can arrive after the page opened; a value in the URL wins.
+  function applySavedLookahead(days: CalendarLookaheadDays) {
+    if (!$page.url.searchParams.has('days')) handleLookaheadChange(days);
+  }
+  $: applySavedLookahead($calendarLookaheadDays);
+
   function navigatePeriod(delta: number) {
-    const base = anchorDate || calendarData?.reference_date || new Date().toISOString().slice(0, 10);
+    const base = anchorDate || calendarData?.reference_date || todayIso();
     anchorDate =
       view === 'week'
         ? addDaysIso(base, delta * 7)
@@ -180,33 +154,20 @@
     loadCalendar();
   }
 
-  function filterItems(items: ReleaseItem[], kindFilter: string): ReleaseItem[] {
-    const matched = kindFilter === 'all' ? items : items.filter((i) => i.kind === kindFilter);
-    const seen = new Set<string>();
-    const unique: ReleaseItem[] = [];
-    for (const it of matched) {
-      if (it && it.id && !seen.has(it.id)) {
-        seen.add(it.id);
-        unique.push(it);
-      }
-    }
-    return unique;
-  }
-
   $: filteredDays = (calendarData?.days ?? []).map((d: CalendarDayBucket) => ({
     ...d,
-    items: filterItems(d.items ?? [], sectionFilter)
+    items: (d.items ?? []).filter((i) => !sectionFilter || i.kind === sectionFilter)
   }));
 
   $: releaseOnlyDays = filteredDays.filter((d) => d.items.length > 0);
 
   // On phones the month list starts at today; earlier days are one tap away
   let showEarlier = false;
-  $: earlierDays = releaseOnlyDays.filter((d) => d.date < todayIso);
+  $: earlierDays = releaseOnlyDays.filter((d) => d.date < today);
   $: hidesEarlier =
     !showEarlier && earlierDays.length > 0 && earlierDays.length < releaseOnlyDays.length;
   $: agendaDays = hidesEarlier
-    ? releaseOnlyDays.filter((d) => d.date >= todayIso)
+    ? releaseOnlyDays.filter((d) => d.date >= today)
     : releaseOnlyDays;
 
   $: totalVisibleReleases = filteredDays.reduce((acc, d) => acc + d.items.length, 0);
@@ -238,7 +199,7 @@
   <!-- Header & View Controls -->
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-white">Release Calendar</h1>
+      <h1 class="page-title">Release Calendar</h1>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -248,14 +209,14 @@
           type="button"
           on:click={() => navigatePeriod(-1)}
           aria-label="Previous period"
-          class="p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+          class="p-2 sm:p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-left" className="w-4 h-4" />
         </button>
         <button
           type="button"
           on:click={goToToday}
-          class="px-3 py-1 rounded-[8px] text-xs font-semibold text-slate-200 hover:text-indigo-300 hover:bg-white/[0.06] transition-colors"
+          class="px-3 h-8 sm:h-7 rounded-[8px] text-xs font-semibold text-slate-200 hover:text-indigo-300 hover:bg-white/[0.06] transition-colors"
         >
           Today
         </button>
@@ -263,42 +224,23 @@
           type="button"
           on:click={() => navigatePeriod(1)}
           aria-label="Next period"
-          class="p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+          class="p-2 sm:p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-right" className="w-4 h-4" />
         </button>
       </div>
 
       <!-- Month / Week / List View Switcher -->
-      <div class="glass-inset p-1 inline-flex items-center gap-1">
-        <button
-          type="button"
-          on:click={() => handleViewChange('month')}
-          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'month'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          Month
-        </button>
-        <button
-          type="button"
-          on:click={() => handleViewChange('week')}
-          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'week'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          Week
-        </button>
-        <button
-          type="button"
-          on:click={() => handleViewChange('list')}
-          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'list'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          List
-        </button>
-      </div>
+      <SegmentedTabs
+        label="Calendar view"
+        tabs={[
+          { id: 'month', label: 'Month' },
+          { id: 'week', label: 'Week' },
+          { id: 'list', label: 'List' }
+        ]}
+        value={view}
+        on:change={(e) => handleViewChange(e.detail)}
+      />
     </div>
   </div>
 
@@ -317,39 +259,15 @@
 
     <div class="flex flex-wrap items-center gap-2.5">
       {#if view === 'list'}
-        <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full" role="group" aria-label="Look-ahead window">
-          {#each CALENDAR_LOOKAHEAD_OPTIONS as days (days)}
-            <button
-              type="button"
-              on:click={() => handleLookaheadChange(days)}
-              class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[10px] text-xs font-semibold transition-all {lookaheadDays === days
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-white'}"
-            >
-              {days}d
-            </button>
-          {/each}
-        </div>
+        <SegmentedTabs
+          label="Look-ahead window"
+          tabs={CALENDAR_LOOKAHEAD_OPTIONS.map((days) => ({ id: days, label: `${days}d` }))}
+          value={lookaheadDays}
+          on:change={(e) => handleLookaheadChange(e.detail)}
+        />
       {/if}
 
-      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-        {#each [
-          { id: 'all', label: 'All' },
-          { id: 'anime', label: 'Anime' },
-          { id: 'tv', label: 'TV Shows' },
-          { id: 'movie', label: 'Movies' }
-        ] as tab}
-          <button
-            type="button"
-            on:click={() => (sectionFilter = tab.id as any)}
-            class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
-              ? 'glass-control-active'
-              : 'text-slate-400 hover:text-white'}"
-          >
-            {tab.label}
-          </button>
-        {/each}
-      </div>
+      <SegmentedTabs label="Section" tabs={KIND_TABS} bind:value={sectionFilter} />
     </div>
   </div>
 
@@ -445,138 +363,46 @@
           </button>
         {/if}
         {#each agendaDays as day (day.date)}
-          <div
-            class="glass-card p-4 space-y-2.5 {day.is_today
-              ? 'border-indigo-400/50 bg-indigo-500/10'
-              : ''}"
-          >
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white">{formatFullDayLabel(day.date)}</span>
-              {#if day.is_today}
-                <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
-                  Today
-                </span>
-              {/if}
-            </div>
-            <div class="space-y-2">
-              {#each day.items as item (item.id)}
-                <CalendarReleaseItem
-                  {item}
-                  variant="agenda"
-                  canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
-                  watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
-                  busy={Boolean(busyItemIds[item.id])}
-                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
-                />
-              {/each}
-            </div>
-          </div>
+          <CalendarDayCard {day} compact>
+            {#each day.items as item (item.id)}
+              <CalendarReleaseItem
+                {item}
+                variant="agenda"
+                canQuickWatch={item.can_mark_watched && item.release_date <= today}
+                watched={item.is_watched || Boolean(watchedItemIds[item.id])}
+                busy={Boolean(busyItemIds[item.id])}
+                on:quickWatch={(e) => handleQuickWatch(e.detail)}
+              />
+            {/each}
+          </CalendarDayCard>
         {/each}
       {/if}
     </div>
-
-  {:else if view === 'week'}
-    <!-- Week View: Vertical List Layout Across All Screen Sizes -->
+  {:else if view === 'list' && releaseOnlyDays.length === 0}
+    <div class="glass-card p-10 text-center space-y-2">
+      <p class="text-sm font-semibold text-white">No releases scheduled in this period</p>
+      <p class="text-xs text-slate-400">
+        Follow airing TV shows, anime entries, or upcoming movies to see them here.
+      </p>
+    </div>
+  {:else}
+    <!-- Week: every day. List: only days with releases. -->
     <div class="space-y-3">
-      {#each filteredDays as day (day.date)}
-        <div
-          class="glass-card p-4 space-y-3 {day.is_today
-            ? 'border-indigo-400/50 bg-indigo-500/10 ring-1 ring-indigo-400/30'
-            : ''}"
-        >
-          <div class="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-            <div class="flex items-center gap-2.5">
-              <span class="text-sm font-bold text-white">
-                {formatFullDayLabel(day.date)}
-              </span>
-              <span class="text-xs font-mono text-slate-400">{day.date}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              {#if day.items.length > 0}
-                <span class="text-xs font-mono text-slate-400">
-                  {day.items.length} {day.items.length === 1 ? 'release' : 'releases'}
-                </span>
-              {/if}
-              {#if day.is_today}
-                <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
-                  Today
-                </span>
-              {/if}
-            </div>
-          </div>
-
-          {#if day.items.length === 0}
-            <p class="text-xs text-slate-500 py-1">No releases scheduled.</p>
-          {:else}
-            <div class="space-y-2">
-              {#each day.items as item (item.id)}
-                <CalendarReleaseItem
-                  {item}
-                  variant="row"
-                  canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
-                  watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
-                  busy={Boolean(busyItemIds[item.id])}
-                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
-                />
-              {/each}
-            </div>
-          {/if}
-        </div>
+      {#each view === 'week' ? filteredDays : releaseOnlyDays as day (day.date)}
+        <CalendarDayCard {day}>
+          {#each day.items as item (item.id)}
+            <CalendarReleaseItem
+              {item}
+              variant="row"
+              canQuickWatch={item.can_mark_watched && item.release_date <= today}
+              watched={item.is_watched || Boolean(watchedItemIds[item.id])}
+              busy={Boolean(busyItemIds[item.id])}
+              on:quickWatch={(e) => handleQuickWatch(e.detail)}
+            />
+          {/each}
+        </CalendarDayCard>
       {/each}
     </div>
-
-  {:else}
-    <!-- List View: Only Days With Releases + Posters -->
-    {#if releaseOnlyDays.length === 0}
-      <div class="glass-card p-10 text-center space-y-2">
-        <p class="text-sm font-semibold text-white">No releases scheduled for this month</p>
-        <p class="text-xs text-slate-400">
-          Follow airing TV shows, anime entries, or upcoming movies to see them here.
-        </p>
-      </div>
-    {:else}
-      <div class="space-y-4">
-        {#each releaseOnlyDays as day (day.date)}
-          <div
-            class="glass-card p-4 space-y-3 {day.is_today
-              ? 'border-indigo-400/50 bg-indigo-500/10 ring-1 ring-indigo-400/30'
-              : ''}"
-          >
-            <div class="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-              <div class="flex items-center gap-2.5">
-                <span class="text-sm font-bold text-white">
-                  {formatFullDayLabel(day.date)}
-                </span>
-                <span class="text-xs font-mono text-slate-400">{day.date}</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-mono text-slate-400">
-                  {day.items.length} {day.items.length === 1 ? 'release' : 'releases'}
-                </span>
-                {#if day.is_today}
-                  <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
-                    Today
-                  </span>
-                {/if}
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              {#each day.items as item (item.id)}
-                <CalendarReleaseItem
-                  {item}
-                  variant="row"
-                  canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
-                  watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
-                  busy={Boolean(busyItemIds[item.id])}
-                  on:quickWatch={(e) => handleQuickWatch(e.detail)}
-                />
-              {/each}
-            </div>
-          </div>
-        {/each}
-      </div>
-    {/if}
   {/if}
 </section>
 
@@ -615,8 +441,8 @@
           <CalendarReleaseItem
             {item}
             variant="row"
-            canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
-            watched={item.is_watched || Boolean(watchedEventByItemId[item.id])}
+            canQuickWatch={item.can_mark_watched && item.release_date <= today}
+            watched={item.is_watched || watchedItemIds[item.id]}
             busy={Boolean(busyItemIds[item.id])}
             on:quickWatch={(e) => handleQuickWatch(e.detail)}
           />

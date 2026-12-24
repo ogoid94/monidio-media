@@ -33,19 +33,22 @@ export interface DiscoverState {
   minImdbVotes?: number | null;
   ratingSource?: 'imdb' | 'tmdb';
   animeScoreSource?: 'anilist' | 'mal';
+  season?: string;
+  format?: string;
+  airingStatus?: string;
+  studio?: string;
   hiddenStatuses: string[];
   sortBy: string;
   sortDir: 'asc' | 'desc';
   items: any[];
   cursor: string | null;
-  libraryStatus?: string;
   hideUnreleased?: boolean;
   appliedQueryParams?: Record<string, any> | null;
 }
 
 const memoryStore: Record<string, DiscoverState> = {};
 
-export function getDiscoverStateWithoutClearing(sectionKey: string): DiscoverState | null {
+function readDiscoverState(sectionKey: string): DiscoverState | null {
   if (memoryStore[sectionKey]) {
     return memoryStore[sectionKey];
   }
@@ -66,7 +69,7 @@ export function getDiscoverStateWithoutClearing(sectionKey: string): DiscoverSta
 
 export function getDiscoverState(sectionKey: string): DiscoverState | null {
   clearOtherSections(sectionKey);
-  return getDiscoverStateWithoutClearing(sectionKey);
+  return readDiscoverState(sectionKey);
 }
 
 export function syncMediaStatusInDiscoverState(opts: {
@@ -79,7 +82,7 @@ export function syncMediaStatusInDiscoverState(opts: {
 }): void {
   const sections = ['movie', 'tv', 'anime'];
   for (const sec of sections) {
-    const state = getDiscoverStateWithoutClearing(sec);
+    const state = readDiscoverState(sec);
     if (!state) continue;
 
     const matchAndUpdate = (item: any) => {
@@ -93,10 +96,6 @@ export function syncMediaStatusInDiscoverState(opts: {
           ...item,
           media_id: opts.mediaId ?? item.media_id,
           library_status: nextStatus,
-          status:
-            opts.status !== undefined && item.media_id && 'status' in item && !('airingStatus' in item)
-              ? opts.status
-              : item.status,
           in_library: opts.status !== undefined ? opts.status !== null : item.in_library,
           imdb_rating:
             opts.imdbRating !== undefined && opts.imdbRating !== null

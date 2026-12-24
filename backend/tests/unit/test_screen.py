@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import tracemalloc
 import uuid
 from collections import namedtuple
@@ -147,6 +148,9 @@ class InMemoryM2Session:
             dialect = _Dialect()
 
         return _Bind()
+
+    def begin_nested(self) -> Any:
+        return contextlib.nullcontext()
 
     def add(self, obj: Any) -> None:
         self._pending.append(obj)
@@ -657,6 +661,18 @@ async def test_live_page_timeout_returns_partial_and_skips_nothing(
     assert partial_resp.next_cursor is not None
     # Cursor must point to upstream_page=1, index_in_page=1 (Movie 2, NOT skipping Movie 2!)
     assert decode_live_cursor(partial_resp.next_cursor) == (1, 1)
+
+
+@pytest.mark.asyncio
+async def test_tmdb_client_reads_zero_scores_as_unrated() -> None:
+    """TMDB's 0.0 means "no votes yet", so it must not be shown or averaged (T-13)."""
+    season = {"vote_average": 0, "episodes": [{"vote_average": 0.0}, {"vote_average": 7.5}]}
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=season))
+    client = TmdbApiClient(api_key="test", http_client=httpx.AsyncClient(transport=transport))
+    assert await client._request("/tv/1/season/1") == {
+        "vote_average": None,
+        "episodes": [{"vote_average": None}, {"vote_average": 7.5}],
+    }
 
 
 @pytest.mark.asyncio
@@ -1758,24 +1774,27 @@ class InMemoryM5Session:
             if hasattr(stmt, "table") and stmt.table.name == "imdb_tmdb_map":
                 compiled = stmt.compile()
                 p = compiled.params
-                tc = str(p.get("tconst", ""))
-                tmdb_id = p.get("tmdb_id")
-                tmdb_kind = p.get("tmdb_kind")
-                poster_path = p.get("poster_path")
-                is_anime = bool(p.get("is_anime", False))
-                checked_at = p.get("checked_at", datetime.now(UTC))
-                tmdb_vote_average = p.get("tmdb_vote_average")
-                entry = ImdbTmdbMap(
-                    tconst=tc,
-                    tmdb_id=tmdb_id,
-                    tmdb_kind=tmdb_kind,
-                    poster_path=poster_path,
-                    is_anime=is_anime,
-                    tmdb_vote_average=tmdb_vote_average,
-                    checked_at=checked_at,
-                )
-                self.db.imdb_tmdb_map[tc] = entry
-                return InMemoryResult([entry])
+                entries = []
+                while f"tconst_m{len(entries)}" in p:
+                    i = len(entries)
+                    entries.append(
+                        ImdbTmdbMap(
+                            **{
+                                col: p[f"{col}_m{i}"]
+                                for col in (
+                                    "tconst",
+                                    "tmdb_id",
+                                    "tmdb_kind",
+                                    "poster_path",
+                                    "is_anime",
+                                    "tmdb_vote_average",
+                                    "checked_at",
+                                )
+                            }
+                        )
+                    )
+                self.db.imdb_tmdb_map.update({e.tconst: e for e in entries})
+                return InMemoryResult(entries)
             return InMemoryResult()
 
         if isinstance(stmt, Update):
@@ -3287,7 +3306,7 @@ async def test_assemble_live_page_dual_scores_and_unreleased() -> None:
             return_value={},
         ),
         patch(
-            "app.screen.service._get_cached_tmdb_externals_map",
+            "app.screen.service.get_cached_tmdb_externals_map",
             return_value={
                 1: ("tt0000001", False),
                 2: ("tt0000002", False),
@@ -3378,7 +3397,7 @@ async def test_similar_items_resolves_imdb_locally_without_extra_tmdb_http() -> 
     assert matched[603] == ("tt0133093", 8.7, 2000000)
 
     with (
-        patch("app.screen.service._get_cached_tmdb_externals_map", return_value={}),
+        patch("app.screen.service.get_cached_tmdb_externals_map", return_value={}),
         patch("app.screen.service.get_tmdb_client") as mock_get_client,
     ):
         cards = await _extract_and_enrich_similar_items(

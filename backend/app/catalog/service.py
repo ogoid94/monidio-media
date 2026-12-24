@@ -16,12 +16,10 @@ from app.catalog.exceptions import (
     CatalogError,
     InvalidMediaKindError,
     MediaConstraintViolationError,
-    MediaNotFoundError,
 )
 from app.catalog.models import Media
 from app.catalog.schemas import (
     AnimeUpsertItem,
-    MediaKind,
 )
 
 logger = logging.getLogger(__name__)
@@ -35,10 +33,7 @@ __all__ = [
     "InvalidMediaKindError",
     "Media",
     "MediaConstraintViolationError",
-    "MediaKind",
-    "MediaNotFoundError",
     "bulk_upsert_anime",
-    "get_media_by_external_id",
     "get_media_by_id",
     "get_media_by_ids",
     "get_or_create",
@@ -177,11 +172,7 @@ async def get_or_create(
     )
 
     try:
-        if hasattr(session, "begin_nested"):
-            async with session.begin_nested():
-                session.add(new_media)
-                await session.flush()
-        else:
+        async with session.begin_nested():
             session.add(new_media)
             await session.flush()
         return new_media
@@ -370,34 +361,4 @@ async def get_media_by_ids(
     stmt = select(Media).where(Media.id.in_(media_ids))
     result = await session.execute(stmt)
     return list(result.scalars().all())
-
-
-async def get_media_by_external_id(
-    session: AsyncSession,
-    *,
-    kind: str,
-    tmdb_id: int | None = None,
-    anilist_id: int | None = None,
-    imdb_id: str | None = None,
-    mal_id: int | None = None,
-) -> Media | None:
-    """Retrieve Media entity by external provider identifier."""
-    normalized_kind = kind.strip().lower()
-    if normalized_kind == "anime":
-        if anilist_id is not None:
-            stmt = select(Media).where(Media.kind == "anime", Media.anilist_id == anilist_id)
-            return (await session.execute(stmt)).scalar_one_or_none()
-        if mal_id is not None:
-            stmt = select(Media).where(Media.kind == "anime", Media.mal_id == mal_id)
-            rows = list((await session.execute(stmt)).scalars().all())
-            return rows[0] if rows else None
-    else:
-        if tmdb_id is not None:
-            stmt = select(Media).where(Media.kind == normalized_kind, Media.tmdb_id == tmdb_id)
-            return (await session.execute(stmt)).scalar_one_or_none()
-        if imdb_id is not None:
-            stmt = select(Media).where(Media.kind == normalized_kind, Media.imdb_id == imdb_id)
-            rows = list((await session.execute(stmt)).scalars().all())
-            return rows[0] if rows else None
-    return None
 

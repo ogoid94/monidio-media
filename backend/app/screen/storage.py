@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.exceptions import AnimeSegregationError
@@ -18,11 +18,11 @@ from app.catalog.service import get_or_create as catalog_get_or_create
 from app.screen.client import TmdbApiClient, get_tmdb_client
 from app.screen.models import Episode, Movie, Season, Show, TmdbExternal
 from app.screen.segregation import (
-    _clean_imdb_id,
-    _upsert_tmdb_external,
+    clean_imdb_id,
     extract_keywords_from_details,
     get_overrides_map,
     is_anime_title,
+    upsert_tmdb_external,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,7 +131,7 @@ async def ensure_stored(
     )
 
     ext_ids = details.get("external_ids") or {}
-    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+    imdb_id = clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
 
     keywords_list, has_anime_kw = extract_keywords_from_details(details)
 
@@ -144,7 +144,7 @@ async def ensure_stored(
             details, override_action=ov_action, has_anime_keyword=has_anime_kw
         )
     ):
-        await _upsert_tmdb_external(
+        await upsert_tmdb_external(
             session,
             kind=kind,
             tmdb_id=tmdb_id,
@@ -234,7 +234,7 @@ async def ensure_stored(
                 )
             )
 
-        await _upsert_tmdb_external(
+        await upsert_tmdb_external(
             session,
             kind="movie",
             tmdb_id=tmdb_id,
@@ -409,7 +409,7 @@ async def ensure_stored(
             )
             session.add(ep_obj)
 
-    await _upsert_tmdb_external(
+    await upsert_tmdb_external(
         session,
         kind="tv",
         tmdb_id=tmdb_id,
@@ -437,14 +437,18 @@ async def get_screen_summaries_by_media_ids(
     session: AsyncSession,
     media_ids: Sequence[uuid.UUID],
 ) -> dict[uuid.UUID, dict[str, Any]]:
-    """Return stored Movie/Show metadata and episode lists keyed by media_id."""
+    """Return stored Movie/Show metadata and regular episode counts keyed by media_id."""
     if not media_ids:
         return {}
 
     out: dict[uuid.UUID, dict[str, Any]] = {}
     movies = (
-        await session.execute(select(Movie).where(Movie.media_id.in_(media_ids)))
-    ).scalars().all()
+        await session.execute(
+            select(
+                Movie.media_id, Movie.tmdb_id, Movie.title, Movie.release_date, Movie.poster_path
+            ).where(Movie.media_id.in_(media_ids))
+        )
+    ).all()
     for m in movies:
         out[m.media_id] = {
             "tmdb_id": m.tmdb_id,
@@ -452,34 +456,32 @@ async def get_screen_summaries_by_media_ids(
             "release_year": m.release_date.year if m.release_date else None,
             "poster_path": m.poster_path,
             "total_episodes": None,
-            "episodes": [],
         }
 
     shows = (
-        await session.execute(select(Show).where(Show.media_id.in_(media_ids)))
-    ).scalars().all()
+        await session.execute(
+            select(
+                Show.media_id, Show.tmdb_id, Show.name, Show.first_air_date, Show.poster_path
+            ).where(Show.media_id.in_(media_ids))
+        )
+    ).all()
     show_ids = [s.media_id for s in shows]
-    episodes_by_show: dict[uuid.UUID, list[tuple[int, int]]] = {sid: [] for sid in show_ids}
+    episode_counts: dict[uuid.UUID, int] = {}
     if show_ids:
-        ep_rows = (
-            await session.execute(
-                select(Episode.show_media_id, Episode.season_number, Episode.episode_number)
-                .where(Episode.show_media_id.in_(show_ids), Episode.season_number > 0)
-                .order_by(Episode.season_number.asc(), Episode.episode_number.asc())
-            )
-        ).all()
-        for sid, s_num, e_num in ep_rows:
-            episodes_by_show.setdefault(sid, []).append((int(s_num), int(e_num)))
+        count_rows = await session.execute(
+            select(Episode.show_media_id, func.count())
+            .where(Episode.show_media_id.in_(show_ids), Episode.season_number > 0)
+            .group_by(Episode.show_media_id)
+        )
+        episode_counts = {sid: int(count) for sid, count in count_rows.all()}
 
     for s in shows:
-        ep_list = episodes_by_show.get(s.media_id, [])
         out[s.media_id] = {
             "tmdb_id": s.tmdb_id,
             "title": s.name,
             "release_year": s.first_air_date.year if s.first_air_date else None,
             "poster_path": s.poster_path,
-            "total_episodes": len(ep_list) if ep_list else None,
-            "episodes": ep_list,
+            "total_episodes": episode_counts.get(s.media_id),
         }
 
     return out

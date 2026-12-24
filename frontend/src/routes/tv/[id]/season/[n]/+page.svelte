@@ -11,12 +11,18 @@
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
+  import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
+  import RedditLink from '$lib/components/tracking/RedditLink.svelte';
+  import SeasonNav from '$lib/components/tracking/SeasonNav.svelte';
+  import MarkSeasonButton from '$lib/components/tracking/MarkSeasonButton.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
-  import { isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
+  import { redirectedAnimeId } from '$lib/utils/titleLookup';
+  import { offerEarlierEpisodes, scrollToEpisode } from '$lib/utils/episodes';
+  import { formatShortDate, isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
 
   let season: SeasonDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -25,18 +31,6 @@
   let error: string | null = null;
   let markingSeason = false;
   let busyEps: Record<number, boolean> = {};
-
-  function seasonShortLabel(n: number): string {
-    return n === 0 ? 'Specials' : `S${n}`;
-  }
-
-  $: sortedSeasons = [...showSeasons].sort((a, b) => a.season_number - b.season_number);
-  $: currentSeasonIdx = sortedSeasons.findIndex((s) => s.season_number === seasonNumber);
-  $: prevSeason = currentSeasonIdx > 0 ? sortedSeasons[currentSeasonIdx - 1] : null;
-  $: nextSeason =
-    currentSeasonIdx >= 0 && currentSeasonIdx < sortedSeasons.length - 1
-      ? sortedSeasons[currentSeasonIdx + 1]
-      : null;
 
   $: tmdbId = Number($page.params.id);
   $: seasonNumber = Number($page.params.n);
@@ -69,17 +63,17 @@
   $: releasedEpisodes = (season?.episodes ?? []).filter((ep) =>
     isAirDateReleased(ep.air_date)
   );
-  $: unwatchedReleasedCount = releasedEpisodes.filter(
+  $: unwatchedReleased = releasedEpisodes.filter(
     (ep) => (watchedCounts[ep.episode_number] ?? 0) === 0
-  ).length;
+  );
+  $: unwatchedReleasedCount = unwatchedReleased.length;
+  $: nextEpisode = watchedEpisodeCount > 0 ? unwatchedReleased[0] : undefined;
   $: hasUnreleasedEpisodes =
     (season?.episodes?.length ?? 0) > releasedEpisodes.length;
   $: isAllWatched =
     Boolean(season?.episodes && season.episodes.length > 0) &&
     !hasUnreleasedEpisodes &&
     watchedEpisodeCount >= (season?.episodes?.length ?? 0);
-  $: isAllReleasedWatched =
-    releasedEpisodes.length > 0 && unwatchedReleasedCount === 0;
 
   $: firstUnreleasedEpNum = (season?.episodes ?? []).find(
     (ep) => !isAirDateReleased(ep.air_date)
@@ -105,12 +99,9 @@
     ]);
 
     const { data, error: apiErr, response } = seasonRes;
-    const redirectedAnilistId =
-      response?.headers?.get('x-anilist-id') ||
-      (data as any)?.anilist_id ||
-      response?.url?.match(/\/anime\/(\d+)/)?.[1];
-    if (redirectedAnilistId) {
-      goto(`/anime/${redirectedAnilistId}/season/${sNum}`, { replaceState: true });
+    const anilistId = redirectedAnimeId(response);
+    if (anilistId) {
+      goto(`/anime/${anilistId}/season/${sNum}`, { replaceState: true });
       return;
     }
 
@@ -147,17 +138,13 @@
 
   let unwatchingSeason = false;
 
-  async function markSeasonWatched() {
-    if (!season?.episodes || !season.media_id) return;
+  /** Marks the unwatched episodes, or logs a rewatch when there are none. */
+  async function markEpisodes(
+    toMark = unwatchedReleased.length > 0 ? unwatchedReleased : releasedEpisodes
+  ) {
+    if (!season?.media_id) return;
     markingSeason = true;
     try {
-      const unwatched = season.episodes.filter(
-        (ep) => (watchedCounts[ep.episode_number] ?? 0) === 0 && isAirDateReleased(ep.air_date)
-      );
-      const toMark =
-        unwatched.length > 0
-          ? unwatched
-          : season.episodes.filter((ep) => isAirDateReleased(ep.air_date));
       if (toMark.length > 0) {
         await runAction(api.POST('/api/v1/watch-events/bulk', {
           body: {
@@ -211,9 +198,10 @@
 
   async function logEpisodeWatch(epNum: number) {
     if (!season?.media_id) return;
+    const earlier = unwatchedReleased.filter((ep) => ep.episode_number < epNum);
     busyEps = { ...busyEps, [epNum]: true };
     try {
-      await runAction(api.POST('/api/v1/watch-events', {
+      const ok = await runAction(api.POST('/api/v1/watch-events', {
         body: {
           media_id: season.media_id,
           season_number: season.season_number,
@@ -221,19 +209,16 @@
         }
       }), 'Could not mark the episode as watched');
       await loadTracking(season.media_id);
+      if (ok) {
+        offerEarlierEpisodes(earlier.length, () =>
+          markEpisodes(earlier.filter((ep) => !watchedCounts[ep.episode_number]))
+        );
+      }
     } finally {
       busyEps = { ...busyEps, [epNum]: false };
     }
   }
 
-  function scrollToEpisode(epNum: number) {
-    const el = document.getElementById(`episode-${epNum}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('ring-2', 'ring-indigo-500');
-      setTimeout(() => el.classList.remove('ring-2', 'ring-indigo-500'), 2000);
-    }
-  }
 </script>
 
 <svelte:head>
@@ -243,43 +228,13 @@
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
   <BackLink fallback="/tv/{tmdbId}" />
 
-  {#if !loading && (prevSeason || nextSeason)}
-    <nav
-      aria-label="Season navigation"
-      class="relative z-30 backdrop-blur-md inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
-    >
-      {#if prevSeason}
-        <a
-          href="/tv/{tmdbId}/season/{prevSeason.season_number}"
-          title={prevSeason.name}
-          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
-        >
-          ← {seasonShortLabel(prevSeason.season_number)}
-        </a>
-        <span class="text-slate-600">·</span>
-      {/if}
-      <span class="px-2 py-0.5 font-bold text-indigo-300">
-        {seasonShortLabel(seasonNumber)}
-      </span>
-      {#if nextSeason}
-        <span class="text-slate-600">·</span>
-        <a
-          href="/tv/{tmdbId}/season/{nextSeason.season_number}"
-          title={nextSeason.name}
-          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
-        >
-          {seasonShortLabel(nextSeason.season_number)} →
-        </a>
-      {/if}
-    </nav>
+  {#if !loading}
+    <SeasonNav seasons={showSeasons} current={seasonNumber} hrefFor={(n) => `/tv/${tmdbId}/season/${n}`} />
   {/if}
 </div>
 
 {#if loading}
-  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-    <span>Loading season episodes...</span>
-  </div>
+  <LoadingCard message="Loading season episodes..." />
 {:else if error || !season}
   <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Season not found.'}
@@ -305,7 +260,7 @@
 
       <svelte:fragment slot="meta-top">
         <p class="text-xs font-mono text-slate-400 mt-1">
-          {#if season.air_date}Premiered {season.air_date} · {/if}
+          {#if season.air_date}Premiered {formatShortDate(season.air_date)} · {/if}
           {season.episodes?.length ?? 0} Episodes
         </p>
       </svelte:fragment>
@@ -325,27 +280,13 @@
 
       <svelte:fragment slot="actions">
         <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          {#if releasedEpisodes.length > 0 && !(isAllReleasedWatched && hasUnreleasedEpisodes)}
-            <button
-              type="button"
-              disabled={markingSeason}
-              on:click={markSeasonWatched}
-              class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
-            >
-              {#if markingSeason}
-                <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-                <span>Marking...</span>
-              {:else if isAllWatched}
-                <span class="text-emerald-400 font-bold">✓</span>
-                <span>Season Watched (+ Rewatch All)</span>
-              {:else}
-                <Icon name="check" className="w-4 h-4 shrink-0" />
-                <span>
-                  Mark {hasUnreleasedEpisodes ? 'Aired' : 'Season'} as Watched ({unwatchedReleasedCount} left)
-                </span>
-              {/if}
-            </button>
-          {/if}
+          <MarkSeasonButton
+            total={season.episodes?.length ?? 0}
+            released={releasedEpisodes.length}
+            left={unwatchedReleasedCount}
+            busy={markingSeason}
+            on:click={() => markEpisodes()}
+          />
 
           {#if watchedEpisodeCount > 0}
             <ConfirmButton
@@ -364,16 +305,7 @@
             on:change={() => season && loadTracking(season.media_id)}
           />
 
-          <a
-            href={`https://www.google.com/search?q=${encodeURIComponent(`${season.show_name} season ${season.season_number} reddit`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Search Reddit discussions"
-            aria-label="Search Reddit discussions"
-            class="glass-control !w-9 !px-0 hover:!border-orange-400/50 sm:ml-auto"
-          >
-            <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
-          </a>
+          <RedditLink query={`${season.show_name} season ${season.season_number}`} className="sm:ml-auto" />
         </div>
       </svelte:fragment>
     </MediaDetailHero>
@@ -388,13 +320,22 @@
 
     <!-- Episodes Detailed List -->
     <div class="space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-semibold text-white">Episode Details</h2>
           <p class="text-xs text-slate-400">
             Ratings, overview, countdowns, and tracking status per episode
           </p>
         </div>
+        {#if nextEpisode}
+          <button
+            type="button"
+            on:click={() => nextEpisode && scrollToEpisode(nextEpisode.episode_number)}
+            class="glass-control !h-8 shrink-0"
+          >
+            Go to E{nextEpisode.episode_number}
+          </button>
+        {/if}
       </div>
 
       {#if season.episodes && season.episodes.length > 0}
@@ -422,7 +363,7 @@
               imdbRating={ep.imdb_rating}
               imdbVotes={ep.imdb_votes}
               busy={busyEps[ep.episode_number] ?? false}
-              redditSearchQuery={`${season.show_name} season ${season.season_number} episode ${ep.episode_number} reddit`}
+              redditSearchQuery={`${season.show_name} season ${season.season_number} episode ${ep.episode_number}`}
               mediaId={season.media_id}
               seasonNumber={season.season_number}
               userRating={epRatings[ep.episode_number] ?? null}

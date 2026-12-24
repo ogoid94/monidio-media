@@ -2,17 +2,7 @@
 
 from __future__ import annotations
 
-import enum
-
 from pydantic import BaseModel, ConfigDict, Field
-
-
-class MediaKind(enum.StrEnum):
-    """Permitted canonical media classifications."""
-
-    MOVIE = "movie"
-    TV = "tv"
-    ANIME = "anime"
 
 
 class AnimeUpsertItem(BaseModel):

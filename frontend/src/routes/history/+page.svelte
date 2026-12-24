@@ -1,17 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, type WatchEventResponse } from '$lib/api';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { KIND_TABS, tmdbImageUrl, mediaHref, type MediaKind } from '$lib/utils/media';
   import HistoryCard from '$lib/components/tracking/HistoryCard.svelte';
   import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { toast } from '$lib/stores/toast';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let items: WatchEventResponse[] = [];
   let nextCursor: string | null = null;
   let loading = false;
   let editingId: string | null = null;
-  let kindFilter: '' | 'anime' | 'tv' | 'movie' = '';
+  let kindFilter: MediaKind | '' = '';
   let searchQuery = '';
   let activeRequestId = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -134,9 +135,9 @@
   let suppressScrollSyncUntil = 0;
   let scrollRaf = 0;
 
-  function sundayOf(d: Date): Date {
+  function mondayOf(d: Date): Date {
     const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    s.setDate(s.getDate() - s.getDay());
+    s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
     return s;
   }
 
@@ -149,8 +150,8 @@
     }
   }
   $: weekStart = (() => {
-    const d = new Date(anchorDate);
-    d.setDate(d.getDate() - d.getDay() + weekOffset * 7);
+    const d = mondayOf(anchorDate);
+    d.setDate(d.getDate() + weekOffset * 7);
     return d;
   })();
   $: weekDays = Array.from({ length: 7 }, (_, i) => {
@@ -191,7 +192,7 @@
     if (key !== activeDayKey) {
       activeDayKey = key;
       const diff = Math.round(
-        (sundayOf(parseIso(key)).getTime() - sundayOf(anchorDate).getTime()) / (7 * 86400000)
+        (mondayOf(parseIso(key)).getTime() - mondayOf(anchorDate).getTime()) / (7 * 86400000)
       );
       if (!isNaN(diff)) weekOffset = diff;
     }
@@ -261,30 +262,15 @@
 
 <section class="space-y-6">
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <h1 class="text-2xl font-bold tracking-tight text-white">History</h1>
+    <h1 class="page-title">History</h1>
 
     <div class="flex items-center gap-2 flex-wrap">
-      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-        {#each [
-          { id: '', label: 'All' },
-          { id: 'anime', label: 'Anime' },
-          { id: 'tv', label: 'Shows' },
-          { id: 'movie', label: 'Movies' }
-        ] as k (k.id)}
-          <button
-            type="button"
-            on:click={() => {
-              kindFilter = k.id as typeof kindFilter;
-              loadHistory(true);
-            }}
-            class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[8px] text-xs font-semibold transition-all {kindFilter === k.id
-              ? 'glass-control-active'
-              : 'text-slate-400 hover:text-white'}"
-          >
-            {k.label}
-          </button>
-        {/each}
-      </div>
+      <SegmentedTabs
+        label="Section"
+        tabs={KIND_TABS}
+        bind:value={kindFilter}
+        on:change={() => loadHistory(true)}
+      />
 
       <div class="relative">
         <input
@@ -300,30 +286,14 @@
         </span>
       </div>
 
-      <div class="glass-inset p-1 inline-flex items-center gap-1">
-        <button
-          type="button"
-          aria-label="Grid view"
-          title="Grid view"
-          on:click={() => (viewMode = 'grid')}
-          class="w-7 h-7 rounded-[8px] inline-flex items-center justify-center {viewMode === 'grid'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          <Icon name="grid" className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          aria-label="List view"
-          title="List view"
-          on:click={() => (viewMode = 'list')}
-          class="w-7 h-7 rounded-[8px] inline-flex items-center justify-center {viewMode === 'list'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          <Icon name="list" className="w-4 h-4" />
-        </button>
-      </div>
+      <SegmentedTabs
+        label="Layout"
+        tabs={[
+          { id: 'grid', label: 'Grid view', icon: 'grid', iconOnly: true },
+          { id: 'list', label: 'List view', icon: 'list', iconOnly: true }
+        ]}
+        bind:value={viewMode}
+      />
     </div>
   </div>
 

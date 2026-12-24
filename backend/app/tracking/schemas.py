@@ -134,7 +134,7 @@ class WatchEventBulkCreateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    items: list[WatchEventBulkEpisodeItem] = Field(..., min_length=1, max_length=500)
+    items: list[WatchEventBulkEpisodeItem] = Field(..., min_length=1, max_length=2000)
 
 
 class WatchEventPassRequest(BaseModel):

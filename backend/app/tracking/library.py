@@ -15,9 +15,10 @@ from app.catalog.service import Media, get_media_by_ids, get_or_create
 from app.screen.models import Episode, Movie, Show
 from app.screen.service import get_screen_summaries_by_media_ids
 from app.tracking.episodes import (
+    AIRED_ANIME_EPISODES_SQL,
     decode_tracking_cursor,
     encode_tracking_cursor,
-    get_aired_anime_episode_count,
+    get_aired_anime_episode_counts,
     is_media_unreleased,
     is_series_still_airing,
     mark_all_regular_episodes_watched,
@@ -156,7 +157,6 @@ async def fetch_media_metadata_map(
                 "poster_path": am.get("poster_path"),
                 "is_adult": bool(am.get("is_adult", False)),
                 "total_episodes": am.get("episodes"),
-                "episodes": [],
             }
         else:
             sm = screen_meta.get(mid, {})
@@ -169,7 +169,6 @@ async def fetch_media_metadata_map(
                 "poster_path": sm.get("poster_path"),
                 "is_adult": False,
                 "total_episodes": sm.get("total_episodes"),
-                "episodes": sm.get("episodes", []),
             }
     return combined
 
@@ -233,6 +232,10 @@ async def hydrate_library_entries(
         for sid, s_num, e_num in aired_rows:
             aired_tv_by_show.setdefault(sid, set()).add((int(s_num), int(e_num)))
 
+    aired_anime = await get_aired_anime_episode_counts(
+        session, [mid for mid in media_ids if meta_map.get(mid, {}).get("kind") == "anime"]
+    )
+
     hydrated: list[LibraryEntryResponse] = []
     for entry in entries:
         meta = meta_map.get(entry.media_id, {})
@@ -263,30 +266,16 @@ async def hydrate_library_entries(
             candidate_ep = 1
             while candidate_ep in watched_ep_nums:
                 candidate_ep += 1
-            aired_eps = await get_aired_anime_episode_count(session, entry.media_id)
+            aired_eps = aired_anime.get(entry.media_id)
             within_total = total_eps is None or candidate_ep <= total_eps
             within_aired = aired_eps is None or candidate_ep <= aired_eps
             if within_total and within_aired:
                 next_ep = EpisodePosition(season_number=None, episode_number=candidate_ep)
         elif kind == "tv":
-            known_eps: list[tuple[int, int]] = meta.get("episodes", [])
-            if known_eps:
-                aired_tv = aired_tv_by_show.get(entry.media_id, set())
-                for s_num, e_num in known_eps:
-                    if (s_num, e_num) not in aired_tv:
-                        continue
-                    if (s_num, e_num) not in pos_set:
-                        next_ep = EpisodePosition(season_number=s_num, episode_number=e_num)
-                        break
-            else:
-                tv_watched = sorted(
-                    (s, e) for s, e in pos_set if s is not None and e is not None and s > 0
-                )
-                if tv_watched:
-                    last_s, last_e = tv_watched[-1]
-                    next_ep = EpisodePosition(season_number=last_s, episode_number=last_e + 1)
-                else:
-                    next_ep = EpisodePosition(season_number=1, episode_number=1)
+            unwatched = aired_tv_by_show.get(entry.media_id, set()) - pos_set
+            if unwatched:
+                s_num, e_num = min(unwatched)
+                next_ep = EpisodePosition(season_number=s_num, episode_number=e_num)
 
         hydrated.append(
             LibraryEntryResponse(
@@ -813,13 +802,7 @@ async def reconcile_followed_completed_entries(session: AsyncSession) -> int:
     anime_stmt = text(
         """
         WITH anime_aired AS (
-            SELECT
-                ae.media_id,
-                CASE
-                    WHEN ae.status = 'RELEASING' AND ae.next_airing_episode IS NOT NULL
-                        THEN GREATEST(0, ae.next_airing_episode - 1)
-                    ELSE COALESCE(ae.episodes, 0)
-                END AS aired_count
+            SELECT ae.media_id, COALESCE(:aired, 0) AS aired_count
             FROM anime_entries ae
             WHERE ae.status IN ('RELEASING', 'FINISHED')
         )
@@ -839,7 +822,7 @@ async def reconcile_followed_completed_entries(session: AsyncSession) -> int:
                 AND we.episode_number IS NOT NULL
           )
         RETURNING le.user_id
-        """
+        """.replace(":aired", AIRED_ANIME_EPISODES_SQL)
     )
 
     tv_users = (await session.execute(tv_stmt, {"now": now, "today": today})).scalars().all()

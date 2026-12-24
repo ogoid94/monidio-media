@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -12,13 +13,13 @@ import pytest
 from fastapi import FastAPI, status
 from httpx import ASGITransport, AsyncClient
 
-from app.calendar import calendar_router
+from app.calendar.anime import as_date
+from app.calendar.router import router as calendar_router
 from app.calendar.schemas import CalendarResponse
 from app.calendar.service import (
-    _as_date,
     compute_calendar_bounds,
     get_user_calendar,
-    resolve_user_zoneinfo,
+    resolve_user_tz,
 )
 from app.core.jobs import (
     Job,
@@ -36,21 +37,21 @@ from app.worker import build_scheduled_triggers, enqueue_scheduled_job
 def test_as_date_coercion_handles_datetime_subclass() -> None:
     """_as_date coerces datetime objects to date (avoiding datetime subclass trap)."""
     dt = datetime(2026, 10, 20, 18, 45, 30, tzinfo=UTC)
-    res_dt = _as_date(dt)
+    res_dt = as_date(dt)
     assert res_dt == date(2026, 10, 20)
     assert type(res_dt) is date
 
     d = date(2026, 10, 20)
-    res_d = _as_date(d)
+    res_d = as_date(d)
     assert res_d == date(2026, 10, 20)
     assert type(res_d) is date
 
-    res_str = _as_date("2026-10-20")
+    res_str = as_date("2026-10-20")
     assert res_str == date(2026, 10, 20)
     assert type(res_str) is date
 
-    assert _as_date(None) is None
-    assert _as_date("invalid") is None
+    assert as_date(None) is None
+    assert as_date("invalid") is None
 
 
 # ===========================================================================
@@ -118,15 +119,15 @@ def test_calendar_bounds_custom_dates_validation() -> None:
 
 def test_resolve_user_zoneinfo() -> None:
     """Valid timezone returned; unknown or invalid falls back to Europe/Zurich."""
-    tz, name = resolve_user_zoneinfo("America/New_York")
+    tz, name = resolve_user_tz("America/New_York")
     assert str(tz) == "America/New_York"
     assert name == "America/New_York"
 
-    tz_fb, name_fb = resolve_user_zoneinfo("Invalid/NonExistent_TZ")
+    tz_fb, name_fb = resolve_user_tz("Invalid/NonExistent_TZ")
     assert str(tz_fb) == "Europe/Zurich"
     assert name_fb == "Europe/Zurich"
 
-    tz_none, name_none = resolve_user_zoneinfo(None)
+    tz_none, name_none = resolve_user_tz(None)
     assert str(tz_none) == "Europe/Zurich"
     assert name_none == "Europe/Zurich"
 
@@ -384,7 +385,7 @@ class _MockCalendarDbSession:
     async def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> Any:
         s_str = str(stmt).lower()
         if "select timezone from user_settings" in s_str:
-            return _MockSqlAlchemyResult([{"timezone": self.user_timezone}])
+            return SimpleNamespace(first=lambda: (self.user_timezone,))
         if "join movies m" in s_str:
             return _MockSqlAlchemyResult(self.movie_rows)
         if "s.tmdb_id = any(:tids)" in s_str:
@@ -700,6 +701,9 @@ async def test_tmdb_refresh_library_daily_and_stale_selection() -> None:
         async def __aexit__(self, *args: Any) -> None:
             pass
 
+        async def commit(self) -> None:
+            pass
+
         async def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> Any:
             s_str = str(stmt).lower()
             if "select distinct" in s_str and "is_followed" in s_str:
@@ -730,6 +734,9 @@ async def test_tmdb_refresh_library_daily_and_stale_selection() -> None:
 
         def all(self) -> list[Any]:
             return self._rows
+
+        def scalars(self) -> Any:
+            return _MockTestResult([row[0] for row in self._rows])
 
     def mock_session_factory() -> _MockRefreshSession:
         return _MockRefreshSession()
@@ -841,3 +848,78 @@ async def test_calendar_anime_next_airing_fallback() -> None:
     assert item.episode_number == 5
     assert item.title == "Frieren Airing"
     assert item.episode_title == "Episode 5"
+
+
+@pytest.mark.asyncio
+async def test_calendar_anime_uses_live_tmdb_dates_for_shows_not_stored() -> None:
+    """Anime dates come from TMDB when the show is not stored; a failing show is skipped (C-3)."""
+
+    class _FakeTmdb:
+        def __init__(self) -> None:
+            self.season_calls: list[tuple[int, int]] = []
+
+        async def fetch_details(self, kind: str, tmdb_id: int, **_: Any) -> dict[str, Any]:
+            if tmdb_id == 3:
+                raise RuntimeError("TMDB down")
+            if tmdb_id == 2:  # ended long ago: its seasons are not needed
+                return {"last_air_date": "2010-01-01", "seasons": [{"season_number": 1}]}
+            return {"last_air_date": "2026-03-10", "seasons": [{"season_number": 1}]}
+
+        async def fetch_season_details(self, tmdb_id: int, number: int) -> dict[str, Any]:
+            self.season_calls.append((tmdb_id, number))
+            return {
+                "episodes": [
+                    {"episode_number": 13, "air_date": "2026-03-10", "name": "Mapped"},
+                    {"episode_number": 30, "air_date": "2026-03-11", "name": "Not mapped"},
+                    {"episode_number": 31, "air_date": None, "name": "No date"},
+                ]
+            }
+
+    def _anime(anilist_id: int) -> dict[str, Any]:
+        return _MockMappingRow(
+            media_id=uuid.uuid4(),
+            anilist_id=anilist_id,
+            display_title=f"Anime {anilist_id}",
+            cover_image=None,
+            episodes=12,
+            next_airing_at=None,
+            next_airing_episode=None,
+            library_status="watching",
+        )
+
+    def _mapping(anilist_id: int, tmdb_id: int) -> dict[str, Any]:
+        return _MockMappingRow(
+            source_provider="anilist",
+            source_id=anilist_id,
+            source_scope=None,
+            target_provider="tmdb_show",
+            target_id=tmdb_id,
+            target_scope="s1",
+            source_start=1,
+            source_end=12,
+            target_segments=[{"start": 13, "end": 24}],
+            ratio=None,
+        )
+
+    session = _MockCalendarDbSession(
+        anime_rows=[_anime(101), _anime(102), _anime(103)],
+        anibridge_rows=[_mapping(101, 1), _mapping(102, 2), _mapping(103, 3)],
+    )
+    client = _FakeTmdb()
+
+    res = await get_user_calendar(
+        session,  # type: ignore[arg-type]
+        uuid.uuid4(),
+        view="month",
+        reference_date=date(2026, 3, 15),
+        tmdb_client=client,  # type: ignore[arg-type]
+    )
+
+    items = [it for day in res.days for it in day.items]
+    assert [(i.anilist_id, i.episode_number, i.episode_title) for i in items] == [
+        (101, 1, "Mapped"),
+        (101, 30, "Not mapped"),
+    ]
+    # Unmapped episodes use TMDB numbering, so they can't be marked from the calendar
+    assert [i.can_mark_watched for i in items] == [True, False]
+    assert client.season_calls == [(1, 1)]

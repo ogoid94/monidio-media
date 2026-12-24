@@ -1,4 +1,27 @@
 export type MediaKind = 'movie' | 'tv' | 'anime';
+export type LibraryStatus = 'watching' | 'completed' | 'plan_to_watch' | 'dropped';
+
+export const LIBRARY_STATUSES: { id: LibraryStatus; label: string }[] = [
+  { id: 'watching', label: 'Watching' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'plan_to_watch', label: 'Plan to Watch' },
+  { id: 'dropped', label: 'Dropped' }
+];
+
+export const KIND_TABS: { id: MediaKind | ''; label: string }[] = [
+  { id: '', label: 'All' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'movie', label: 'Movies' },
+  { id: 'tv', label: 'TV Shows' }
+];
+
+export function parseKind(value: string | null): MediaKind | '' {
+  return KIND_TABS.find((t) => t.id === value)?.id ?? '';
+}
+
+export function parseLibraryStatus(value: string | null): LibraryStatus | '' {
+  return LIBRARY_STATUSES.find((s) => s.id === value)?.id ?? '';
+}
 
 export function tmdbImageUrl(
   path: string | null | undefined,
@@ -50,10 +73,26 @@ export function nextEpisodeHref(item: {
     return `/tv/${item.tmdb_id}/season/${item.next_episode.season_number}`;
   }
   if (item.kind === 'anime' && item.anilist_id) {
-    const seasonNum = item.next_episode?.season_number ?? 1;
-    return `/anime/${item.anilist_id}/season/${seasonNum}`;
+    // The season page finds the TMDB season that holds this AniList episode
+    return `/anime/${item.anilist_id}/season/1?ep=${item.next_episode?.episode_number ?? 1}`;
   }
   return mediaHref(item);
+}
+
+/** Aired episodes of an anime, null when unknown (same rule as AIRED_ANIME_EPISODES_SQL). */
+export function airedAnimeEpisodes(anime: {
+  status?: string | null;
+  episodes?: number | null;
+  next_airing_episode?: number | null;
+  next_airing_at?: string | null;
+}): number | null {
+  const upcoming = anime.status === 'RELEASING' || anime.status === 'NOT_YET_RELEASED';
+  if (upcoming && anime.next_airing_episode != null) {
+    const nextHasAired = anime.next_airing_at != null && new Date(anime.next_airing_at) <= new Date();
+    const aired = Math.max(0, anime.next_airing_episode - (nextHasAired ? 0 : 1));
+    return anime.episodes ? Math.min(aired, anime.episodes) : aired;
+  }
+  return anime.status === 'NOT_YET_RELEASED' ? 0 : (anime.episodes ?? null);
 }
 
 export function libraryKindLabel(kind: string): string {
@@ -70,18 +109,7 @@ export const LIBRARY_STATUS_DOT: Record<string, string> = {
 };
 
 export function formatLibraryStatus(status: string): string {
-  switch (status) {
-    case 'watching':
-      return 'Watching';
-    case 'completed':
-      return 'Completed';
-    case 'plan_to_watch':
-      return 'Plan to Watch';
-    case 'dropped':
-      return 'Dropped';
-    default:
-      return status.replace(/_/g, ' ');
-  }
+  return LIBRARY_STATUSES.find((s) => s.id === status)?.label ?? status.replace(/_/g, ' ');
 }
 
 export function computePopoverOffset(
@@ -99,6 +127,11 @@ export function computePopoverOffset(
     return margin - rect.left;
   }
   return 0;
+}
+
+/** Svelte action: scroll a menu that just opened out from behind the phone's bottom bar. */
+export function reveal(node: HTMLElement): void {
+  node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 /** Turn a provider constant like "NOT_YET_RELEASED" into "Not Yet Released". */

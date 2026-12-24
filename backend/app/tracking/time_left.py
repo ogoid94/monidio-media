@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tracking.episodes import AIRED_ANIME_EPISODES_SQL
 from app.tracking.schemas import LibraryTimeLeftResponse, TimeLeftItem, TimeLeftTotal
 
 FORGOTTEN_AFTER_DAYS = 60
@@ -21,33 +22,34 @@ _TIME_LEFT_SQL = text(
         JOIN media m ON m.id = le.media_id
         WHERE le.user_id = :user_id AND le.status IN ('watching', 'plan_to_watch')
     ),
-    tv AS (
-        SELECT e.media_id, COUNT(*) AS episodes,
-               SUM(COALESCE(NULLIF(ep.runtime, 0), avg_rt.runtime, 0)) AS minutes
+    watched_episodes AS (
+        SELECT DISTINCT media_id, season_number, episode_number
+        FROM watch_events
+        WHERE user_id = :user_id AND season_number > 0
+    ),
+    show_episodes AS (
+        SELECT ep.show_media_id AS media_id, NULLIF(ep.runtime, 0) AS runtime,
+               ep.season_number > 0 AND ep.air_date <= :today
+                   AND we.media_id IS NULL AS is_left
         FROM entries e
         JOIN episodes ep ON ep.show_media_id = e.media_id
-        LEFT JOIN LATERAL (
-            SELECT AVG(a.runtime) AS runtime FROM episodes a
-            WHERE a.show_media_id = e.media_id AND a.runtime > 0
-        ) avg_rt ON true
-        WHERE ep.season_number > 0
-          AND ep.air_date <= :today
-          AND NOT EXISTS (
-              SELECT 1 FROM watch_events we
-              WHERE we.user_id = :user_id AND we.media_id = ep.show_media_id
-                AND we.season_number = ep.season_number
-                AND we.episode_number = ep.episode_number
-          )
-        GROUP BY e.media_id
+        LEFT JOIN watched_episodes we
+            ON we.media_id = ep.show_media_id
+           AND we.season_number = ep.season_number
+           AND we.episode_number = ep.episode_number
+        WHERE e.kind = 'tv'
+    ),
+    tv AS (
+        SELECT media_id, COUNT(*) FILTER (WHERE is_left) AS episodes,
+               COALESCE(SUM(runtime) FILTER (WHERE is_left), 0)
+                   + COUNT(*) FILTER (WHERE is_left AND runtime IS NULL)
+                   * COALESCE(AVG(runtime), 0) AS minutes
+        FROM show_episodes
+        GROUP BY media_id
     ),
     anime_aired AS (
         SELECT e.media_id, COALESCE(ae.duration_min, 0) AS duration_min,
-               CASE
-                   WHEN ae.status = 'NOT_YET_RELEASED' THEN 0
-                   WHEN ae.status = 'RELEASING' AND ae.next_airing_episode IS NOT NULL
-                       THEN LEAST(ae.next_airing_episode - 1, NULLIF(ae.episodes, 0))
-                   ELSE COALESCE(ae.episodes, 0)
-               END AS aired
+               COALESCE(:aired, 0) AS aired
         FROM entries e
         JOIN anime_entries ae ON ae.media_id = e.media_id
     ),
@@ -77,7 +79,7 @@ _TIME_LEFT_SQL = text(
     LEFT JOIN anime ON anime.media_id = e.media_id
     LEFT JOIN movies mv ON mv.media_id = e.media_id AND mv.release_date <= :today
     LEFT JOIN last_watch lw ON lw.media_id = e.media_id
-    """
+    """.replace(":aired", AIRED_ANIME_EPISODES_SQL)
 )
 
 

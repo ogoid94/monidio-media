@@ -3,11 +3,13 @@
   import { api, type PersonDetailResponse, type ActorCreditItem } from '$lib/api';
   import { tilt } from '$lib/actions/tilt';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { formatIsoDateLong, computeAge } from '$lib/utils/dates';
   import { tmdbImageUrl } from '$lib/utils/media';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   const PAGE_SIZE = 12;
 
@@ -106,10 +108,7 @@
 </div>
 
 {#if loading}
-  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-    <span>Loading actor profile...</span>
-  </div>
+  <LoadingCard message="Loading actor profile..." />
 {:else if error || !person}
   <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Actor not found.'}
@@ -270,35 +269,16 @@
           />
 
           <!-- Kind Filter Pills -->
-          <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-            <button
-              type="button"
-              on:click={() => handleFilterChange('all')}
-              class="shrink-0 whitespace-nowrap h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'all'
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-slate-200'}"
-            >
-              All <span class="font-mono">({allCredits.length})</span>
-            </button>
-            <button
-              type="button"
-              on:click={() => handleFilterChange('movie')}
-              class="shrink-0 whitespace-nowrap h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'movie'
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-slate-200'}"
-            >
-              Movies <span class="font-mono">({movieCount})</span>
-            </button>
-            <button
-              type="button"
-              on:click={() => handleFilterChange('tv')}
-              class="shrink-0 whitespace-nowrap h-8 px-3 rounded-[9px] text-xs font-semibold transition-all {kindFilter === 'tv'
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-slate-200'}"
-            >
-              TV Shows <span class="font-mono">({tvCount})</span>
-            </button>
-          </div>
+          <SegmentedTabs
+            label="Type"
+            tabs={[
+              { id: 'all', label: 'All', count: allCredits.length },
+              { id: 'movie', label: 'Movies', count: movieCount },
+              { id: 'tv', label: 'TV Shows', count: tvCount }
+            ]}
+            value={kindFilter}
+            on:change={(e) => handleFilterChange(e.detail)}
+          />
 
           <!-- Sort Selector -->
           <label for="actor-credits-sort" class="sr-only">Sort credits</label>

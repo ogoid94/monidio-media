@@ -16,10 +16,10 @@ from app.catalog.anibridge import (
 from app.catalog.service import get_or_create as catalog_get_or_create
 from app.screen.client import TmdbApiClient, get_tmdb_client
 from app.screen.imdb_enrichment import (
-    _match_imdb_ratings_by_title_and_year,
-    _parse_year,
     get_episode_imdb_ratings,
     get_imdb_ratings_by_tconsts,
+    match_imdb_ratings_by_title_and_year,
+    parse_year,
 )
 from app.screen.live_params import (
     extract_youtube_trailer_url,
@@ -39,13 +39,13 @@ from app.screen.schemas import (
     ShowDetailResponse,
 )
 from app.screen.segregation import (
-    _clean_imdb_id,
-    _get_cached_tmdb_externals_map,
-    _upsert_tmdb_external,
+    clean_imdb_id,
     extract_credit_stingers,
     extract_keywords_from_details,
     filter_anime,
+    get_cached_tmdb_externals_map,
     get_overrides_map,
+    upsert_tmdb_external,
 )
 from app.screen.similar import (
     _extract_and_enrich_similar_items,
@@ -104,9 +104,9 @@ async def get_movie_detail(
         return None
 
     ext_ids = details.get("external_ids") or {}
-    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+    imdb_id = clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
 
-    await _upsert_tmdb_external(
+    await upsert_tmdb_external(
         session,
         kind="movie",
         tmdb_id=tmdb_id,
@@ -168,7 +168,7 @@ async def get_movie_detail(
 
             col_candidate_ids = [int(p["id"]) for p in parts_raw]
             col_ext_map = (
-                await _get_cached_tmdb_externals_map(session, "movie", col_candidate_ids)
+                await get_cached_tmdb_externals_map(session, "movie", col_candidate_ids)
                 if col_candidate_ids
                 else {}
             )
@@ -194,7 +194,7 @@ async def get_movie_detail(
                 or part_imdb_id_map[p["id"]] not in col_imdb_lookup
             ]
             col_title_year_lookup = (
-                await _match_imdb_ratings_by_title_and_year(session, "movie", unmatched_parts)
+                await match_imdb_ratings_by_title_and_year(session, "movie", unmatched_parts)
                 if unmatched_parts
                 else {}
             )
@@ -214,7 +214,7 @@ async def get_movie_detail(
                         tmdb_id=p_tid,
                         title=str(p.get("title") or "Untitled"),
                         release_date=p_date,
-                        release_year=_parse_year(p_date),
+                        release_year=parse_year(p_date),
                         poster_path=p.get("poster_path"),
                         backdrop_path=p.get("backdrop_path"),
                         overview=p.get("overview"),
@@ -246,7 +246,7 @@ async def get_movie_detail(
                 parts=[],
             )
 
-    rel_year = _parse_year(rel_date)
+    rel_year = parse_year(rel_date)
     media_row = await catalog_get_or_create(
         session,
         kind="movie",
@@ -349,9 +349,9 @@ async def get_show_detail(
         return None
 
     ext_ids = details.get("external_ids") or {}
-    imdb_id = _clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
+    imdb_id = clean_imdb_id(ext_ids.get("imdb_id") or details.get("imdb_id"))
 
-    await _upsert_tmdb_external(
+    await upsert_tmdb_external(
         session,
         kind="tv",
         tmdb_id=tmdb_id,
@@ -437,7 +437,7 @@ async def get_show_detail(
         int(t) for t in (details.get("episode_run_time") or []) if isinstance(t, int)
     ]
 
-    rel_year = _parse_year(first_air)
+    rel_year = parse_year(first_air)
     media_row = await catalog_get_or_create(
         session,
         kind="tv",
@@ -481,7 +481,7 @@ async def get_show_detail(
         overview=details.get("overview"),
         first_air_date=first_air,
         last_air_date=details.get("last_air_date"),
-        release_year=_parse_year(first_air),
+        release_year=parse_year(first_air),
         status=details.get("status"),
         number_of_seasons=details.get("number_of_seasons"),
         number_of_episodes=details.get("number_of_episodes"),

@@ -32,20 +32,6 @@ async def get_user_by_id(
     return result.scalar_one_or_none()
 
 
-async def get_user_by_email(
-    session: AsyncSession,
-    email: str,
-    *,
-    load_settings: bool = True,
-) -> User | None:
-    """Retrieve user by case-insensitive email address."""
-    stmt = select(User).where(User.email == email.strip().lower())
-    if load_settings:
-        stmt = stmt.options(selectinload(User.settings))
-    result = await session.execute(stmt)
-    return result.scalar_one_or_none()
-
-
 async def get_or_create_user(
     session: AsyncSession,
     *,
@@ -186,19 +172,6 @@ async def update_user_settings(
         await session.refresh(settings)
 
     return settings
-
-
-async def get_user_favourites_list(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-) -> List | None:
-    """Retrieve the built-in Favourites list for the specified user."""
-    stmt = select(List).where(
-        List.user_id == user_id,
-        List.kind == "favourites",
-    )
-    result = await session.execute(stmt)
-    return result.scalar_one_or_none()
 
 
 async def delete_current_user_data(session: AsyncSession, user_id: uuid.UUID) -> None:

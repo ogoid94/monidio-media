@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Sequence
@@ -21,8 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.models import Media
 from app.tracking.models import LibraryEntry, List, ListItem, Rating, WatchEvent
-
-logger = logging.getLogger(__name__)
 
 
 def build_excluded_library_media_subquery(
@@ -54,25 +51,13 @@ async def is_media_tracked_by_user(
         )
         .limit(1)
     )
-    res = await session.execute(stmt)
-    first_fn = (
-        getattr(res, "first", None)
-        or getattr(res, "fetchone", None)
-        or getattr(res, "scalar", None)
-    )
-    val = first_fn() if first_fn else None
-    return val is not None
+    return (await session.execute(stmt)).first() is not None
 
 
 async def fetch_followed_media_ids(session: AsyncSession) -> set[uuid.UUID]:
     """Return all distinct media_ids currently followed by at least one user."""
     stmt = select(LibraryEntry.media_id).where(LibraryEntry.is_followed.is_(True)).distinct()
-    rows = (await session.execute(stmt)).all()
-    return {
-        r[0] if isinstance(r[0], uuid.UUID) else uuid.UUID(str(r[0]))
-        for r in rows
-        if r and r[0] is not None
-    }
+    return set((await session.execute(stmt)).scalars().all())
 
 
 async def fetch_excluded_screen_ids(
@@ -82,10 +67,8 @@ async def fetch_excluded_screen_ids(
     exclude_statuses: Sequence[str],
 ) -> tuple[set[int], set[str]]:
     """Return (excluded_tmdb_ids, excluded_imdb_ids) for a user's screen discover/browse query."""
-    excluded_tmdb_ids: set[int] = set()
-    excluded_imdb_ids: set[str] = set()
     if not exclude_statuses:
-        return excluded_tmdb_ids, excluded_imdb_ids
+        return set(), set()
 
     stmt = (
         select(Media.tmdb_id, Media.imdb_id)
@@ -96,16 +79,8 @@ async def fetch_excluded_screen_ids(
             LibraryEntry.status.in_(list(exclude_statuses)),
         )
     )
-    try:
-        res = await session.execute(stmt)
-        for r in res.all():
-            if r[0] is not None:
-                excluded_tmdb_ids.add(int(r[0]))
-            if r[1] is not None:
-                excluded_imdb_ids.add(str(r[1]))
-    except Exception as exc:
-        logger.debug("Failed to query excluded library statuses: %s", exc)
-    return excluded_tmdb_ids, excluded_imdb_ids
+    rows = (await session.execute(stmt)).all()
+    return {tmdb_id for tmdb_id, _ in rows if tmdb_id}, {imdb_id for _, imdb_id in rows if imdb_id}
 
 
 async def fetch_user_library_status_maps(
@@ -128,66 +103,32 @@ async def fetch_user_library_status_maps(
     by_tmdb_id: dict[int, str] = {}
     by_imdb_id: dict[str, str] = {}
 
-    if user_id is None:
-        return {
-            "by_media_id": by_media_id,
-            "by_tmdb_id": by_tmdb_id,
-            "by_imdb_id": by_imdb_id,
-        }
-
-    if media_ids:
+    if user_id is not None and media_ids:
         stmt = select(LibraryEntry.media_id, LibraryEntry.status).where(
             LibraryEntry.user_id == user_id,
             LibraryEntry.media_id.in_(list(media_ids)),
         )
-        try:
-            rows = (await session.execute(stmt)).all()
-            for row in rows:
-                if hasattr(row, "_mapping"):
-                    m = row._mapping
-                    if "media_id" in m and "status" in m:
-                        by_media_id[m["media_id"]] = str(m["status"])
-                elif isinstance(row, (tuple, list)) and len(row) >= 2:
-                    by_media_id[row[0]] = str(row[1])
-        except Exception as exc:
-            logger.debug("Failed querying user library status by media_ids: %s", exc)
+        by_media_id = {mid: st for mid, st in (await session.execute(stmt)).all()}
 
-    if tmdb_ids or imdb_ids:
-        or_clauses = []
-        if tmdb_ids:
-            or_clauses.append(Media.tmdb_id.in_([int(t) for t in tmdb_ids if t]))
-        if imdb_ids:
-            or_clauses.append(Media.imdb_id.in_([str(i) for i in imdb_ids if i]))
-        if or_clauses:
-            stmt_screen = (
-                select(Media.tmdb_id, Media.imdb_id, LibraryEntry.status)
-                .join(LibraryEntry, LibraryEntry.media_id == Media.id)
-                .where(
-                    LibraryEntry.user_id == user_id,
-                    sa.or_(*or_clauses),
-                )
+    if user_id is not None and (tmdb_ids or imdb_ids):
+        stmt_screen = (
+            select(Media.tmdb_id, Media.imdb_id, LibraryEntry.status)
+            .join(LibraryEntry, LibraryEntry.media_id == Media.id)
+            .where(
+                LibraryEntry.user_id == user_id,
+                sa.or_(
+                    Media.tmdb_id.in_(list(tmdb_ids or [])),
+                    Media.imdb_id.in_(list(imdb_ids or [])),
+                ),
             )
-            if tmdb_kind:
-                stmt_screen = stmt_screen.where(Media.kind == tmdb_kind)
-            try:
-                res_screen = await session.execute(stmt_screen)
-                for s_row in res_screen.all():
-                    is_seq = isinstance(s_row, (tuple, list, Sequence))
-                    s_tuple: tuple[Any, ...] = tuple(s_row) if is_seq else ()
-                    if len(s_tuple) < 2:
-                        continue
-                    if len(s_tuple) == 2:
-                        # Fallback for 2-column mock tuples (tmdb_id, status) in unit tests
-                        if s_tuple[0] is not None:
-                            by_tmdb_id[int(s_tuple[0])] = str(s_tuple[1])
-                    else:
-                        st = str(s_tuple[2])
-                        if s_tuple[0] is not None:
-                            by_tmdb_id[int(s_tuple[0])] = st
-                        if s_tuple[1] is not None:
-                            by_imdb_id[str(s_tuple[1])] = st
-            except Exception as exc:
-                logger.debug("Failed querying screen library status map: %s", exc)
+        )
+        if tmdb_kind:
+            stmt_screen = stmt_screen.where(Media.kind == tmdb_kind)
+        for tmdb_id, imdb_id, status in (await session.execute(stmt_screen)).all():
+            if tmdb_id is not None:
+                by_tmdb_id[tmdb_id] = status
+            if imdb_id is not None:
+                by_imdb_id[imdb_id] = status
 
     return {
         "by_media_id": by_media_id,

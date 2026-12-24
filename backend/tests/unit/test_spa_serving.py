@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -17,6 +19,22 @@ async def test_spa_root_serves_index_html() -> None:
         assert res.status_code == 200
         assert "text/html" in res.headers.get("content-type", "")
         assert "Monidio Media" in res.text
+
+
+@pytest.mark.asyncio
+async def test_cache_headers_let_phones_pick_up_updates() -> None:
+    """Pages are always re-checked, hashed files are kept, icons for a day (NF-2)."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        index = await client.get("/")
+        for path in ("/", "/movies", "/movies/123", "/sw.js", "/manifest.webmanifest"):
+            res = await client.get(path)
+            assert res.headers["cache-control"] == "no-cache", path
+        assert (await client.get("/_app/version.json")).headers["cache-control"] == "no-cache"
+        assert (await client.get("/icon-192.png")).headers["cache-control"].endswith("86400")
+
+        hashed = re.search(r"/_app/immutable/[^\"']+\.js", index.text)
+        assert hashed is not None
+        assert "immutable" in (await client.get(hashed[0])).headers["cache-control"]
 
 
 @pytest.mark.asyncio

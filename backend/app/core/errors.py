@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
+import asyncpg
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
+
+logger = logging.getLogger(__name__)
 
 
 class DomainError(Exception):
@@ -31,13 +36,6 @@ class DomainError(Exception):
         self.details = details
 
 
-class NotFoundError(DomainError):
-    """Raised when a requested entity does not exist (HTTP 404)."""
-
-    status_code = status.HTTP_404_NOT_FOUND
-    code = "not_found"
-
-
 class ValidationError(DomainError, ValueError):
     """Raised when input violates domain invariants or cursor/filter rules (HTTP 422/400)."""
 
@@ -52,20 +50,6 @@ class ConflictError(DomainError):
     code = "conflict"
 
 
-class ForbiddenError(DomainError):
-    """Raised when the user is not permitted to perform an action (HTTP 403)."""
-
-    status_code = status.HTTP_403_FORBIDDEN
-    code = "forbidden"
-
-
-class UpstreamUnavailableError(DomainError):
-    """Raised when an external provider (e.g. TMDB) fails or times out (HTTP 502)."""
-
-    status_code = status.HTTP_502_BAD_GATEWAY
-    code = "upstream_unavailable"
-
-
 async def domain_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     """Serialize DomainError instances into standard FastAPI JSON error responses."""
     if not isinstance(exc, DomainError):
@@ -77,6 +61,22 @@ async def domain_error_handler(_request: Request, exc: Exception) -> JSONRespons
     return JSONResponse(status_code=exc.status_code, content={"detail": detail})
 
 
+async def bad_value_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Answer 422 for values Postgres or Python can't hold (NUL bytes, huge numbers or dates)."""
+    if isinstance(exc, DBAPIError):
+        cause = exc.orig.__cause__ if exc.orig else None
+        # Rejected by Postgres (DataError) or already by the driver (a ValueError)
+        if not isinstance(cause, (asyncpg.DataError, ValueError)):
+            raise exc
+    logger.warning("Rejected value on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=ValidationError.status_code,
+        content={"detail": "A value is out of range or contains invalid characters."},
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
-    """Register global DomainError handlers on the FastAPI application."""
+    """Register the global exception handlers on the FastAPI application."""
     app.add_exception_handler(DomainError, domain_error_handler)
+    app.add_exception_handler(DBAPIError, bad_value_handler)
+    app.add_exception_handler(OverflowError, bad_value_handler)

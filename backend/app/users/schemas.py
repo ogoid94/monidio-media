@@ -108,8 +108,3 @@ class UserResponse(BaseModel):
             last_seen_at=user.last_seen_at,
             settings=settings_resp,
         )
-
-    @classmethod
-    def from_domain(cls, user: Any, is_admin: bool) -> UserResponse:
-        """Alias for from_user."""
-        return cls.from_user(user, is_admin=is_admin)

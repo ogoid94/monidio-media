@@ -30,18 +30,18 @@ from app.screen.imdb_enrichment import (
 from app.screen.live_params import (
     _map_genre_names,
     is_raw_item_unreleased,
-    is_talk_show,
 )
 from app.screen.models import Movie, Show
 from app.screen.schemas import ScreenRecommendationItem, ScreenRecommendationsResponse
 from app.screen.segregation import (
-    _get_cached_tmdb_externals_map,
     batch_upsert_tmdb_externals,
     clean_imdb_id,
     extract_keywords_from_details,
     filter_anime,
+    get_cached_tmdb_externals_map,
     get_overrides_map,
     is_an_seg_2_fallback_anime,
+    is_talk_show,
 )
 from app.tracking.queries import fetch_user_recommendation_profile
 
@@ -260,7 +260,7 @@ async def get_screen_recommendations(
         return empty_resp
 
     prelim_ids = [int(it["id"]) for it in prelim_filtered]
-    ext_map = await _get_cached_tmdb_externals_map(session, kind, prelim_ids)
+    ext_map = await get_cached_tmdb_externals_map(session, kind, prelim_ids)
 
     # Filter out already-known anime keyword entries from tmdb_external cache
     after_cached_ext: list[dict[str, Any]] = []

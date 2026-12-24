@@ -8,6 +8,7 @@ import posixpath
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -158,11 +159,32 @@ def _resolve_spa_static_dir() -> Path | None:
     return None
 
 
+class SpaAssets(StaticFiles):
+    """Build output: files under immutable/ have a content hash in their name."""
+
+    def file_response(self, full_path: Any, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(full_path, *args, **kwargs)
+        hashed = "immutable" in Path(full_path).parts
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if hashed else "no-cache"
+        )
+        return response
+
+
+def _spa_file(path: Path) -> FileResponse:
+    """Serve a page or root file. Without no-cache, a phone keeps opening the version from
+    before an update, whose hashed files are gone from the server."""
+    always_check = path.suffix in {".html", ".js", ".webmanifest"}
+    return FileResponse(
+        path, headers={"Cache-Control": "no-cache" if always_check else "public, max-age=86400"}
+    )
+
+
 _static_dir = _resolve_spa_static_dir()
 if _static_dir is not None:
     _assets_dir = _static_dir / "_app"
     if _assets_dir.is_dir():
-        app.mount("/_app", StaticFiles(directory=_assets_dir), name="spa_assets")
+        app.mount("/_app", SpaAssets(directory=_assets_dir), name="spa_assets")
 
 
 @app.get("/{full_path:path}", include_in_schema=False, response_model=None)
@@ -195,7 +217,7 @@ async def serve_spa_route(full_path: str) -> Response:
     if not clean_path:
         index_file = resolved_sdir / "index.html"
         if index_file.is_file():
-            return FileResponse(index_file)
+            return _spa_file(index_file)
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
             content={"detail": "SPA index.html not found"},
@@ -212,13 +234,13 @@ async def serve_spa_route(full_path: str) -> Response:
 
     # 6. Serve static file if it exists inside sdir
     if target_file.is_file():
-        return FileResponse(target_file)
+        return _spa_file(target_file)
 
     # 7. Safe prerendered HTML candidate handling (.html)
     try:
         html_candidate = (resolved_sdir / f"{clean_path}.html").resolve()
         if html_candidate.is_relative_to(resolved_sdir) and html_candidate.is_file():
-            return FileResponse(html_candidate)
+            return _spa_file(html_candidate)
     except (ValueError, OSError, RuntimeError):
         pass
 
@@ -233,7 +255,7 @@ async def serve_spa_route(full_path: str) -> Response:
     # 9. SPA fallback to index.html for client-side routing
     index_file = resolved_sdir / "index.html"
     if index_file.is_file():
-        return FileResponse(index_file)
+        return _spa_file(index_file)
 
     return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND,

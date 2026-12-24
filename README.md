@@ -86,7 +86,11 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
    docker compose up --build -d
    ```
 
-4. Open `http://localhost:8000` (or route through your Cloudflare Tunnel in production).
+4. **Put it behind Cloudflare** (Tunnel + Access):
+   - In the tunnel, publish a hostname that points to `http://localhost:8000`. If `cloudflared` runs in Docker, use `http://<server-ip>:8000` instead, because `localhost` is then its own container.
+   - In Access, create a **self-hosted** application for that whole hostname, with a policy that allows your email addresses and a login method such as One-time PIN (code by email). Set the session duration to 1 month, or you need a new code every 24 hours.
+   - Copy the team name into `CF_ACCESS_TEAM_DOMAIN` and the application's AUD tag into `CF_ACCESS_AUD`, then run `docker compose up -d` again.
+   - Open the hostname, not `http://<server-ip>:8000`: without Cloudflare the app refuses every request for data.
 
 5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`).
 

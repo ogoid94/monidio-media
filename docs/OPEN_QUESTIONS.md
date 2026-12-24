@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Cloudflare setup check
+
+| ID | Topic | Decision |
+|---|---|---|
+| R82 | Updates reach phones | Pages, `sw.js` and the manifest are sent with `Cache-Control: no-cache`; files with a content hash (`_app/immutable`) are kept for a year, icons for a day. Before, an installed app could keep opening the version from before an update (NF-2). Still no offline caching. The README lists the Tunnel and Access steps. |
+
 ### 2026-12-24 — Phone and installed-app check
 
 | ID | Topic | Decision |

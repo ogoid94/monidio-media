@@ -55,9 +55,10 @@ COPY --from=python-builder /app /app
 # Copy built SPA static assets from frontend-builder to /app/static
 COPY --from=frontend-builder /app/frontend/build /app/static
 
-# Activate virtualenv on PATH
+# Activate virtualenv on PATH; `uv run` must use it as built, not download dev tools at start
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UV_NO_SYNC=1
 
 EXPOSE 8000
 

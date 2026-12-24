@@ -6,6 +6,16 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Books, board games and video games
+
+| ID | Topic | Decision |
+|---|---|---|
+| R83 | New sections | Adds PRD §13 (S-1–S-17) and milestones M10–M12; amends PRD §1, §3, §4, §10, §12. Books and board games stay basic on purpose; video games get Discover, Trending and the Calendar. |
+| R84 | Books: Open Library | Chosen over Hardcover: no key and no expiring token. It allows 1 request/s (3/s when identified) and asks for batch requests instead of many single ones, so refreshes are batched and `books` is part of the backup. |
+| R85 | Board games: uploaded CSV | BoardGameGeek doesn't allow scraping and its API needs an approved token, so the app never contacts it. An admin uploads a CSV. `boardgames` is part of the backup because it can't be downloaded again. Covers are links to the image in the file; a title tile is shown when it fails. |
+| R86 | Video games: IGDB | Free for non-commercial use; storing data locally is allowed. Needs a Twitch developer app (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`). |
+| R87 | One ID field in the API | The three new kinds use `external_id` in API responses and quick add, instead of one field per provider. |
+
 ### 2026-12-24 — Cloudflare setup check
 
 | ID | Topic | Decision |

@@ -40,11 +40,16 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
 ## 2. Media identity
 
 ```
-media(id uuid PK, kind[movie|tv|anime], title, release_year, tmdb_id int NULL,
-      imdb_id NULL, anilist_id int NULL, mal_id int NULL, created_at,
+media(id uuid PK, kind[movie|tv|anime|book|boardgame|game], title, release_year,
+      tmdb_id int NULL, imdb_id NULL, anilist_id int NULL, mal_id int NULL,
+      openlibrary_id text NULL, bgg_id int NULL, igdb_id int NULL, created_at,
       CHECK ((kind = 'anime') = (anilist_id IS NOT NULL)),
-      CHECK ((kind <> 'anime') = (tmdb_id IS NOT NULL)),
-      UNIQUE(kind, tmdb_id), UNIQUE(anilist_id))
+      CHECK ((kind IN ('movie','tv')) = (tmdb_id IS NOT NULL)),
+      CHECK ((kind = 'book') = (openlibrary_id IS NOT NULL)),
+      CHECK ((kind = 'boardgame') = (bgg_id IS NOT NULL)),
+      CHECK ((kind = 'game') = (igdb_id IS NOT NULL)),
+      UNIQUE(kind, tmdb_id), UNIQUE(anilist_id), UNIQUE(openlibrary_id), UNIQUE(bgg_id),
+      UNIQUE(igdb_id))
 ```
 
 - **Every user-data table references media_id.** No other reference pattern exists.
@@ -52,6 +57,9 @@ media(id uuid PK, kind[movie|tv|anime], title, release_year, tmdb_id int NULL,
   - `catalog.service.get_or_create(kind, external_id)` → `media_id`.
   - `catalog.service.bulk_upsert_anime(anilist_ids)` → `{anilist_id: media_id}`
     (insert missing, then select all; used by `anilist_ingest`).
+- The API calls the ID of a book, board game or video game `external_id` (text).
+  `catalog.service.get_or_create_title(kind, external_id)` resolves these kinds and
+  `bulk_upsert_boardgames()` is used by `boardgame_import`.
 - Movies/TV details are stored by `screen.service.ensure_stored()` when the title enters a
   library, list, rating or watch history.
 
@@ -113,6 +121,28 @@ anibridge_mappings(id uuid PK, source_provider, source_id, source_scope NULL,
 MAL data is joined on `mal_id` in `anime_view`, so AniList and MAL runs are independent. Display title = `title_english` → `title_romaji` → `title_native`.
 `mal_id` is not unique: if several entries share one, MAL imports treat it as ambiguous.
 
+## 4a. Books, board games, video games
+
+```
+books(media_id PK → media, openlibrary_id UNIQUE, title, authors text[], first_publish_year,
+      pages int, description, cover_id int, fetched_at)
+games(media_id PK → media, igdb_id UNIQUE, title, summary, first_release_date date, genres text[],
+      platforms text[], developers text[], cover_image_id, rating numeric(4,1), rating_count int,
+      is_adult bool, url, fetched_at)
+boardgames(media_id PK → media, bgg_id UNIQUE, title, alternate_names text, release_year,
+      min_players, max_players, best_players text, min_playtime, max_playtime, min_age,
+      weight numeric(3,2), average_rating numeric(4,2), geek_rating numeric(5,3), users_rated int,
+      overall_rank int, designers text[], categories text[], mechanics text[],
+      short_description, description, image_url, updated_at,
+      INDEX(geek_rating DESC NULLS LAST, bgg_id), INDEX(release_year, geek_rating DESC NULLS LAST),
+      trigram INDEX(title), trigram INDEX(alternate_names))
+```
+
+- `books` and `games` hold only titles a user tracks (`ensure_stored()` of each module);
+  `boardgames` is the whole uploaded catalogue.
+- `boardgames.updated_at` is the date of the last upload or manual change and is shown next to
+  the BGG rank, which goes out of date.
+
 ## 5. IMDb
 
 ```
@@ -130,7 +160,7 @@ imdb_episodes(tconst PK, parent_tconst, season int, episode int,
 imdb_tmdb_map(tconst PK, tmdb_id NULL, tmdb_kind[movie|tv] NULL, poster_path NULL,
               tmdb_vote_average numeric(3,1) NULL, is_anime bool, checked_at,
               INDEX(tmdb_kind, tmdb_id) WHERE tmdb_id IS NOT NULL) -- cache of TMDB /find; NULL tmdb_id = no match
-ingestion_runs(id, source[anilist|mal|imdb|anibridge], started_at, finished_at,
+ingestion_runs(id, source[anilist|mal|imdb|anibridge|boardgames], started_at, finished_at,
                status[running|done|failed], counts jsonb, log_tail text, started_by)
 ```
 
@@ -150,14 +180,15 @@ A **position** inside a title is (season_number, episode_number), both nullable:
 
 | Target | season_number | episode_number |
 |---|---|---|
-| Movie, show, anime entry (whole title) | NULL | NULL |
+| Movie, show, anime entry, book, board game, video game (whole title) | NULL | NULL |
 | TV season | n | NULL |
 | TV episode | n | m |
 | Anime episode | NULL | m |
 
 ```
 library_entries(id, user_id, media_id, status[watching|completed|plan_to_watch|dropped],
-                is_followed, notes, status_updated_at, notes_updated_at,
+                is_followed, notes, hours_played numeric(7,1) NULL, platform text NULL,
+                status_updated_at, notes_updated_at,
                 created_at, updated_at, UNIQUE(user_id, media_id),
                 INDEX(user_id, status, updated_at DESC),
                 INDEX(user_id) WHERE is_followed)
@@ -190,13 +221,17 @@ user_source_sync(user_id, source, last_import_at, PK(user_id, source))
 - **Date-only imported dates** (MAL) are stored as 12:00 in the user's timezone.
 - Favourites list is created with the user. Derived (not stored): progress, next episode,
   rewatch count, watch time.
+- `hours_played` and `platform` are only accepted for video games (PRD S-6).
+- Books, board games and video games have title-level events and ratings only. A first event or
+  rating creates the entry as Completed; removing events never changes or deletes it (PRD S-5).
 - Validation in the service layer: season ratings only for TV; anime events/ratings never set
   season_number; movies never set either.
 
 ## 7. Watch time
 
 Movies: runtime. TV: episode runtime (fallback show average). Anime: duration_min per episode
-event. Every stored watch event counts (duplicates are prevented at import time, not in stats).
+event. Books, board games and video games have no watch time and are left out of every watch-time
+figure (PRD S-14). Every stored watch event counts (duplicates are prevented at import time, not in stats).
 
 ## 8. Conflict rule — "most recent change wins"
 

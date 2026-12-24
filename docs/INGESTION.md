@@ -2,6 +2,7 @@
 
 All catalog data is written **directly to Postgres** by worker jobs. No SQLite, no
 subprocess, no HTML scraping (except MAL seasonal HTML scraping in `app/ingestion/mal/`).
+BoardGameGeek is never accessed by the app (§6).
 Bulk jobs are started from the Admin page; `anilist_ingest` also runs daily at 04:30 (enqueued by
 APScheduler in the worker).
 
@@ -158,3 +159,35 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 
 Parse XML with `lxml` (`resolve_entities=False`, `no_network=True`), i.e. entity resolution
 and network access disabled.
+
+## 6. `boardgame_import` (board game CSV)
+
+Module: `backend/app/boardgames/`. An admin uploads a CSV on the Admin page (limits:
+ARCHITECTURE §11); the job runs in lane `other` and writes an `ingestion_runs` row with source
+`boardgames`. The app never requests anything from BoardGameGeek.
+
+- UTF-8 CSV with a header. Required columns: ID, title, year. Two layouts are understood:
+
+| Field | Own file | BGG rankings CSV |
+|---|---|---|
+| BGG ID, title, year | `id`, `name`, `year_published` | `id`, `name`, `yearpublished` |
+| Geek rating, average, ratings, rank | `geek_rating`, `average_rating`, `users_rated`, `overall_rank` | `bayesaverage`, `average`, `usersrated`, `rank` |
+| Expansion marker | `subtype` other than `boardgame` | `is_expansion` = 1 |
+| Everything else | `alternate_names`, `min_players`, `max_players`, `best_players`, `min_playtime`, `max_playtime`, `min_age`, `weight`, `designers`, `categories`, `mechanics` (`; `-separated), `short_description`, `description`, `image_url` | — |
+
+- Empty, `None` and `N/A` cells, and 0 where it means "unknown", count as empty and never
+  replace stored values.
+- Selection (PRD S-8): per release year the best N new games by geek rating (then number of
+  ratings). The file is streamed and only the best N per year are kept in memory. Known games
+  are always updated.
+- Rejected rows (no ID, title or valid year) are counted and the first 20 listed in the run log.
+  A file without the required columns, or where every row is rejected, fails without changing
+  anything. All writes are one transaction.
+
+## 7. `book_refresh` and `game_refresh`
+
+- `book_refresh`: books older than 30 days, 50 per `search.json` request (authors, year, pages,
+  cover). The description is only fetched when a book is stored.
+- `game_refresh`: 200 per IGDB request; also stores `media` rows of kind `game` without details
+  (after a restore).
+- Failed batches keep the stored data and are retried the next night.

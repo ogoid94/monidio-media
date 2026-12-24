@@ -1,9 +1,10 @@
 # Media Tracker — agent instructions
 
-Self-hosted Trakt replacement for Movies, TV and Anime. Multi-user, single tenant,
+Self-hosted Trakt replacement for Movies, TV and Anime, plus books, board games and video games. Multi-user, single tenant,
 Docker Compose on a home mini PC behind Cloudflare Tunnel + Access.
 Data: TMDB API, IMDb datasets, AniList (one-time Kaggle dataset seed + daily GraphQL
-API sync), MAL seasonal HTML scraper.
+API sync), MAL seasonal HTML scraper, Open Library API (books), IGDB API (video games), an
+uploaded CSV (board games; the app never contacts BoardGameGeek).
 
 ## Source of truth
 

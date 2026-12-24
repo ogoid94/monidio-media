@@ -196,7 +196,7 @@ class WatchEventResponse(BaseModel):
     episode_number: int | None = None
     watched_at: datetime | None = None
     play_index: int
-    source: Literal["app", "trakt", "mal"]
+    source: Literal["app", "trakt", "mal", "hltb"]
     created_at: datetime
 
 
@@ -230,7 +230,7 @@ class RatingResponse(BaseModel):
     episode_number: int | None = None
     rating: int
     rated_at: datetime
-    source: Literal["app", "trakt", "mal"]
+    source: Literal["app", "trakt", "mal", "hltb"]
     created_at: datetime
     updated_at: datetime
 

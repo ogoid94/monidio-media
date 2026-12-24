@@ -3,9 +3,15 @@
   import { api, type ImportRunResponse } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
-  /** Upload a Trakt or MAL export and read the reports of past imports. */
+  /** Upload an export of another tracker and read the reports of past imports. */
 
-  let importSource: 'trakt' | 'mal' = 'trakt';
+  const SOURCES = {
+    trakt: { name: 'Trakt', content: 'movies, TV, anime', accept: '.zip,.json' },
+    mal: { name: 'MyAnimeList', content: 'anime', accept: '.xml,.gz' },
+    hltb: { name: 'HowLongToBeat', content: 'video games', accept: '.csv' }
+  };
+
+  let importSource: keyof typeof SOURCES = 'trakt';
   let selectedFile: File | null = null;
   let uploading = false;
   let uploadError: string | null = null;
@@ -115,8 +121,9 @@
           bind:value={importSource}
           class="glass-input w-full"
         >
-          <option value="trakt">Trakt (.zip, .json)</option>
-          <option value="mal">MyAnimeList (.xml, .xml.gz)</option>
+          {#each Object.entries(SOURCES) as [id, source] (id)}
+            <option value={id}>{source.name} ({source.content})</option>
+          {/each}
         </select>
       </div>
 
@@ -124,13 +131,13 @@
         <label for="import-file" class="block text-xs font-medium text-slate-300 mb-1.5">
           Export File
           <span class="text-slate-400 font-normal">
-            (Max 50 MB upload · Max 500 MB / 1,000 files decompressed)
+            ({SOURCES[importSource].accept.replace(',', ', ')} · max 50 MB)
           </span>
         </label>
         <input
           id="import-file"
           type="file"
-          accept={importSource === 'trakt' ? '.zip,.json' : '.xml,.gz'}
+          accept={SOURCES[importSource].accept}
           on:change={handleFileChange}
           class="glass-input w-full !py-1.5 file:mr-3 file:py-1 file:px-2.5 file:rounded-[8px] file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/20 file:text-indigo-300"
         />
@@ -153,7 +160,7 @@
       disabled={uploading}
       class="btn-primary-action disabled:opacity-50"
     >
-      {uploading ? 'Uploading...' : `Upload ${importSource.toUpperCase()} Export`}
+      {uploading ? 'Uploading...' : `Upload ${SOURCES[importSource].name} Export`}
     </button>
   </form>
 </div>
@@ -208,7 +215,7 @@
               <div class="min-w-0 space-y-0.5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-300">
-                    {run.source}
+                    {SOURCES[run.source].name}
                   </span>
                   <span class="text-slate-600">·</span>
                   <span class="text-xs font-semibold text-slate-100 break-all">

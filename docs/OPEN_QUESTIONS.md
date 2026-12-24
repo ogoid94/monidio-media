@@ -5,14 +5,15 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | # | Question | Suggested default |
 |---|---|---|
 | Q3 | **Anime movies in Trakt imports** stay in the report (I-10). Match them too? | Yes, if the AniBridge file contains TMDB movies: extend the sync to store them. Not confirmed yet; the app currently ignores every provider except AniList and TMDB shows. |
-| Q2 | **HowLongToBeat import** for video games? Only Trakt and MAL files are supported (I-1), and other account imports are out of scope (PRD §12). | Yes, as a file upload like Trakt: status, hours played, platform, rating, completion date. Titles are matched with IGDB by name and platform, unclear ones are reported. Needs a real export file to confirm the columns. Completion times on the game page are a separate, smaller option and could come from IGDB (`game_time_to_beats`), without contacting HowLongToBeat. |
+| Q2 | **HowLongToBeat export columns** (I-11) are taken from general knowledge, not from a real file. Are they right? | Upload a real export. If it is refused, the report lists the columns it found; then adjust `COLUMNS` in `app/imports/hltb.py`. |
 
 ## Decisions log
 
-### 2026-12-24 — Anime in Trakt imports
+### 2026-12-24 — Anime in Trakt imports, HowLongToBeat
 
 | ID | Topic | Decision |
 |---|---|---|
+| R92 | HowLongToBeat | Adds I-11 and completion times to S-11. Import by uploading the site's export file, matched with IGDB by exact title. Completion times on the game page come from IGDB users (`game_time_to_beats`), so they differ from the numbers on HowLongToBeat, which is never contacted. |
 | R91 | Trakt anime | Supersedes R29 and amends AN-SEG-4, I-7; adds I-10. Trakt episodes are saved on their AniList entry through the AniBridge mapping; anything without an exact match stays in the report. Because both imports now reach the same entries, MAL and Trakt watches of one episode count once: Trakt's exact time wins, and MAL adds nothing that is already logged. Watchlist and lists hold whole shows, so the show's first entry is used. |
 
 ### 2026-12-24 — Retest of the whole app

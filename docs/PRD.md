@@ -92,16 +92,17 @@ All data is written directly to Postgres (INGESTION.md).
 
 | ID | Requirement |
 |---|---|
-| I-1 | File uploads: **Trakt** export ZIP/JSON and **MAL** anime list XML (.xml/.xml.gz). No AniList import. |
+| I-1 | File uploads: **Trakt** export ZIP/JSON, **MAL** anime list XML (.xml/.xml.gz) and **HowLongToBeat** export CSV (video games, I-11). No AniList import. |
 | I-2 | Re-sync = re-upload; imports are idempotent. |
 | I-3 | Conflict rule: **most recent change wins** (DATA_MODEL §8). |
 | I-4 | Import report: imported, updated, skipped, unmatched, ambiguous (with reasons). |
 | I-5 | No push back. |
 | I-6 | MAL statuses map directly; **On-Hold → Watching**. |
-| I-7 | An imported watch is skipped if the same title/position already has a watch within ±1 h (any source). An imported watch without a date, and any watch from MAL (which only knows how often an episode was seen), is skipped if there are already that many watches. |
+| I-7 | An imported watch is skipped if the same title/position already has a watch within ±1 h (any source). An imported watch without a date, and any watch from MAL or HowLongToBeat (which only know how often something was finished, and a day at most), is skipped if there are already that many watches. |
 | I-8 | Upload limits: 50 MB per file, 500 MB / 1 000 files after decompression; unsafe ZIP paths rejected; files deleted after the import finishes; abandoned files removed after 24 h (ARCHITECTURE §11). |
 | I-9 | Two imports for the same user are reconciled one after the other, so they can't create duplicate watches. |
 | I-10 | **Anime in Trakt exports:** each watched or rated episode is saved on its AniList entry, using the AniBridge mapping (S3E13 → "Season 3 Part 2", episode 1). Season and show ratings are imported only if the season or show is a single AniList entry. A show on the watchlist or a list stands for its first entry; a season that was already watched is not set back to Plan to watch. A Trakt watch replaces the MAL watch of the same episode that has no date or one within a day, so using both imports counts every episode once, in either order. Anime movies and everything without an exact match stay in the report. |
+| I-11 | **HowLongToBeat:** Playing → Watching, Completed → Completed with a playthrough on the completion date, Retired → Dropped, Backlog → Plan to watch; the first of these lists a game is on counts. Also hours played (the longest time entered), platform, rating and notes. Games are found on IGDB by their exact title, with the platform deciding between games of the same name; unclear and unknown titles are reported. The app never contacts HowLongToBeat. A file without the expected columns is refused and changes nothing. |
 
 ## 7. Discovery
 
@@ -170,7 +171,7 @@ IMDb), AniList list import, tags, anime season grouping, voice actors, other IMD
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,
 HTML scraping, TMDB `/changes`-based refresh, adult TMDB results. For books, board games and
 video games also: For You, reading progress by page, ownership, players and scores of a play,
-Steam/Goodreads/BGG account imports, any automated access to BoardGameGeek, and linking manga
+Steam/Goodreads/BGG imports, HowLongToBeat account access (only its export file, I-11), any automated access to BoardGameGeek, and linking manga
 to anime.
 
 ## 13. Books, board games and video games

@@ -39,11 +39,12 @@ ABANDONED_UPLOAD_MAX_AGE_HOURS = 24
 
 _DOCTYPE_ENTITY_RE = re.compile(rb"<!ENTITY\b", re.IGNORECASE)
 
-type UploadSource = Literal["trakt", "mal", "boardgames"]
+type UploadSource = Literal["trakt", "mal", "hltb", "boardgames"]
 
 ALLOWED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "trakt": (".zip", ".json"),
     "mal": (".xml", ".xml.gz"),
+    "hltb": (".csv",),
     "boardgames": (".csv",),
 }
 

@@ -6,11 +6,12 @@ import asyncio
 import logging
 import uuid
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.kinds import TITLE_KINDS
 from app.catalog.service import get_media_by_id
 from app.core.datetime_utils import ensure_utc as _ensure_utc
 from app.imports.models import UserSourceSync
@@ -18,6 +19,7 @@ from app.imports.schemas import (
     ImportCounts,
     ImportDecisionEntry,
     ImportReport,
+    ImportSourceLiteral,
 )
 from app.tracking.episodes import is_media_unreleased, is_series_still_airing
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
@@ -126,7 +128,7 @@ async def reconcile_watch_event(
     episode_number: int | None,
     watched_at: datetime | None,
     play_index: int,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
     counts: ImportCounts,
     report: ImportReport,
     now: datetime,
@@ -155,7 +157,7 @@ async def reconcile_watch_event(
         if season_number is not None and episode_number is not None
         else f"Ep {episode_number}"
         if episode_number is not None
-        else "Movie"
+        else "title"
     )
 
     if imp_dt is not None:
@@ -194,12 +196,12 @@ async def reconcile_watch_event(
             )
             return True
 
-    # MAL only knows how often an episode was seen, and Trakt's undated plays have no number:
-    # nothing to add when there are that many watches already.
+    # Only Trakt has exact plays. The others know how often something was finished, and a day
+    # at most: nothing to add when there are that many watches already.
     is_known = len(existing_events) >= play_index or any(
         ev.source == source and ev.play_index == play_index for ev in existing_events
     )
-    if is_known and (imp_dt is None or source == "mal"):
+    if is_known and (imp_dt is None or source != "trakt"):
         counts.skipped += 1
         append_report_decision(
             report.skipped,
@@ -269,8 +271,9 @@ async def reconcile_library_entry(
     eff_notes_ts = _ensure_utc(notes_ts) or now
 
     media = await get_media_by_id(session, media_id)
+    is_unreleased = media is not None and await is_media_unreleased(session, media)
     if media is not None:
-        if await is_media_unreleased(session, media):
+        if is_unreleased:
             status = "plan_to_watch"
             default_status_if_created = "plan_to_watch"
         elif status == "completed" and media.kind in ("tv", "anime"):
@@ -281,7 +284,11 @@ async def reconcile_library_entry(
 
     if entry is None:
         initial_status = status or default_status_if_created
-        initial_follow = initial_status in ("watching", "completed")
+        if media is not None and media.kind in TITLE_KINDS:
+            # Only a planned game that isn't out yet, for the calendar (S-13)
+            initial_follow = is_unreleased
+        else:
+            initial_follow = initial_status in ("watching", "completed")
         entry = LibraryEntry(
             user_id=user_id,
             media_id=media_id,
@@ -360,7 +367,8 @@ async def reconcile_library_entry(
             )
 
     if changed:
-        if entry.status in ("watching", "completed") and not was_active:
+        is_title = media is not None and media.kind in TITLE_KINDS
+        if entry.status in ("watching", "completed") and not was_active and not is_title:
             entry.is_followed = True
         await session.flush()
     return changed
@@ -376,7 +384,7 @@ async def reconcile_rating(
     episode_number: int | None,
     rating_val: int,
     rated_at: datetime | None,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
     last_import_at: datetime | None,
     counts: ImportCounts,
     report: ImportReport,
@@ -473,7 +481,7 @@ async def reconcile_rating(
 async def get_last_import_at(
     session: AsyncSession,
     user_id: uuid.UUID,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
 ) -> datetime | None:
     """Retrieve the timestamp of the last successful import for a user and source."""
     row = (
@@ -490,7 +498,7 @@ async def get_last_import_at(
 async def update_last_import_at(
     session: AsyncSession,
     user_id: uuid.UUID,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
     now: datetime,
 ) -> None:
     """Persist the timestamp of the latest completed import for a user and source."""

@@ -11,6 +11,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
+from app.core.csv_files import open_csv_reader
+
 FIRST_SINGLE_YEAR = 1990
 MAX_LISTED_REJECTIONS = 20
 MAX_INT32 = 2**31 - 1
@@ -150,11 +152,7 @@ def parse_boardgame_csv(path: Path, known_ids: Collection[int], per_year: int) -
 
     try:
         with path.open(encoding="utf-8-sig", newline="") as file:
-            # Excel writes semicolons in countries with a decimal comma
-            header = file.readline()
-            file.seek(0)
-            delimiter = max(",;\t", key=header.count)
-            reader = csv.DictReader(file, delimiter=delimiter)
+            reader = open_csv_reader(file)
             reader.fieldnames = [(name or "").strip().lower() for name in reader.fieldnames or []]
             headers = _resolve_headers(reader.fieldnames)
             for raw in reader:

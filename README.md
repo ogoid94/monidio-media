@@ -52,7 +52,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
   - **Movies & TV**: TMDB API + local IMDb Non-Commercial Datasets (`title.ratings`, `title.basics`, `title.episode`) with precomputed IMDb weighted ratings, plus optional MDBList detail ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert).
   - **Anime**: One-time AniList Kaggle dataset seed + daily AniList GraphQL sync, on-demand MAL seasonal stats, and AniBridge mappings for TV/episode air dates.
   - **Strict Anime Segregation**: TMDB anime titles are filtered out server-side from Movies/TV search, discover, trending, and imports.
-- **Imports**: Idempotent **Trakt** (ZIP/JSON) and **MyAnimeList** (XML / `.xml.gz`) imports with most-recent-change-wins conflict resolution and detailed import reports. Anime in a Trakt export is saved on the matching AniList entries.
+- **Imports**: Idempotent **Trakt** (ZIP/JSON), **MyAnimeList** (XML / `.xml.gz`) and **HowLongToBeat** (CSV, video games) imports with most-recent-change-wins conflict resolution and detailed import reports. Anime in a Trakt export is saved on the matching AniList entries.
 - **Multi-User & Security**:
   - Single-tenant, multi-user instance authenticated exclusively via **Cloudflare Access** JWT (`Cf-Access-Jwt-Assertion` header).
   - Local development bypass via `DEV_AUTH_EMAIL` (refused when `ENV=production`).

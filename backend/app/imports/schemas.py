@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for Trakt and MAL import runs and reports."""
+"""Pydantic v2 schemas for import runs and their reports."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ImportSourceLiteral = Literal["trakt", "mal"]
+ImportSourceLiteral = Literal["trakt", "mal", "hltb"]
 ImportStatusLiteral = Literal["queued", "running", "done", "failed"]
 
 

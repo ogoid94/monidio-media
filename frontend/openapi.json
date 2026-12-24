@@ -4446,7 +4446,8 @@
           "source": {
             "enum": [
               "trakt",
-              "mal"
+              "mal",
+              "hltb"
             ],
             "title": "Source",
             "type": "string"
@@ -6773,7 +6774,8 @@
             "enum": [
               "app",
               "trakt",
-              "mal"
+              "mal",
+              "hltb"
             ],
             "title": "Source",
             "type": "string"
@@ -9569,7 +9571,8 @@
             "enum": [
               "app",
               "trakt",
-              "mal"
+              "mal",
+              "hltb"
             ],
             "title": "Source",
             "type": "string"
@@ -12186,7 +12189,7 @@
     },
     "/api/v1/imports/{source}": {
       "post": {
-        "description": "Stream-validate an uploaded Trakt or MAL file and enqueue an `import_file` job.",
+        "description": "Stream-validate an uploaded file and enqueue an `import_file` job.",
         "operationId": "upload_import_file_api_v1_imports__source__post",
         "parameters": [
           {
@@ -12196,7 +12199,8 @@
             "schema": {
               "enum": [
                 "trakt",
-                "mal"
+                "mal",
+                "hltb"
               ],
               "title": "Source",
               "type": "string"

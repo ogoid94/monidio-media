@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -16,6 +18,9 @@ from app.core.db import async_session_maker
 from app.core.jobs.models import Job
 from app.core.jobs.types import JobStatus
 from app.core.uploads import delete_upload_file
+from app.games.service import IgdbClient
+from app.imports.hltb import parse_hltb_csv
+from app.imports.hltb_reconciler import reconcile_hltb_export
 from app.imports.mal import parse_mal_xml_file
 from app.imports.mal_reconciler import reconcile_mal_export
 from app.imports.models import ImportRun
@@ -24,6 +29,7 @@ from app.imports.schemas import (
     ImportCounts,
     ImportReport,
     ImportRunResponse,
+    ImportSourceLiteral,
 )
 from app.imports.trakt import parse_trakt_file
 from app.imports.trakt_reconciler import reconcile_trakt_export
@@ -56,6 +62,7 @@ async def run_import_file_job(
     *,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     tmdb_client: TmdbApiClient | None = None,
+    igdb_client: IgdbClient | None = None,
 ) -> dict[str, Any]:
     """Worker handler for `import_file` jobs (lane `other`).
 
@@ -65,7 +72,7 @@ async def run_import_file_job(
     maker = session_factory or async_session_maker
     run_id = uuid.UUID(str(payload["import_run_id"]))
     user_id = uuid.UUID(str(payload["user_id"]))
-    source: Literal["trakt", "mal"] = payload["source"]
+    source: ImportSourceLiteral = payload["source"]
     stored_path = Path(str(payload["stored_path"]))
     original_filename = str(payload.get("file_name") or stored_path.name)
 
@@ -99,68 +106,42 @@ async def run_import_file_job(
             )
             await session.commit()
 
-        # Offload CPU-heavy XML/ZIP/JSON parsing to thread pool so worker heartbeat never stalls
+        # Offload CPU-heavy parsing to a thread so the worker heartbeat never stalls
+        reconcile: Callable[[AsyncSession], Awaitable[tuple[ImportCounts, ImportReport]]]
         if source == "mal":
-            parsed_mal = await asyncio.to_thread(
-                parse_mal_xml_file,
-                stored_path,
-                user_timezone=user_tz,
+            mal = await asyncio.to_thread(parse_mal_xml_file, stored_path, user_timezone=user_tz)
+            reconcile = partial(reconcile_mal_export, user_id=user_id, parsed=mal)
+        elif source == "hltb":
+            hltb = await asyncio.to_thread(parse_hltb_csv, stored_path, user_timezone=user_tz)
+            reconcile = partial(
+                reconcile_hltb_export, user_id=user_id, parsed=hltb, igdb_client=igdb_client
             )
-            async with local_lock, maker() as session:
-                counts, report = await reconcile_mal_export(
-                    session, user_id, parsed_mal
-                )
-                if not await _job_still_owned(session, job_id, initial_lease_token):
-                    await session.rollback()
-                    logger.warning(
-                        "Lease lost for import job %s before commit; rolling back.",
-                        job_id,
-                    )
-                    return {}
-                run_row = (
-                    await session.execute(
-                        select(ImportRun).where(ImportRun.id == run_id)
-                    )
-                ).scalar_one_or_none()
-                if run_row is not None:
-                    run_row.status = "done"
-                    run_row.finished_at = datetime.now(UTC)
-                    run_row.counts = counts.model_dump()
-                    run_row.report = report.model_dump()
-                await session.commit()
-                should_delete_input = True
         else:
-            parsed_trakt = await asyncio.to_thread(
-                parse_trakt_file,
-                stored_path,
-                original_filename=original_filename,
+            trakt = await asyncio.to_thread(
+                parse_trakt_file, stored_path, original_filename=original_filename
             )
-            async with local_lock, maker() as session:
-                counts, report = await reconcile_trakt_export(
-                    session,
-                    user_id,
-                    parsed_trakt,
-                    tmdb_client=tmdb_client,
+            reconcile = partial(
+                reconcile_trakt_export, user_id=user_id, parsed=trakt, tmdb_client=tmdb_client
+            )
+
+        async with local_lock, maker() as session:
+            counts, report = await reconcile(session)
+            if not await _job_still_owned(session, job_id, initial_lease_token):
+                await session.rollback()
+                logger.warning(
+                    "Lease lost for import job %s before commit; rolling back.", job_id
                 )
-                if not await _job_still_owned(session, job_id, initial_lease_token):
-                    await session.rollback()
-                    logger.warning(
-                        "Lease lost for import job %s before commit; rolling back.",
-                        job_id,
-                    )
-                    return {}
-                run_row = (
-                    await session.execute(
-                        select(ImportRun).where(ImportRun.id == run_id)
-                    )
-                ).scalar_one_or_none()
-                if run_row is not None:
-                    run_row.status = "done"
-                    run_row.finished_at = datetime.now(UTC)
-                    run_row.counts = counts.model_dump()
-                    run_row.report = report.model_dump()
-                await session.commit()
-                should_delete_input = True
+                return {}
+            run_row = (
+                await session.execute(select(ImportRun).where(ImportRun.id == run_id))
+            ).scalar_one_or_none()
+            if run_row is not None:
+                run_row.status = "done"
+                run_row.finished_at = datetime.now(UTC)
+                run_row.counts = counts.model_dump()
+                run_row.report = report.model_dump()
+            await session.commit()
+            should_delete_input = True
 
         return counts.model_dump()
 

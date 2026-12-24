@@ -627,7 +627,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Import File
-         * @description Stream-validate an uploaded Trakt or MAL file and enqueue an `import_file` job.
+         * @description Stream-validate an uploaded file and enqueue an `import_file` job.
          */
         post: operations["upload_import_file_api_v1_imports__source__post"];
         delete?: never;
@@ -2884,7 +2884,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "trakt" | "mal";
+            source: "trakt" | "mal" | "hltb";
             /**
              * Started At
              * Format: date-time
@@ -3780,7 +3780,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "app" | "trakt" | "mal";
+            source: "app" | "trakt" | "mal" | "hltb";
             /**
              * Updated At
              * Format: date-time
@@ -4918,7 +4918,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "app" | "trakt" | "mal";
+            source: "app" | "trakt" | "mal" | "hltb";
             /** Title */
             title: string;
             /** Tmdb Id */
@@ -6159,7 +6159,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                source: "trakt" | "mal";
+                source: "trakt" | "mal" | "hltb";
             };
             cookie?: never;
         };

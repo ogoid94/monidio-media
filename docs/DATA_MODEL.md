@@ -194,7 +194,7 @@ library_entries(id, user_id, media_id, status[watching|completed|plan_to_watch|d
                 INDEX(user_id) WHERE is_followed)
 watch_events(id, user_id, media_id, season_number NULL, episode_number NULL,
              watched_at NULL, play_index smallint not null default 1,
-             source[app|trakt|mal], created_at,
+             source[app|trakt|mal|hltb], created_at,
              UNIQUE NULLS NOT DISTINCT (user_id, media_id, season_number,
                                         episode_number, watched_at, play_index, source),
              INDEX(user_id, watched_at DESC))
@@ -205,7 +205,7 @@ lists(id, user_id, name, description, kind[custom|favourites], created_at,
       UNIQUE(user_id) WHERE kind = 'favourites')
 list_items(list_id, media_id, position, added_at, PK(list_id, media_id),
            INDEX(list_id, position, media_id))
-import_runs(id, user_id, source[trakt|mal], file_name, started_at, finished_at,
+import_runs(id, user_id, source[trakt|mal|hltb], file_name, started_at, finished_at,
             counts jsonb, report jsonb, status)
 user_source_sync(user_id, source, last_import_at, PK(user_id, source))
 ```
@@ -248,8 +248,8 @@ Applies to status, rating, notes.
   - A dated imported event is **skipped** if the user already has an event (any source) at the
     same media + position with `watched_at` within ±1 h.
   - An undated imported event with `play_index` n is skipped if the position already has n
-    events (any source). The same goes for every MAL event: MAL only tells how often an episode
-    was seen, and a day at most.
+    events (any source). The same goes for every MAL and HowLongToBeat event: they only tell how
+    often something was finished, and a day at most.
   - If an import now has a date for an event that the same source previously imported
     undated (same position and play_index), the existing event's `watched_at` is filled in.
   - A dated Trakt event takes over a MAL event at the same position that is undated or within

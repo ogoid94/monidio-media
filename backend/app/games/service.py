@@ -29,6 +29,7 @@ from app.games.client import (
     get_igdb_client,
     id_list,
 )
+from app.games.matching import NoGameMatchError, find_platform, match_game
 from app.games.models import Game
 from app.games.schemas import (
     GameDetailResponse,
@@ -47,9 +48,14 @@ from app.tracking.queries import (
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "GameData",
+    "IgdbClient",
+    "NoGameMatchError",
     "close_igdb_client",
     "cover_url",
     "ensure_stored",
+    "find_game_by_title",
+    "find_platform",
     "get_game_detail",
     "get_game_filters",
     "get_summaries_by_media_ids",
@@ -57,6 +63,7 @@ __all__ = [
     "is_game_unreleased",
     "list_games",
     "run_game_refresh",
+    "store_game",
 ]
 
 PAGE_SIZE = 24
@@ -254,6 +261,20 @@ async def ensure_stored(
     if await session.get(Game, media.id) is not None or media.igdb_id is None:
         return
     await _store(session, media, await (client or get_igdb_client()).fetch_game(media.igdb_id))
+
+
+async def find_game_by_title(
+    title: str, platform: str | None, *, client: IgdbClient | None = None
+) -> GameData:
+    """Find a game for an import. Raises NoGameMatchError unless exactly one fits."""
+    return await match_game(client or get_igdb_client(), title, platform)
+
+
+async def store_game(session: AsyncSession, data: GameData) -> Media:
+    """Store a game that an import adds to a library and return its identity row."""
+    media = await get_or_create_title(session, "game", str(data.igdb_id), title=data.title)
+    await _store(session, media, data)
+    return media
 
 
 async def get_game_detail(

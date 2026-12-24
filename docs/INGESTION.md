@@ -168,6 +168,30 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 Parse XML with `lxml` (`resolve_entities=False`, `no_network=True`), i.e. entity resolution
 and network access disabled.
 
+### HowLongToBeat (`.csv`, video games)
+
+**The column names below are not confirmed with a real export yet** (OPEN_QUESTIONS Q2). They are
+kept in one place (`app/imports/hltb.py`). Upper/lower case, spaces and punctuation don't matter.
+
+| Column | Mapped to |
+|---|---|
+| `Title` (required) | the IGDB game with exactly this name; `Name (2017)` also matches the release year |
+| `Platform` | decides between games of the same name; saved as the platform, with IGDB's name for it |
+| `Playing`, `Completed`, `Retired`, `Backlog` (at least one) | status Watching, Completed, Dropped, Plan to watch; any mark counts, the first one in this order wins |
+| `Completed` + `Completion Date` | one playthrough, 12:00 user timezone, or without a date |
+| `Progress`, `Main Story`, `Main + Extras`, `Completionist` | hours played: the longest one (`12h 30m`, `45m` or `12:30:05`) |
+| `Review` | rating; 0–100 if any value needs it, otherwise 0–10; 0 = unrated |
+| `General Notes`, `Review Notes` | notes |
+| `Updated` | conflict timestamp, else the completion date |
+
+- Dates must be `YYYY-MM-DD`. Values that can't be read are left out with a warning.
+- Rows only on Replay or a custom list are reported, not imported.
+- The same game on several platforms is one title: the most active row sets the status, hours,
+  rating and notes; every completed row counts as a playthrough.
+- Unreleased games become Plan to watch, without a playthrough or rating (S-13).
+- All titles are matched before anything is written: if IGDB fails, the import fails and changes
+  nothing. At most 5 000 rows; IGDB allows 4 requests/s, so 500 games take 2 to 5 minutes.
+
 ## 6. `boardgame_import` (board game CSV)
 
 Module: `backend/app/boardgames/`. An admin uploads a CSV on the Admin page (limits:

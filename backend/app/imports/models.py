@@ -23,11 +23,11 @@ from app.core.db import Base
 
 
 class ImportRun(Base):
-    """Audit and report record for a user file import (Trakt or MAL)."""
+    """Audit and report record for a user file import (Trakt, MAL or HowLongToBeat)."""
 
     __tablename__ = "import_runs"
     __table_args__ = (
-        CheckConstraint("source IN ('trakt', 'mal')", name="ck_import_runs_source"),
+        CheckConstraint("source IN ('trakt', 'mal', 'hltb')", name="ck_import_runs_source"),
         CheckConstraint(
             "status IN ('queued', 'running', 'done', 'failed')",
             name="ck_import_runs_status",
@@ -86,7 +86,9 @@ class UserSourceSync(Base):
     __tablename__ = "user_source_sync"
     __table_args__ = (
         PrimaryKeyConstraint("user_id", "source", name="pk_user_source_sync"),
-        CheckConstraint("source IN ('trakt', 'mal')", name="ck_user_source_sync_source"),
+        CheckConstraint(
+            "source IN ('trakt', 'mal', 'hltb')", name="ck_user_source_sync_source"
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(

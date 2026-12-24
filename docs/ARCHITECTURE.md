@@ -113,7 +113,7 @@ mediatracker/
       boardgames/        # CSV upload job, browse, manual add
       games/             # IGDB client, ensure_stored(), Discover, Trending
       tracking/          # library, watch events, ratings, lists (incl. Favourites), follow
-      imports/           # trakt, mal parsers + reconciler
+      imports/           # trakt, mal, hltb parsers + reconciler
       calendar/
       stats/
       admin/
@@ -155,7 +155,7 @@ Boundary rules:
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
 | `anibridge_sync` | bulk | Daily 04:45 (enqueued) + admin button | INGESTION §4 (AniBridge mappings.json) |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
-| `import_file` | other | User upload | Trakt/MAL |
+| `import_file` | other | User upload | Trakt/MAL/HowLongToBeat |
 | `boardgame_import` | other | Admin upload | INGESTION §6 (CSV) |
 | `book_refresh` | other | Daily 05:00 (enqueued) | Stored books older than 30 days, in batches |
 | `game_refresh` | other | Daily 05:15 (enqueued) | Followed and unreleased games daily, others when older than 7 days, missing ones after a restore; in batches |
@@ -328,7 +328,7 @@ service (§2).
 | Max upload size | 50 MB (checked while streaming; reject with 413) |
 | Max decompressed size (ZIP / .gz) | 500 MB total |
 | Max files in a ZIP | 1 000 |
-| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz`; board games (admin): `.csv` |
+| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz`; HowLongToBeat: `.csv`; board games (admin): `.csv` |
 
 - ZIP entries with absolute paths, `..` segments, symlinks or drive letters → reject the upload.
   Never extract to disk by entry name; read entries in memory-bounded streams.

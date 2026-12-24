@@ -202,9 +202,17 @@ def bucket_minutes(bucket: Mapping[str, int]) -> int:
 def group_days(
     days: Mapping[date, Mapping[str, int]],
     period: Callable[[date], str],
+    until: date | None = None,
 ) -> dict[str, dict[str, int]]:
-    """Sum daily buckets into weeks, months or years."""
+    """Sum daily buckets into weeks, months or years.
+
+    With `until`, periods without watches are kept as zeros up to that day.
+    """
     buckets: dict[str, dict[str, int]] = defaultdict(empty_bucket)
+    if days and until:
+        first = min(days)
+        for offset in range((until - first).days + 1):
+            _ = buckets[period(first + timedelta(days=offset))]
     for day, values in days.items():
         bucket = buckets[period(day)]
         for key, value in values.items():

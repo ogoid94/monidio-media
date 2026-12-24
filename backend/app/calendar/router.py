@@ -50,7 +50,7 @@ async def get_calendar(
             user_timezone=user_tz,
             tmdb_client=get_tmdb_client(),
         )
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),

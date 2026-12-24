@@ -491,3 +491,23 @@ async def test_user_data_export_json_and_csv(
         assert csv_res.status_code == status.HTTP_200_OK
         assert "monidio-media-library-" in csv_res.headers["content-disposition"]
         assert "movie,Inception" in csv_res.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/api/v1/library", {"q": "\x00"}),
+        ("/api/v1/anime/99999999999999", {}),
+        ("/api/v1/calendar", {"date": "9999-12-31"}),
+    ],
+)
+async def test_unstorable_values_are_rejected_without_server_error(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_user: User,
+    path: str,
+    params: dict[str, str],
+) -> None:
+    response = await async_client.get(path, params=params, headers=user_headers)
+    assert response.status_code in (400, 422), response.text

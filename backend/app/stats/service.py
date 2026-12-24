@@ -271,9 +271,9 @@ async def get_user_stats(
     }
     totals = TitleBreakdowns.of(titles, title_ratings, people)
 
-    by_week = group_days(days, _week_key)
-    by_month = group_days(days, _month_key)
-    by_year = group_days(days, _year_key)
+    by_week = group_days(days, _week_key, today_local)
+    by_month = group_days(days, _month_key, today_local)
+    by_year = group_days(days, _year_key, today_local)
     all_time = _activity_summary(titles, len(rating_rows))
     this_month_key = _month_key(today_local)
     this_month = _activity_summary(

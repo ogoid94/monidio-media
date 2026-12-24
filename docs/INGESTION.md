@@ -179,7 +179,7 @@ ARCHITECTURE §11); the job runs in lane `other` and writes an `ingestion_runs` 
   replace stored values.
 - Selection (PRD S-8): per release year the best N new games by geek rating (then number of
   ratings). The file is streamed and only the best N per year are kept in memory. Known games
-  are always updated.
+  are always updated and count towards the N of their year.
 - Rejected rows (no ID, title or valid year) are counted and the first 20 listed in the run log.
   A file without the required columns, or where every row is rejected, fails without changing
   anything. All writes are one transaction.

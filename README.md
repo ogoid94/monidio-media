@@ -1,6 +1,6 @@
 # Monidio Media
 
-A self-hosted, multi-user Trakt replacement for **Movies**, **TV Shows**, and **Anime** — designed to run on a home mini PC via Docker Compose behind Cloudflare Tunnel + Access.
+A self-hosted, multi-user Trakt replacement for **Movies**, **TV Shows**, and **Anime**, which also tracks **Books**, **Board Games** and **Video Games** — designed to run on a home mini PC via Docker Compose behind Cloudflare Tunnel + Access.
 
 ---
 
@@ -36,6 +36,11 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 ## Features
 
 - **Three Dedicated Sections**: **Anime**, **Movies**, and **TV**, each with **Discover**, **Trending**, **For You**, and **Library** views, plus global **Watching**, **Library**, **Lists**, **History**, **Calendar**, **Stats**, **Settings**, **Admin**, and **About** pages.
+- **Books, Board Games and Video Games**, tracked per title with the same ratings, notes, lists and history:
+  - **Books**: search on Open Library; finished reads per year.
+  - **Board Games**: browse and search a catalogue you upload as a CSV file; every play is logged.
+  - **Video Games**: Discover and Trending from IGDB, release dates in the Calendar, optional hours played and platform.
+  - Sections you don't use can be hidden in **Settings**.
 - **Episode-Level Tracking & Ratings**:
   - Statuses: `Watching`, `Completed`, `Plan to watch`, `Dropped`.
   - Independent `1–10` ratings on titles, TV seasons/episodes, and anime entries/episodes.
@@ -79,6 +84,8 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
    - `TMDB_API_KEY` — required for Movies & TV metadata/discovery.
    - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — required when `ENV=production` (the default); the app refuses to start without them. To try it on your own computer without Cloudflare, set `ENV=development` and `DEV_AUTH_EMAIL=you@example.com`. Never use `development` on a shared network: it disables login.
    - `ADMIN_EMAILS` — comma-separated list of admin email addresses.
+   - `IGDB_CLIENT_ID` & `IGDB_CLIENT_SECRET` — required for the Video Games section only, free of charge. Register an application at [dev.twitch.tv/console](https://dev.twitch.tv/console) (needs a Twitch account with two-factor login; OAuth redirect URL `http://localhost`, client type *Confidential*), then copy its Client ID and create a Client Secret.
+   - Optional: `OPENLIBRARY_CONTACT` — your email or website, sent to Open Library with every book request; it allows 3 requests per second instead of 1.
    - Optional: `MDBLIST_API_KEY`, `KAGGLE_USERNAME` / `KAGGLE_KEY` (the AniList dataset is public and works without credentials).
 
 3. **Build and start the stack**:
@@ -93,6 +100,8 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
    - Open the hostname, not `http://<server-ip>:8000`: without Cloudflare the app refuses every request for data.
 
 5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`).
+
+6. **Add board games** (optional): on the **Admin** page, upload a CSV with at least the columns `id`, `name` and `year_published`, or the rankings CSV that BoardGameGeek offers to logged-in users. Upload a newer file at any time to update the catalogue. All columns are listed in [Ingestion](docs/INGESTION.md).
 
 ---
 

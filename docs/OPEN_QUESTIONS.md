@@ -15,6 +15,7 @@ None open.
 | R85 | Board games: uploaded CSV | BoardGameGeek doesn't allow scraping and its API needs an approved token, so the app never contacts it. An admin uploads a CSV. `boardgames` is part of the backup because it can't be downloaded again. Covers are links to the image in the file; a title tile is shown when it fails. |
 | R86 | Video games: IGDB | Free for non-commercial use; storing data locally is allowed. Needs a Twitch developer app (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`). |
 | R87 | One ID field in the API | The three new kinds use `external_id` in API responses and quick add, instead of one field per provider. |
+| R88 | Screens of the new sections | Where all sections are mixed, the statuses are called In Progress / Completed / Planned / Dropped. Home has a "Reading & Playing" block next to Continue Watching, which stays limited to movies, TV and anime. On phones the bottom bar shows Home and the first three visible sections; the others are under More. `GET /library` accepts several kinds. |
 
 ### 2026-12-24 — Cloudflare setup check
 

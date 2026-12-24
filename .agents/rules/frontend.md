@@ -12,8 +12,9 @@ description: Frontend conventions for the SvelteKit SPA
 - Shared components: MediaCard, RatingInput (1–10), StatusPicker,
   FollowToggle, ListPicker, NotesEditor, FilterPanel, RangeSlider,
   ProgressBar, EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
-  TrackingBar; generic ones in `components/ui/` (SegmentedTabs, ResultsGrid, FilterChips,
-  ToggleSwitch, ConfirmButton). Section differences via props, not copies. Components take a
+  TrackingBar, TitleResults and TitleDetailPage (books, board games, video games); generic ones
+  in `components/ui/` (SegmentedTabs, ResultsGrid, FilterChips, SearchInput, ToggleSwitch,
+  ConfirmButton). Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
   mediaId (+ optional season/episode), never section-specific IDs for user actions.
 - No login/sign-up pages; logout links to
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.

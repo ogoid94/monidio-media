@@ -53,6 +53,11 @@ GAMES = [
     game(13, "Doom: Lost Edition", 1463097600, PC, version_parent=999),
     # The game itself is preferred to an edition with its name
     game(14, "Inside", 1467158400, PC, version_parent=1),
+    game(15, "Control", 1566864000, PC, total_rating_count=900),
+    game(16, "Control", 946684800, SWITCH, total_rating_count=90),
+    game(17, "Control", 978307200),
+    game(18, "Limbo", 1279670400, PC, total_rating_count=899),
+    game(19, "Limbo", 978307200, PC, total_rating_count=90),
 ]
 
 
@@ -209,6 +214,26 @@ async def test_unclear_titles_are_reported(importer: Importer) -> None:
             select(Media.igdb_id).join(LibraryEntry, LibraryEntry.media_id == Media.id)
         )
         assert sorted(media) == [4, 8]
+
+
+async def test_best_known_game_of_a_shared_title(importer: Importer) -> None:
+    """Backlog rows have no platform. Only a clear difference in ratings decides."""
+    run = await importer.run("Control,,,X,,,,,,,", "Limbo,,,X,,,,,,,")
+    assert run.report["warnings"] == [
+        '3 games are called "Control". The best known one, from 2019, was used.'
+    ]
+    assert [e["title"] for e in run.report["ambiguous"]] == ["Limbo"]
+
+    # A platform still comes first
+    run = await importer.run("Control,Nintendo Switch,X,,,,,,,,")
+    assert run.report["warnings"] == []
+    async with importer.factory() as session:
+        saved = await session.execute(
+            select(Media.igdb_id, LibraryEntry.status)
+            .join(LibraryEntry, LibraryEntry.media_id == Media.id)
+            .order_by(Media.igdb_id)
+        )
+        assert [tuple(row) for row in saved] == [(15, "plan_to_watch"), (16, "watching")]
 
 
 async def test_editions_and_collections(importer: Importer) -> None:

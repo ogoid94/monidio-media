@@ -188,6 +188,9 @@ in their names don't matter.
 - Values that can't be read are left out with a warning.
 - Whole games are searched first. If none has the title, editions and collections are: an edition
   ("Definitive Edition") is saved as the main game IGDB links it to, a collection as itself.
+- Games of the same name that the platform doesn't tell apart (backlog rows usually have none): the
+  one with at least ten times as many IGDB ratings as each other one is used, and the report says
+  so. Otherwise the title is reported as ambiguous.
 - Rows only on Replay or a custom list are reported, not imported.
 - The same game on several platforms is one title: the most active row sets the status, hours,
   rating and notes; every completed row counts as a playthrough.

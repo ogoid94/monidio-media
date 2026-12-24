@@ -46,7 +46,9 @@ async def _match_games(
         reason, is_ambiguous = "Only on Replay or a custom list, which the app doesn't have", False
         if row.status is not None:
             try:
-                game = await find_game_by_title(row.title, row.platform, client=client)
+                game, note = await find_game_by_title(row.title, row.platform, client=client)
+                if note and note not in report.warnings:
+                    report.warnings.append(note)
                 matches.setdefault(game.igdb_id, (game, []))[1].append(row)
                 continue
             except NoGameMatchError as exc:

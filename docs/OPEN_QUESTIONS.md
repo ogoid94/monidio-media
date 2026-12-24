@@ -5,7 +5,6 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | # | Question | Suggested default |
 |---|---|---|
 | Q3 | **Anime movies in Trakt imports** stay in the report (I-10). Match them too? | Yes, if the AniBridge file contains TMDB movies: extend the sync to store them. Not confirmed yet; the app currently ignores every provider except AniList and TMDB shows. |
-| Q4 | **Games with the same name in HowLongToBeat imports** (I-11): backlog rows usually have no platform, so nothing decides between, for example, two games called "Control". Pick the best known one? | Yes, if it has at least ten times as many IGDB ratings as the others; otherwise report it as now. |
 
 ## Decisions log
 
@@ -13,6 +12,7 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 | ID | Topic | Decision |
 |---|---|---|
+| R94 | Games with the same name | Answers Q4, amends I-11. Backlog rows of HowLongToBeat have no platform, so the best known game is used if it has at least ten times as many IGDB ratings as every other game of that name. The report names each title decided this way; without such a difference it stays ambiguous. |
 | R93 | HowLongToBeat with a real export | Answers Q2, amends I-11. Hours under "Main + Sides", "Co-Op" and "Multi-Player" and the "Retired Notes" are imported too, and reviews are always read as 0–100. Editions and collections are found: an edition is saved as its main game, because the app has no editions. |
 | R92 | HowLongToBeat | Adds I-11 and completion times to S-11. Import by uploading the site's export file, matched with IGDB by exact title. Completion times on the game page come from IGDB users (`game_time_to_beats`), so they differ from the numbers on HowLongToBeat, which is never contacted. |
 | R91 | Trakt anime | Supersedes R29 and amends AN-SEG-4, I-7; adds I-10. Trakt episodes are saved on their AniList entry through the AniBridge mapping; anything without an exact match stays in the report. Because both imports now reach the same entries, MAL and Trakt watches of one episode count once: Trakt's exact time wins, and MAL adds nothing that is already logged. Watchlist and lists hold whole shows, so the show's first entry is used. |

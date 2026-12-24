@@ -265,8 +265,11 @@ async def ensure_stored(
 
 async def find_game_by_title(
     title: str, platform: str | None, *, client: IgdbClient | None = None
-) -> GameData:
-    """Find a game for an import. Raises NoGameMatchError unless exactly one fits."""
+) -> tuple[GameData, str | None]:
+    """Find a game for an import, with a note for the report if several had this title.
+
+    Raises NoGameMatchError if none fits or the choice is unclear.
+    """
     return await match_game(client or get_igdb_client(), title, platform)
 
 

@@ -2,7 +2,10 @@
 
 Agents: add new questions here (with a suggested default) instead of guessing.
 
-None open.
+| # | Question | Suggested default |
+|---|---|---|
+| Q1 | **Anime in Trakt imports** are skipped and only listed (AN-SEG-4, R29). Import them instead? | Yes: use the AniBridge mapping to log each watched episode on its AniList entry (e.g. S3E13 → "Season 3 Part 2" episode 1). Season and show ratings only when they map to a single entry. If a MAL import already logged the same episode without a date, fill in the date instead of adding a second watch. Anything without an exact match stays in the report. Anime movies need a check first: the app only stores mappings for shows. |
+| Q2 | **HowLongToBeat import** for video games? Only Trakt and MAL files are supported (I-1), and other account imports are out of scope (PRD §12). | Yes, as a file upload like Trakt: status, hours played, platform, rating, completion date. Titles are matched with IGDB by name and platform, unclear ones are reported. Needs a real export file to confirm the columns. Completion times on the game page are a separate, smaller option and could come from IGDB (`game_time_to_beats`), without contacting HowLongToBeat. |
 
 ## Decisions log
 

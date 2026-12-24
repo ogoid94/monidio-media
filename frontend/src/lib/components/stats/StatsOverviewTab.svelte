@@ -9,6 +9,7 @@
   import PeopleRail from './PeopleRail.svelte';
   import ScreenTimeCard from './ScreenTimeCard.svelte';
   import StatsChart from './StatsChart.svelte';
+  import TitleSections from './TitleSections.svelte';
   import { hoursByLabel, sectionBars, sectionDoughnut, watchTimeBars } from './charts';
 
   type BreakdownTab = 'genres' | 'studios' | 'networks' | 'decades' | 'countries';
@@ -308,6 +309,8 @@
     </div>
   {/if}
 </div>
+
+<TitleSections sections={stats.title_sections ?? []} />
 
 <CompletionRates items={stats.completion ?? []} />
 

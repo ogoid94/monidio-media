@@ -1,11 +1,12 @@
 <script lang="ts">
   import { api } from '$lib/api';
   import { authStore, currentUser } from '$lib/stores/auth';
-  import { clearDiscoverState } from '$lib/stores/discoverState';
+  import { clearDiscoverState, clearTitleResults } from '$lib/stores/discoverState';
   import { themePreference, setTheme } from '$lib/stores/theme';
   import {
     hideSpoilers,
     setHideSpoilers,
+    hiddenSections,
     hideFutureContinueWatching,
     setHideFutureContinueWatching,
     calendarLookaheadDays,
@@ -14,6 +15,7 @@
     continueWatchingSort,
     setContinueWatchingSort
   } from '$lib/stores/preferences';
+  import { ALL_KINDS, KINDS, type MediaKind } from '$lib/utils/media';
   import { DEFAULT_WATCH_REGION, WATCH_REGIONS } from '$lib/utils/regions';
   import DataPanel from '$lib/components/settings/DataPanel.svelte';
   import ImportPanel from '$lib/components/settings/ImportPanel.svelte';
@@ -58,6 +60,7 @@
   let hideUnmappedAnime = false;
   let showMdblistRatings = true;
   let watchRegion = DEFAULT_WATCH_REGION;
+  let shownSections: MediaKind[] = ALL_KINDS;
   let saving = false;
   let statusMessage: string | null = null;
   let errorMessage: string | null = null;
@@ -76,6 +79,13 @@
       typeof prefs?.show_mdblist_ratings === 'boolean' ? prefs.show_mdblist_ratings : true;
     watchRegion =
       typeof prefs?.watch_region === 'string' ? prefs.watch_region : DEFAULT_WATCH_REGION;
+    shownSections = ALL_KINDS.filter((kind) => !$hiddenSections.includes(kind));
+  }
+
+  function toggleSection(kind: MediaKind) {
+    shownSections = shownSections.includes(kind)
+      ? shownSections.filter((k) => k !== kind)
+      : [...shownSections, kind];
   }
 
   async function saveSettings() {
@@ -97,6 +107,7 @@
           hide_unmapped_anime: hideUnmappedAnime,
           show_mdblist_ratings: showMdblistRatings,
           watch_region: watchRegion,
+          hidden_sections: ALL_KINDS.filter((kind) => !shownSections.includes(kind)),
           hide_spoilers: $hideSpoilers,
           hide_future_continue_watching: $hideFutureContinueWatching,
           calendar_lookahead_days: $calendarLookaheadDays,
@@ -113,6 +124,7 @@
       errorMessage = 'Failed to save settings.';
     } else {
       clearDiscoverState('anime');
+      clearTitleResults(); // the 18+ setting changes what video games are listed
       await authStore.fetchMe();
       statusMessage = 'Settings saved.';
     }
@@ -188,9 +200,29 @@
       </p>
     </div>
 
+    <div role="group" aria-label="Sections">
+      <span class="block text-xs font-medium text-slate-300 mb-1.5">Sections</span>
+      <div class="flex flex-wrap gap-1.5">
+        {#each ALL_KINDS as kind (kind)}
+          {@const shown = shownSections.includes(kind)}
+          <button
+            type="button"
+            aria-pressed={shown}
+            on:click={() => toggleSection(kind)}
+            class="filter-chip {shown ? 'glass-control-active font-semibold' : ''}"
+          >
+            {shown ? '✓ ' : ''}{KINDS[kind].section}
+          </button>
+        {/each}
+      </div>
+      <p class="text-xs text-slate-400 mt-1.5">
+        Sections you turn off are hidden from the navigation and search. Your data is kept.
+      </p>
+    </div>
+
     <ToggleSwitch
       label="Show 18+ adult content"
-      description="Affects discovery surfaces only (IMDb Discover and Anime Discover/Trending). Titles you already track remain visible."
+      description="Affects discovery surfaces only (IMDb Discover, Anime and Video Games). Titles you already track remain visible."
       bind:checked={showAdult}
     />
 

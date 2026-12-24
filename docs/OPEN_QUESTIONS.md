@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Second test round
+
+| ID | Topic | Decision |
+|---|---|---|
+| R79 | Fixes and small UX wins | Season pages: marking an episode offers to mark the skipped earlier ones (T-2), and a button jumps to the next unwatched episode. Values the database can't store (invalid characters, huge numbers or dates) return 422 instead of 500. The watch-time chart keeps periods without watches. Anime pages no longer repeat franchise titles under "Other Related Entries". "Today" follows the user's clock, not UTC. History and the activity heatmap start the week on Monday, like the calendar. On phones the cast is a row that scrolls sideways and Stats is more compact. |
+
 ### 2026-12-24 — Full refactor
 
 | ID | Topic | Decision |

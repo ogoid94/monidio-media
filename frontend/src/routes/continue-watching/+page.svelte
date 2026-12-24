@@ -14,7 +14,7 @@
   } from '$lib/stores/preferences';
   import { formatMinutes } from '$lib/utils/dates';
   import { KIND_TABS, parseKind, type MediaKind } from '$lib/utils/media';
-  import { markNextWatched } from '$lib/utils/watchNext';
+  import { markNextWatched } from '$lib/utils/quickWatch';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 

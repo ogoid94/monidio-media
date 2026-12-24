@@ -1,5 +1,6 @@
 import { writable, derived, type Readable } from 'svelte/store';
 import { api, type UserResponse } from '$lib/api';
+import { adoptSavedPreferences } from './preferences';
 
 export interface AuthState {
   user: UserResponse | null;
@@ -43,6 +44,7 @@ function createAuthStore() {
           throw new Error(`API returned ${status}`);
         }
 
+        adoptSavedPreferences(data.settings?.preferences);
         update((s) => ({
           ...s,
           user: data,

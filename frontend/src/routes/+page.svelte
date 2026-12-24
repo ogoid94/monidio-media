@@ -16,7 +16,7 @@
   import { formatTimeAgo } from '$lib/utils/dates';
   import { animeCard, screenCard } from '$lib/utils/cards';
   import { epCode } from '$lib/utils/episodes';
-  import { markNextWatched } from '$lib/utils/watchNext';
+  import { markNextWatched } from '$lib/utils/quickWatch';
   import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
 
   const SHELF_SIZE = 14;

@@ -4,10 +4,14 @@
   import { api, type ListSummaryResponse, type ListItemResponse } from '$lib/api';
   import { toast } from '$lib/stores/toast';
   import { getRelativeDayKey } from '$lib/utils/dates';
-  import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
+  import { runAction } from '$lib/utils/action';
+  import { mediaHref } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ListItemRow from '$lib/components/tracking/ListItemRow.svelte';
   import RandomPickModal, { type RandomPickTarget } from '$lib/components/tracking/RandomPickModal.svelte';
+  import ListAddTitle from './lists/ListAddTitle.svelte';
+  import ListForm from './lists/ListForm.svelte';
+  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   export let routeListId: string | null = null;
@@ -28,6 +32,7 @@
   let selectionMode = false;
   let selectedIds: Record<string, boolean> = {};
   let removingBulk = false;
+  let deleting = false;
 
   let randomOpen = false;
   let randomTarget: RandomPickTarget | null = null;
@@ -36,45 +41,11 @@
     .filter((it) => selectedIds[it.media_id])
     .map((it) => it.media_id);
 
-  // Create form
   let showCreateForm = false;
-  let newName = '';
-  let newDescription = '';
-  let creating = false;
-  let createError: string | null = null;
+  let editing = false;
 
-  // Delete confirmation
-  let confirmDeleteList = false;
-
-  // Drag-and-drop state
   let dragIndex: number | null = null;
   let dragOverIndex: number | null = null;
-
-  // Inline Add Title search state
-  interface AddSearchHit {
-    key: string;
-    kind: 'movie' | 'tv' | 'anime';
-    title: string;
-    year: number | null;
-    poster: string | null;
-    tmdbId: number | null;
-    anilistId: number | null;
-    mediaId: string | null;
-  }
-  let addQuery = '';
-  let addSearching = false;
-  let addDropdownOpen = false;
-  let addResults: AddSearchHit[] = [];
-  let addingKey: string | null = null;
-  let addSearchTimer: ReturnType<typeof setTimeout> | null = null;
-  let addContainerEl: HTMLElement | null = null;
-
-  // Edit form (custom lists only)
-  let editing = false;
-  let editName = '';
-  let editDescription = '';
-  let savingEdit = false;
-  let editError: string | null = null;
 
   $: if (listsLoaded) {
     resolveRouteTarget(routeListId, lists);
@@ -87,8 +58,6 @@
     selectedListId = listId;
     if (activeFetchedListId !== listId) {
       editing = false;
-      confirmDeleteList = false;
-      editError = null;
       void loadListItems(listId);
     }
   }
@@ -104,17 +73,13 @@
         items = [];
         nextCursor = null;
         editing = false;
-        editError = null;
         notFoundError = 'This list could not be found.';
       }
     } else {
       notFoundError = null;
       if (currentLists.length > 0) {
-        const favList =
-          currentLists.find((l) => l.kind === 'favourites') ??
-          currentLists.find((l) => /favou?rit/i.test(l.name)) ??
-          currentLists[0];
-        selectList(favList.id);
+        const favourites = currentLists.find((l) => l.kind === 'favourites');
+        selectList((favourites ?? currentLists[0]).id);
       } else {
         selectedListId = null;
         activeFetchedListId = null;
@@ -166,100 +131,53 @@
     }
   }
 
-  async function createList() {
-    const trimmed = newName.trim();
-    if (!trimmed) {
-      createError = 'List name cannot be empty.';
-      return;
-    }
-    creating = true;
-    createError = null;
-    try {
-      const { data, response } = await api.POST('/api/v1/lists', {
-        body: { name: trimmed, description: newDescription.trim() || null }
-      });
-      if (response.ok && data) {
-        newName = '';
-        newDescription = '';
-        showCreateForm = false;
-        await loadLists();
-        await goto(`/lists/${data.id}`);
-      } else {
-        createError = `Failed to create list (${response.status}).`;
-      }
-    } finally {
-      creating = false;
-    }
+  async function createList(name: string, description: string | null) {
+    const { data, response } = await api.POST('/api/v1/lists', { body: { name, description } });
+    if (!data) return `Failed to create list (${response.status}).`;
+    showCreateForm = false;
+    await loadLists();
+    await goto(`/lists/${data.id}`);
+    return null;
   }
 
-  function startEdit() {
-    if (!selectedList || selectedList.kind !== 'custom') return;
-    editName = selectedList.name;
-    editDescription = selectedList.description ?? '';
-    editError = null;
-    editing = true;
-  }
-
-  function cancelEdit() {
-    editing = false;
-    editError = null;
-  }
-
-  async function saveListEdit() {
-    if (!selectedList || selectedList.kind !== 'custom') return;
-    const trimmedName = editName.trim();
-    if (!trimmedName) {
-      editError = 'List name cannot be empty.';
-      return;
-    }
-    const trimmedDesc = editDescription.trim();
-    savingEdit = true;
-    editError = null;
-    try {
-      const { data, response } = await api.PATCH('/api/v1/lists/{list_id}', {
-        params: { path: { list_id: selectedList.id } },
-        body: {
-          name: trimmedName,
-          description: trimmedDesc || null
-        }
-      });
-      if (response.ok && data) {
-        lists = lists.map((l) => (l.id === data.id ? data : l));
-        editing = false;
-        editError = null;
-        toast.success('List updated.');
-      } else {
-        editError = `Failed to update list (${response.status}).`;
-      }
-    } finally {
-      savingEdit = false;
-    }
-  }
-
-  async function deleteList(listId: string) {
-    const { response } = await api.DELETE('/api/v1/lists/{list_id}', {
-      params: { path: { list_id: listId } }
+  async function updateList(name: string, description: string | null) {
+    if (!selectedListId) return null;
+    const { data, response } = await api.PATCH('/api/v1/lists/{list_id}', {
+      params: { path: { list_id: selectedListId } },
+      body: { name, description }
     });
-    if (response.ok) {
-      selectedListId = null;
-      activeFetchedListId = null;
-      editing = false;
-      confirmDeleteList = false;
-      editError = null;
-      await loadLists();
-      await goto('/lists');
-    }
+    if (!data) return `Failed to update list (${response.status}).`;
+    lists = lists.map((l) => (l.id === data.id ? data : l));
+    editing = false;
+    toast.success('List updated.');
+    return null;
+  }
+
+  async function deleteList() {
+    if (!selectedListId) return;
+    deleting = true;
+    const deleted = await runAction(
+      api.DELETE('/api/v1/lists/{list_id}', { params: { path: { list_id: selectedListId } } }),
+      'Could not delete the list'
+    );
+    deleting = false;
+    if (!deleted) return;
+    editing = false;
+    await goto('/lists');
+    await loadLists();
   }
 
   async function removeItem(mediaId: string) {
     if (!selectedListId) return;
-    const { response } = await api.DELETE('/api/v1/lists/{list_id}/items/{media_id}', {
-      params: { path: { list_id: selectedListId, media_id: mediaId } }
-    });
-    if (response.ok) {
-      items = items.filter((i) => i.media_id !== mediaId);
-      await loadLists();
-    }
+    const removed = await runAction(
+      api.DELETE('/api/v1/lists/{list_id}/items/{media_id}', {
+        params: { path: { list_id: selectedListId, media_id: mediaId } }
+      }),
+      'Could not remove the title'
+    );
+    if (!removed) return;
+    items = items.filter((i) => i.media_id !== mediaId);
+    await loadLists();
   }
 
   function toggleSelectItem(mediaId: string) {
@@ -267,11 +185,7 @@
   }
 
   function selectAllItems() {
-    const next: Record<string, boolean> = {};
-    for (const item of items) {
-      next[item.media_id] = true;
-    }
-    selectedIds = next;
+    selectedIds = Object.fromEntries(items.map((item) => [item.media_id, true]));
   }
 
   function clearSelection() {
@@ -327,202 +241,55 @@
     randomOpen = true;
   }
 
-  async function moveItem(index: number, delta: number) {
-    if (!selectedListId) return;
-    const target = index + delta;
-    if (target < 0 || target >= items.length) return;
-    const copy = [...items];
-    const [moved] = copy.splice(index, 1);
-    copy.splice(target, 0, moved);
-    items = copy;
+  async function moveItem(from: number, to: number) {
+    if (!selectedListId || from === to || to < 0 || to >= items.length) return;
+    const reordered = [...items];
+    const [moved] = reordered.splice(from, 1);
+    reordered.splice(to, 0, moved);
+    items = reordered;
 
     const { data } = await api.PUT('/api/v1/lists/{list_id}/order', {
       params: { path: { list_id: selectedListId } },
       body: { media_ids: items.map((i) => i.media_id) }
     });
     if (data) items = data;
+    else toast.error('Could not save the new order.');
   }
 
-  async function handleDropReorder(targetIndex: number) {
-    if (!selectedListId || dragIndex === null || dragIndex === targetIndex) {
-      dragIndex = null;
-      dragOverIndex = null;
-      return;
-    }
-    const copy = [...items];
-    const [moved] = copy.splice(dragIndex, 1);
-    copy.splice(targetIndex, 0, moved);
-    items = copy;
+  function dropItem(target: number) {
+    if (dragIndex !== null) void moveItem(dragIndex, target);
     dragIndex = null;
     dragOverIndex = null;
-
-    const { data } = await api.PUT('/api/v1/lists/{list_id}/order', {
-      params: { path: { list_id: selectedListId } },
-      body: { media_ids: items.map((i) => i.media_id) }
-    });
-    if (data) items = data;
   }
 
-  function handleAddSearchInput() {
-    if (addSearchTimer) clearTimeout(addSearchTimer);
-    const q = addQuery.trim();
-    if (q.length < 2) {
-      addResults = [];
-      addSearching = false;
-      return;
+  const KIND_LABELS: Record<string, string> = { movie: 'Movies', tv: 'TV Shows', anime: 'Anime' };
+
+  function groupItems(all: ListItemResponse[], grouping: typeof listGrouping) {
+    if (grouping === 'order') return [{ label: '', items: all }];
+    const groups = new Map<string, ListItemResponse[]>(
+      grouping === 'kind' ? Object.values(KIND_LABELS).map((label) => [label, []]) : []
+    );
+    for (const item of all) {
+      const label =
+        grouping === 'day' ? getRelativeDayKey(item.added_at) : (KIND_LABELS[item.kind] ?? item.kind);
+      groups.set(label, [...(groups.get(label) ?? []), item]);
     }
-    addDropdownOpen = true;
-    addSearchTimer = setTimeout(() => {
-      void executeAddSearch(q);
-    }, 250);
-  }
-
-  async function executeAddSearch(q: string) {
-    addSearching = true;
-    try {
-      const [movRes, tvRes, aniRes] = await Promise.all([
-        api.GET('/api/v1/movies', { params: { query: { mode: 'search', q } } }),
-        api.GET('/api/v1/tv', { params: { query: { mode: 'search', q } } }),
-        api.GET('/api/v1/anime', { params: { query: { q, limit: 4 } } })
-      ]);
-      const movies: AddSearchHit[] = (movRes.data?.items ?? []).slice(0, 3).map((m) => ({
-        key: `movie:${m.tmdb_id}`,
-        kind: 'movie',
-        title: m.title,
-        year: m.release_year ?? null,
-        poster: tmdbImageUrl(m.poster_path, 'w200'),
-        tmdbId: m.tmdb_id,
-        anilistId: null,
-        mediaId: null
-      }));
-      const shows: AddSearchHit[] = (tvRes.data?.items ?? []).slice(0, 3).map((s) => ({
-        key: `tv:${s.tmdb_id}`,
-        kind: 'tv',
-        title: s.title,
-        year: s.release_year ?? null,
-        poster: tmdbImageUrl(s.poster_path, 'w200'),
-        tmdbId: s.tmdb_id,
-        anilistId: null,
-        mediaId: null
-      }));
-      const anime: AddSearchHit[] = (aniRes.data?.items ?? []).slice(0, 3).map((a) => ({
-        key: `anime:${a.anilist_id}`,
-        kind: 'anime',
-        title: a.display_title,
-        year: a.season_year ?? null,
-        poster: a.cover_image ?? null,
-        tmdbId: null,
-        anilistId: a.anilist_id,
-        mediaId: a.media_id ?? null
-      }));
-      addResults = [...movies, ...shows, ...anime].slice(0, 8);
-    } catch {
-      addResults = [];
-    } finally {
-      addSearching = false;
-    }
-  }
-
-  async function addTitleToList(hit: AddSearchHit) {
-    if (!selectedListId || addingKey) return;
-    addingKey = hit.key;
-    try {
-      let mediaId = hit.mediaId;
-      if (!mediaId && hit.kind === 'movie' && hit.tmdbId) {
-        const res = await api.GET('/api/v1/movies/{tmdb_id}', {
-          params: { path: { tmdb_id: hit.tmdbId } }
-        });
-        mediaId = res.data?.media_id ?? null;
-      } else if (!mediaId && hit.kind === 'tv' && hit.tmdbId) {
-        const res = await api.GET('/api/v1/tv/{tmdb_id}', {
-          params: { path: { tmdb_id: hit.tmdbId } }
-        });
-        mediaId = res.data?.media_id ?? null;
-      } else if (!mediaId && hit.kind === 'anime' && hit.anilistId) {
-        const res = await api.GET('/api/v1/anime/{anilist_id}', {
-          params: { path: { anilist_id: hit.anilistId } }
-        });
-        mediaId = res.data?.media_id ?? null;
-      }
-
-      if (!mediaId) {
-        toast.error(`Could not resolve "${hit.title}" to add to list.`);
-        return;
-      }
-
-      if (items.some((it) => it.media_id === mediaId)) {
-        toast.info(`"${hit.title}" is already in this list.`);
-        return;
-      }
-
-      const { response } = await api.POST('/api/v1/lists/{list_id}/items', {
-        params: { path: { list_id: selectedListId } },
-        body: { media_id: mediaId }
-      });
-      if (response.ok) {
-        toast.success(`Added "${hit.title}" to list.`);
-        addQuery = '';
-        addResults = [];
-        addDropdownOpen = false;
-        await Promise.all([loadListItems(selectedListId), loadLists()]);
-      } else {
-        toast.error(`Failed to add "${hit.title}" (${response.status}).`);
-      }
-    } catch {
-      toast.error(`Failed to add "${hit.title}" to list.`);
-    } finally {
-      addingKey = null;
-    }
-  }
-
-  function handleWindowPointerDown(e: PointerEvent) {
-    if (addDropdownOpen && addContainerEl && !addContainerEl.contains(e.target as Node)) {
-      addDropdownOpen = false;
-    }
-  }
-
-  $: dayGroups = ((): { day: string; items: ListItemResponse[] }[] => {
-    if (listGrouping !== 'day') return [];
-    const map = new Map<string, ListItemResponse[]>();
-    for (const item of items) {
-      const day = getRelativeDayKey(item.added_at);
-      if (!map.has(day)) map.set(day, []);
-      map.get(day)!.push(item);
-    }
-    return Array.from(map.entries()).map(([day, groupedItems]) => ({
-      day,
-      items: groupedItems
-    }));
-  })();
-
-  $: kindGroups = ((): { label: string; kind: string; items: ListItemResponse[] }[] => {
-    if (listGrouping !== 'kind') return [];
-    const order = [
-      { kind: 'movie', label: 'Movies' },
-      { kind: 'tv', label: 'TV Shows' },
-      { kind: 'anime', label: 'Anime' }
-    ];
-    return order
-      .map((g) => ({
-        ...g,
-        items: items.filter((i) => i.kind === g.kind)
-      }))
+    return [...groups]
+      .map(([label, grouped]) => ({ label, items: grouped }))
       .filter((g) => g.items.length > 0);
-  })();
+  }
+
+  $: groups = groupItems(items, listGrouping);
 
   onMount(loadLists);
 </script>
-
-<svelte:window on:pointerdown={handleWindowPointerDown} />
 
 <svelte:head>
   <title>{selectedList ? `${selectedList.name} — Lists — Monidio Media` : 'Lists — Monidio Media'}</title>
 </svelte:head>
 
 <section class="space-y-6">
-  <div>
-    <h1 class="page-title">Lists</h1>
-  </div>
+  <h1 class="page-title">Lists</h1>
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <!-- Left Column: Lists + Collapsible Create Form -->
@@ -532,10 +299,7 @@
           <span class="bento-label">Your Collections</span>
           <button
             type="button"
-            on:click={() => {
-              showCreateForm = !showCreateForm;
-              createError = null;
-            }}
+            on:click={() => (showCreateForm = !showCreateForm)}
             class="glass-control !h-7 !px-2.5 !text-[11px]"
           >
             <Icon name={showCreateForm ? 'x' : 'plus'} className="w-3 h-3" />
@@ -544,50 +308,13 @@
         </div>
 
         {#if showCreateForm}
-          <form on:submit|preventDefault={createList} class="glass-inset p-3.5 space-y-3 mb-2">
-            <div>
-              <label for="new-list-name" class="block text-xs text-slate-400 mb-1">List Name</label>
-              <input
-                id="new-list-name"
-                type="text"
-                required
-                maxlength="120"
-                bind:value={newName}
-                placeholder="e.g. Sci-Fi Classics"
-                class="glass-input w-full"
-              />
-            </div>
-            <div>
-              <label for="new-list-desc" class="block text-xs text-slate-400 mb-1">Description</label>
-              <input
-                id="new-list-desc"
-                type="text"
-                maxlength="2000"
-                bind:value={newDescription}
-                placeholder="Optional description..."
-                class="glass-input w-full"
-              />
-            </div>
-            {#if createError}
-              <p class="text-xs text-rose-400 font-medium">{createError}</p>
-            {/if}
-            <div class="flex items-center gap-2">
-              <button
-                type="submit"
-                disabled={creating}
-                class="btn-primary-action flex-1 !h-8 disabled:opacity-50"
-              >
-                {creating ? 'Creating...' : 'Create List'}
-              </button>
-              <button
-                type="button"
-                on:click={() => (showCreateForm = false)}
-                class="glass-control !h-8"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+          <div class="glass-inset p-3.5 mb-2">
+            <ListForm
+              submitLabel="Create List"
+              save={createList}
+              on:cancel={() => (showCreateForm = false)}
+            />
+          </div>
         {/if}
 
         {#each lists as lst (lst.id)}
@@ -625,56 +352,13 @@
       {:else if selectedList}
         <div class="glass-card p-5 space-y-4">
           {#if editing && selectedList.kind === 'custom'}
-            <form on:submit|preventDefault={saveListEdit} class="space-y-3.5">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label for="edit-list-name" class="block text-xs text-slate-400 mb-1">List Name</label>
-                  <input
-                    id="edit-list-name"
-                    type="text"
-                    required
-                    maxlength="120"
-                    bind:value={editName}
-                    class="glass-input w-full"
-                  />
-                </div>
-                <div>
-                  <label for="edit-list-desc" class="block text-xs text-slate-400 mb-1">Description</label>
-                  <input
-                    id="edit-list-desc"
-                    type="text"
-                    maxlength="2000"
-                    bind:value={editDescription}
-                    placeholder="Optional description..."
-                    class="glass-input w-full"
-                  />
-                </div>
-              </div>
-
-              {#if editError}
-                <div class="p-2.5 rounded-[10px] bg-rose-500/15 border border-rose-400/35 text-xs text-rose-300">
-                  {editError}
-                </div>
-              {/if}
-
-              <div class="flex items-center gap-2.5">
-                <button
-                  type="submit"
-                  disabled={savingEdit}
-                  class="btn-primary-action disabled:opacity-50"
-                >
-                  {savingEdit ? 'Saving...' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  disabled={savingEdit}
-                  on:click={cancelEdit}
-                  class="glass-control disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+            <ListForm
+              name={selectedList.name}
+              description={selectedList.description ?? ''}
+              submitLabel="Save"
+              save={updateList}
+              on:cancel={() => (editing = false)}
+            />
           {:else}
             <div class="flex flex-col gap-3">
               <div class="min-w-0">
@@ -721,97 +405,29 @@
                 {#if selectedList.kind === 'custom'}
                   <button
                     type="button"
-                    on:click={startEdit}
+                    on:click={() => (editing = true)}
                     class="glass-control"
                   >
                     Edit
                   </button>
-                  <button
-                    type="button"
-                    on:click={() => (confirmDeleteList = true)}
-                    class="glass-control !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
-                  >
-                    Delete List
-                  </button>
+                  <ConfirmButton
+                    label="Delete List"
+                    confirmLabel="Delete permanently?"
+                    busy={deleting}
+                    on:confirm={deleteList}
+                  />
                 {/if}
               </div>
             </div>
 
-            {#if confirmDeleteList && selectedList.kind === 'custom'}
-              <div class="p-3 rounded-[10px] bg-rose-950/40 border border-rose-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="text-rose-200 font-medium">
-                  Delete "{selectedList.name}" permanently?
-                </span>
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    on:click={() => selectedList && deleteList(selectedList.id)}
-                    class="px-3 py-1 rounded-[8px] bg-rose-600 hover:bg-rose-500 text-white font-semibold"
-                  >
-                    Confirm Delete
-                  </button>
-                  <button
-                    type="button"
-                    on:click={() => (confirmDeleteList = false)}
-                    class="glass-control !h-7 !px-2.5 !text-[11px]"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            {/if}
-
-            <!-- Inline Add Title to List -->
-            <div bind:this={addContainerEl} class="relative pt-1">
-              <div class="relative">
-                <input
-                  type="text"
-                  bind:value={addQuery}
-                  on:input={handleAddSearchInput}
-                  on:focus={() => addQuery.trim().length >= 2 && (addDropdownOpen = true)}
-                  placeholder="Add a movie, TV show, or anime to this list..."
-                  aria-label="Add title to list"
-                  class="glass-input w-full pl-8"
-                />
-                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
-                  <Icon name="plus" className="w-3.5 h-3.5" />
-                </span>
-              </div>
-
-              {#if addDropdownOpen && addQuery.trim().length >= 2}
-                <div class="glass-popover absolute left-0 right-0 top-full mt-1.5 z-40 max-h-72 overflow-y-auto p-1.5 space-y-1">
-                  {#if addSearching}
-                    <div class="p-3 text-xs text-slate-400 text-center">Searching...</div>
-                  {:else if addResults.length === 0}
-                    <div class="p-3 text-xs text-slate-400 text-center">No matching titles found.</div>
-                  {:else}
-                    {#each addResults as hit (hit.key)}
-                      <div class="flex items-center justify-between gap-2.5 p-2 rounded-[8px] hover:bg-white/[0.05]">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          {#if hit.poster}
-                            <img src={hit.poster} alt="" class="w-7 h-10 rounded-[5px] object-cover border border-white/10 shrink-0" loading="lazy" />
-                          {:else}
-                            <div class="w-7 h-10 rounded-[5px] bg-[#080a12] border border-white/10 shrink-0"></div>
-                          {/if}
-                          <div class="min-w-0">
-                            <p class="text-xs font-semibold text-slate-100 truncate">{hit.title}</p>
-                            <p class="text-[10px] font-mono text-slate-400">{hit.year ?? 'TBA'} · {hit.kind.toUpperCase()}</p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={addingKey === hit.key}
-                          on:click={() => addTitleToList(hit)}
-                          class="glass-control !h-7 !px-2.5 !text-[11px] shrink-0"
-                        >
-                          {addingKey === hit.key ? 'Adding...' : '+ Add'}
-                        </button>
-                      </div>
-                    {/each}
-                  {/if}
-                </div>
-              {/if}
-            </div>
+            <ListAddTitle
+              listId={selectedList.id}
+              existingIds={new Set(items.map((i) => i.media_id))}
+              on:added={() => {
+                if (selectedListId) void loadListItems(selectedListId);
+                void loadLists();
+              }}
+            />
           {/if}
         </div>
 
@@ -838,79 +454,42 @@
         {/if}
 
         {#if items.length > 0}
-          {#if listGrouping === 'order'}
-            <div class="space-y-2.5">
-              {#each items as item, idx (item.media_id)}
-                <ListItemRow
-                  {item}
-                  index={idx}
-                  totalItems={items.length}
-                  selectable={selectionMode}
-                  selected={Boolean(selectedIds[item.media_id])}
-                  isDragOver={dragOverIndex === idx && dragIndex !== idx}
-                  on:toggleSelect={(e) => toggleSelectItem(e.detail)}
-                  on:move={(e) => moveItem(e.detail.index, e.detail.delta)}
-                  on:remove={(e) => removeItem(e.detail)}
-                  on:dragStart={(e) => (dragIndex = e.detail)}
-                  on:dragOver={(e) => (dragOverIndex = e.detail)}
-                  on:dragEnd={() => {
-                    dragIndex = null;
-                    dragOverIndex = null;
-                  }}
-                  on:dropItem={(e) => handleDropReorder(e.detail)}
-                />
-              {/each}
-            </div>
-
-          {:else if listGrouping === 'day'}
-            <div class="space-y-6">
-              {#each dayGroups as group (group.day)}
-                <div class="space-y-2.5">
-                  <h3 class="bento-label text-indigo-400 px-1">
-                    {group.day}
-                  </h3>
-                  <div class="space-y-2.5">
-                    {#each group.items as item (item.media_id)}
-                      <ListItemRow
-                        {item}
-                        timeOnly={true}
-                        selectable={selectionMode}
-                        selected={Boolean(selectedIds[item.media_id])}
-                        on:toggleSelect={(e) => toggleSelectItem(e.detail)}
-                        on:remove={(e) => removeItem(e.detail)}
-                      />
-                    {/each}
-                  </div>
-                </div>
-              {/each}
-            </div>
-
-          {:else if listGrouping === 'kind'}
-            <div class="space-y-6">
-              {#each kindGroups as group (group.kind)}
-                <div class="space-y-2.5">
+          <div class="space-y-6">
+            {#each groups as group (group.label)}
+              <div class="space-y-2.5">
+                {#if group.label}
                   <div class="flex items-center justify-between px-1">
-                    <h3 class="bento-label text-indigo-400">
-                      {group.label}
-                    </h3>
-                    <span class="text-xs text-slate-400 font-mono">{group.items.length} items</span>
+                    <h3 class="bento-label text-indigo-400">{group.label}</h3>
+                    <span class="text-xs text-slate-400 font-mono">
+                      {group.items.length} {group.items.length === 1 ? 'item' : 'items'}
+                    </span>
                   </div>
-                  <div class="space-y-2.5">
-                    {#each group.items as item (item.media_id)}
-                      <ListItemRow
-                        {item}
-                        showKindChip={false}
-                        selectable={selectionMode}
-                        selected={Boolean(selectedIds[item.media_id])}
-                        on:toggleSelect={(e) => toggleSelectItem(e.detail)}
-                        on:remove={(e) => removeItem(e.detail)}
-                      />
-                    {/each}
-                  </div>
-                </div>
-              {/each}
-            </div>
-          {/if}
+                {/if}
+                {#each group.items as item, idx (item.media_id)}
+                  <ListItemRow
+                    {item}
+                    index={listGrouping === 'order' ? idx : null}
+                    totalItems={items.length}
+                    timeOnly={listGrouping === 'day'}
+                    showKindChip={listGrouping !== 'kind'}
+                    selectable={selectionMode}
+                    selected={Boolean(selectedIds[item.media_id])}
+                    isDragOver={dragOverIndex === idx && dragIndex !== null && dragIndex !== idx}
+                    on:toggleSelect={(e) => toggleSelectItem(e.detail)}
+                    on:move={(e) => moveItem(e.detail.index, e.detail.index + e.detail.delta)}
+                    on:remove={(e) => removeItem(e.detail)}
+                    on:dragStart={(e) => (dragIndex = e.detail)}
+                    on:dragOver={(e) => (dragOverIndex = e.detail)}
+                    on:dragEnd={() => {
+                      dragIndex = null;
+                      dragOverIndex = null;
+                    }}
+                    on:dropItem={(e) => dropItem(e.detail)}
+                  />
+                {/each}
+              </div>
+            {/each}
+          </div>
 
           {#if nextCursor && selectedListId}
             <div class="flex justify-center pt-2">

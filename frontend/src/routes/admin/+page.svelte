@@ -325,7 +325,7 @@
 <section class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-white">Administration</h1>
+      <h1 class="page-title">Administration</h1>
     </div>
     {#if $isAdmin}
       <div class="flex items-center gap-2.5">

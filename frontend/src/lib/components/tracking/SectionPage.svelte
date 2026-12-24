@@ -1,0 +1,106 @@
+<script lang="ts" context="module">
+  export type SectionMode = 'discover' | 'trending' | 'for-you' | 'library';
+
+  export function parseMode(value: string | null): SectionMode | null {
+    return value === 'discover' || value === 'trending' || value === 'for-you' || value === 'library'
+      ? value
+      : null;
+  }
+</script>
+
+<script lang="ts">
+  import { createEventDispatcher } from 'svelte';
+  import { LIBRARY_STATUSES, type LibraryStatus, type MediaKind } from '$lib/utils/media';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
+  import ForYouView from './ForYouView.svelte';
+  import LibraryView from './LibraryView.svelte';
+
+  /** Frame of the Anime, Movies and TV pages. The default slot shows Discover and Trending. */
+  export let kind: MediaKind;
+  export let title: string;
+  export let mode: SectionMode;
+  export let libraryStatus: LibraryStatus | '' = '';
+  export let hiddenStatuses: string[] = [];
+  export let hideUnreleased = false;
+  export let showHideUnreleased = true;
+
+  const dispatch = createEventDispatcher<{
+    modeChange: SectionMode;
+    libraryStatusChange: void;
+    filterChange: void;
+  }>();
+
+  const MODES: { id: SectionMode; label: string }[] = [
+    { id: 'discover', label: 'Discover' },
+    { id: 'trending', label: 'Trending' },
+    { id: 'for-you', label: 'For You' },
+    { id: 'library', label: 'My Library' }
+  ];
+
+  function toggleStatus(id: string) {
+    hiddenStatuses = hiddenStatuses.includes(id)
+      ? hiddenStatuses.filter((s) => s !== id)
+      : [...hiddenStatuses, id];
+    dispatch('filterChange');
+  }
+</script>
+
+<svelte:head>
+  <title>{title} — Monidio Media</title>
+</svelte:head>
+
+<section class="space-y-6">
+  <div class="page-header">
+    <h1 class="page-title">{title}</h1>
+    <SegmentedTabs
+      label="{title} views"
+      tabs={MODES}
+      value={mode}
+      on:change={(e) => dispatch('modeChange', e.detail)}
+    />
+  </div>
+
+  {#if mode === 'library'}
+    <LibraryView
+      {kind}
+      bind:status={libraryStatus}
+      emptyMessage="No {title.toLowerCase()} found in this library category."
+      emptyActionLabel="Discover {title}"
+      on:statusChange={() => dispatch('libraryStatusChange')}
+      on:emptyAction={() => dispatch('modeChange', 'discover')}
+    />
+  {:else if mode === 'for-you'}
+    <ForYouView {kind} {title} on:discover={() => dispatch('modeChange', 'discover')} />
+  {:else}
+    <div class="glass-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <slot name="search" />
+      <div class="flex flex-wrap flex-1 items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Hide titles by status">
+          <span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
+          {#each LIBRARY_STATUSES as st (st.id)}
+            {@const hidden = hiddenStatuses.includes(st.id)}
+            <button
+              type="button"
+              aria-pressed={hidden}
+              on:click={() => toggleStatus(st.id)}
+              class="filter-chip {hidden
+                ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
+                : ''}"
+            >
+              {hidden ? '✕ ' : ''}{st.label}
+            </button>
+          {/each}
+        </div>
+        {#if showHideUnreleased}
+          <ToggleSwitch
+            bind:checked={hideUnreleased}
+            label="Hide unreleased"
+            on:change={() => dispatch('filterChange')}
+          />
+        {/if}
+      </div>
+    </div>
+    <slot />
+  {/if}
+</section>

@@ -3,6 +3,7 @@
   import { api, type StatsResponse } from '$lib/api';
   import StatsOverviewTab from '$lib/components/stats/StatsOverviewTab.svelte';
   import StatsYearlyRecapTab from '$lib/components/stats/StatsYearlyRecapTab.svelte';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let stats: StatsResponse | null = null;
   let loading = true;
@@ -54,29 +55,17 @@
 <section class="space-y-8">
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-white">Statistics</h1>
+      <h1 class="page-title">Statistics</h1>
     </div>
 
-    <div class="glass-inset p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full">
-      <button
-        type="button"
-        on:click={() => (activeTab = 'overview')}
-        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'overview'
-          ? 'glass-control-active'
-          : 'text-slate-400 hover:text-white'}"
-      >
-        All-Time Overview
-      </button>
-      <button
-        type="button"
-        on:click={() => (activeTab = 'recap')}
-        class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'recap'
-          ? 'glass-control-active'
-          : 'text-slate-400 hover:text-white'}"
-      >
-        Yearly Recap
-      </button>
-    </div>
+    <SegmentedTabs
+      label="Stats view"
+      tabs={[
+        { id: 'overview', label: 'All-Time Overview' },
+        { id: 'recap', label: 'Yearly Recap' }
+      ]}
+      bind:value={activeTab}
+    />
   </div>
 
   {#if loading}

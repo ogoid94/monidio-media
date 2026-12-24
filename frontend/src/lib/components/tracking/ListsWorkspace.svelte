@@ -3,11 +3,12 @@
   import { goto } from '$app/navigation';
   import { api, type ListSummaryResponse, type ListItemResponse } from '$lib/api';
   import { toast } from '$lib/stores/toast';
-  import { getDayKey } from '$lib/utils/dates';
+  import { getRelativeDayKey } from '$lib/utils/dates';
   import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ListItemRow from '$lib/components/tracking/ListItemRow.svelte';
   import RandomPickModal, { type RandomPickTarget } from '$lib/components/tracking/RandomPickModal.svelte';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   export let routeListId: string | null = null;
 
@@ -484,7 +485,7 @@
     if (listGrouping !== 'day') return [];
     const map = new Map<string, ListItemResponse[]>();
     for (const item of items) {
-      const day = getDayKey(item.added_at);
+      const day = getRelativeDayKey(item.added_at);
       if (!map.has(day)) map.set(day, []);
       map.get(day)!.push(item);
     }
@@ -520,7 +521,7 @@
 
 <section class="space-y-6">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-white">Lists</h1>
+    <h1 class="page-title">Lists</h1>
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -690,23 +691,15 @@
 
               <div class="flex flex-wrap items-center gap-2.5">
                 <!-- Grouping Switcher -->
-                <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-                  {#each [
+                <SegmentedTabs
+                  label="Group list by"
+                  tabs={[
                     { id: 'order', label: 'List Order' },
                     { id: 'day', label: 'By Day Added' },
                     { id: 'kind', label: 'By Media Type' }
-                  ] as opt}
-                    <button
-                      type="button"
-                      on:click={() => (listGrouping = opt.id as 'order' | 'day' | 'kind')}
-                      class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[10px] text-xs font-semibold transition-all {listGrouping === opt.id
-                        ? 'glass-control-active'
-                        : 'text-slate-400 hover:text-white'}"
-                    >
-                      {opt.label}
-                    </button>
-                  {/each}
-                </div>
+                  ]}
+                  bind:value={listGrouping}
+                />
 
                 {#if items.length > 0}
                   <button

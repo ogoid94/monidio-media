@@ -35,3 +35,12 @@ export function episodeInSpans(epNum: number, spans?: EpisodeRangeSpan[] | null)
   if (!spans || spans.length === 0) return false;
   return spans.some((s) => epNum >= s.start && (s.end == null || epNum <= s.end));
 }
+
+/** Scroll to an episode row and highlight it for a moment. */
+export function scrollToEpisode(episodeNumber: number): void {
+  const row = document.getElementById(`episode-${episodeNumber}`);
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.add('ring-2', 'ring-indigo-500');
+  setTimeout(() => row.classList.remove('ring-2', 'ring-indigo-500'), 2000);
+}

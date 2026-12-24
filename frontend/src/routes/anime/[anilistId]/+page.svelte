@@ -6,22 +6,20 @@
     type AnimeTmdbComparisonResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
-  import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
-  import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
   import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
-  import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import AnimeSeasonComparison from '$lib/components/tracking/AnimeSeasonComparison.svelte';
+  import CommunityRating from '$lib/components/tracking/CommunityRating.svelte';
+  import TrackingBar from '$lib/components/tracking/TrackingBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
+  import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
-  import { runAction } from '$lib/utils/action';
   import { titleCase } from '$lib/utils/media';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
@@ -33,9 +31,6 @@
   let seasonComparisonRef: AnimeSeasonComparison | null = null;
   let loading = true;
   let error: string | null = null;
-  let loggingWatch = false;
-  let markingAnime = false;
-  let unwatchingAnime = false;
 
   $: todayStr = new Date().toISOString().slice(0, 10);
   $: currentYear = new Date().getFullYear();
@@ -132,51 +127,6 @@
       await seasonComparisonRef?.refresh();
     }
   }
-
-  async function logStandaloneAnimeWatch() {
-    if (!anime) return;
-    loggingWatch = true;
-    try {
-      await runAction(api.POST('/api/v1/watch-events', {
-        body: {
-          media_id: anime.media_id,
-          season_number: null,
-          episode_number: anime.episodes === 1 ? 1 : null
-        }
-      }), 'Could not log this watch');
-      await loadTracking(anime.media_id);
-    } finally {
-      loggingWatch = false;
-    }
-  }
-
-  async function markWholeAnimeWatched() {
-    if (!anime) return;
-    markingAnime = true;
-    try {
-      await runAction(api.POST('/api/v1/watch-events/pass', {
-        body: { media_id: anime.media_id }
-      }), 'Could not mark the anime as watched');
-      await loadTracking(anime.media_id);
-    } finally {
-      markingAnime = false;
-    }
-  }
-
-  async function unwatchWholeAnime() {
-    if (!anime) return;
-    unwatchingAnime = true;
-    try {
-      await runAction(api.POST('/api/v1/watch-events/unwatch', {
-        body: { media_id: anime.media_id }
-      }), 'Could not remove the watches');
-      await loadTracking(anime.media_id);
-    } finally {
-      unwatchingAnime = false;
-    }
-  }
-
-  $: effectiveTrailerUrl = showMetadata?.trailer_url || null;
 </script>
 
 <svelte:head>
@@ -207,10 +157,7 @@
 </div>
 
 {#if loading}
-  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-    <span>Loading anime details...</span>
-  </div>
+  <LoadingCard message="Loading anime details..." />
 {:else if error || !anime}
   <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Not found'}
@@ -260,86 +207,22 @@
       </svelte:fragment>
 
       <!-- Inset Tracker Control Bar -->
-      <div slot="actions" class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-        <StatusPicker
-          mediaId={anime.media_id}
-          anilistId={anime.anilist_id}
-          status={tracking?.library_entry?.status ?? null}
-          {isUnreleased}
-          on:change={() => anime && loadTracking(anime.media_id)}
-        />
-        <FollowToggle
-          mediaId={anime.media_id}
-          isFollowed={tracking?.library_entry?.is_followed ?? false}
-          on:change={() => anime && loadTracking(anime.media_id)}
-        />
-        <ListPicker
-          mediaId={anime.media_id}
-          listIds={tracking?.list_ids ?? []}
-          isFavourite={tracking?.is_favourite ?? false}
-          on:change={() => anime && loadTracking(anime.media_id)}
-        />
-        {#if !isUnreleased}
-          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            {#if isMovieOrSingleStandalone}
-              <button
-                type="button"
-                disabled={loggingWatch}
-                on:click={logStandaloneAnimeWatch}
-                class="flex-1 sm:flex-initial {movieWatchCount > 0 ? 'glass-control' : 'btn-primary-action'}"
-              >
-                {#if loggingWatch}
-                  <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-                  <span>...</span>
-                {:else if movieWatchCount > 0}
-                  <span>+ Rewatch ({movieWatchCount}×)</span>
-                {:else}
-                  <Icon name="check" className="w-4 h-4 shrink-0" />
-                  <span>Mark Watched</span>
-                {/if}
-              </button>
-              {#if movieWatchCount > 0}
-                <ConfirmButton
-                label={isMovieOrSingleStandalone ? 'Unwatch' : 'Unwatch All'}
-                confirmLabel="Remove all watches?"
-                busy={unwatchingAnime}
-                on:confirm={unwatchWholeAnime}
-              />
-              {/if}
-            {:else}
-              {#if !(isAllAiredWatched && !isAllCompleted)}
-                <button
-                  type="button"
-                  disabled={markingAnime}
-                  on:click={markWholeAnimeWatched}
-                  class="flex-1 sm:flex-initial {isAllCompleted ? 'glass-control' : 'btn-primary-action'}"
-                >
-                  {#if markingAnime}
-                    <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-                    <span>...</span>
-                  {:else if isAllCompleted}
-                    <span>+ Rewatch All</span>
-                  {:else if isStillAiring}
-                    <Icon name="check" className="w-4 h-4 shrink-0" />
-                    <span>Mark Aired Watched</span>
-                  {:else}
-                    <Icon name="check" className="w-4 h-4 shrink-0" />
-                    <span>Mark All Watched</span>
-                  {/if}
-                </button>
-              {/if}
-              {#if episodesWatched > 0}
-                <ConfirmButton
-                label={isMovieOrSingleStandalone ? 'Unwatch' : 'Unwatch All'}
-                confirmLabel="Remove all watches?"
-                busy={unwatchingAnime}
-                on:confirm={unwatchWholeAnime}
-              />
-              {/if}
-            {/if}
-          </div>
-        {/if}
-      </div>
+      <TrackingBar
+        slot="actions"
+        mediaId={anime.media_id}
+        anilistId={anime.anilist_id}
+        {tracking}
+        {isUnreleased}
+        noun="anime"
+        canFollow
+        single={isMovieOrSingleStandalone}
+        singleEpisode={anime.episodes === 1 ? 1 : null}
+        watchCount={isMovieOrSingleStandalone ? movieWatchCount : episodesWatched}
+        finished={isAllCompleted}
+        markLabel={isStillAiring ? 'Mark Aired Watched' : 'Mark All Watched'}
+        canMark={isMovieOrSingleStandalone || !isAllAiredWatched || isAllCompleted}
+        on:change={() => anime && loadTracking(anime.media_id)}
+      />
 
       <!-- Community Ratings Consensus + User Score Row -->
       <svelte:fragment slot="ratings">
@@ -353,71 +236,30 @@
             />
           {/if}
 
-          <a
-            href={anime.anilist_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="glass-control hover:!border-sky-400/50"
-          >
-            <Icon name="anilist" className="w-5 h-5 shrink-0" />
-            <span class="font-bold text-white">
-              {anime.anilist_average_score != null ? `${anime.anilist_average_score}%` : 'N/A'}
-            </span>
-            {#if anime.anilist_popularity != null}
-              <span class="text-slate-400 text-[11px]">({anime.anilist_popularity.toLocaleString()})</span>
-            {/if}
-          </a>
-
-          {#if anime.mal_url || anime.mal_score != null}
-            <a
-              href={anime.mal_url || '#'}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="glass-control hover:!border-indigo-400/50"
-            >
-              <Icon name="mal" className="w-5 h-5 shrink-0" />
-              <span class="font-bold text-white">
-                {anime.mal_score != null ? `★ ${anime.mal_score.toFixed(2)}` : 'N/A'}
-              </span>
-              {#if anime.mal_members != null}
-                <span class="text-slate-400 text-[11px]">({anime.mal_members.toLocaleString()})</span>
-              {/if}
-            </a>
-          {/if}
-
-          {#if showMetadata?.imdb_url || showMetadata?.imdb_rating != null}
-            <a
-              href={showMetadata?.imdb_url || '#'}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="glass-control hover:!border-amber-400/50"
-            >
-              <Icon name="imdb" className="w-11 h-5 shrink-0" />
-              <span class="font-bold text-white">
-                {showMetadata?.imdb_rating != null ? `★ ${showMetadata.imdb_rating.toFixed(1)}` : 'N/A'}
-              </span>
-              {#if showMetadata?.imdb_votes != null}
-                <span class="text-slate-400 text-[11px]">({showMetadata.imdb_votes.toLocaleString()})</span>
-              {/if}
-            </a>
-          {/if}
-
-          {#if showMetadata?.tmdb_url || showMetadata?.tmdb_vote_average != null}
-            <a
-              href={showMetadata?.tmdb_url || '#'}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="glass-control hover:!border-cyan-400/50"
-            >
-              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span class="font-bold text-white">
-                {showMetadata?.tmdb_vote_average != null ? `★ ${showMetadata.tmdb_vote_average.toFixed(1)}` : 'N/A'}
-              </span>
-              {#if showMetadata?.tmdb_vote_count != null}
-                <span class="text-slate-400 text-[11px]">({showMetadata.tmdb_vote_count.toLocaleString()})</span>
-              {/if}
-            </a>
-          {/if}
+          <CommunityRating
+            provider="anilist"
+            url={anime.anilist_url}
+            score={anime.anilist_average_score}
+            votes={anime.anilist_popularity}
+          />
+          <CommunityRating
+            provider="mal"
+            url={anime.mal_url}
+            score={anime.mal_score}
+            votes={anime.mal_members}
+          />
+          <CommunityRating
+            provider="imdb"
+            url={showMetadata?.imdb_url}
+            score={showMetadata?.imdb_rating}
+            votes={showMetadata?.imdb_votes}
+          />
+          <CommunityRating
+            provider="tmdb"
+            url={showMetadata?.tmdb_url}
+            score={showMetadata?.tmdb_vote_average}
+            votes={showMetadata?.tmdb_vote_count}
+          />
 
           {#if showMetadata?.external_ratings?.length}
             <span
@@ -439,128 +281,28 @@
     <!-- 3-Column Bento Metadata Row -->
     <MediaBentoMeta
       title={anime.display_title}
-      trailerUrl={effectiveTrailerUrl}
-      originCountry={anime.country_of_origin}
-    >
-      <!-- Card 1: Format & Broadcast -->
-      <svelte:fragment slot="card-1">
-        <h2 class="bento-label mb-3.5">Format & Broadcast</h2>
-        <div class="space-y-1.5">
-          {#if anime.format}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Format</span>
-              <span class="font-semibold text-slate-200">{anime.format}</span>
-            </div>
-          {/if}
-          {#if anime.status}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Status</span>
-              <span class="font-semibold text-slate-200">{titleCase(anime.status)}</span>
-            </div>
-          {/if}
-          {#if anime.episodes != null}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Episodes</span>
-              <span class="font-semibold text-slate-200">{anime.episodes}</span>
-            </div>
-          {/if}
-          {#if anime.duration_min != null}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Runtime</span>
-              <span class="font-semibold text-slate-200">{anime.duration_min} min</span>
-            </div>
-          {/if}
-          {#if anime.season || anime.season_year}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Season</span>
-              <span class="font-semibold text-slate-200">
-                {titleCase(anime.season)} {anime.season_year ?? ''}
-              </span>
-            </div>
-          {/if}
-          {#if anime.source}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Source</span>
-              <span class="font-semibold text-slate-200">{anime.source}</span>
-            </div>
-          {/if}
-        </div>
-      </svelte:fragment>
-
-      <!-- Card 2: Production -->
-      <svelte:fragment slot="card-2">
-        <h2 class="bento-label mb-3.5">Production</h2>
-        <div class="space-y-3 text-xs">
-          {#if anime.studios && anime.studios.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Studios</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each anime.studios as studio (studio)}
-                  <span class="meta-chip">{studio}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if anime.country_of_origin}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Countries</span>
-              <div class="flex flex-wrap gap-1.5">
-                <span class="meta-chip">{anime.country_of_origin}</span>
-              </div>
-            </div>
-          {/if}
-          {#if (!anime.studios || anime.studios.length === 0) && !anime.country_of_origin}
-            <p class="text-slate-500">No studio metadata reported.</p>
-          {/if}
-        </div>
-      </svelte:fragment>
-
-      <!-- Card 3: Audio & Languages + Watch & Discuss -->
-      <svelte:fragment slot="card-3">
-        <div>
-          <h2 class="bento-label mb-3.5">Audio & Languages</h2>
-          <div class="flex flex-wrap gap-1.5">
-            {#if anime.country_of_origin}
-              <span class="meta-chip">Origin: {anime.country_of_origin}</span>
-            {/if}
-            {#if anime.title_native}
-              <span class="meta-chip">{anime.title_native}</span>
-            {/if}
-            {#if !anime.country_of_origin && !anime.title_native}
-              <span class="meta-chip">JP</span>
-            {/if}
-          </div>
-        </div>
-
-        <div class="pt-4 mt-4 border-t border-white/[0.07]">
-          <span class="bento-label block mb-2.5">Watch & Discuss</span>
-          <div class="flex flex-wrap items-center gap-2.5">
-            {#if effectiveTrailerUrl}
-              <a
-                href={effectiveTrailerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="glass-control hover:!border-rose-400/50"
-              >
-                <Icon name="play" className="w-4 h-4 text-rose-400" />
-                <span>Watch Trailer</span>
-              </a>
-            {/if}
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(`${anime.display_title} reddit`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Search Reddit discussions on Google"
-              class="glass-control hover:!border-orange-400/50"
-            >
-              <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
-              <span>Reddit</span>
-            </a>
-          </div>
-        </div>
-      </svelte:fragment>
-    </MediaBentoMeta>
-
+      trailerUrl={showMetadata?.trailer_url}
+      languages={[
+        anime.country_of_origin ? `Origin: ${anime.country_of_origin}` : '',
+        anime.title_native ?? ''
+      ].filter(Boolean)}
+      factsTitle="Format & Broadcast"
+      facts={[
+        { label: 'Format', value: anime.format?.replace('_', ' ') },
+        { label: 'Status', value: titleCase(anime.status) },
+        { label: 'Episodes', value: anime.episodes },
+        { label: 'Runtime', value: anime.duration_min != null ? `${anime.duration_min} min` : null },
+        {
+          label: 'Season',
+          value: [titleCase(anime.season), anime.season_year].filter(Boolean).join(' ')
+        },
+        { label: 'Source', value: titleCase(anime.source) }
+      ]}
+      production={[
+        { label: 'Studios', items: anime.studios ?? [] },
+        { label: 'Countries', items: anime.country_of_origin ? [anime.country_of_origin] : [] }
+      ]}
+    />
 
     <!-- Season-First Navigation Hierarchy & Deduplicated Related Strip (always visible) -->
     <AnimeSeasonComparison

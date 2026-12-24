@@ -6,147 +6,80 @@
     type MovieDetailResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
-  import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
-  import ListPicker from '$lib/components/tracking/ListPicker.svelte';
+  import CommunityRating from '$lib/components/tracking/CommunityRating.svelte';
+  import TrackingBar from '$lib/components/tracking/TrackingBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
+  import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
-  import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { hideSpoilers } from '$lib/stores/preferences';
   import { formatIsoDateLong, formatUsdCurrency } from '$lib/utils/dates';
+  import { resolveTitleId } from '$lib/utils/titleLookup';
   import { tmdbImageUrl } from '$lib/utils/media';
 
   let movie: MovieDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
-  let resolvingImdb = false;
   let error: string | null = null;
-  let loggingWatch = false;
-  let unwatchingMovie = false;
 
   $: todayStr = new Date().toISOString().slice(0, 10);
   $: isUnreleased = !movie?.release_date || movie.release_date > todayStr;
 
-  $: rawId = $page.params.id;
-  $: if (rawId) {
-    if (rawId.startsWith('tt')) {
-      resolveImdbAndLoad(rawId);
-    } else {
-      const num = Number(rawId);
-      if (!isNaN(num) && num > 0) {
-        loadMovie(num);
-      } else {
-        error = 'Invalid movie identifier.';
-        loading = false;
-      }
+  $: if ($page.params.id) load($page.params.id);
+
+  async function load(rawId: string) {
+    loading = true;
+    error = null;
+    tracking = null;
+    const found = await resolveTitleId(rawId, 'movie');
+    if ('error' in found) {
+      error = found.error;
+      loading = false;
+      return;
     }
+    if (String(found.tmdbId) !== rawId) {
+      await goto(`/movies/${found.tmdbId}`, { replaceState: true });
+      return;
+    }
+
+    const { data } = await api.GET('/api/v1/movies/{tmdb_id}', {
+      params: { path: { tmdb_id: found.tmdbId } }
+    });
+    if (rawId !== $page.params.id) return;
+    movie = data ?? null;
+    if (!movie) error = 'Movie entry not found.';
+    loading = false;
+    await loadTracking();
   }
 
-  async function resolveImdbAndLoad(tconst: string) {
-    loading = true;
-    resolvingImdb = true;
-    error = null;
-    const { data } = await api.GET('/api/v1/imdb/posters', {
-      params: {
-        query: {
-          tconst: [tconst],
-          section: 'movie'
-        }
-      }
+  async function loadTracking() {
+    if (!movie) return;
+    const { data } = await api.GET('/api/v1/tracking/{media_id}', {
+      params: { path: { media_id: movie.media_id } }
     });
-    const resolved = data?.posters?.[tconst];
-    if (resolved && resolved.tmdb_id) {
-      goto(`/movies/${resolved.tmdb_id}`, { replaceState: true });
-      await loadMovie(resolved.tmdb_id);
-    } else {
-      error = `IMDb title ${tconst} could not be matched with a TMDB movie entry.`;
-      loading = false;
-    }
-    resolvingImdb = false;
+    if (data?.media_id !== movie?.media_id) return;
+    if (data) tracking = data;
+    syncMediaStatusInDiscoverState({
+      mediaId: movie.media_id,
+      tmdbId: movie.tmdb_id,
+      status: tracking?.library_entry?.status ?? null,
+      imdbRating: movie.imdb_rating,
+      tmdbRating: movie.tmdb_vote_average
+    });
   }
 
   $: watchCount = (tracking?.watched_counts ?? []).reduce(
     (sum, c) => (c.season_number == null && c.episode_number == null ? sum + c.count : sum),
     0
   );
-
-  async function loadMovie(id: number) {
-    loading = true;
-    error = null;
-    const { data, error: apiErr } = await api.GET('/api/v1/movies/{tmdb_id}', {
-      params: { path: { tmdb_id: id } }
-    });
-    if (apiErr || !data) {
-      error = 'Movie entry not found.';
-      movie = null;
-      loading = false;
-    } else {
-      movie = data;
-      loading = false;
-      syncMediaStatusInDiscoverState({
-        mediaId: movie.media_id,
-        tmdbId: movie.tmdb_id,
-        imdbRating: movie.imdb_rating,
-        tmdbRating: movie.tmdb_vote_average
-      });
-      await loadTracking(movie.media_id);
-      syncMediaStatusInDiscoverState({
-        mediaId: movie.media_id,
-        tmdbId: movie.tmdb_id,
-        status: tracking?.library_entry?.status ?? null,
-        imdbRating: movie.imdb_rating,
-        tmdbRating: movie.tmdb_vote_average
-      });
-    }
-  }
-
-  async function loadTracking(mediaId: string) {
-    const { data } = await api.GET('/api/v1/tracking/{media_id}', {
-      params: { path: { media_id: mediaId } }
-    });
-    if (data) {
-      tracking = data;
-    }
-  }
-
-  async function logMovieWatch() {
-    if (!movie) return;
-    loggingWatch = true;
-    await runAction(api.POST('/api/v1/watch-events', {
-      body: { media_id: movie.media_id }
-    }), 'Could not log this watch');
-    await loadTracking(movie.media_id);
-    syncMediaStatusInDiscoverState({
-      mediaId: movie.media_id,
-      tmdbId: movie.tmdb_id,
-      status: tracking?.library_entry?.status ?? null
-    });
-    loggingWatch = false;
-  }
-
-  async function unwatchMovie() {
-    if (!movie) return;
-    unwatchingMovie = true;
-    await runAction(api.POST('/api/v1/watch-events/unwatch', {
-      body: { media_id: movie.media_id }
-    }), 'Could not remove the watches');
-    await loadTracking(movie.media_id);
-    syncMediaStatusInDiscoverState({
-      mediaId: movie.media_id,
-      tmdbId: movie.tmdb_id,
-      status: tracking?.library_entry?.status ?? null
-    });
-    unwatchingMovie = false;
-  }
 
   $: roiRatio =
     movie?.budget && movie.budget > 0 && movie?.revenue && movie.revenue > 0
@@ -164,10 +97,7 @@
 </div>
 
 {#if loading}
-  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-    <span>{resolvingImdb ? 'Resolving title from IMDb catalog...' : 'Loading movie details...'}</span>
-  </div>
+  <LoadingCard message="Loading movie details..." />
 {:else if error || !movie}
   <div class="glass-card p-8 border-rose-400/30 text-center space-y-4">
     <p class="text-sm text-rose-300">{error ?? 'Movie not found.'}</p>
@@ -224,48 +154,17 @@
       </svelte:fragment>
 
       <!-- Inset Tracker Control Bar -->
-      <div slot="actions" class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-        <StatusPicker
-          mediaId={movie.media_id}
-          tmdbId={movie.tmdb_id}
-          status={tracking?.library_entry?.status ?? null}
-          {isUnreleased}
-          on:change={() => movie && loadTracking(movie.media_id)}
-        />
-        <ListPicker
-          mediaId={movie.media_id}
-          listIds={tracking?.list_ids ?? []}
-          isFavourite={tracking?.is_favourite ?? false}
-          on:change={() => movie && loadTracking(movie.media_id)}
-        />
-        {#if !isUnreleased}
-          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            <button
-              type="button"
-              disabled={loggingWatch}
-              on:click={logMovieWatch}
-              class="flex-1 sm:flex-initial {watchCount > 0 ? 'glass-control' : 'btn-primary-action'}"
-            >
-              {#if loggingWatch}
-                <span>...</span>
-              {:else if watchCount > 0}
-                <span>+ Rewatch ({watchCount}×)</span>
-              {:else}
-                <Icon name="check" className="w-4 h-4 shrink-0" />
-                <span>Mark Watched</span>
-              {/if}
-            </button>
-            {#if watchCount > 0}
-              <ConfirmButton
-                label="Unwatch"
-                confirmLabel="Remove {watchCount === 1 ? 'the watch' : `${watchCount} watches`}?"
-                busy={unwatchingMovie}
-                on:confirm={unwatchMovie}
-              />
-            {/if}
-          </div>
-        {/if}
-      </div>
+      <TrackingBar
+        slot="actions"
+        mediaId={movie.media_id}
+        tmdbId={movie.tmdb_id}
+        {tracking}
+        {isUnreleased}
+        noun="movie"
+        single
+        {watchCount}
+        on:change={loadTracking}
+      />
 
       <!-- Community Ratings Consensus + User Score Row -->
       <svelte:fragment slot="ratings">
@@ -279,40 +178,21 @@
               mediaId={movie.media_id}
               rating={tracking?.title_rating ?? null}
               label="Your Score"
-              on:change={() => movie && loadTracking(movie.media_id)}
+              on:change={loadTracking}
             />
 
-            <a
-              href={movie.tmdb_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="glass-control hover:!border-cyan-400/50"
-            >
-              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span class="font-bold text-white">
-                {movie.tmdb_vote_average != null ? `${movie.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
-              </span>
-              {#if movie.tmdb_vote_count != null}
-                <span class="text-slate-400 text-[11px]">({movie.tmdb_vote_count.toLocaleString()})</span>
-              {/if}
-            </a>
-
-            {#if movie.imdb_url}
-              <a
-                href={movie.imdb_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="glass-control hover:!border-amber-400/50"
-              >
-                <Icon name="imdb" className="w-11 h-5 shrink-0" />
-                <span class="font-bold text-white">
-                  {movie.imdb_rating != null ? `${movie.imdb_rating.toFixed(1)} / 10` : 'N/A'}
-                </span>
-                {#if movie.imdb_votes != null}
-                  <span class="text-slate-400 text-[11px]">({movie.imdb_votes.toLocaleString()})</span>
-                {/if}
-              </a>
-            {/if}
+            <CommunityRating
+              provider="tmdb"
+              url={movie.tmdb_url}
+              score={movie.tmdb_vote_average}
+              votes={movie.tmdb_vote_count}
+            />
+            <CommunityRating
+              provider="imdb"
+              url={movie.imdb_url}
+              score={movie.imdb_rating}
+              votes={movie.imdb_votes}
+            />
 
             <ExternalRatingsRow ratings={movie.external_ratings ?? []} />
           </div>
@@ -326,26 +206,23 @@
     <MediaBentoMeta
       title={movie.title}
       trailerUrl={movie.trailer_url}
-      languages={movie.spoken_languages ?? (movie.original_language ? [movie.original_language.toUpperCase()] : [])}
+      languages={movie.spoken_languages ??
+        (movie.original_language ? [movie.original_language.toUpperCase()] : [])}
+      factsTitle="Box Office"
+      facts={[
+        { label: 'Budget', value: formatUsdCurrency(movie.budget) ?? 'Unreported' },
+        {
+          label: 'Revenue',
+          value: formatUsdCurrency(movie.revenue) ?? 'Unreported',
+          tone: movie.revenue ? 'text-emerald-400' : 'text-slate-400'
+        }
+      ]}
+      production={[
+        { label: 'Companies', items: (movie.production_companies ?? []).map((c) => c.name) },
+        { label: 'Countries', items: movie.production_countries ?? [] }
+      ]}
     >
-      <!-- Card 1: Box Office -->
-      <svelte:fragment slot="card-1">
-        <h2 class="bento-label mb-3.5">Box Office</h2>
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs py-1">
-            <span class="text-slate-400">Budget</span>
-            <span class="font-semibold text-slate-200">
-              {formatUsdCurrency(movie.budget) ?? 'Unreported'}
-            </span>
-          </div>
-          <div class="flex items-center justify-between text-xs py-1">
-            <span class="text-slate-400">Revenue</span>
-            <span class="font-semibold {movie.revenue && movie.revenue > 0 ? 'text-emerald-400' : 'text-slate-400'}">
-              {formatUsdCurrency(movie.revenue) ?? 'Unreported'}
-            </span>
-          </div>
-        </div>
-
+      <svelte:fragment slot="facts-extra">
         {#if roiRatio != null}
           <div class="pt-3 mt-2 border-t border-white/[0.07] space-y-2">
             <div class="flex items-center justify-between text-xs">
@@ -368,36 +245,6 @@
             </div>
           </div>
         {/if}
-      </svelte:fragment>
-
-      <!-- Card 2: Production -->
-      <svelte:fragment slot="card-2">
-        <h2 class="bento-label mb-3.5">Production</h2>
-        <div class="space-y-3 text-xs">
-          {#if movie.production_companies && movie.production_companies.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Companies</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each movie.production_companies as comp (comp.name)}
-                  <span class="meta-chip">{comp.name}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if movie.production_countries && movie.production_countries.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Countries</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each movie.production_countries as country (country)}
-                  <span class="meta-chip">{country}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if (!movie.production_companies || movie.production_companies.length === 0) && (!movie.production_countries || movie.production_countries.length === 0)}
-            <p class="text-slate-500">No studio or country metadata reported.</p>
-          {/if}
-        </div>
       </svelte:fragment>
     </MediaBentoMeta>
 
@@ -480,7 +327,7 @@
       <NotesEditor
         mediaId={movie.media_id}
         notes={tracking?.library_entry?.notes ?? null}
-        on:saved={() => movie && loadTracking(movie.media_id)}
+        on:saved={loadTracking}
       />
     </div>
 

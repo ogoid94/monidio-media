@@ -21,6 +21,7 @@
   import { DEFAULT_WATCH_REGION, WATCH_REGIONS } from '$lib/utils/regions';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   const FALLBACK_TIMEZONES = [
     'UTC',
@@ -335,7 +336,7 @@
 
 <section class="space-y-8 max-w-4xl">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-white">Settings</h1>
+    <h1 class="page-title">Settings</h1>
   </div>
 
   <form on:submit|preventDefault={saveSettings} class="glass-card p-6 space-y-5">
@@ -347,25 +348,16 @@
     <div>
       <span class="block text-xs font-medium text-slate-300 mb-1.5">Appearance</span>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="glass-inset p-1 inline-flex items-center gap-1" role="group" aria-label="Theme preference">
-          {#each [
+        <SegmentedTabs
+          label="Theme preference"
+          tabs={[
             { id: 'system', label: 'System', icon: 'monitor' },
             { id: 'light', label: 'Light', icon: 'sun' },
             { id: 'dark', label: 'Dark', icon: 'moon' }
-          ] as opt (opt.id)}
-            <button
-              type="button"
-              aria-pressed={$themePreference === opt.id}
-              on:click={() => setTheme(opt.id as 'system' | 'light' | 'dark')}
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-colors {$themePreference === opt.id
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-white'}"
-            >
-              <Icon name={opt.icon} className="w-3.5 h-3.5" />
-              <span>{opt.label}</span>
-            </button>
-          {/each}
-        </div>
+          ]}
+          value={$themePreference}
+          on:change={(e) => setTheme(e.detail)}
+        />
         <span class="text-[11px] text-slate-500">Saved locally in this browser.</span>
       </div>
     </div>
@@ -408,89 +400,47 @@
       </p>
     </div>
 
-    <div class="flex items-start gap-3 pt-2">
-      <ToggleSwitch id="show-adult" bind:checked={showAdult} />
-      <div>
-        <label for="show-adult" class="text-sm font-medium text-white cursor-pointer">Show 18+ adult content</label>
-        <p class="text-xs text-slate-400 mt-0.5">
-          Affects discovery surfaces only (IMDb Discover and Anime Discover/Trending). Titles you already track remain visible.
-        </p>
-      </div>
-    </div>
+    <ToggleSwitch
+      label="Show 18+ adult content"
+      description="Affects discovery surfaces only (IMDb Discover and Anime Discover/Trending). Titles you already track remain visible."
+      bind:checked={showAdult}
+    />
 
-    <div class="flex items-start gap-3 pt-2">
-      <ToggleSwitch id="hide-unmapped-anime" bind:checked={hideUnmappedAnime} />
-      <div>
-        <label for="hide-unmapped-anime" class="text-sm font-medium text-white cursor-pointer">
-          Hide unmapped AniList sub-items
-        </label>
-        <p class="text-xs text-slate-400 mt-0.5">
-          Hides unmapped anime seasons, specials, and franchise relations that are not matched with TMDB in AniBridge to prevent &quot;Anime entry not found&quot; screens.
-        </p>
-      </div>
-    </div>
+    <ToggleSwitch
+      label="Hide unmapped AniList sub-items"
+      description="Hides unmapped anime seasons, specials, and franchise relations that are not matched with TMDB in AniBridge to prevent &quot;Anime entry not found&quot; screens."
+      bind:checked={hideUnmappedAnime}
+    />
 
-    <div class="flex items-start gap-3 pt-2">
-      <ToggleSwitch id="show-mdblist-ratings" bind:checked={showMdblistRatings} />
-      <div>
-        <label for="show-mdblist-ratings" class="text-sm font-medium text-white cursor-pointer">
-          Show extra ratings from MDBList
-        </label>
-        <p class="text-xs text-slate-400 mt-0.5">
-          Displays Rotten Tomatoes, Metacritic, Letterboxd, and Trakt ratings on Movie, TV Show, and Anime detail pages when an MDBList API key is configured.
-        </p>
-      </div>
-    </div>
+    <ToggleSwitch
+      label="Show extra ratings from MDBList"
+      description="Displays Rotten Tomatoes, Metacritic, Letterboxd, and Trakt ratings on Movie, TV Show, and Anime detail pages when an MDBList API key is configured."
+      bind:checked={showMdblistRatings}
+    />
 
-    <div class="flex items-start gap-3 pt-2">
-      <ToggleSwitch
-        id="hide-spoilers"
-        checked={$hideSpoilers}
-        on:change={(e) => setHideSpoilers(e.detail)}
-      />
-      <div>
-        <label for="hide-spoilers" class="text-sm font-medium text-white cursor-pointer">
-          Hide spoilers
-        </label>
-        <p class="text-xs text-slate-400 mt-0.5">
-          Blurs unwatched episode thumbnails, titles, and summaries (click to reveal), and blurs unwatched movie descriptions.
-        </p>
-      </div>
-    </div>
+    <ToggleSwitch
+      label="Hide spoilers"
+      description="Blurs unwatched episode thumbnails, titles, and summaries (click to reveal), and blurs unwatched movie descriptions."
+      checked={$hideSpoilers}
+      on:change={(e) => setHideSpoilers(e.detail)}
+    />
 
-    <div class="flex items-start gap-3 pt-2">
-      <ToggleSwitch
-        id="hide-future-cw"
-        checked={$hideFutureContinueWatching}
-        on:change={(e) => setHideFutureContinueWatching(e.detail)}
-      />
-      <div>
-        <label for="hide-future-cw" class="text-sm font-medium text-white cursor-pointer">
-          Hide future-scheduled episodes from Continue Watching
-        </label>
-        <p class="text-xs text-slate-400 mt-0.5">
-          Hides airing shows and anime from Continue Watching once you are caught up on all released episodes.
-        </p>
-      </div>
-    </div>
+    <ToggleSwitch
+      label="Hide future-scheduled episodes from Continue Watching"
+      description="Hides airing shows and anime from Continue Watching once you are caught up on all released episodes."
+      checked={$hideFutureContinueWatching}
+      on:change={(e) => setHideFutureContinueWatching(e.detail)}
+    />
 
     <div class="pt-2 space-y-1.5">
       <span class="block text-xs font-medium text-slate-300">Calendar look-ahead window</span>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="glass-inset p-1 inline-flex items-center gap-1" role="group" aria-label="Calendar look-ahead window">
-          {#each CALENDAR_LOOKAHEAD_OPTIONS as days (days)}
-            <button
-              type="button"
-              aria-pressed={$calendarLookaheadDays === days}
-              on:click={() => setCalendarLookaheadDays(days)}
-              class="px-3 py-1.5 rounded-full text-xs font-semibold transition-colors {$calendarLookaheadDays === days
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-white'}"
-            >
-              {days} days
-            </button>
-          {/each}
-        </div>
+        <SegmentedTabs
+          label="Calendar look-ahead window"
+          tabs={CALENDAR_LOOKAHEAD_OPTIONS.map((days) => ({ id: days, label: `${days} days` }))}
+          value={$calendarLookaheadDays}
+          on:change={(e) => setCalendarLookaheadDays(e.detail)}
+        />
         <span class="text-[11px] text-slate-500">Default window in Calendar list view (up to 90 days).</span>
       </div>
     </div>
@@ -498,23 +448,15 @@
     <div class="pt-2 space-y-1.5">
       <span class="block text-xs font-medium text-slate-300">Continue Watching default sort</span>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="glass-inset p-1 inline-flex items-center gap-1" role="group" aria-label="Continue Watching default sort">
-          {#each [
+        <SegmentedTabs
+          label="Continue Watching default sort"
+          tabs={[
             { id: 'last_watched', label: 'Last episode watched' },
             { id: 'created_at', label: 'Last added' }
-          ] as opt (opt.id)}
-            <button
-              type="button"
-              aria-pressed={$continueWatchingSort === opt.id}
-              on:click={() => setContinueWatchingSort(opt.id as 'last_watched' | 'created_at')}
-              class="px-3 py-1.5 rounded-full text-xs font-semibold transition-colors {$continueWatchingSort === opt.id
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-white'}"
-            >
-              {opt.label}
-            </button>
-          {/each}
-        </div>
+          ]}
+          value={$continueWatchingSort}
+          on:change={(e) => setContinueWatchingSort(e.detail)}
+        />
         <span class="text-[11px] text-slate-500">Used on Discover and Continue Watching.</span>
       </div>
     </div>

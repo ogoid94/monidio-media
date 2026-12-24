@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, type ScreenCardItem, type AnimeCardItem } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import { animeCard, screenCard } from '$lib/utils/cards';
 
   let q = '';
   let activeTab: 'all' | 'movie' | 'tv' | 'anime' = 'all';
@@ -59,38 +60,34 @@
   }
 
   function handleSearchSubmit() {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    goto(`?${params.toString()}`, { replaceState: true, noScroll: true, keepFocus: true });
-    performSearch(q);
+    const text = q.trim();
+    if (text === urlQuery) {
+      void performSearch(text);
+    } else {
+      goto(text ? `?q=${encodeURIComponent(text)}` : '/search', {
+        replaceState: true,
+        noScroll: true,
+        keepFocus: true
+      });
+    }
   }
 
   $: totalResultsCount = movieItems.length + tvItems.length + animeItems.length;
 
-  let lastUrlQ: string | null = null;
-  $: {
-    const currentUrlQ = $page.url.searchParams.get('q') || '';
-    if (currentUrlQ !== lastUrlQ) {
-      lastUrlQ = currentUrlQ;
-      q = currentUrlQ;
-      if (currentUrlQ.trim()) {
-        performSearch(currentUrlQ);
-      } else {
-        movieItems = [];
-        tvItems = [];
-        animeItems = [];
-      }
-    }
-  }
+  $: sections = [
+    { id: 'movie' as const, label: 'Movies', cards: movieItems.map((i) => screenCard(i, 'movie')) },
+    { id: 'tv' as const, label: 'TV Shows', cards: tvItems.map((i) => screenCard(i, 'tv')) },
+    { id: 'anime' as const, label: 'Anime', cards: animeItems.map(animeCard) }
+  ];
 
-  onMount(() => {
-    const initialQ = $page.url.searchParams.get('q') || '';
-    lastUrlQ = initialQ;
-    q = initialQ;
-    if (q.trim()) {
-      performSearch(q);
-    }
-  });
+  // The address holds the search, so links and the header search box work too
+  function searchFromUrl(text: string) {
+    q = text;
+    activeTab = 'all';
+    void performSearch(text);
+  }
+  $: urlQuery = $page.url.searchParams.get('q') ?? '';
+  $: searchFromUrl(urlQuery);
 </script>
 
 <svelte:head>
@@ -100,7 +97,7 @@
 <section class="space-y-6">
   <!-- Search Control Header -->
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-white">Search</h1>
+    <h1 class="page-title">Search</h1>
   </div>
 
   <!-- Search Input Bar -->
@@ -123,54 +120,20 @@
     </button>
   </form>
 
-  <!-- Filter Tabs -->
   {#if totalResultsCount > 0}
-    <div class="flex items-center gap-3 flex-wrap">
-      <span class="bento-label">Filter Kind</span>
-      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-        <button
-          type="button"
-          on:click={() => (activeTab = 'all')}
-          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'all'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          All ({totalResultsCount})
-        </button>
-        <button
-          type="button"
-          on:click={() => (activeTab = 'movie')}
-          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'movie'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          Movies ({movieItems.length})
-        </button>
-        <button
-          type="button"
-          on:click={() => (activeTab = 'tv')}
-          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'tv'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          TV Shows ({tvItems.length})
-        </button>
-        <button
-          type="button"
-          on:click={() => (activeTab = 'anime')}
-          class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[10px] text-xs font-semibold transition-all {activeTab === 'anime'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          Anime ({animeItems.length})
-        </button>
-      </div>
-    </div>
+    <SegmentedTabs
+      label="Show"
+      tabs={[
+        { id: 'all', label: 'All', count: totalResultsCount },
+        ...sections.map((s) => ({ id: s.id, label: s.label, count: s.cards.length }))
+      ]}
+      bind:value={activeTab}
+    />
   {/if}
 
   <!-- Results View -->
   {#if loading}
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
+    <div class="media-grid-compact animate-pulse">
       {#each Array(12) as _}
         <div class="aspect-[2/3] glass-card"></div>
       {/each}
@@ -207,86 +170,21 @@
       </p>
     </div>
   {:else}
-    <!-- Results Grid -->
     <div class="space-y-8">
-      {#if activeTab === 'all' || activeTab === 'movie'}
-        {#if movieItems.length > 0}
+      {#each sections as section (section.id)}
+        {#if section.cards.length > 0 && (activeTab === 'all' || activeTab === section.id)}
           <div class="space-y-3">
             {#if activeTab === 'all'}
-              <h3 class="bento-label">Movies ({movieItems.length})</h3>
+              <h2 class="bento-label">{section.label} ({section.cards.length})</h2>
             {/if}
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {#each movieItems as item (item.tmdb_id)}
-                <MediaCard
-                  kind="movie"
-                  title={item.title}
-                  releaseYear={item.release_year ?? null}
-                  releaseDate={item.release_date ?? null}
-                  isUnreleasedOverride={item.is_unreleased ?? null}
-                  posterPath={item.poster_path ?? null}
-                  tmdbId={item.tmdb_id}
-                  tmdbRating={item.tmdb_vote_average ?? null}
-                  imdbRating={item.imdb_rating ?? null}
-                  status={item.library_status || null}
-                />
+            <div class="media-grid-compact">
+              {#each section.cards as card, i (i)}
+                <MediaCard {...card} />
               {/each}
             </div>
           </div>
         {/if}
-      {/if}
-
-      {#if activeTab === 'all' || activeTab === 'tv'}
-        {#if tvItems.length > 0}
-          <div class="space-y-3">
-            {#if activeTab === 'all'}
-              <h3 class="bento-label">TV Shows ({tvItems.length})</h3>
-            {/if}
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {#each tvItems as item (item.tmdb_id)}
-                <MediaCard
-                  kind="tv"
-                  title={item.title}
-                  releaseYear={item.release_year ?? null}
-                  releaseDate={item.release_date ?? null}
-                  isUnreleasedOverride={item.is_unreleased ?? null}
-                  posterPath={item.poster_path ?? null}
-                  tmdbId={item.tmdb_id}
-                  tmdbRating={item.tmdb_vote_average ?? null}
-                  imdbRating={item.imdb_rating ?? null}
-                  status={item.library_status || null}
-                />
-              {/each}
-            </div>
-          </div>
-        {/if}
-      {/if}
-
-      {#if activeTab === 'all' || activeTab === 'anime'}
-        {#if animeItems.length > 0}
-          <div class="space-y-3">
-            {#if activeTab === 'all'}
-              <h3 class="bento-label">Anime ({animeItems.length})</h3>
-            {/if}
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {#each animeItems as item (item.anilist_id)}
-                <MediaCard
-                  mediaId={item.media_id}
-                  kind="anime"
-                  title={item.display_title}
-                  releaseYear={item.season_year ?? null}
-                  posterPath={item.cover_image ?? null}
-                  anilistId={item.anilist_id}
-                  malScore={item.mal_score}
-                  anilistScore={item.anilist_average_score}
-                  status={item.library_status || null}
-                  isAdult={item.is_adult}
-                  airingStatus={item.status || null}
-                />
-              {/each}
-            </div>
-          </div>
-        {/if}
-      {/if}
+      {/each}
     </div>
   {/if}
 </section>

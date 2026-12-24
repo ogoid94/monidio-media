@@ -3,39 +3,34 @@
   import { currentUser } from '$lib/stores/auth';
   import {
     api,
-    type LibraryPageResponse,
-    type ScreenCardItem,
-    type AnimeCardItem,
+    type LibraryEntryResponse,
     type WatchEventResponse,
     type CalendarReleaseItem as CalendarReleaseItemType,
     type TimeLeftItem
   } from '$lib/api';
-  import MediaCard from '$lib/components/tracking/MediaCard.svelte';
+  import MediaShelf from '$lib/components/tracking/MediaShelf.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { toast } from '$lib/stores/toast';
   import { hideFutureContinueWatching, continueWatchingSort } from '$lib/stores/preferences';
   import { formatTimeAgo } from '$lib/utils/dates';
+  import { animeCard, screenCard } from '$lib/utils/cards';
   import { epCode } from '$lib/utils/episodes';
+  import { markNextWatched } from '$lib/utils/watchNext';
   import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
 
-  type LibraryItem = LibraryPageResponse['items'][number];
+  const SHELF_SIZE = 14;
 
   let loading = true;
-  let timeLeft: TimeLeftItem[] = [];
   let calendarLoading = true;
-  let watchingItems: LibraryItem[] = [];
-  let trendingMovies: ScreenCardItem[] = [];
-  let trendingShows: ScreenCardItem[] = [];
-  let trendingAnime: AnimeCardItem[] = [];
+  let timeLeft: TimeLeftItem[] = [];
+  let watchingItems: LibraryEntryResponse[] = [];
+  let trendingMovies: ReturnType<typeof screenCard>[] = [];
+  let trendingShows: ReturnType<typeof screenCard>[] = [];
+  let trendingAnime: ReturnType<typeof animeCard>[] = [];
   let recentEvents: WatchEventResponse[] = [];
   let upcomingReleases: CalendarReleaseItemType[] = [];
-
   let busyWatchMediaId: string | null = null;
-  let moviesShelfEl: HTMLDivElement | null = null;
-  let showsShelfEl: HTMLDivElement | null = null;
-  let animeShelfEl: HTMLDivElement | null = null;
 
   $: sortedWatchingItems = [
     ...watchingItems.filter((i) => i.next_episode != null),
@@ -47,12 +42,13 @@
       : sortedWatchingItems
   ).slice(0, 8);
 
-  function fetchWatchingItems() {
-    return api.GET('/api/v1/library', {
+  async function loadWatching() {
+    const { data } = await api.GET('/api/v1/library', {
       params: {
-        query: { status: 'watching', sort_by: $continueWatchingSort, sort_dir: 'desc', limit: 20 }
+        query: { status: 'watching', limit: 20, sort_by: $continueWatchingSort, sort_dir: 'desc' }
       }
     });
+    if (data) watchingItems = data.items;
   }
 
   async function loadTimeLeft() {
@@ -60,9 +56,41 @@
     if (data) timeLeft = data.items;
   }
 
-  function scrollShelf(el: HTMLDivElement | null, dir: -1 | 1) {
-    if (!el) return;
-    el.scrollBy({ left: dir * 560, behavior: 'smooth' });
+  const refreshWatching = () => Promise.all([loadWatching(), loadTimeLeft()]);
+
+  async function loadTrending() {
+    const query = { mode: 'trending' as const };
+    await Promise.allSettled([
+      api.GET('/api/v1/movies', { params: { query } }).then(({ data }) => {
+        trendingMovies = (data?.items ?? []).slice(0, SHELF_SIZE).map((i) => screenCard(i, 'movie'));
+      }),
+      api.GET('/api/v1/tv', { params: { query } }).then(({ data }) => {
+        trendingShows = (data?.items ?? []).slice(0, SHELF_SIZE).map((i) => screenCard(i, 'tv'));
+      }),
+      api
+        .GET('/api/v1/anime/trending', { params: { query: { limit: SHELF_SIZE } } })
+        .then(({ data }) => {
+          trendingAnime = (data?.items ?? []).map(animeCard);
+        })
+    ]);
+    loading = false;
+  }
+
+  async function loadHistory() {
+    const { data } = await api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } });
+    if (data) recentEvents = data.items;
+  }
+
+  async function loadCalendar() {
+    try {
+      const { data } = await api.GET('/api/v1/calendar', { params: { query: { view: 'week' } } });
+      upcomingReleases = (data?.days ?? [])
+        .filter((day) => day.date >= (data?.today ?? ''))
+        .flatMap((day) => day.items ?? [])
+        .slice(0, 5);
+    } finally {
+      calendarLoading = false;
+    }
   }
 
   const formattedToday = new Intl.DateTimeFormat('en-US', {
@@ -72,110 +100,16 @@
     year: 'numeric'
   }).format(new Date());
 
-  onMount(async () => {
-    loading = true;
-    calendarLoading = true;
-
-    // 1. Fetch fast core discovery dashboard content first (Promise.all)
-    const corePromise = (async () => {
-      void loadTimeLeft();
-      try {
-        const [watchRes, movieRes, tvRes, animeRes, histRes] = await Promise.all([
-          fetchWatchingItems(),
-          api.GET('/api/v1/movies', { params: { query: { mode: 'trending' } } }),
-          api.GET('/api/v1/tv', { params: { query: { mode: 'trending' } } }),
-          api.GET('/api/v1/anime/trending', { params: { query: { limit: 14 } } }),
-          api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } })
-        ]);
-
-        if (watchRes.data) watchingItems = watchRes.data.items;
-        if (movieRes.data) trendingMovies = movieRes.data.items;
-        if (tvRes.data) trendingShows = tvRes.data.items;
-        if (animeRes.data) trendingAnime = animeRes.data.items;
-        if (histRes.data) recentEvents = histRes.data.items;
-      } catch {
-        // Graceful fallback for offline / mock states
-      } finally {
-        loading = false;
-      }
-    })();
-
-    // 2. Fetch upcoming releases independently so it never blocks dashboard rendering
-    const calendarPromise = (async () => {
-      try {
-        const calRes = await api.GET('/api/v1/calendar', { params: { query: { view: 'week' } } });
-        if (calRes.data?.days) {
-          const todayStr = calRes.data.today ?? new Date().toISOString().slice(0, 10);
-          const rawUpcoming = calRes.data.days
-            .filter((d) => d.date >= todayStr)
-            .flatMap((d) => d.items ?? [])
-            .filter((it): it is CalendarReleaseItemType => it != null);
-          const seen = new Set<string>();
-          const deduped: CalendarReleaseItemType[] = [];
-          for (const it of rawUpcoming) {
-            if (it?.id && !seen.has(it.id)) {
-              seen.add(it.id);
-              deduped.push(it);
-              if (deduped.length >= 5) break;
-            }
-          }
-          upcomingReleases = deduped;
-        }
-      } catch {
-        // Calendar error should never break discovery page
-      } finally {
-        calendarLoading = false;
-      }
-    })();
-
-    await Promise.allSettled([corePromise, calendarPromise]);
+  onMount(() => {
+    // Independent, so a slow or failing source never blocks the rest
+    void Promise.allSettled([refreshWatching(), loadTrending(), loadHistory(), loadCalendar()]);
   });
 
-  async function handleQuickWatchNext(item: LibraryItem) {
-    if (!item.next_episode || busyWatchMediaId) return;
+  async function handleQuickWatchNext(item: LibraryEntryResponse) {
+    if (busyWatchMediaId) return;
     busyWatchMediaId = item.media_id;
-    const ep = item.next_episode;
-    const code = epCode(ep.season_number, ep.episode_number);
-    try {
-      const { data, response } = await api.POST('/api/v1/watch-events', {
-        body: {
-          media_id: item.media_id,
-          season_number: ep.season_number ?? undefined,
-          episode_number: ep.episode_number
-        }
-      });
-      if (!response.ok || !data) {
-        toast.error(`Could not mark ${item.title} watched (${response.status})`);
-        return;
-      }
-      const res = await fetchWatchingItems();
-      if (res.data) watchingItems = res.data.items;
-      void loadTimeLeft();
-
-      toast.success(`Marked ${item.title} ${code} watched`, {
-        durationMs: 5000,
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            const undoRes = await api.DELETE('/api/v1/watch-events/{event_id}', {
-              params: { path: { event_id: data.id } }
-            });
-            if (undoRes.response.ok) {
-              const refresh = await fetchWatchingItems();
-              if (refresh.data) watchingItems = refresh.data.items;
-              void loadTimeLeft();
-              toast.info(`Undid watch for ${item.title} ${code}`);
-            } else {
-              toast.error(`Could not undo watch (${undoRes.response.status})`);
-            }
-          }
-        }
-      });
-    } catch {
-      toast.error(`Failed to mark ${item.title} watched`);
-    } finally {
-      busyWatchMediaId = null;
-    }
+    await markNextWatched(item, refreshWatching);
+    busyWatchMediaId = null;
   }
 </script>
 
@@ -184,7 +118,6 @@
 </svelte:head>
 
 <section class="space-y-10">
-  <!-- Dashboard Header Bar (Item 10) -->
   <div class="glass-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div class="space-y-1">
       <div class="flex items-center gap-2">
@@ -237,7 +170,6 @@
             {item}
             busy={busyWatchMediaId === item.media_id}
             timeLeft={timeLeft.find((t) => t.media_id === item.media_id) ?? null}
-            showDetailsFallback={true}
             on:markNext={(e) => handleQuickWatchNext(e.detail)}
           />
         {/each}
@@ -245,189 +177,9 @@
     </div>
   {/if}
 
-  <!-- Trending Movies This Week -->
-  <div class="space-y-4">
-    <div class="flex items-center justify-between gap-3">
-      <h2>
-        <a href="/movies?tab=trending" class="section-link">
-          Trending Movies <Icon name="chevron-right" className="section-link-arrow" />
-        </a>
-      </h2>
-      <div class="flex items-center gap-2">
-        <div class="hidden md:flex items-center gap-1">
-          <button
-            type="button"
-            on:click={() => scrollShelf(moviesShelfEl, -1)}
-            aria-label="Scroll trending movies left"
-            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
-          >
-            <Icon name="chevron-left" className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            on:click={() => scrollShelf(moviesShelfEl, 1)}
-            aria-label="Scroll trending movies right"
-            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
-          >
-            <Icon name="chevron-right" className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-
-    {#if loading}
-      <div class="flex gap-4 overflow-hidden animate-pulse">
-        {#each Array(7) as _}
-          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 aspect-[2/3] glass-card"></div>
-        {/each}
-      </div>
-    {:else}
-      <div
-        bind:this={moviesShelfEl}
-        class="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {#each trendingMovies.slice(0, 14) as item (item.tmdb_id)}
-          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 snap-start">
-            <MediaCard
-              kind="movie"
-              title={item.title}
-              releaseYear={item.release_year ?? null}
-              releaseDate={item.release_date ?? null}
-              isUnreleasedOverride={item.is_unreleased ?? null}
-              posterPath={item.poster_path ?? null}
-              tmdbId={item.tmdb_id}
-              tmdbRating={item.tmdb_vote_average ?? null}
-              imdbRating={item.imdb_rating ?? null}
-              status={item.library_status ?? null}
-            />
-          </div>
-        {/each}
-      </div>
-    {/if}
-  </div>
-
-  <!-- Trending TV Shows This Week -->
-  <div class="space-y-4">
-    <div class="flex items-center justify-between gap-3">
-      <h2>
-        <a href="/tv?tab=trending" class="section-link">
-          Trending Shows <Icon name="chevron-right" className="section-link-arrow" />
-        </a>
-      </h2>
-      <div class="flex items-center gap-2">
-        <div class="hidden md:flex items-center gap-1">
-          <button
-            type="button"
-            on:click={() => scrollShelf(showsShelfEl, -1)}
-            aria-label="Scroll trending shows left"
-            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
-          >
-            <Icon name="chevron-left" className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            on:click={() => scrollShelf(showsShelfEl, 1)}
-            aria-label="Scroll trending shows right"
-            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
-          >
-            <Icon name="chevron-right" className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-
-    {#if loading}
-      <div class="flex gap-4 overflow-hidden animate-pulse">
-        {#each Array(7) as _}
-          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 aspect-[2/3] glass-card"></div>
-        {/each}
-      </div>
-    {:else}
-      <div
-        bind:this={showsShelfEl}
-        class="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {#each trendingShows.slice(0, 14) as item (item.tmdb_id)}
-          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 snap-start">
-            <MediaCard
-              kind="tv"
-              title={item.title}
-              releaseYear={item.release_year ?? null}
-              releaseDate={item.release_date ?? null}
-              isUnreleasedOverride={item.is_unreleased ?? null}
-              posterPath={item.poster_path ?? null}
-              tmdbId={item.tmdb_id}
-              tmdbRating={item.tmdb_vote_average ?? null}
-              imdbRating={item.imdb_rating ?? null}
-              status={item.library_status ?? null}
-            />
-          </div>
-        {/each}
-      </div>
-    {/if}
-  </div>
-
-  <!-- Trending Animes This Week -->
-  <div class="space-y-4">
-    <div class="flex items-center justify-between gap-3">
-      <h2>
-        <a href="/anime?tab=trending" class="section-link">
-          Trending Anime <Icon name="chevron-right" className="section-link-arrow" />
-        </a>
-      </h2>
-      <div class="flex items-center gap-2">
-        <div class="hidden md:flex items-center gap-1">
-          <button
-            type="button"
-            on:click={() => scrollShelf(animeShelfEl, -1)}
-            aria-label="Scroll trending animes left"
-            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
-          >
-            <Icon name="chevron-left" className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            on:click={() => scrollShelf(animeShelfEl, 1)}
-            aria-label="Scroll trending animes right"
-            class="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
-          >
-            <Icon name="chevron-right" className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-
-    {#if loading}
-      <div class="flex gap-4 overflow-hidden animate-pulse">
-        {#each Array(7) as _}
-          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 aspect-[2/3] glass-card"></div>
-        {/each}
-      </div>
-    {:else}
-      <div
-        bind:this={animeShelfEl}
-        class="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {#each trendingAnime.slice(0, 14) as item (item.anilist_id)}
-          <div class="w-[155px] sm:w-[170px] md:w-[180px] shrink-0 snap-start">
-            <MediaCard
-              mediaId={item.media_id ?? null}
-              kind="anime"
-              title={item.display_title}
-              releaseYear={item.season_year ?? null}
-              posterPath={item.cover_image ?? null}
-              anilistId={item.anilist_id}
-              anilistScore={item.anilist_average_score ?? null}
-              malScore={item.mal_score ?? null}
-              status={item.library_status ?? null}
-              airingStatus={item.status ?? null}
-              isAdult={item.is_adult ?? false}
-            />
-          </div>
-        {/each}
-      </div>
-    {/if}
-  </div>
+  <MediaShelf title="Trending Movies" href="/movies?tab=trending" cards={trendingMovies} {loading} />
+  <MediaShelf title="Trending Shows" href="/tv?tab=trending" cards={trendingShows} {loading} />
+  <MediaShelf title="Trending Anime" href="/anime?tab=trending" cards={trendingAnime} {loading} />
 
   <!-- Bottom Section: Recent Activity & Upcoming Releases (Item 10) -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-white/[0.08]">

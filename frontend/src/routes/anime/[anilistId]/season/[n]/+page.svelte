@@ -16,11 +16,16 @@
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
+  import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
+  import RedditLink from '$lib/components/tracking/RedditLink.svelte';
+  import ScoreBadges from '$lib/components/tracking/anime/ScoreBadges.svelte';
+  import SeasonNav from '$lib/components/tracking/SeasonNav.svelte';
+  import MarkSeasonButton from '$lib/components/tracking/MarkSeasonButton.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
-  import { formatEpisodeSpans, episodeInSpans } from '$lib/utils/episodes';
+  import { formatEpisodeSpans, episodeInSpans, scrollToEpisode } from '$lib/utils/episodes';
   import { isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
 
   let anime: AnimeDetailResponse | null = null;
@@ -120,52 +125,35 @@
     return null;
   }
 
+  /** Load the user's progress for every anime entry this season is made of. */
   async function loadAllSeasonTracking() {
-    const mediaIds = new Set<string>();
-    if (anime?.media_id) mediaIds.add(anime.media_id);
+    const season =
+      seasonNumber === 0
+        ? comparison?.specials_season
+        : comparison?.main_seasons?.find((s) => s.season_number === seasonNumber);
+    const known = new Map(
+      (comparison?.anime_entries ?? []).map((e) => [e.anilist_id, e.media_id] as const)
+    );
+    const mediaIds = new Set([
+      anime?.media_id,
+      ...(season?.parts ?? []).map((p) => p.media_id ?? known.get(p.anilist_id)),
+      ...(season?.episodes ?? []).flatMap((ep) => [
+        ep.fallback_media_id,
+        ...(ep.mapped_anilist_episodes ?? []).map((r) => r.media_id ?? known.get(r.anilist_id))
+      ])
+    ]);
 
-    for (const mSeason of comparison?.main_seasons ?? []) {
-      if (mSeason.season_number === seasonNumber) {
-        for (const p of mSeason.parts ?? []) {
-          if (p.media_id) mediaIds.add(p.media_id);
-        }
-        for (const ep of mSeason.episodes ?? []) {
-          for (const ref of ep.mapped_anilist_episodes ?? []) {
-            if (ref.media_id) mediaIds.add(ref.media_id);
-          }
-        }
-      }
-    }
-
-    if (seasonNumber === 0 && comparison?.specials_season) {
-      for (const p of comparison.specials_season.parts ?? []) {
-        if (p.media_id) mediaIds.add(p.media_id);
-      }
-      for (const ep of comparison.specials_season.episodes ?? []) {
-        for (const ref of ep.mapped_anilist_episodes ?? []) {
-          if (ref.media_id) mediaIds.add(ref.media_id);
-        }
-      }
-    }
-
-    for (const entry of comparison?.anime_entries ?? []) {
-      if (entry.media_id) mediaIds.add(entry.media_id);
-    }
-
-    const entries = await Promise.all(
-      Array.from(mediaIds).map(async (mid) => {
+    const next: Record<string, MediaTrackingStateResponse> = {};
+    await Promise.all(
+      [...mediaIds].map(async (mediaId) => {
+        if (!mediaId) return;
         const { data } = await api.GET('/api/v1/tracking/{media_id}', {
-          params: { path: { media_id: mid } }
+          params: { path: { media_id: mediaId } }
         });
-        return [mid, data] as const;
+        if (data) next[mediaId] = data;
       })
     );
-
-    const nextMap: Record<string, MediaTrackingStateResponse> = {};
-    for (const [mid, data] of entries) {
-      if (data) nextMap[mid] = data;
-    }
-    trackingByMediaId = nextMap;
+    trackingByMediaId = next;
   }
 
   async function refreshTrackingForMedia(mediaId: string) {
@@ -191,22 +179,10 @@
 
   $: specialsSeason = seasonNumber === 0 ? (comparison?.specials_season ?? null) : null;
 
-  $: availableAnimeSeasons = ((): Array<{ season_number: number; label: string }> => {
-    const list: Array<{ season_number: number; label: string }> = [];
-    if (comparison?.specials_season) {
-      list.push({ season_number: 0, label: 'Specials' });
-    }
-    for (const s of comparison?.main_seasons ?? []) {
-      list.push({ season_number: s.season_number, label: `S${s.season_number}` });
-    }
-    return list.sort((a, b) => a.season_number - b.season_number);
-  })();
-  $: currentSeasonIdx = availableAnimeSeasons.findIndex((s) => s.season_number === seasonNumber);
-  $: prevSeason = currentSeasonIdx > 0 ? availableAnimeSeasons[currentSeasonIdx - 1] : null;
-  $: nextSeason =
-    currentSeasonIdx >= 0 && currentSeasonIdx < availableAnimeSeasons.length - 1
-      ? availableAnimeSeasons[currentSeasonIdx + 1]
-      : null;
+  $: availableSeasons = [
+    ...(comparison?.specials_season ? [{ season_number: 0 }] : []),
+    ...(comparison?.main_seasons ?? []).map(({ season_number, name }) => ({ season_number, name }))
+  ];
 
   function animeSeasonHref(sNum: number): string {
     return preferredTmdbId != null
@@ -321,7 +297,6 @@
   $: activeEntryMediaId = activeEntryPart
     ? resolveMediaIdForAnilist(activeEntryPart.anilist_id, activeEntryPart.media_id)
     : (anime?.media_id ?? null);
-  $: activeRatingSeasonNumber = null;
   $: activeEntryRating = activeEntryMediaId
     ? (trackingByMediaId[activeEntryMediaId]?.title_rating ?? null)
     : null;
@@ -405,61 +380,36 @@
     trackableEpisodes.length > 0 &&
     !hasUnreleasedAnimeEpisodes &&
     watchedEpisodeCount >= trackableEpisodes.length;
-  $: isAllReleasedTrackableWatched =
-    releasedTrackableEpisodes.length > 0 && unwatchedReleasedTrackableCount === 0;
 
   $: firstUnreleasedEpNum =
     displayedEpisodes.find((ep) => !isAirDateReleased(ep.air_date, true))?.episode_number ?? null;
 
-  async function logMappedEpisodeWatch(ref: MappedEpisodeRef) {
+  async function changeEpisodeWatch(ref: MappedEpisodeRef, action: 'log' | 'remove') {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return;
     const key = `${ref.anilist_id}-${ref.episode_number}`;
+    const body = { media_id: mid, season_number: null, episode_number: ref.episode_number };
     busyKeys = { ...busyKeys, [key]: true };
-    try {
-      const { response } = await api.POST('/api/v1/watch-events', {
-        body: {
-          media_id: mid,
-          season_number: null,
-          episode_number: ref.episode_number
-        }
-      });
-      if (response.ok) {
-        await refreshTrackingForMedia(mid);
-      }
-    } finally {
-      busyKeys = { ...busyKeys, [key]: false };
-    }
-  }
-
-  async function unwatchMappedEpisode(ref: MappedEpisodeRef) {
-    const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
-    if (!mid) return;
-    const key = `${ref.anilist_id}-${ref.episode_number}`;
-    busyKeys = { ...busyKeys, [key]: true };
-    try {
-      const { response } = await api.POST('/api/v1/watch-events/unwatch', {
-        body: {
-          media_id: mid,
-          season_number: null,
-          episode_number: ref.episode_number
-        }
-      });
-      if (response.ok) {
-        await refreshTrackingForMedia(mid);
-      }
-    } finally {
-      busyKeys = { ...busyKeys, [key]: false };
-    }
+    const ok =
+      action === 'log'
+        ? await runAction(
+            api.POST('/api/v1/watch-events', { body }),
+            'Could not mark the episode as watched'
+          )
+        : await runAction(
+            api.POST('/api/v1/watch-events/unwatch', { body }),
+            'Could not remove the watches'
+          );
+    if (ok) await refreshTrackingForMedia(mid);
+    busyKeys = { ...busyKeys, [key]: false };
   }
 
   async function markDisplayedEpisodesWatched() {
     if (trackableEpisodes.length === 0) return;
     markingSeason = true;
     try {
-      const releasedTrackable = trackableEpisodes.filter((ep) => isAirDateReleased(ep.air_date, true));
-      const unwatched = releasedTrackable.filter((ep) => !isEpisodeWatched(ep));
-      const targetEps = unwatched.length > 0 ? unwatched : releasedTrackable;
+      const unwatched = releasedTrackableEpisodes.filter((ep) => !isEpisodeWatched(ep));
+      const targetEps = unwatched.length > 0 ? unwatched : releasedTrackableEpisodes;
 
       const items: Array<{
         media_id: string;
@@ -546,14 +496,6 @@
     });
   }
 
-  function scrollToEpisode(epNum: number) {
-    const el = document.getElementById(`episode-${epNum}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('ring-2', 'ring-indigo-500');
-      setTimeout(() => el.classList.remove('ring-2', 'ring-indigo-500'), 2000);
-    }
-  }
 </script>
 
 <svelte:head>
@@ -591,41 +533,13 @@
     {/if}
   </div>
 
-  {#if !loading && (prevSeason || nextSeason)}
-    <nav
-      aria-label="Season navigation"
-      class="relative z-30 backdrop-blur-md inline-flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
-    >
-      {#if prevSeason}
-        <a
-          href={animeSeasonHref(prevSeason.season_number)}
-          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
-        >
-          ← {prevSeason.label}
-        </a>
-        <span class="text-slate-600">·</span>
-      {/if}
-      <span class="px-2 py-0.5 font-bold text-indigo-300">
-        {seasonNumber === 0 ? 'Specials' : `S${seasonNumber}`}
-      </span>
-      {#if nextSeason}
-        <span class="text-slate-600">·</span>
-        <a
-          href={animeSeasonHref(nextSeason.season_number)}
-          class="px-2 py-0.5 rounded-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium"
-        >
-          {nextSeason.label} →
-        </a>
-      {/if}
-    </nav>
+  {#if !loading}
+    <SeasonNav seasons={availableSeasons} current={seasonNumber} hrefFor={animeSeasonHref} />
   {/if}
 </div>
 
 {#if loading}
-  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-    <span>Loading anime season episodes...</span>
-  </div>
+  <LoadingCard message="Loading anime season episodes..." />
 {:else if error || (!mainSeason && !specialsSeason && !isUnmappedFallback)}
   <div class="glass-card p-8 border-rose-400/30 text-center text-sm text-rose-300">
     {error ?? 'Season not found for this anime entry.'}
@@ -663,30 +577,12 @@
 
       <svelte:fragment slot="badges">
         <div class="flex flex-wrap items-center gap-2.5">
-          {#if mainSeason?.tmdb_score != null}
-            <span class="glass-control text-slate-100 font-semibold">
-              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span>★ {mainSeason.tmdb_score.toFixed(1)}</span>
-            </span>
-          {/if}
-          {#if mainSeason?.imdb_score != null}
-            <span class="glass-control text-slate-100 font-semibold">
-              <Icon name="imdb" className="w-11 h-5 shrink-0" />
-              <span>★ {mainSeason.imdb_score.toFixed(1)}</span>
-            </span>
-          {/if}
-          {#if activeEntryPart?.mal_score != null}
-            <span class="glass-control text-slate-100 font-semibold">
-              <Icon name="mal" className="w-5 h-5 shrink-0" />
-              <span>★ {activeEntryPart.mal_score.toFixed(2)}</span>
-            </span>
-          {/if}
-          {#if activeEntryPart?.anilist_score != null}
-            <span class="glass-control text-slate-100 font-semibold">
-              <Icon name="anilist" className="w-5 h-5 shrink-0" />
-              <span>{activeEntryPart.anilist_score}%</span>
-            </span>
-          {/if}
+          <ScoreBadges
+            tmdb={mainSeason?.tmdb_score}
+            imdb={mainSeason?.imdb_score}
+            mal={activeEntryPart?.mal_score}
+            anilist={activeEntryPart?.anilist_score}
+          />
         </div>
       </svelte:fragment>
 
@@ -705,27 +601,14 @@
 
       <svelte:fragment slot="actions">
         <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          {#if releasedTrackableEpisodes.length > 0 && !(isAllReleasedTrackableWatched && hasUnreleasedAnimeEpisodes)}
-            <button
-              type="button"
-              disabled={markingSeason}
-              on:click={markDisplayedEpisodesWatched}
-              class={isAllWatched ? 'glass-control' : 'btn-primary-action'}
-            >
-              {#if markingSeason}
-                <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-                <span>Marking...</span>
-              {:else if isAllWatched}
-                <span class="text-emerald-400 font-bold">✓</span>
-                <span>{markWatchedNoun} Watched (+ Rewatch All)</span>
-              {:else}
-                <Icon name="check" className="w-4 h-4 shrink-0" />
-                <span>
-                  Mark {hasUnreleasedAnimeEpisodes ? 'Aired' : markWatchedNoun} as Watched ({unwatchedReleasedTrackableCount} left)
-                </span>
-              {/if}
-            </button>
-          {/if}
+          <MarkSeasonButton
+            noun={markWatchedNoun}
+            total={trackableEpisodes.length}
+            released={releasedTrackableEpisodes.length}
+            left={unwatchedReleasedTrackableCount}
+            busy={markingSeason}
+            on:click={markDisplayedEpisodesWatched}
+          />
 
           {#if watchedEpisodeCount > 0}
             <ConfirmButton
@@ -739,24 +622,13 @@
           {#if activeEntryMediaId}
             <RatingInput
               mediaId={activeEntryMediaId}
-              seasonNumber={activeRatingSeasonNumber}
-              episodeNumber={null}
               rating={activeEntryRating}
               label={ratingLabel}
               on:change={() => activeEntryMediaId && refreshTrackingForMedia(activeEntryMediaId)}
             />
           {/if}
 
-          <a
-            href={`https://www.google.com/search?q=${encodeURIComponent(`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} reddit`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Search Reddit discussions"
-            aria-label="Search Reddit discussions"
-            class="glass-control !w-9 !px-0 hover:!border-orange-400/50 sm:ml-auto"
-          >
-            <Icon name="reddit" className="w-4 h-4 text-[#FF4500]" />
-          </a>
+          <RedditLink query={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber}`} className="sm:ml-auto" />
         </div>
       </svelte:fragment>
     </MediaDetailHero>
@@ -870,7 +742,7 @@
                             <button
                               type="button"
                               disabled={busyKeys[key]}
-                              on:click={() => logMappedEpisodeWatch(ref)}
+                              on:click={() => changeEpisodeWatch(ref, 'log')}
                               class={count > 0 ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
                             >
                               {#if busyKeys[key]}
@@ -886,22 +758,14 @@
                               <button
                                 type="button"
                                 disabled={busyKeys[key]}
-                                on:click={() => unwatchMappedEpisode(ref)}
+                                on:click={() => changeEpisodeWatch(ref, 'remove')}
                                 class="glass-control !h-8 !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
                               >
                                 Unwatch
                               </button>
                             {/if}
 
-                            <a
-                              href={`https://www.google.com/search?q=${encodeURIComponent(`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} episode ${ep.episode_number} reddit`)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="Search Reddit episode discussion on Google"
-                              class="glass-control !h-8 !w-8 !px-0 hover:!border-orange-400/50"
-                            >
-                              <Icon name="reddit" className="w-3.5 h-3.5 text-[#FF4500]" />
-                            </a>
+                            <RedditLink query={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} episode ${ep.episode_number}`} small />
                           </div>
 
                           <RatingInput

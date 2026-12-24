@@ -26,10 +26,12 @@
     formatFullDayLabel,
     formatCalendarPeriodHeading
   } from '$lib/utils/calendarGrid';
+  import { KIND_TABS, type MediaKind } from '$lib/utils/media';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let view: 'month' | 'week' | 'list' = 'month';
   let anchorDate: string = '';
-  let sectionFilter: 'all' | 'anime' | 'tv' | 'movie' = 'all';
+  let sectionFilter: MediaKind | '' = '';
   let lookaheadDays: CalendarLookaheadDays = $calendarLookaheadDays;
 
   let calendarData: CalendarResponse | null = null;
@@ -180,22 +182,9 @@
     loadCalendar();
   }
 
-  function filterItems(items: ReleaseItem[], kindFilter: string): ReleaseItem[] {
-    const matched = kindFilter === 'all' ? items : items.filter((i) => i.kind === kindFilter);
-    const seen = new Set<string>();
-    const unique: ReleaseItem[] = [];
-    for (const it of matched) {
-      if (it && it.id && !seen.has(it.id)) {
-        seen.add(it.id);
-        unique.push(it);
-      }
-    }
-    return unique;
-  }
-
   $: filteredDays = (calendarData?.days ?? []).map((d: CalendarDayBucket) => ({
     ...d,
-    items: filterItems(d.items ?? [], sectionFilter)
+    items: (d.items ?? []).filter((i) => !sectionFilter || i.kind === sectionFilter)
   }));
 
   $: releaseOnlyDays = filteredDays.filter((d) => d.items.length > 0);
@@ -238,7 +227,7 @@
   <!-- Header & View Controls -->
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-white">Release Calendar</h1>
+      <h1 class="page-title">Release Calendar</h1>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -270,35 +259,16 @@
       </div>
 
       <!-- Month / Week / List View Switcher -->
-      <div class="glass-inset p-1 inline-flex items-center gap-1">
-        <button
-          type="button"
-          on:click={() => handleViewChange('month')}
-          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'month'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          Month
-        </button>
-        <button
-          type="button"
-          on:click={() => handleViewChange('week')}
-          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'week'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          Week
-        </button>
-        <button
-          type="button"
-          on:click={() => handleViewChange('list')}
-          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all {view === 'list'
-            ? 'glass-control-active'
-            : 'text-slate-400 hover:text-white'}"
-        >
-          List
-        </button>
-      </div>
+      <SegmentedTabs
+        label="Calendar view"
+        tabs={[
+          { id: 'month', label: 'Month' },
+          { id: 'week', label: 'Week' },
+          { id: 'list', label: 'List' }
+        ]}
+        value={view}
+        on:change={(e) => handleViewChange(e.detail)}
+      />
     </div>
   </div>
 
@@ -317,39 +287,15 @@
 
     <div class="flex flex-wrap items-center gap-2.5">
       {#if view === 'list'}
-        <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full" role="group" aria-label="Look-ahead window">
-          {#each CALENDAR_LOOKAHEAD_OPTIONS as days (days)}
-            <button
-              type="button"
-              on:click={() => handleLookaheadChange(days)}
-              class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[10px] text-xs font-semibold transition-all {lookaheadDays === days
-                ? 'glass-control-active'
-                : 'text-slate-400 hover:text-white'}"
-            >
-              {days}d
-            </button>
-          {/each}
-        </div>
+        <SegmentedTabs
+          label="Look-ahead window"
+          tabs={CALENDAR_LOOKAHEAD_OPTIONS.map((days) => ({ id: days, label: `${days}d` }))}
+          value={lookaheadDays}
+          on:change={(e) => handleLookaheadChange(e.detail)}
+        />
       {/if}
 
-      <div class="glass-inset p-1 inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-        {#each [
-          { id: 'all', label: 'All' },
-          { id: 'anime', label: 'Anime' },
-          { id: 'tv', label: 'TV Shows' },
-          { id: 'movie', label: 'Movies' }
-        ] as tab}
-          <button
-            type="button"
-            on:click={() => (sectionFilter = tab.id as any)}
-            class="shrink-0 whitespace-nowrap px-3 py-1 rounded-[10px] text-xs font-semibold transition-all {sectionFilter === tab.id
-              ? 'glass-control-active'
-              : 'text-slate-400 hover:text-white'}"
-          >
-            {tab.label}
-          </button>
-        {/each}
-      </div>
+      <SegmentedTabs label="Section" tabs={KIND_TABS} bind:value={sectionFilter} />
     </div>
   </div>
 

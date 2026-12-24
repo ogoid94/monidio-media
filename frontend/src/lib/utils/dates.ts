@@ -64,8 +64,6 @@ export function getRelativeDayKey(dateStr: string | null | undefined): string {
   }
 }
 
-export const getDayKey = getRelativeDayKey;
-
 export function toDatetimeLocalValue(isoString: string | null | undefined): string {
   if (!isoString) return '';
   const d = new Date(isoString);
@@ -135,4 +133,15 @@ export function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return hours >= 10 || rest === 0 ? `${Math.round(minutes / 60)} h` : `${hours} h ${rest} min`;
+}
+
+export const MONTH_NAMES = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+
+/** Compact duration for statistics, e.g. "95h 53m". */
+export function formatHours(minutes: number): string {
+  const rounded = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(rounded / 60);
+  const rest = rounded % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours.toLocaleString()}h` : `${hours.toLocaleString()}h ${rest}m`;
 }

@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import type { EpisodeItem } from '$lib/api';
   import { isAirDateReleased } from '$lib/utils/dates';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   export let episodes: EpisodeItem[] = [];
   export let defaultSource: 'tmdb' | 'imdb' | 'avg' = 'avg';
@@ -71,19 +72,7 @@
     <!-- Source Selector -->
     <div class="flex items-center gap-2 self-start sm:self-auto">
       <span class="bento-label !text-[10px]">Source</span>
-      <div class="glass-inset p-1 inline-flex items-center gap-1">
-        {#each SOURCE_OPTIONS as opt (opt.id)}
-          <button
-            type="button"
-            on:click={() => (source = opt.id)}
-            class="h-7 px-2.5 rounded-[8px] text-xs font-semibold transition-all {source === opt.id
-              ? 'glass-control-active'
-              : 'text-slate-400 hover:text-slate-200'}"
-          >
-            {opt.label}
-          </button>
-        {/each}
-      </div>
+      <SegmentedTabs label="Rating source" tabs={SOURCE_OPTIONS} bind:value={source} />
     </div>
   </div>
 

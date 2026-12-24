@@ -196,6 +196,77 @@
     color: #e0e7ff;
   }
 
+  /* Segmented tab (SegmentedTabs.svelte): finger-sized on phones */
+  .segment {
+    @apply shrink-0 whitespace-nowrap h-9 sm:h-8 px-3 sm:px-3.5 rounded-[10px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150;
+  }
+
+  /* Small selectable chip for filters */
+  .filter-chip {
+    @apply inline-flex items-center gap-1 h-8 sm:h-7 px-3 sm:px-2.5 rounded-full border text-[11px] font-medium touch-manipulation transition-colors duration-150;
+  }
+  .filter-chip:not([aria-pressed='true']) {
+    border-color: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgb(203 213 225);
+  }
+  .filter-chip:not([aria-pressed='true']):hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+  html.light .filter-chip:not([aria-pressed='true']) {
+    background: rgba(15, 23, 42, 0.04);
+    border-color: rgba(15, 23, 42, 0.1);
+    color: #334155;
+  }
+  html.light .filter-chip:not([aria-pressed='true']):hover {
+    background: rgba(15, 23, 42, 0.08);
+  }
+
+  .current-badge {
+    @apply text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/35 font-bold uppercase;
+  }
+
+  /* Handles of the two-ended range slider */
+  .range-thumb::-webkit-slider-thumb {
+    @apply pointer-events-auto appearance-none w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-indigo-500 shadow-md;
+  }
+  .range-thumb::-moz-range-thumb {
+    @apply pointer-events-auto w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-indigo-500 shadow-md;
+  }
+
+  /* Round icon buttons */
+  .round-action {
+    @apply w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-white/15 bg-white/[0.04] text-slate-200 inline-flex items-center justify-center touch-manipulation transition-colors duration-150 disabled:opacity-50;
+  }
+  .shelf-arrow {
+    @apply w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 inline-flex items-center justify-center transition-colors;
+  }
+  html.light .round-action,
+  html.light .shelf-arrow {
+    border-color: rgba(15, 23, 42, 0.15);
+    background-color: rgba(15, 23, 42, 0.03);
+    color: #334155;
+  }
+
+  /* Page frame */
+  .page-header {
+    @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4;
+  }
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-white;
+  }
+  html.light .page-title {
+    color: #0f172a;
+  }
+
+  /* Poster grids */
+  .media-grid {
+    @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5;
+  }
+  .media-grid-compact {
+    @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4;
+  }
+
   /* 8. Bento card section heading */
   .bento-label {
     @apply text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400/90;

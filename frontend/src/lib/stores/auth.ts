@@ -82,11 +82,4 @@ export const isAdmin: Readable<boolean> = derived(authStore, ($auth) =>
   Boolean($auth.user?.is_admin)
 );
 
-export const isAuthenticated: Readable<boolean> = derived(
-  authStore,
-  ($auth) => $auth.isAuthenticated
-);
-
 export const authLoading: Readable<boolean> = derived(authStore, ($auth) => $auth.loading);
-
-export const authError: Readable<string | null> = derived(authStore, ($auth) => $auth.error);

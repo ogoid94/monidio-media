@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import RedditLink from './RedditLink.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import { hideSpoilers } from '$lib/stores/preferences';
   import { tmdbImageUrl } from '$lib/utils/media';
@@ -210,15 +211,7 @@
             {/if}
 
             {#if redditSearchQuery}
-              <a
-                href={`https://www.google.com/search?q=${encodeURIComponent(redditSearchQuery)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Search Reddit episode discussion on Google"
-                class="glass-control !h-8 !w-8 !px-0 hover:!border-orange-400/50"
-              >
-                <Icon name="reddit" className="w-3.5 h-3.5 text-[#FF4500]" />
-              </a>
+              <RedditLink query={redditSearchQuery} small />
             {/if}
 
             <slot name="actions" />

@@ -4,7 +4,7 @@
 
 <section class="space-y-6 max-w-3xl">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-white">About &amp; Attributions</h1>
+    <h1 class="page-title">About &amp; Attributions</h1>
   </div>
 
   <div class="glass-card divide-y divide-white/[0.07]">

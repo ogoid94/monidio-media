@@ -1,4 +1,27 @@
 export type MediaKind = 'movie' | 'tv' | 'anime';
+export type LibraryStatus = 'watching' | 'completed' | 'plan_to_watch' | 'dropped';
+
+export const LIBRARY_STATUSES: { id: LibraryStatus; label: string }[] = [
+  { id: 'watching', label: 'Watching' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'plan_to_watch', label: 'Plan to Watch' },
+  { id: 'dropped', label: 'Dropped' }
+];
+
+export const KIND_TABS: { id: MediaKind | ''; label: string }[] = [
+  { id: '', label: 'All' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'movie', label: 'Movies' },
+  { id: 'tv', label: 'TV Shows' }
+];
+
+export function parseKind(value: string | null): MediaKind | '' {
+  return KIND_TABS.find((t) => t.id === value)?.id ?? '';
+}
+
+export function parseLibraryStatus(value: string | null): LibraryStatus | '' {
+  return LIBRARY_STATUSES.find((s) => s.id === value)?.id ?? '';
+}
 
 export function tmdbImageUrl(
   path: string | null | undefined,
@@ -70,18 +93,7 @@ export const LIBRARY_STATUS_DOT: Record<string, string> = {
 };
 
 export function formatLibraryStatus(status: string): string {
-  switch (status) {
-    case 'watching':
-      return 'Watching';
-    case 'completed':
-      return 'Completed';
-    case 'plan_to_watch':
-      return 'Plan to Watch';
-    case 'dropped':
-      return 'Dropped';
-    default:
-      return status.replace(/_/g, ' ');
-  }
+  return LIBRARY_STATUSES.find((s) => s.id === status)?.label ?? status.replace(/_/g, ' ');
 }
 
 export function computePopoverOffset(

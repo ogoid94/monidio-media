@@ -6,120 +6,81 @@
     type ShowDetailResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
-  import StatusPicker from '$lib/components/tracking/StatusPicker.svelte';
-  import FollowToggle from '$lib/components/tracking/FollowToggle.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
-  import ListPicker from '$lib/components/tracking/ListPicker.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
+  import CommunityRating from '$lib/components/tracking/CommunityRating.svelte';
+  import TrackingBar from '$lib/components/tracking/TrackingBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
+  import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
+  import { formatIsoDateLong } from '$lib/utils/dates';
+  import { epCode } from '$lib/utils/episodes';
+  import { redirectedAnimeId, resolveTitleId } from '$lib/utils/titleLookup';
   import { tmdbImageUrl } from '$lib/utils/media';
 
   let show: ShowDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
   let loading = true;
-  let resolvingImdb = false;
   let error: string | null = null;
-  let markingShow = false;
-  let unwatchingShow = false;
 
   $: todayStr = new Date().toISOString().slice(0, 10);
   $: isUnreleased = (!show?.first_air_date || show.first_air_date > todayStr) && (totalEpisodes ?? 0) === 0;
 
-  $: rawId = $page.params.id;
-  $: if (rawId) {
-    if (rawId.startsWith('tt')) {
-      resolveImdbAndLoad(rawId);
-    } else {
-      const num = Number(rawId);
-      if (!isNaN(num) && num > 0) {
-        loadShow(num);
-      } else {
-        error = 'Invalid TV show identifier.';
-        loading = false;
-      }
-    }
-  }
+  $: if ($page.params.id) load($page.params.id);
 
-  async function resolveImdbAndLoad(tconst: string) {
+  async function load(rawId: string) {
     loading = true;
-    resolvingImdb = true;
     error = null;
-    const { data } = await api.GET('/api/v1/imdb/posters', {
-      params: {
-        query: {
-          tconst: [tconst],
-          section: 'tv'
-        }
-      }
-    });
-    const resolved = data?.posters?.[tconst];
-    if (resolved && resolved.tmdb_id) {
-      goto(`/tv/${resolved.tmdb_id}`, { replaceState: true });
-      await loadShow(resolved.tmdb_id);
-    } else {
-      error = `IMDb title ${tconst} could not be matched with a TMDB TV entry.`;
+    tracking = null;
+    const found = await resolveTitleId(rawId, 'tv');
+    if ('error' in found) {
+      error = found.error;
       loading = false;
+      return;
     }
-    resolvingImdb = false;
-  }
-
-  async function loadShow(id: number) {
-    loading = true;
-    error = null;
-    const { data, error: apiErr, response } = await api.GET('/api/v1/tv/{tmdb_id}', {
-      params: { path: { tmdb_id: id } }
-    });
-    const redirectedAnilistId =
-      response?.headers?.get('x-anilist-id') ||
-      (data as any)?.anilist_id ||
-      response?.url?.match(/\/anime\/(\d+)/)?.[1];
-    if (redirectedAnilistId) {
-      goto(`/anime/${redirectedAnilistId}`, { replaceState: true });
+    if (String(found.tmdbId) !== rawId) {
+      await goto(`/tv/${found.tmdbId}`, { replaceState: true });
       return;
     }
 
-    if (apiErr || !data) {
-      error = 'TV show entry not found.';
-      show = null;
-      loading = false;
-    } else {
-      show = data;
-      loading = false;
-      syncMediaStatusInDiscoverState({
-        mediaId: show.media_id,
-        tmdbId: show.tmdb_id,
-        imdbRating: show.imdb_rating,
-        tmdbRating: show.tmdb_vote_average
-      });
-      await loadTracking(show.media_id);
-      syncMediaStatusInDiscoverState({
-        mediaId: show.media_id,
-        tmdbId: show.tmdb_id,
-        status: tracking?.library_entry?.status ?? null,
-        imdbRating: show.imdb_rating,
-        tmdbRating: show.tmdb_vote_average
-      });
+    const { data, response } = await api.GET('/api/v1/tv/{tmdb_id}', {
+      params: { path: { tmdb_id: found.tmdbId } }
+    });
+    const anilistId = redirectedAnimeId(response);
+    if (anilistId) {
+      goto(`/anime/${anilistId}`, { replaceState: true });
+      return;
     }
+    if (rawId !== $page.params.id) return;
+    show = data ?? null;
+    if (!show) error = 'TV show entry not found.';
+    loading = false;
+    await loadTracking();
   }
 
-  async function loadTracking(mediaId: string) {
+  async function loadTracking() {
+    if (!show) return;
     const { data } = await api.GET('/api/v1/tracking/{media_id}', {
-      params: { path: { media_id: mediaId } }
+      params: { path: { media_id: show.media_id } }
     });
-    if (data) {
-      tracking = data;
-    }
+    if (data?.media_id !== show?.media_id) return;
+    if (data) tracking = data;
+    syncMediaStatusInDiscoverState({
+      mediaId: show.media_id,
+      tmdbId: show.tmdb_id,
+      status: tracking?.library_entry?.status ?? null,
+      imdbRating: show.imdb_rating,
+      tmdbRating: show.tmdb_vote_average
+    });
   }
 
   $: episodesWatched = tracking?.library_entry?.episodes_watched ?? 0;
@@ -131,34 +92,24 @@
     return acc;
   }, {});
 
-  async function markWholeShowWatched() {
-    if (!show) return;
-    markingShow = true;
-    await runAction(api.POST('/api/v1/watch-events/pass', {
-      body: { media_id: show.media_id }
-    }), 'Could not mark the show as watched');
-    await loadTracking(show.media_id);
-    syncMediaStatusInDiscoverState({
-      mediaId: show.media_id,
-      tmdbId: show.tmdb_id,
-      status: tracking?.library_entry?.status ?? null
-    });
-    markingShow = false;
-  }
+  $: nextEpisode = tracking?.library_entry?.next_episode ?? null;
+  $: finished = episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes;
+  $: isUpToDate =
+    episodesWatched > 0 && totalEpisodes != null && !finished && !nextEpisode;
 
-  async function unwatchWholeShow() {
-    if (!show) return;
-    unwatchingShow = true;
-    await runAction(api.POST('/api/v1/watch-events/unwatch', {
-      body: { media_id: show.media_id }
-    }), 'Could not remove the watches');
-    await loadTracking(show.media_id);
-    syncMediaStatusInDiscoverState({
-      mediaId: show.media_id,
-      tmdbId: show.tmdb_id,
-      status: tracking?.library_entry?.status ?? null
-    });
-    unwatchingShow = false;
+  async function markNextEpisode() {
+    if (!show || !nextEpisode) return;
+    await runAction(
+      api.POST('/api/v1/watch-events', {
+        body: {
+          media_id: show.media_id,
+          season_number: nextEpisode.season_number ?? 1,
+          episode_number: nextEpisode.episode_number
+        }
+      }),
+      'Could not mark the episode as watched'
+    );
+    await loadTracking();
   }
 </script>
 
@@ -171,10 +122,7 @@
 </div>
 
 {#if loading}
-  <div class="glass-card p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
-    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-    <span>{resolvingImdb ? 'Resolving title from IMDb catalog...' : 'Loading TV show details...'}</span>
-  </div>
+  <LoadingCard message="Loading TV show details..." />
 {:else if error || !show}
   <div class="glass-card p-8 border-rose-400/30 text-center space-y-4">
     <p class="text-sm text-rose-300">{error ?? 'TV show not found.'}</p>
@@ -232,98 +180,35 @@
       </svelte:fragment>
 
       <!-- Inset Tracker Control Bar -->
-      <div slot="actions" class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-        <StatusPicker
-          mediaId={show.media_id}
-          tmdbId={show.tmdb_id}
-          status={tracking?.library_entry?.status ?? null}
-          {isUnreleased}
-          on:change={() => show && loadTracking(show.media_id)}
-        />
-        <FollowToggle
-          mediaId={show.media_id}
-          isFollowed={tracking?.library_entry?.is_followed ?? false}
-          on:change={() => show && loadTracking(show.media_id)}
-        />
-        <ListPicker
-          mediaId={show.media_id}
-          listIds={tracking?.list_ids ?? []}
-          isFavourite={tracking?.is_favourite ?? false}
-          on:change={() => show && loadTracking(show.media_id)}
-        />
-        {#if !isUnreleased}
-          {@const isUpToDateAiring =
-            episodesWatched > 0 &&
-            totalEpisodes != null &&
-            episodesWatched < totalEpisodes &&
-            !tracking?.library_entry?.next_episode}
-          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            {#if !isUpToDateAiring}
-              <button
-                type="button"
-                disabled={markingShow}
-                on:click={markWholeShowWatched}
-                class="flex-1 sm:flex-initial {episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes
-                  ? 'glass-control'
-                  : 'btn-primary-action'}"
-              >
-                {#if markingShow}
-                  <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-                  <span>...</span>
-                {:else if episodesWatched > 0 && totalEpisodes != null && episodesWatched >= totalEpisodes}
-                  <span>+ Rewatch All</span>
-                {:else}
-                  <Icon name="check" className="w-4 h-4 shrink-0" />
-                  <span>Mark All Watched</span>
-                {/if}
-              </button>
-            {/if}
-            {#if episodesWatched > 0}
-              <ConfirmButton
-                label="Unwatch All"
-                confirmLabel="Remove all watches?"
-                busy={unwatchingShow}
-                on:confirm={unwatchWholeShow}
-              />
-            {/if}
-          </div>
-        {/if}
-      </div>
+      <TrackingBar
+        slot="actions"
+        mediaId={show.media_id}
+        tmdbId={show.tmdb_id}
+        {tracking}
+        {isUnreleased}
+        noun="show"
+        canFollow
+        watchCount={episodesWatched}
+        {finished}
+        canMark={!isUpToDate}
+        on:change={loadTracking}
+      />
 
       <!-- Up Next Episode Banner -->
-      {#if tracking?.library_entry?.next_episode}
-        {@const nextEp = tracking.library_entry.next_episode}
-        <div class="glass-inset p-3.5 !border-indigo-400/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      {#if nextEpisode}
+        {@const code = epCode(nextEpisode.season_number ?? 1, nextEpisode.episode_number)}
+        <div
+          class="glass-inset p-3.5 !border-indigo-400/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+        >
           <div class="text-xs text-slate-200">
             <span class="font-semibold text-indigo-300">Next Up:</span>
-            <span class="font-mono font-bold text-white ml-1">
-              S{nextEp.season_number ?? 1}E{nextEp.episode_number}
-            </span>
+            <span class="font-mono font-bold text-white ml-1">{code}</span>
             <span class="font-mono text-slate-400 ml-2">
               ({episodesWatched} / {totalEpisodes ?? '—'} watched)
             </span>
           </div>
-          <button
-            type="button"
-            on:click={async () => {
-              if (!show) return;
-              await runAction(api.POST('/api/v1/watch-events', {
-                body: {
-                  media_id: show.media_id,
-                  season_number: nextEp.season_number ?? 1,
-                  episode_number: nextEp.episode_number
-                }
-              }), 'Could not mark the episode as watched');
-              await loadTracking(show.media_id);
-              syncMediaStatusInDiscoverState({
-                mediaId: show.media_id,
-                tmdbId: show.tmdb_id,
-                status: tracking?.library_entry?.status ?? null
-              });
-            }}
-            class="btn-primary-action !h-8"
-          >
-            Mark S{nextEp.season_number ?? 1}E{nextEp.episode_number} Watched
+          <button type="button" on:click={markNextEpisode} class="btn-primary-action !h-8">
+            Mark {code} Watched
           </button>
         </div>
       {/if}
@@ -340,40 +225,21 @@
               mediaId={show.media_id}
               rating={tracking?.title_rating ?? null}
               label="Your Score"
-              on:change={() => show && loadTracking(show.media_id)}
+              on:change={loadTracking}
             />
 
-            <a
-              href={show.tmdb_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="glass-control hover:!border-cyan-400/50"
-            >
-              <Icon name="tmdb" className="w-11 h-5 shrink-0" />
-              <span class="font-bold text-white">
-                {show.tmdb_vote_average != null ? `${show.tmdb_vote_average.toFixed(1)} / 10` : 'N/A'}
-              </span>
-              {#if show.tmdb_vote_count != null}
-                <span class="text-slate-400 text-[11px]">({show.tmdb_vote_count.toLocaleString()})</span>
-              {/if}
-            </a>
-
-            {#if show.imdb_url}
-              <a
-                href={show.imdb_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="glass-control hover:!border-amber-400/50"
-              >
-                <Icon name="imdb" className="w-11 h-5 shrink-0" />
-                <span class="font-bold text-white">
-                  {show.imdb_rating != null ? `${show.imdb_rating.toFixed(1)} / 10` : 'N/A'}
-                </span>
-                {#if show.imdb_votes != null}
-                  <span class="text-slate-400 text-[11px]">({show.imdb_votes.toLocaleString()})</span>
-                {/if}
-              </a>
-            {/if}
+            <CommunityRating
+              provider="tmdb"
+              url={show.tmdb_url}
+              score={show.tmdb_vote_average}
+              votes={show.tmdb_vote_count}
+            />
+            <CommunityRating
+              provider="imdb"
+              url={show.imdb_url}
+              score={show.imdb_rating}
+              votes={show.imdb_votes}
+            />
 
             <ExternalRatingsRow ratings={show.external_ratings ?? []} />
           </div>
@@ -387,98 +253,35 @@
     <MediaBentoMeta
       title={show.name}
       trailerUrl={show.trailer_url}
-      languages={show.spoken_languages ?? (show.origin_country ?? [])}
-    >
-      <!-- Card 1: Broadcast & Format -->
-      <svelte:fragment slot="card-1">
-        <h2 class="bento-label mb-3.5">Broadcast & Format</h2>
-        <div class="space-y-1.5">
-          {#if show.status}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Status</span>
-              <span class="font-semibold text-slate-200">{show.status}</span>
-            </div>
-          {/if}
-          {#if show.type}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Type</span>
-              <span class="font-semibold text-slate-200">{show.type}</span>
-            </div>
-          {/if}
-          {#if show.number_of_seasons != null}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Seasons</span>
-              <span class="font-semibold text-slate-200">{show.number_of_seasons}</span>
-            </div>
-          {/if}
-          {#if show.number_of_episodes != null}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Episodes</span>
-              <span class="font-semibold text-slate-200">{show.number_of_episodes}</span>
-            </div>
-          {/if}
-          {#if show.episode_run_time && show.episode_run_time.length > 0}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">Runtime</span>
-              <span class="font-semibold text-slate-200">{show.episode_run_time[0]} min</span>
-            </div>
-          {/if}
-          {#if show.first_air_date}
-            <div class="flex items-center justify-between text-xs py-1">
-              <span class="text-slate-400">First Aired</span>
-              <span class="font-semibold text-slate-200">{show.first_air_date}</span>
-            </div>
-          {/if}
-        </div>
-      </svelte:fragment>
-
-      <!-- Card 2: Production -->
-      <svelte:fragment slot="card-2">
-        <h2 class="bento-label mb-3.5">Production</h2>
-        <div class="space-y-3 text-xs">
-          {#if show.networks && show.networks.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Networks</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each show.networks as net (net)}
-                  <span class="meta-chip">{net}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if show.production_companies && show.production_companies.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Companies</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each show.production_companies as comp (comp.name)}
-                  <span class="meta-chip">{comp.name}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if show.production_countries && show.production_countries.length > 0}
-            <div>
-              <span class="text-slate-400 block mb-1.5">Countries</span>
-              <div class="flex flex-wrap gap-1.5">
-                {#each show.production_countries as country (country)}
-                  <span class="meta-chip">{country}</span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-          {#if (!show.networks || show.networks.length === 0) && (!show.production_companies || show.production_companies.length === 0) && (!show.production_countries || show.production_countries.length === 0)}
-            <p class="text-slate-500">No network or studio metadata reported.</p>
-          {/if}
-        </div>
-      </svelte:fragment>
-    </MediaBentoMeta>
+      languages={show.spoken_languages ?? show.origin_country ?? []}
+      factsTitle="Broadcast & Format"
+      facts={[
+        { label: 'Status', value: show.status },
+        { label: 'Type', value: show.type },
+        { label: 'Seasons', value: show.number_of_seasons },
+        { label: 'Episodes', value: show.number_of_episodes },
+        {
+          label: 'Runtime',
+          value: show.episode_run_time?.[0] ? `${show.episode_run_time[0]} min` : null
+        },
+        {
+          label: 'First Aired',
+          value: show.first_air_date ? formatIsoDateLong(show.first_air_date) : null
+        }
+      ]}
+      production={[
+        { label: 'Networks', items: show.networks ?? [] },
+        { label: 'Companies', items: (show.production_companies ?? []).map((c) => c.name) },
+        { label: 'Countries', items: show.production_countries ?? [] }
+      ]}
+    />
 
     <!-- Personal Notes Editor -->
     <div class="glass-card p-6">
       <NotesEditor
         mediaId={show.media_id}
         notes={tracking?.library_entry?.notes ?? null}
-        on:saved={() => show && loadTracking(show.media_id)}
+        on:saved={loadTracking}
       />
     </div>
 
@@ -559,7 +362,6 @@
         </div>
       </div>
     {/if}
-
 
     <!-- Cast Section with Portrait Cards -->
     <CastStrip cast={show.cast ?? []} />

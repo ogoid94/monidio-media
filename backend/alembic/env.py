@@ -15,11 +15,14 @@ from app.anime.models import (
     AnimeTag,
     MalStat,
 )
+from app.boardgames.models import BoardGame
+from app.books.models import Book
 from app.catalog.models import Media
 from app.core.backup.models import BackupRun
 from app.core.config import get_settings
 from app.core.db import Base
 from app.core.jobs.models import Job
+from app.games.models import Game
 from app.imports.models import ImportRun, UserSourceSync
 from app.ingestion.models import IngestionRun
 from app.screen.models import (
@@ -48,6 +51,9 @@ _models = (
     MalStat,
     IngestionRun,
     Media,
+    Book,
+    BoardGame,
+    Game,
     BackupRun,
     Job,
     Movie,

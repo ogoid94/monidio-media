@@ -1,4 +1,4 @@
-"""Calendar service computing movie, TV, and TMDB-mapped anime schedules (M7, PRD §8)."""
+"""Calendar service computing movie, TV, anime and video game schedules (M7, PRD §8)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from app.calendar.schemas import (
     CalendarViewLiteral,
 )
 from app.core.datetime_utils import DEFAULT_TIMEZONE, resolve_user_tz
+from app.games.service import cover_url
 
 MAX_WINDOW_DAYS = 93
 
@@ -141,6 +142,44 @@ async def _movie_releases(
     return items
 
 
+async def _game_releases(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    window: Window,
+) -> list[CalendarReleaseItem]:
+    """Return followed video games released in the window (S-13)."""
+    rows = (
+        await session.execute(
+            text(
+                """
+                SELECT g.media_id, g.igdb_id, g.title, g.cover_image_id, g.first_release_date,
+                       le.status AS library_status
+                FROM library_entries le
+                JOIN games g ON g.media_id = le.media_id
+                WHERE le.user_id = :uid
+                  AND le.is_followed = true
+                  AND g.first_release_date BETWEEN :win_start AND :win_end
+                """
+            ),
+            {"uid": user_id, "win_start": window[0], "win_end": window[1]},
+        )
+    ).mappings().all()
+    return [
+        CalendarReleaseItem(
+            id=f"game:{r['media_id']}:{r['first_release_date'].isoformat()}",
+            media_id=r["media_id"],
+            kind="game",
+            external_id=str(r["igdb_id"]),
+            title=r["title"],
+            poster_path=cover_url(r["cover_image_id"]),
+            release_date=r["first_release_date"],
+            library_status=r["library_status"],
+            can_mark_watched=False,
+        )
+        for r in rows
+    ]
+
+
 async def _tv_releases(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -260,7 +299,7 @@ async def get_user_calendar(
     now_utc: datetime | None = None,
     tmdb_client: Any = None,
 ) -> CalendarResponse:
-    """Return upcoming movie, TV, and TMDB-mapped anime releases for followed titles."""
+    """Return upcoming movie, TV, anime and video game releases for followed titles."""
     current_utc = now_utc or datetime.now(UTC)
     if current_utc.tzinfo is None:
         current_utc = current_utc.replace(tzinfo=UTC)
@@ -287,6 +326,7 @@ async def get_user_calendar(
     window = (win_start, win_end)
     items = [
         *await _movie_releases(session, user_id, window),
+        *await _game_releases(session, user_id, window),
         *await _tv_releases(session, user_id, window),
         *await get_anime_releases(session, user_id, window, user_tz, tmdb_client=tmdb_client),
     ]

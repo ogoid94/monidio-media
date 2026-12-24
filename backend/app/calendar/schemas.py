@@ -11,17 +11,18 @@ from pydantic import BaseModel, Field
 from app.tracking.schemas import LibraryStatus
 
 CalendarViewLiteral = Literal["month", "week", "list"]
-CalendarMediaKindLiteral = Literal["movie", "tv", "anime"]
+CalendarMediaKindLiteral = Literal["movie", "tv", "anime", "game"]
 
 
 class CalendarReleaseItem(BaseModel):
-    """Single upcoming episode or movie release on the user's calendar."""
+    """Single upcoming episode, movie or video game release on the user's calendar."""
 
     id: str
     media_id: uuid.UUID
     kind: CalendarMediaKindLiteral
     tmdb_id: int | None = None
     anilist_id: int | None = None
+    external_id: str | None = None
     title: str
     poster_path: str | None = None
     release_date: date

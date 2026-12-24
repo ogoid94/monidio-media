@@ -26,7 +26,14 @@ from app.admin.schemas import (
 from app.core.backup.models import BackupRun
 from app.core.cache import get_cache_stats
 from app.core.config import Settings, get_settings
-from app.core.jobs import Job, JobStatus, enqueue_job, get_lane_status
+from app.core.jobs import (
+    InvalidJobTypeError,
+    Job,
+    JobStatus,
+    JobType,
+    enqueue_job,
+    get_lane_status,
+)
 from app.ingestion.runs import list_ingestion_runs
 from app.screen.models import TmdbOverride
 from app.screen.schemas import (
@@ -46,6 +53,8 @@ async def trigger_admin_job(
     admin_user_id: uuid.UUID,
 ) -> EnqueueJobResponse:
     """Enqueue a background job triggered by an administrator."""
+    if body.type == JobType.BOARDGAME_IMPORT:
+        raise InvalidJobTypeError(body.type)  # needs an uploaded file
     job = await enqueue_job(
         session,
         job_type=body.type,

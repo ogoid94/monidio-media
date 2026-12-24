@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/boardgames/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Board Games
+         * @description Store an uploaded CSV and enqueue the import job.
+         */
+        post: operations["upload_board_games_api_v1_admin_boardgames_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/cache": {
         parameters: {
             query?: never;
@@ -352,6 +372,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boardgames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Board Games
+         * @description Browse and search the uploaded catalogue.
+         */
+        get: operations["get_board_games_api_v1_boardgames_get"];
+        put?: never;
+        /**
+         * Post Board Game
+         * @description Add a game that isn't in the catalogue.
+         */
+        post: operations["post_board_game_api_v1_boardgames_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boardgames/{external_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Board Game
+         * @description Return one board game by its BGG ID.
+         */
+        get: operations["get_board_game_api_v1_boardgames__external_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Books
+         * @description Search books by title or author.
+         */
+        get: operations["get_books_api_v1_books_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/books/{external_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Book
+         * @description Return one book by its Open Library work ID.
+         */
+        get: operations["get_book_api_v1_books__external_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calendar": {
         parameters: {
             query?: never;
@@ -364,6 +468,66 @@ export interface paths {
          * @description Return upcoming episodes and releases for followed titles in the user's timezone.
          */
         get: operations["get_calendar_api_v1_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Games
+         * @description Return a page of Discover, Trending or search results.
+         */
+        get: operations["get_games_api_v1_games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Filters
+         * @description Return the genres and platforms offered in Discover.
+         */
+        get: operations["get_filters_api_v1_games_filters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{external_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Game
+         * @description Return one video game by its IGDB ID.
+         */
+        get: operations["get_game_api_v1_games__external_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -507,7 +671,7 @@ export interface paths {
         put?: never;
         /**
          * Quick Add Library Entry
-         * @description Quick-add or update a library entry by media_id, tmdb_id, or anilist_id.
+         * @description Quick-add or update a library entry by media_id or provider ID.
          */
         post: operations["quick_add_library_entry_api_v1_library_quick_post"];
         delete?: never;
@@ -1668,6 +1832,8 @@ export interface components {
          * @description Whether each external API key is configured; never contains the key itself.
          */
         ApiKeyStatus: {
+            /** Igdb */
+            igdb: boolean;
             /** Mdblist */
             mdblist: boolean;
             /** Tmdb */
@@ -1733,10 +1899,154 @@ export interface components {
             /** Total Runs */
             total_runs: number;
         };
+        /**
+         * BoardGameCreate
+         * @description A game added by hand (S-10).
+         */
+        BoardGameCreate: {
+            /** Bgg Link */
+            bgg_link: string;
+            /** Description */
+            description?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Max Players */
+            max_players?: number | null;
+            /** Max Playtime */
+            max_playtime?: number | null;
+            /** Min Players */
+            min_players?: number | null;
+            /** Min Playtime */
+            min_playtime?: number | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * BoardGameCreateResponse
+         * @description Result of adding a game by hand.
+         */
+        BoardGameCreateResponse: {
+            /** Created */
+            created: boolean;
+            /** External Id */
+            external_id: string;
+        };
+        /**
+         * BoardGameDetailResponse
+         * @description Detail page of a board game.
+         */
+        BoardGameDetailResponse: {
+            /** Average Rating */
+            average_rating?: number | null;
+            /** Best Players */
+            best_players?: string | null;
+            /** Categories */
+            categories?: string[];
+            /** Description */
+            description?: string | null;
+            /** Designers */
+            designers?: string[];
+            /** External Id */
+            external_id: string;
+            /** Geek Rating */
+            geek_rating?: number | null;
+            /** Max Players */
+            max_players?: number | null;
+            /** Max Playtime */
+            max_playtime?: number | null;
+            /** Mechanics */
+            mechanics?: string[];
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Min Age */
+            min_age?: number | null;
+            /** Min Players */
+            min_players?: number | null;
+            /** Min Playtime */
+            min_playtime?: number | null;
+            /** Overall Rank */
+            overall_rank?: number | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Short Description */
+            short_description?: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Users Rated */
+            users_rated?: number | null;
+            /** Weight */
+            weight?: number | null;
+            /** Year Rank */
+            year_rank?: number | null;
+        };
+        /**
+         * BoardGameUploadResponse
+         * @description An accepted CSV upload; the job writes its report to the run history.
+         */
+        BoardGameUploadResponse: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /** Body_upload_board_games_api_v1_admin_boardgames_upload_post */
+        Body_upload_board_games_api_v1_admin_boardgames_upload_post: {
+            /** File */
+            file: string;
+            /**
+             * Per Year
+             * @default 50
+             */
+            per_year: number;
+        };
         /** Body_upload_import_file_api_v1_imports__source__post */
         Body_upload_import_file_api_v1_imports__source__post: {
             /** File */
             file: string;
+        };
+        /**
+         * BookDetailResponse
+         * @description Detail page of a book.
+         */
+        BookDetailResponse: {
+            /** Authors */
+            authors?: string[];
+            /** Description */
+            description?: string | null;
+            /** External Id */
+            external_id: string;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Pages */
+            pages?: number | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
         };
         /**
          * BreakdownItem
@@ -1828,7 +2138,7 @@ export interface components {
         };
         /**
          * CalendarReleaseItem
-         * @description Single upcoming episode or movie release on the user's calendar.
+         * @description Single upcoming episode, movie or video game release on the user's calendar.
          */
         CalendarReleaseItem: {
             /** Anilist Id */
@@ -1842,6 +2152,8 @@ export interface components {
             episode_number?: number | null;
             /** Episode Title */
             episode_title?: string | null;
+            /** External Id */
+            external_id?: string | null;
             /** Id */
             id: string;
             /**
@@ -1853,7 +2165,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "movie" | "tv" | "anime";
+            kind: "movie" | "tv" | "anime" | "game";
             /** Library Status */
             library_status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
             /**
@@ -2299,6 +2611,66 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * GameDetailResponse
+         * @description Detail page of a video game.
+         */
+        GameDetailResponse: {
+            /** Developers */
+            developers?: string[];
+            /** External Id */
+            external_id: string;
+            /** Genres */
+            genres?: string[];
+            /**
+             * Is Unreleased
+             * @default false
+             */
+            is_unreleased: boolean;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Platforms */
+            platforms?: string[];
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Rating Count */
+            rating_count?: number | null;
+            /** Release Date */
+            release_date?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Score */
+            score?: number | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * GameFilterOption
+         * @description One genre or platform of the Discover filter.
+         */
+        GameFilterOption: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * GameFiltersResponse
+         * @description Genres and platforms offered in Discover.
+         */
+        GameFiltersResponse: {
+            /** Genres */
+            genres?: components["schemas"]["GameFilterOption"][];
+            /** Platforms */
+            platforms?: components["schemas"]["GameFilterOption"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2634,6 +3006,10 @@ export interface components {
              * @default 0
              */
             episodes_watched: number;
+            /** External Id */
+            external_id?: string | null;
+            /** Hours Played */
+            hours_played?: number | null;
             /**
              * Id
              * Format: uuid
@@ -2646,11 +3022,7 @@ export interface components {
             is_adult: boolean;
             /** Is Followed */
             is_followed: boolean;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "movie" | "tv" | "anime";
+            kind: components["schemas"]["MediaKind"];
             /**
              * Media Id
              * Format: uuid
@@ -2661,6 +3033,13 @@ export interface components {
             notes?: string | null;
             /** Notes Updated At */
             notes_updated_at?: string | null;
+            /** Platform */
+            platform?: string | null;
+            /**
+             * Play Count
+             * @default 0
+             */
+            play_count: number;
             /** Poster Path */
             poster_path?: string | null;
             /** Release Year */
@@ -2699,6 +3078,8 @@ export interface components {
          * @description Create or update a library entry by media_id.
          */
         LibraryEntryUpsertRequest: {
+            /** Hours Played */
+            hours_played?: number | string | null;
             /** Is Followed */
             is_followed?: boolean | null;
             /**
@@ -2708,6 +3089,8 @@ export interface components {
             media_id: string;
             /** Notes */
             notes?: string | null;
+            /** Platform */
+            platform?: string | null;
             /** Status */
             status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
         };
@@ -2728,11 +3111,9 @@ export interface components {
         LibraryQuickUpsertRequest: {
             /** Anilist Id */
             anilist_id?: number | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "movie" | "tv" | "anime";
+            /** External Id */
+            external_id?: string | null;
+            kind: components["schemas"]["MediaKind"];
             /** Media Id */
             media_id?: string | null;
             /**
@@ -2796,16 +3177,14 @@ export interface components {
             added_at: string;
             /** Anilist Id */
             anilist_id?: number | null;
+            /** External Id */
+            external_id?: string | null;
             /**
              * Is Adult
              * @default false
              */
             is_adult: boolean;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "movie" | "tv" | "anime";
+            kind: components["schemas"]["MediaKind"];
             /**
              * List Id
              * Format: uuid
@@ -2911,6 +3290,8 @@ export interface components {
             /** Season Number */
             season_number?: number | null;
         };
+        /** @enum {string} */
+        MediaKind: "movie" | "tv" | "anime" | "book" | "boardgame" | "game";
         /**
          * MediaTrackingStateResponse
          * @description Complete tracking state for a single media_id on detail pages.
@@ -3992,6 +4373,8 @@ export interface components {
             streaks: components["schemas"]["StreakAndHeatmapStats"];
             /** Timezone */
             timezone: string;
+            /** Title Sections */
+            title_sections?: components["schemas"]["TitleSectionStats"][];
             watch_time: components["schemas"]["WatchTimeTotals"];
         };
         /**
@@ -4094,6 +4477,77 @@ export interface components {
              * @default 0
              */
             tv_minutes: number;
+        };
+        /**
+         * TitleCardItem
+         * @description Card of a book, board game or video game in search and browse results.
+         */
+        TitleCardItem: {
+            /** External Id */
+            external_id: string;
+            /**
+             * Is Unreleased
+             * @default false
+             */
+            is_unreleased: boolean;
+            kind: components["schemas"]["TitleKind"];
+            /** Library Status */
+            library_status?: string | null;
+            /** Poster Path */
+            poster_path?: string | null;
+            /** Release Year */
+            release_year?: number | null;
+            /** Score */
+            score?: number | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** @enum {string} */
+        TitleKind: "book" | "boardgame" | "game";
+        /**
+         * TitlePageResponse
+         * @description One page of cards with an opaque cursor for the next one.
+         */
+        TitlePageResponse: {
+            /** Items */
+            items?: components["schemas"]["TitleCardItem"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * TitleSectionStats
+         * @description Statistics of books, board games or video games (S-14).
+         */
+        TitleSectionStats: {
+            /** Average Rating */
+            average_rating?: number | null;
+            /** By Year */
+            by_year?: components["schemas"]["YearCount"][];
+            /**
+             * Events
+             * @default 0
+             */
+            events: number;
+            /**
+             * Events This Year
+             * @default 0
+             */
+            events_this_year: number;
+            /**
+             * Finished
+             * @default 0
+             */
+            finished: number;
+            /** Hours Played */
+            hours_played?: number | null;
+            section: components["schemas"]["TitleKind"];
+            /**
+             * Titles
+             * @default 0
+             */
+            titles: number;
         };
         /**
          * TmdbEpisodeComparisonItem
@@ -4402,16 +4856,14 @@ export interface components {
             created_at: string;
             /** Episode Number */
             episode_number?: number | null;
+            /** External Id */
+            external_id?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "movie" | "tv" | "anime";
+            kind: components["schemas"]["MediaKind"];
             /**
              * Media Id
              * Format: uuid
@@ -4551,6 +5003,16 @@ export interface components {
              * @default 0
              */
             total_minutes: number;
+        };
+        /**
+         * YearCount
+         * @description History entries of one calendar year in the user's timezone.
+         */
+        YearCount: {
+            /** Count */
+            count: number;
+            /** Year */
+            year: number;
         };
         /**
          * YearlyRecapStats
@@ -4703,6 +5165,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_board_games_api_v1_admin_boardgames_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_board_games_api_v1_admin_boardgames_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardGameUploadResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5204,6 +5699,170 @@ export interface operations {
             };
         };
     };
+    get_board_games_api_v1_boardgames_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                year_from?: number | null;
+                year_to?: number | null;
+                players?: number | null;
+                max_playtime?: number | null;
+                sort_by?: "geek_rating" | "rank" | "year" | "title";
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitlePageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_board_game_api_v1_boardgames_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardGameCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardGameCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_board_game_api_v1_boardgames__external_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                external_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardGameDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_books_api_v1_books_get: {
+        parameters: {
+            query: {
+                q: string;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitlePageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_book_api_v1_books__external_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                external_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_calendar_api_v1_calendar_get: {
         parameters: {
             query?: {
@@ -5226,6 +5885,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_games_api_v1_games_get: {
+        parameters: {
+            query?: {
+                mode?: "discover" | "trending" | "search";
+                q?: string | null;
+                genre?: number[];
+                platform?: number[];
+                year_from?: number | null;
+                year_to?: number | null;
+                min_rating?: number | null;
+                hide_unreleased?: boolean;
+                exclude_status?: string[];
+                sort_by?: "popularity" | "rating" | "newest" | "anticipated";
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitlePageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_filters_api_v1_games_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameFiltersResponse"];
+                };
+            };
+        };
+    };
+    get_game_api_v1_games__external_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                external_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameDetailResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5371,7 +6122,7 @@ export interface operations {
     get_library_api_v1_library_get: {
         parameters: {
             query?: {
-                kind?: ("movie" | "tv" | "anime") | null;
+                kind?: components["schemas"]["MediaKind"][];
                 status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
                 is_followed?: boolean | null;
                 forgotten?: boolean;
@@ -6348,7 +7099,7 @@ export interface operations {
         parameters: {
             query?: {
                 media_id?: string | null;
-                kind?: ("movie" | "tv" | "anime") | null;
+                kind?: components["schemas"]["MediaKind"] | null;
                 q?: string | null;
                 limit?: number;
                 cursor?: string | null;

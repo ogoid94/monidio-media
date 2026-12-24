@@ -29,6 +29,8 @@ from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.boardgames.service import run_boardgame_import
+from app.books.service import close_openlibrary_client, run_book_refresh
 from app.core.config import get_settings
 from app.core.db import assert_db_at_head, async_session_maker, engine
 from app.core.jobs import (
@@ -47,6 +49,7 @@ from app.core.jobs import (
     update_heartbeat,
 )
 from app.core.uploads import sweep_abandoned_uploads
+from app.games.service import close_igdb_client, run_game_refresh
 from app.imports.service import run_import_file_job
 from app.ingestion.anibridge.job import run_anibridge_sync
 from app.ingestion.anilist.job import run_anilist_ingest
@@ -85,6 +88,9 @@ register_handler(JobType.IMDB_REFRESH, run_imdb_refresh)
 register_handler(JobType.ANIBRIDGE_SYNC, run_anibridge_sync)
 register_handler(JobType.TMDB_REFRESH_LIBRARY, run_tmdb_refresh_library)
 register_handler(JobType.IMPORT_FILE, run_import_file_job)
+register_handler(JobType.BOARDGAME_IMPORT, run_boardgame_import)
+register_handler(JobType.BOOK_REFRESH, run_book_refresh)
+register_handler(JobType.GAME_REFRESH, run_game_refresh)
 
 
 SCHEDULER_TIMEZONE = ZoneInfo("Europe/Zurich")
@@ -93,6 +99,8 @@ SCHEDULED_JOBS_SPEC: dict[JobType, tuple[int, int]] = {
     JobType.TMDB_REFRESH_LIBRARY: (4, 0),  # Daily 04:00 Europe/Zurich
     JobType.ANILIST_INGEST: (4, 30),       # Daily 04:30 Europe/Zurich
     JobType.ANIBRIDGE_SYNC: (4, 45),       # Daily 04:45 Europe/Zurich
+    JobType.BOOK_REFRESH: (5, 0),          # Daily 05:00 Europe/Zurich
+    JobType.GAME_REFRESH: (5, 15),         # Daily 05:15 Europe/Zurich
 }
 
 
@@ -165,6 +173,8 @@ def setup_scheduler(
     - tmdb_refresh_library: Daily 04:00 Europe/Zurich
     - anilist_ingest: Daily 04:30 Europe/Zurich
     - anibridge_sync: Daily 04:45 Europe/Zurich
+    - book_refresh: Daily 05:00 Europe/Zurich
+    - game_refresh: Daily 05:15 Europe/Zurich
     """
     if scheduler.running:
         scheduler.remove_all_jobs()
@@ -571,6 +581,8 @@ async def run_worker(
             scheduler.shutdown()
         with contextlib.suppress(Exception):
             await TmdbApiClient.close_shared_client()
+        await close_openlibrary_client()
+        await close_igdb_client()
         logger.info("Worker process exited cleanly.")
 
 

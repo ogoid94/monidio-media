@@ -20,10 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.admin.router import router as admin_router
 from app.anime.router import router as anime_router
+from app.boardgames.router import router as boardgames_router
+from app.books.router import router as books_router
+from app.books.service import close_openlibrary_client
 from app.calendar.router import router as calendar_router
 from app.core.config import get_settings
 from app.core.db import assert_db_at_head, check_db_revision, engine
 from app.core.errors import register_exception_handlers
+from app.games.router import router as games_router
+from app.games.service import close_igdb_client
 from app.imports.router import router as imports_router
 from app.screen.client import TmdbApiClient
 from app.screen.router import router as screen_router
@@ -99,6 +104,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         yield
     finally:
         await TmdbApiClient.close_shared_client()
+        await close_openlibrary_client()
+        await close_igdb_client()
 
 
 settings = get_settings()
@@ -106,7 +113,7 @@ is_prod = settings.env == "production"
 
 app = FastAPI(
     title="Media Tracker API",
-    description="Self-hosted Trakt replacement for Movies, TV, and Anime",
+    description="Self-hosted tracker for movies, TV, anime, books, board games and video games",
     version="0.1.0",
     lifespan=lifespan,
     docs_url=None if is_prod else "/docs",
@@ -137,6 +144,9 @@ async def healthz() -> JSONResponse:
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(screen_router, prefix="/api/v1")
 app.include_router(anime_router, prefix="/api/v1")
+app.include_router(books_router, prefix="/api/v1")
+app.include_router(boardgames_router, prefix="/api/v1")
+app.include_router(games_router, prefix="/api/v1")
 app.include_router(calendar_router, prefix="/api/v1")
 app.include_router(stats_router, prefix="/api/v1")
 app.include_router(tracking_router, prefix="/api/v1")

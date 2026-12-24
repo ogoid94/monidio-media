@@ -113,6 +113,7 @@ async def get_api_key_status(
     return ApiKeyStatus(
         tmdb=bool(settings.tmdb_api_key.strip()),
         mdblist=bool(settings.mdblist_api_key.strip()),
+        igdb=bool(settings.igdb_client_id.strip() and settings.igdb_client_secret.strip()),
     )
 
 

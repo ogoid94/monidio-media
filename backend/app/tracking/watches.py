@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any
 
 from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.kinds import TITLE_KINDS, MediaKind
 from app.catalog.service import Media
 from app.core.errors import ConflictError
 from app.screen.models import Episode
@@ -41,6 +42,7 @@ from app.tracking.schemas import (
     WatchEventUnwatchRequest,
     WatchEventUpdateRequest,
 )
+from app.tracking.titles import apply_logged_finish
 
 
 async def _flush_watch_event(session: AsyncSession) -> None:
@@ -79,6 +81,9 @@ async def _sync_library_status_after_watch_change(
     now: datetime,
 ) -> None:
     """Sync library entry status and auto-follow based on watch events and series air status."""
+    if media.kind in TITLE_KINDS:
+        return  # their history never changes or removes the entry (S-5)
+
     entry = (
         await session.execute(
             select(LibraryEntry).where(
@@ -241,6 +246,26 @@ def _resume_if_dropped(entry: LibraryEntry, now: datetime) -> None:
         entry.updated_at = now
 
 
+def _event_response(event: WatchEvent, meta: dict[str, Any]) -> WatchEventResponse:
+    return WatchEventResponse(
+        id=event.id,
+        user_id=event.user_id,
+        media_id=event.media_id,
+        kind=meta.get("kind", "movie"),
+        tmdb_id=meta.get("tmdb_id"),
+        anilist_id=meta.get("anilist_id"),
+        external_id=meta.get("external_id"),
+        title=meta.get("title", "Untitled"),
+        poster_path=meta.get("poster_path"),
+        season_number=event.season_number,
+        episode_number=event.episode_number,
+        watched_at=event.watched_at,
+        play_index=event.play_index,
+        source=event.source,
+        created_at=event.created_at,
+    )
+
+
 async def record_watch_event(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -260,13 +285,16 @@ async def record_watch_event(
     )
     await assert_episode_released(session, media, req.season_number, req.episode_number)
 
-    is_movie_watch = (media.kind == "movie") or (
-        media.kind == "anime" and req.season_number is None and req.episode_number is None
-    )
-    entry = await ensure_auto_library_entry(
-        session, user_id, media, now, mark_completed=is_movie_watch
-    )
-    _resume_if_dropped(entry, now)
+    if media.kind in TITLE_KINDS:
+        await apply_logged_finish(session, user_id, media, now)
+    else:
+        is_movie_watch = (media.kind == "movie") or (
+            media.kind == "anime" and req.season_number is None and req.episode_number is None
+        )
+        entry = await ensure_auto_library_entry(
+            session, user_id, media, now, mark_completed=is_movie_watch
+        )
+        _resume_if_dropped(entry, now)
 
     if req.unknown_date:
         play_index = await _next_undated_play_index(
@@ -306,23 +334,7 @@ async def record_watch_event(
     await session.flush()
 
     meta_map = await fetch_media_metadata_map(session, [media.id])
-    meta = meta_map.get(media.id, {})
-    return WatchEventResponse(
-        id=event.id,
-        user_id=event.user_id,
-        media_id=event.media_id,
-        kind=media.kind,
-        tmdb_id=media.tmdb_id,
-        anilist_id=media.anilist_id,
-        title=meta.get("title") or media.title or "Untitled",
-        poster_path=meta.get("poster_path"),
-        season_number=event.season_number,
-        episode_number=event.episode_number,
-        watched_at=event.watched_at,
-        play_index=event.play_index,
-        source=event.source,
-        created_at=event.created_at,
-    )
+    return _event_response(event, meta_map.get(event.media_id, {}))
 
 
 async def bulk_record_watch_events(
@@ -519,23 +531,7 @@ async def update_watch_event_date(
     await _flush_watch_event(session)
 
     meta_map = await fetch_media_metadata_map(session, [event.media_id])
-    meta = meta_map.get(event.media_id, {})
-    return WatchEventResponse(
-        id=event.id,
-        user_id=event.user_id,
-        media_id=event.media_id,
-        kind=meta.get("kind", "movie"),
-        tmdb_id=meta.get("tmdb_id"),
-        anilist_id=meta.get("anilist_id"),
-        title=meta.get("title") or "Untitled",
-        poster_path=meta.get("poster_path"),
-        season_number=event.season_number,
-        episode_number=event.episode_number,
-        watched_at=event.watched_at,
-        play_index=event.play_index,
-        source=event.source,
-        created_at=event.created_at,
-    )
+    return _event_response(event, meta_map.get(event.media_id, {}))
 
 
 async def delete_watch_event(
@@ -568,7 +564,7 @@ async def list_watch_events(
     user_id: uuid.UUID,
     *,
     media_id: uuid.UUID | None = None,
-    kind: Literal["movie", "tv", "anime"] | None = None,
+    kind: MediaKind | None = None,
     q: str | None = None,
     limit: int = 50,
     cursor: str | None = None,
@@ -617,25 +613,7 @@ async def list_watch_events(
     kept = rows[:limit]
     meta_map = await fetch_media_metadata_map(session, [e.media_id for e in kept])
 
-    items = [
-        WatchEventResponse(
-            id=ev.id,
-            user_id=ev.user_id,
-            media_id=ev.media_id,
-            kind=meta_map.get(ev.media_id, {}).get("kind", "movie"),
-            tmdb_id=meta_map.get(ev.media_id, {}).get("tmdb_id"),
-            anilist_id=meta_map.get(ev.media_id, {}).get("anilist_id"),
-            title=meta_map.get(ev.media_id, {}).get("title", "Untitled"),
-            poster_path=meta_map.get(ev.media_id, {}).get("poster_path"),
-            season_number=ev.season_number,
-            episode_number=ev.episode_number,
-            watched_at=ev.watched_at,
-            play_index=ev.play_index,
-            source=ev.source,
-            created_at=ev.created_at,
-        )
-        for ev in kept
-    ]
+    items = [_event_response(ev, meta_map.get(ev.media_id, {})) for ev in kept]
 
     next_cursor = (
         encode_tracking_cursor(

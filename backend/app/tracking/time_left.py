@@ -21,6 +21,7 @@ _TIME_LEFT_SQL = text(
         FROM library_entries le
         JOIN media m ON m.id = le.media_id
         WHERE le.user_id = :user_id AND le.status IN ('watching', 'plan_to_watch')
+          AND m.kind IN ('movie', 'tv', 'anime')
     ),
     watched_episodes AS (
         SELECT DISTINCT media_id, season_number, episode_number

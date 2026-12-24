@@ -8,7 +8,7 @@
 # 3. Drops and provisions clean target test database (monidio_restore_test).
 # 4. Restores dump file into test database via pg_restore.
 # 5. Verifies user data preservation (users, library_entries, watch_events > 0).
-# 6. Verifies rebuildable catalog data exclusion (movies, shows, anime_entries == 0).
+# 6. Verifies rebuildable catalog data exclusion (movies, shows, anime_entries, games == 0).
 # 7. Verifies schema integrity (pg_trgm, alembic revision, 0 orphaned FKs).
 # 8. Cleans up test database via trap handler and exits 0 on success, 1 on failure.
 # ==============================================================================
@@ -186,7 +186,7 @@ fi
 # ------------------------------------------------------------------------------
 log "Validating rebuildable catalog tables data exclusion..."
 
-for cat_tbl in movies shows anime_entries; do
+for cat_tbl in movies shows anime_entries games; do
     TBL_EXISTS=$(run_test_sql "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '$cat_tbl';")
     if [ "$TBL_EXISTS" -eq 1 ]; then
         CAT_COUNT=$(run_test_sql "SELECT count(*) FROM \"$cat_tbl\";")

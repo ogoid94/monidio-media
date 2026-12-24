@@ -12,6 +12,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.catalog.models import Media
+
 BACKUP_SCRIPT = Path(__file__).resolve().parents[3] / "backup" / "backup.sh"
 
 pytestmark = [
@@ -45,6 +47,24 @@ async def test_backup_records_done_and_prunes_old_dumps(
     assert row["size_bytes"] == (tmp_path / row["file_name"]).stat().st_size
     assert recent_dump.exists()
     assert not old_dump.exists()
+
+
+async def test_restore_keeps_titles_that_cannot_be_downloaded_again(
+    postgres_url: str,
+    session_factory: async_sessionmaker[AsyncSession],
+    sample_titles: dict[str, Media],
+    tmp_path: Path,
+) -> None:
+    """Board games and books come back with the backup, video games are fetched again (R84, R85)."""
+    assert _run_backup(postgres_url, tmp_path) == 0
+    dump = next(tmp_path.glob("*.dump"))
+    listing = subprocess.run(
+        ["pg_restore", "--list", str(dump)], capture_output=True, text=True, check=True
+    ).stdout
+    with_data = {line.split()[6] for line in listing.splitlines() if " TABLE DATA " in line}
+    assert {"media", "books", "boardgames"} <= with_data
+    assert "games" not in with_data
+    assert "TABLE public games" in listing
 
 
 async def test_failing_pg_dump_records_failed(

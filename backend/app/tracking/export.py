@@ -182,6 +182,10 @@ async def export_user_library_csv(
             "is_followed",
             "notes",
             "updated_at",
+            "external_id",
+            "play_count",
+            "hours_played",
+            "platform",
         ]
     )
     for row in hydrated:
@@ -199,6 +203,10 @@ async def export_user_library_csv(
                 row.is_followed,
                 row.notes or "",
                 row.updated_at.isoformat(),
+                row.external_id or "",
+                row.play_count,
+                row.hours_played if row.hours_played is not None else "",
+                row.platform or "",
             ]
         )
     return buf.getvalue()

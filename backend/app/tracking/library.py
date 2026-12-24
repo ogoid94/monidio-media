@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections import Counter
+from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
-from app.catalog.service import Media, get_media_by_ids, get_or_create
+from app.catalog.kinds import TITLE_KINDS, MediaKind
+from app.catalog.service import Media, get_media_by_ids, get_or_create, get_or_create_title
 from app.screen.models import Episode, Movie, Show
 from app.screen.service import get_screen_summaries_by_media_ids
 from app.tracking.episodes import (
@@ -39,6 +42,7 @@ from app.tracking.schemas import (
     SortDir,
 )
 from app.tracking.time_left import get_library_time_left
+from app.tracking.titles import ensure_title_entry, get_title_summaries, save_title_entry
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +78,9 @@ async def ensure_auto_library_entry(
     mark_completed: bool = False,
 ) -> LibraryEntry:
     """Ensure a LibraryEntry exists for (user_id, media_id), auto-following watching/completed."""
+    if media.kind in TITLE_KINDS:
+        return await ensure_title_entry(session, user_id, media, now)
+
     stmt = select(LibraryEntry).where(
         LibraryEntry.user_id == user_id,
         LibraryEntry.media_id == media.id,
@@ -131,7 +138,7 @@ async def fetch_media_metadata_map(
     session: AsyncSession,
     media_ids: list[uuid.UUID],
 ) -> dict[uuid.UUID, dict[str, Any]]:
-    """Aggregate canonical Media + Screen + Anime summaries for hydration."""
+    """Aggregate canonical Media and per-kind summaries for hydration."""
     if not media_ids:
         return {}
     unique_ids = list(dict.fromkeys(media_ids))
@@ -143,10 +150,24 @@ async def fetch_media_metadata_map(
 
     screen_meta = await get_screen_summaries_by_media_ids(session, screen_ids)
     anime_meta = await get_anime_summaries_by_media_ids(session, anime_ids)
+    title_meta = await get_title_summaries(session, media_rows)
 
     combined: dict[uuid.UUID, dict[str, Any]] = {}
     for mid, m in media_map.items():
-        if m.kind == "anime":
+        if m.kind in TITLE_KINDS:
+            tm = title_meta.get(mid, {})
+            combined[mid] = {
+                "kind": m.kind,
+                "tmdb_id": None,
+                "anilist_id": None,
+                "external_id": m.external_id,
+                "title": tm.get("title") or m.title or "Untitled",
+                "release_year": tm.get("release_year") or m.release_year,
+                "poster_path": tm.get("poster_path"),
+                "is_adult": bool(tm.get("is_adult", False)),
+                "total_episodes": None,
+            }
+        elif m.kind == "anime":
             am = anime_meta.get(mid, {})
             combined[mid] = {
                 "kind": "anime",
@@ -208,11 +229,13 @@ async def hydrate_library_entries(
     watched_positions: dict[uuid.UUID, set[tuple[int | None, int | None]]] = {
         mid: set() for mid in media_ids
     }
+    play_counts: Counter[uuid.UUID] = Counter()
     for mid, s_num, e_num in (await session.execute(events_stmt)).all():
         if e_num is not None:
             watched_positions.setdefault(mid, set()).add((s_num, e_num))
         elif s_num is None and e_num is None:
             watched_positions.setdefault(mid, set()).add((None, None))
+            play_counts[mid] += 1
 
     # Only episodes that already aired may be offered as "next" (Continue Watching).
     tv_ids = [mid for mid in media_ids if meta_map.get(mid, {}).get("kind") == "tv"]
@@ -285,6 +308,7 @@ async def hydrate_library_entries(
                 kind=kind,
                 tmdb_id=meta.get("tmdb_id"),
                 anilist_id=meta.get("anilist_id"),
+                external_id=meta.get("external_id"),
                 title=meta.get("title", "Untitled"),
                 release_year=meta.get("release_year"),
                 poster_path=meta.get("poster_path"),
@@ -296,6 +320,11 @@ async def hydrate_library_entries(
                 episodes_watched=ep_watched_count,
                 total_episodes=total_eps,
                 next_episode=next_ep,
+                play_count=play_counts[entry.media_id],
+                hours_played=(
+                    float(entry.hours_played) if entry.hours_played is not None else None
+                ),
+                platform=entry.platform,
                 status_updated_at=entry.status_updated_at,
                 notes_updated_at=entry.notes_updated_at,
                 created_at=entry.created_at,
@@ -340,6 +369,11 @@ async def upsert_library_entry(
     """Create or update a library entry."""
     now = datetime.now(UTC)
     media = await resolve_and_ensure_stored(session, req.media_id)
+    if media.kind in TITLE_KINDS:
+        title_entry = await save_title_entry(session, user_id, media, req)
+        return (await hydrate_library_entries(session, user_id, [title_entry]))[0]
+    if req.hours_played is not None or req.platform is not None:
+        raise InvalidPositionError("Only video games have hours played and a platform.")
 
     stmt = select(LibraryEntry).where(
         LibraryEntry.user_id == user_id,
@@ -490,7 +524,7 @@ async def list_library_entries(
     session: AsyncSession,
     user_id: uuid.UUID,
     *,
-    kind: Literal["movie", "tv", "anime"] | None = None,
+    kinds: Sequence[MediaKind] = (),
     status: str | None = None,
     is_followed: bool | None = None,
     forgotten: bool = False,
@@ -507,8 +541,8 @@ async def list_library_entries(
         .join(Media, Media.id == LibraryEntry.media_id)
         .where(LibraryEntry.user_id == user_id)
     )
-    if kind is not None:
-        stmt = stmt.where(Media.kind == kind)
+    if kinds:
+        stmt = stmt.where(Media.kind.in_(kinds))
     if status is not None:
         stmt = stmt.where(LibraryEntry.status == status)
     if is_followed is not None:
@@ -674,6 +708,11 @@ async def quick_upsert_library_entry(
             if req.tmdb_id is None:
                 raise ValueError(f"{req.kind} quick-upsert requires media_id or tmdb_id.")
             media = await get_or_create(session, kind=req.kind, tmdb_id=req.tmdb_id)
+            resolved_media_id = media.id
+        elif req.kind in ("book", "boardgame", "game"):
+            if req.external_id is None:
+                raise ValueError(f"{req.kind} quick-upsert requires media_id or external_id.")
+            media = await get_or_create_title(session, req.kind, req.external_id)
             resolved_media_id = media.id
         else:
             if req.anilist_id is None:

@@ -2990,6 +2990,7 @@ def test_user_preferences_hide_unmapped_anime_schema() -> None:
         "hide_unmapped_anime": True,
         "show_mdblist_ratings": True,
         "watch_region": "CH",
+        "hidden_sections": [],
     }
 
     restored = UserPreferences.model_validate(dumped)

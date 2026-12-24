@@ -1727,6 +1727,10 @@
       "ApiKeyStatus": {
         "description": "Whether each external API key is configured; never contains the key itself.",
         "properties": {
+          "igdb": {
+            "title": "Igdb",
+            "type": "boolean"
+          },
           "mdblist": {
             "title": "Mdblist",
             "type": "boolean"
@@ -1738,7 +1742,8 @@
         },
         "required": [
           "tmdb",
-          "mdblist"
+          "mdblist",
+          "igdb"
         ],
         "title": "ApiKeyStatus",
         "type": "object"
@@ -1904,6 +1909,413 @@
         "title": "BackupSummary",
         "type": "object"
       },
+      "BoardGameCreate": {
+        "additionalProperties": false,
+        "description": "A game added by hand (S-10).",
+        "properties": {
+          "bgg_link": {
+            "maxLength": 300,
+            "title": "Bgg Link",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "max_players": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players"
+          },
+          "max_playtime": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Playtime"
+          },
+          "min_players": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Players"
+          },
+          "min_playtime": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Playtime"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": -4000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bgg_link",
+          "title"
+        ],
+        "title": "BoardGameCreate",
+        "type": "object"
+      },
+      "BoardGameCreateResponse": {
+        "description": "Result of adding a game by hand.",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_id",
+          "created"
+        ],
+        "title": "BoardGameCreateResponse",
+        "type": "object"
+      },
+      "BoardGameDetailResponse": {
+        "description": "Detail page of a board game.",
+        "properties": {
+          "average_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rating"
+          },
+          "best_players": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Players"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "designers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Designers",
+            "type": "array"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "geek_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geek Rating"
+          },
+          "max_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players"
+          },
+          "max_playtime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Playtime"
+          },
+          "mechanics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mechanics",
+            "type": "array"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "min_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Age"
+          },
+          "min_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Players"
+          },
+          "min_playtime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Playtime"
+          },
+          "overall_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Rank"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "short_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Description"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "users_rated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Users Rated"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          },
+          "year_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Rank"
+          }
+        },
+        "required": [
+          "media_id",
+          "external_id",
+          "title",
+          "source_url",
+          "updated_at"
+        ],
+        "title": "BoardGameDetailResponse",
+        "type": "object"
+      },
+      "BoardGameUploadResponse": {
+        "description": "An accepted CSV upload; the job writes its report to the run history.",
+        "properties": {
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "file_name"
+        ],
+        "title": "BoardGameUploadResponse",
+        "type": "object"
+      },
+      "Body_upload_board_games_api_v1_admin_boardgames_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "per_year": {
+            "default": 50,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Per Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_board_games_api_v1_admin_boardgames_upload_post",
+        "type": "object"
+      },
       "Body_upload_import_file_api_v1_imports__source__post": {
         "properties": {
           "file": {
@@ -1916,6 +2328,87 @@
           "file"
         ],
         "title": "Body_upload_import_file_api_v1_imports__source__post",
+        "type": "object"
+      },
+      "BookDetailResponse": {
+        "description": "Detail page of a book.",
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id",
+          "external_id",
+          "title",
+          "source_url"
+        ],
+        "title": "BookDetailResponse",
         "type": "object"
       },
       "BreakdownItem": {
@@ -2066,7 +2559,7 @@
         "type": "object"
       },
       "CalendarReleaseItem": {
-        "description": "Single upcoming episode or movie release on the user's calendar.",
+        "description": "Single upcoming episode, movie or video game release on the user's calendar.",
         "properties": {
           "anilist_id": {
             "anyOf": [
@@ -2106,6 +2599,17 @@
             ],
             "title": "Episode Title"
           },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2119,7 +2623,8 @@
             "enum": [
               "movie",
               "tv",
-              "anime"
+              "anime",
+              "game"
             ],
             "title": "Kind",
             "type": "string"
@@ -3367,6 +3872,175 @@
         "title": "FailedJobItem",
         "type": "object"
       },
+      "GameDetailResponse": {
+        "description": "Detail page of a video game.",
+        "properties": {
+          "developers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Developers",
+            "type": "array"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "is_unreleased": {
+            "default": false,
+            "title": "Is Unreleased",
+            "type": "boolean"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Platforms",
+            "type": "array"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "rating_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Count"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id",
+          "external_id",
+          "title"
+        ],
+        "title": "GameDetailResponse",
+        "type": "object"
+      },
+      "GameFilterOption": {
+        "description": "One genre or platform of the Discover filter.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "GameFilterOption",
+        "type": "object"
+      },
+      "GameFiltersResponse": {
+        "description": "Genres and platforms offered in Discover.",
+        "properties": {
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/GameFilterOption"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/GameFilterOption"
+            },
+            "title": "Platforms",
+            "type": "array"
+          }
+        },
+        "title": "GameFiltersResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -4089,6 +4763,28 @@
             "title": "Episodes Watched",
             "type": "integer"
           },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "hours_played": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Played"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -4104,13 +4800,7 @@
             "type": "boolean"
           },
           "kind": {
-            "enum": [
-              "movie",
-              "tv",
-              "anime"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/MediaKind"
           },
           "media_id": {
             "format": "uuid",
@@ -4149,6 +4839,22 @@
               }
             ],
             "title": "Notes Updated At"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "play_count": {
+            "default": 0,
+            "title": "Play Count",
+            "type": "integer"
           },
           "poster_path": {
             "anyOf": [
@@ -4254,6 +4960,22 @@
         "additionalProperties": false,
         "description": "Create or update a library entry by media_id.",
         "properties": {
+          "hours_played": {
+            "anyOf": [
+              {
+                "maximum": 99999.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Played"
+          },
           "is_followed": {
             "anyOf": [
               {
@@ -4281,6 +5003,18 @@
               }
             ],
             "title": "Notes"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
           },
           "status": {
             "anyOf": [
@@ -4350,14 +5084,20 @@
             ],
             "title": "Anilist Id"
           },
-          "kind": {
-            "enum": [
-              "movie",
-              "tv",
-              "anime"
+          "external_id": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Kind",
-            "type": "string"
+            "title": "External Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
           },
           "media_id": {
             "anyOf": [
@@ -4523,19 +5263,24 @@
             ],
             "title": "Anilist Id"
           },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
           "is_adult": {
             "default": false,
             "title": "Is Adult",
             "type": "boolean"
           },
           "kind": {
-            "enum": [
-              "movie",
-              "tv",
-              "anime"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/MediaKind"
           },
           "list_id": {
             "format": "uuid",
@@ -4797,6 +5542,17 @@
         ],
         "title": "MappedEpisodeRef",
         "type": "object"
+      },
+      "MediaKind": {
+        "enum": [
+          "movie",
+          "tv",
+          "anime",
+          "book",
+          "boardgame",
+          "game"
+        ],
+        "type": "string"
       },
       "MediaTrackingStateResponse": {
         "description": "Complete tracking state for a single media_id on detail pages.",
@@ -7606,6 +8362,13 @@
             "title": "Timezone",
             "type": "string"
           },
+          "title_sections": {
+            "items": {
+              "$ref": "#/components/schemas/TitleSectionStats"
+            },
+            "title": "Title Sections",
+            "type": "array"
+          },
           "watch_time": {
             "$ref": "#/components/schemas/WatchTimeTotals"
           }
@@ -7767,6 +8530,184 @@
           "period"
         ],
         "title": "TimePeriodBucket",
+        "type": "object"
+      },
+      "TitleCardItem": {
+        "description": "Card of a book, board game or video game in search and browse results.",
+        "properties": {
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "is_unreleased": {
+            "default": false,
+            "title": "Is Unreleased",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "library_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Status"
+          },
+          "poster_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Path"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "external_id",
+          "title"
+        ],
+        "title": "TitleCardItem",
+        "type": "object"
+      },
+      "TitleKind": {
+        "enum": [
+          "book",
+          "boardgame",
+          "game"
+        ],
+        "type": "string"
+      },
+      "TitlePageResponse": {
+        "description": "One page of cards with an opaque cursor for the next one.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TitleCardItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "title": "TitlePageResponse",
+        "type": "object"
+      },
+      "TitleSectionStats": {
+        "description": "Statistics of books, board games or video games (S-14).",
+        "properties": {
+          "average_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rating"
+          },
+          "by_year": {
+            "items": {
+              "$ref": "#/components/schemas/YearCount"
+            },
+            "title": "By Year",
+            "type": "array"
+          },
+          "events": {
+            "default": 0,
+            "title": "Events",
+            "type": "integer"
+          },
+          "events_this_year": {
+            "default": 0,
+            "title": "Events This Year",
+            "type": "integer"
+          },
+          "finished": {
+            "default": 0,
+            "title": "Finished",
+            "type": "integer"
+          },
+          "hours_played": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Played"
+          },
+          "section": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "titles": {
+            "default": 0,
+            "title": "Titles",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "title": "TitleSectionStats",
         "type": "object"
       },
       "TmdbEpisodeComparisonItem": {
@@ -8522,19 +9463,24 @@
             ],
             "title": "Episode Number"
           },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "movie",
-              "tv",
-              "anime"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/MediaKind"
           },
           "media_id": {
             "format": "uuid",
@@ -8870,6 +9816,25 @@
         "title": "WatchTimeTotals",
         "type": "object"
       },
+      "YearCount": {
+        "description": "History entries of one calendar year in the user's timezone.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "count"
+        ],
+        "title": "YearCount",
+        "type": "object"
+      },
       "YearlyRecapStats": {
         "description": "Annual summary for a selected calendar year in the user's timezone (PRD \u00a79).",
         "properties": {
@@ -9006,7 +9971,7 @@
     }
   },
   "info": {
-    "description": "Self-hosted Trakt replacement for Movies, TV, and Anime",
+    "description": "Self-hosted tracker for movies, TV, anime, books, board games and video games",
     "title": "Media Tracker API",
     "version": "0.1.0"
   },
@@ -9119,6 +10084,49 @@
         },
         "summary": "Get Backup History",
         "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/boardgames/upload": {
+      "post": {
+        "description": "Store an uploaded CSV and enqueue the import job.",
+        "operationId": "upload_board_games_api_v1_admin_boardgames_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_board_games_api_v1_admin_boardgames_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardGameUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Board Games",
+        "tags": [
+          "boardgames",
           "admin"
         ]
       }
@@ -10211,6 +11219,348 @@
         ]
       }
     },
+    "/api/v1/boardgames": {
+      "get": {
+        "description": "Browse and search the uploaded catalogue.",
+        "operationId": "get_board_games_api_v1_boardgames_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": -5000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": -5000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "players",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 999,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Players"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_playtime",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Playtime"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "default": "geek_rating",
+              "enum": [
+                "geek_rating",
+                "rank",
+                "year",
+                "title"
+              ],
+              "title": "Sort By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitlePageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Board Games",
+        "tags": [
+          "boardgames"
+        ]
+      },
+      "post": {
+        "description": "Add a game that isn't in the catalogue.",
+        "operationId": "post_board_game_api_v1_boardgames_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardGameCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardGameCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Board Game",
+        "tags": [
+          "boardgames"
+        ]
+      }
+    },
+    "/api/v1/boardgames/{external_id}": {
+      "get": {
+        "description": "Return one board game by its BGG ID.",
+        "operationId": "get_board_game_api_v1_boardgames__external_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardGameDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Board Game",
+        "tags": [
+          "boardgames"
+        ]
+      }
+    },
+    "/api/v1/books": {
+      "get": {
+        "description": "Search books by title or author.",
+        "operationId": "get_books_api_v1_books_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitlePageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Books",
+        "tags": [
+          "books"
+        ]
+      }
+    },
+    "/api/v1/books/{external_id}": {
+      "get": {
+        "description": "Return one book by its Open Library work ID.",
+        "operationId": "get_book_api_v1_books__external_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Book",
+        "tags": [
+          "books"
+        ]
+      }
+    },
     "/api/v1/calendar": {
       "get": {
         "description": "Return upcoming episodes and releases for followed titles in the user's timezone.",
@@ -10310,6 +11660,275 @@
         "summary": "Get Calendar",
         "tags": [
           "calendar"
+        ]
+      }
+    },
+    "/api/v1/games": {
+      "get": {
+        "description": "Return a page of Discover, Trending or search results.",
+        "operationId": "get_games_api_v1_games_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "discover",
+              "enum": [
+                "discover",
+                "trending",
+                "search"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "title": "Genre",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "title": "Platform",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1950,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1950,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hide_unreleased",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Hide Unreleased",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "Exclude Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "default": "popularity",
+              "enum": [
+                "popularity",
+                "rating",
+                "newest",
+                "anticipated"
+              ],
+              "title": "Sort By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitlePageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Games",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/api/v1/games/filters": {
+      "get": {
+        "description": "Return the genres and platforms offered in Discover.",
+        "operationId": "get_filters_api_v1_games_filters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameFiltersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Filters",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/api/v1/games/{external_id}": {
+      "get": {
+        "description": "Return one video game by its IGDB ID.",
+        "operationId": "get_game_api_v1_games__external_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Game",
+        "tags": [
+          "games"
         ]
       }
     },
@@ -10537,20 +12156,13 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "movie",
-                    "tv",
-                    "anime"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Kind"
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/MediaKind"
+              },
+              "maxItems": 6,
+              "title": "Kind",
+              "type": "array"
             }
           },
           {
@@ -10800,7 +12412,7 @@
     },
     "/api/v1/library/quick": {
       "post": {
-        "description": "Quick-add or update a library entry by media_id, tmdb_id, or anilist_id.",
+        "description": "Quick-add or update a library entry by media_id or provider ID.",
         "operationId": "quick_add_library_entry_api_v1_library_quick_post",
         "requestBody": {
           "content": {
@@ -12684,12 +14296,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "movie",
-                    "tv",
-                    "anime"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/MediaKind"
                 },
                 {
                   "type": "null"

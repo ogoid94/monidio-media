@@ -22,9 +22,13 @@ from sqlalchemy.ext.asyncio import (
 
 from alembic import command
 from app.anime.models import AnimeEntry
+from app.boardgames.models import BoardGame
+from app.books.models import Book
 from app.catalog.models import Media
+from app.core import cache
 from app.core.config import get_settings
 from app.core.db import get_db_session
+from app.games.models import Game
 from app.main import create_app
 from app.screen.models import Episode, Movie, Season, Show
 from app.users.models import User
@@ -278,3 +282,70 @@ async def sample_catalog_media(db_session: AsyncSession) -> dict[str, Media]:
     )
     await db_session.commit()
     return {"movie": movie_media, "tv": tv_media, "anime": anime_media}
+
+
+@pytest_asyncio.fixture
+async def sample_titles(db_session: AsyncSession) -> dict[str, Media]:
+    """Seed a book, a board game, a released and an unreleased video game."""
+    titles = {
+        "book": Media(kind="book", title="Dune", release_year=1965, openlibrary_id="OL893415W"),
+        "boardgame": Media(kind="boardgame", title="Catan", release_year=1995, bgg_id=13),
+        "game": Media(kind="game", title="Portal 2", release_year=2011, igdb_id=72),
+        "future_game": Media(kind="game", title="Next Game", release_year=2099, igdb_id=999),
+    }
+    db_session.add_all(titles.values())
+    await db_session.flush()
+    book, boardgame, game, future_game = titles.values()
+    db_session.add_all(
+        [
+            Book(
+                media_id=book.id,
+                openlibrary_id="OL893415W",
+                title="Dune",
+                authors=["Frank Herbert"],
+                first_publish_year=1965,
+                cover_id=11481354,
+            ),
+            BoardGame(
+                media_id=boardgame.id,
+                bgg_id=13,
+                title="Catan",
+                release_year=1995,
+                min_players=3,
+                max_players=4,
+                geek_rating=6.9,
+            ),
+            Game(
+                media_id=game.id,
+                igdb_id=72,
+                title="Portal 2",
+                first_release_date=date(2011, 4, 18),
+                cover_image_id="co1rs4",
+            ),
+            Game(
+                media_id=future_game.id,
+                igdb_id=999,
+                title="Next Game",
+                first_release_date=date(2099, 6, 1),
+            ),
+        ]
+    )
+    await db_session.commit()
+    return titles
+
+
+@pytest.fixture
+def clean_provider_caches() -> Generator[None, None, None]:
+    """Empty the Open Library and IGDB caches before and after a test."""
+    caches = (
+        cache.openlibrary_search_cache,
+        cache.openlibrary_details_cache,
+        cache.igdb_lists_cache,
+        cache.igdb_trending_cache,
+        cache.igdb_details_cache,
+    )
+    for item in caches:
+        item.clear()
+    yield
+    for item in caches:
+        item.clear()

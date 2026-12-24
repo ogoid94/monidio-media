@@ -92,7 +92,7 @@ async def fetch_watch_events_with_metadata(
            AND ep.episode_number = we.episode_number
         LEFT JOIN show_avg_runtime sar ON sar.show_media_id = m.id
         LEFT JOIN anime_entries ae ON ae.media_id = m.id
-        WHERE we.user_id = :uid
+        WHERE we.user_id = :uid AND m.kind IN ('movie', 'tv', 'anime')
         ORDER BY we.watched_at ASC NULLS FIRST, we.created_at ASC
         """
     )
@@ -137,7 +137,7 @@ async def fetch_ratings_with_provider_scores(
         LEFT JOIN imdb_ratings ir_ep ON ir_ep.tconst = ie.tconst
         LEFT JOIN anime_entries ae ON ae.media_id = m.id
         LEFT JOIN mal_stats ms ON ms.mal_id = COALESCE(ae.mal_id, m.mal_id)
-        WHERE r.user_id = :uid
+        WHERE r.user_id = :uid AND m.kind IN ('movie', 'tv', 'anime')
         """
     )
     return (await session.execute(stmt, {"uid": user_id})).mappings().all()
@@ -170,7 +170,7 @@ async def fetch_library_completion_counts(
         SELECT m.kind, le.status, COUNT(*)::int AS cnt
         FROM library_entries le
         JOIN media m ON m.id = le.media_id
-        WHERE le.user_id = :uid
+        WHERE le.user_id = :uid AND m.kind IN ('movie', 'tv', 'anime')
         GROUP BY m.kind, le.status
         """
     )

@@ -155,6 +155,8 @@ async def test_games_are_saved_with_their_details(importer: Importer) -> None:
     run = await importer.run(*rows)
     assert run.status == "done"
     assert (run.counts["unmatched"], run.counts["ambiguous"]) == (0, 0)
+    # 5 games, 1 playthrough and 1 rating
+    assert (run.counts["imported"], run.counts["updated"]) == (7, 0)
     entries = await importer.entries()
     assert {title: (e.status, e.is_followed) for title, e in entries.items()} == {
         "Hades": ("completed", False),

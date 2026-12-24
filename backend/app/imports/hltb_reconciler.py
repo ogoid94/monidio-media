@@ -85,6 +85,8 @@ def _save_progress(
         )
         if should_apply:
             setattr(entry, name, value)
+            if entry_updated_at is None:
+                continue  # part of the new entry, which is already counted
             counts.updated += 1
             append_report_decision(
                 report.updated,

@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Phone and installed-app check
+
+| ID | Topic | Decision |
+|---|---|---|
+| R81 | Phone and PWA polish (NF-2) | Screens narrower than 1024 px (phones in both orientations, portrait tablets) use the phone layout with the bottom bar; the side menu starts at 1024 px. The strip behind the iPhone clock stays dark in both themes, and content keeps clear of the notch in landscape. When the server can't be reached or the Cloudflare Access login has expired, a message with a **Reload** button stays until the connection is back, because an installed app has no reload button. Touch screens: buttons are at least 36 px, text fields 16 px, small print 1 px larger, rating stars in two rows of five, and menus scroll out from behind the bottom bar. Larger logo in the Android icon; no dark edge around the logo on light backgrounds. |
+
 ### 2026-12-24 — Third test round
 
 | ID | Topic | Decision |

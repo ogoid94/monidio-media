@@ -6,6 +6,7 @@
   import { runAction } from '$lib/utils/action';
   import { KINDS, type TitleKind } from '$lib/utils/media';
   import { loadTitleDetail, type TitleDetail } from '$lib/utils/titleDetails';
+  import CompletionTimes from './CompletionTimes.svelte';
   import GameProgress from './GameProgress.svelte';
   import HistoryEventRow from './HistoryEventRow.svelte';
   import MediaDetailHero from './MediaDetailHero.svelte';
@@ -173,6 +174,9 @@
               {/each}
             </dl>
           </div>
+        {/if}
+        {#if kind === 'game' && !detail.isUnreleased}
+          <CompletionTimes {externalId} />
         {/if}
         {#each groups as group (group.label)}
           <div class="glass-card p-6">

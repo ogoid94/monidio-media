@@ -9,8 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.schemas import TitlePageResponse
 from app.core.db import get_db_session
-from app.games.schemas import GameDetailResponse, GameFiltersResponse, GameSort
-from app.games.service import get_game_detail, get_game_filters, list_games
+from app.games.schemas import (
+    GameDetailResponse,
+    GameFiltersResponse,
+    GameSort,
+    GameTimeToBeatResponse,
+)
+from app.games.service import get_game_detail, get_game_filters, get_time_to_beat, list_games
 from app.users.dependencies import get_current_user
 from app.users.models import User
 
@@ -68,3 +73,11 @@ async def get_game(
     detail = await get_game_detail(session, external_id)
     await session.commit()
     return detail
+
+
+@router.get("/{external_id}/time-to-beat", response_model=GameTimeToBeatResponse)
+async def get_game_time_to_beat(
+    external_id: str, current_user: User = Depends(get_current_user)
+) -> GameTimeToBeatResponse:
+    """Return the average completion times. Separate, so it never delays the detail page."""
+    return await get_time_to_beat(external_id)

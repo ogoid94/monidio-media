@@ -254,6 +254,8 @@ Since nothing is ever removed after rendering, a card that appears is final.
   expires or once after a 401. Spaced to 4 requests/s per process. Every list query excludes
   editions (`version_parent`) and add-ons, and themes `42` (erotic) unless `show_adult`; the
   result is checked again on the server.
+- **Completion times** (`game_time_to_beats`, `GET /games/{id}/time-to-beat`) are loaded separately
+  from the detail page and never stored; without data or IGDB the page simply leaves them out.
 - Lists use an opaque cursor over the upstream position. Titles with a hidden library status
   are excluded in the IGDB query itself, so pages stay full.
 - Both: retry with backoff on 429/5xx/network errors, then `502`; IGDB without keys → `503`.
@@ -275,7 +277,7 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | Open Library search | 1 h | 500 |
 | Open Library details (non-stored) | 1 day | 1 000 |
 | IGDB lists | 1 h (trending 6 h) | 500 / 10 |
-| IGDB details (non-stored) | 1 day | 1 000 |
+| IGDB details (non-stored), completion times | 1 day | 1 000 |
 | CF Access keys | 1 h | 1 |
 
 The admin page shows entry count, maxsize and hit rate per cache.

@@ -31,6 +31,15 @@ class GameDetailResponse(BaseModel):
     source_url: str | None = None
 
 
+class GameTimeToBeatResponse(BaseModel):
+    """Average completion times from IGDB users, in minutes."""
+
+    hastily: int | None = None
+    normally: int | None = None
+    completely: int | None = None
+    count: int = 0
+
+
 class GameFilterOption(BaseModel):
     """One genre or platform of the Discover filter."""
 

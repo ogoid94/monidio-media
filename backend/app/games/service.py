@@ -35,6 +35,7 @@ from app.games.schemas import (
     GameFilterOption,
     GameFiltersResponse,
     GameSort,
+    GameTimeToBeatResponse,
 )
 from app.tracking.queries import (
     fetch_followed_media_ids,
@@ -52,6 +53,7 @@ __all__ = [
     "get_game_detail",
     "get_game_filters",
     "get_summaries_by_media_ids",
+    "get_time_to_beat",
     "is_game_unreleased",
     "list_games",
     "run_game_refresh",
@@ -289,6 +291,20 @@ async def get_game_detail(
         score=round(float(game.rating) / 10, 1) if game.rating else None,
         rating_count=game.rating_count,
         source_url=game.url,
+    )
+
+
+async def get_time_to_beat(
+    external_id: str, *, client: IgdbClient | None = None
+) -> GameTimeToBeatResponse:
+    """Return how long a game takes on average (never stored)."""
+    igdb_id = int(parse_external_id("game", external_id))
+    times = await (client or get_igdb_client()).fetch_time_to_beat(igdb_id)
+    return GameTimeToBeatResponse(
+        hastily=times.hastily,
+        normally=times.normally,
+        completely=times.completely,
+        count=times.count,
     )
 
 

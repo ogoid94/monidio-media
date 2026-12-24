@@ -4041,6 +4041,51 @@
         "title": "GameFiltersResponse",
         "type": "object"
       },
+      "GameTimeToBeatResponse": {
+        "description": "Average completion times from IGDB users, in minutes.",
+        "properties": {
+          "completely": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completely"
+          },
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "hastily": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hastily"
+          },
+          "normally": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normally"
+          }
+        },
+        "title": "GameTimeToBeatResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -11934,6 +11979,49 @@
           }
         },
         "summary": "Get Game",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/api/v1/games/{external_id}/time-to-beat": {
+      "get": {
+        "description": "Return the average completion times. Separate, so it never delays the detail page.",
+        "operationId": "get_game_time_to_beat_api_v1_games__external_id__time_to_beat_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameTimeToBeatResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Game Time To Beat",
         "tags": [
           "games"
         ]

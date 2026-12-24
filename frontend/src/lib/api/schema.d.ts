@@ -536,6 +536,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{external_id}/time-to-beat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Game Time To Beat
+         * @description Return the average completion times. Separate, so it never delays the detail page.
+         */
+        get: operations["get_game_time_to_beat_api_v1_games__external_id__time_to_beat_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imdb/posters": {
         parameters: {
             query?: never;
@@ -2670,6 +2690,23 @@ export interface components {
             genres?: components["schemas"]["GameFilterOption"][];
             /** Platforms */
             platforms?: components["schemas"]["GameFilterOption"][];
+        };
+        /**
+         * GameTimeToBeatResponse
+         * @description Average completion times from IGDB users, in minutes.
+         */
+        GameTimeToBeatResponse: {
+            /** Completely */
+            completely?: number | null;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Hastily */
+            hastily?: number | null;
+            /** Normally */
+            normally?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -5979,6 +6016,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_game_time_to_beat_api_v1_games__external_id__time_to_beat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                external_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameTimeToBeatResponse"];
                 };
             };
             /** @description Validation Error */

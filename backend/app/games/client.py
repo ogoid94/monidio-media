@@ -75,6 +75,20 @@ class GameData:
     url: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class TimeToBeat:
+    """Average minutes IGDB users need for a game."""
+
+    #: Story only
+    hastily: int | None = None
+    #: Story and some extras
+    normally: int | None = None
+    #: Everything
+    completely: int | None = None
+    #: How many users sent their time
+    count: int = 0
+
+
 def cover_url(image_id: str | None) -> str | None:
     return COVER_URL.format(image_id=image_id) if image_id else None
 
@@ -254,6 +268,30 @@ class IgdbClient:
             raise UpstreamNotFoundError("IGDB doesn't know this video game.")
         igdb_details_cache.set(igdb_id, game)
         return game
+
+    async def fetch_time_to_beat(self, igdb_id: int) -> TimeToBeat:
+        """Return the average completion times; empty when nobody has sent any."""
+        cached = igdb_details_cache.get(("time_to_beat", igdb_id))
+        if cached is not None:
+            return cast(TimeToBeat, cached)
+        rows = await self._query(
+            "game_time_to_beats",
+            f"fields hastily,normally,completely,count; where game_id = {igdb_id}; limit 1;",
+        )
+        row = rows[0] if rows else {}
+
+        def minutes(name: str) -> int | None:
+            seconds = row.get(name)
+            return round(seconds / 60) or None if isinstance(seconds, int) else None
+
+        times = TimeToBeat(
+            hastily=minutes("hastily"),
+            normally=minutes("normally"),
+            completely=minutes("completely"),
+            count=row.get("count") or 0,
+        )
+        igdb_details_cache.set(("time_to_beat", igdb_id), times)
+        return times
 
     async def fetch_trending(self) -> list[GameData]:
         """Return the most visited games on IGDB, best first, 18+ included."""

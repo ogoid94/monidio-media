@@ -53,6 +53,7 @@ class Igdb:
         self.bodies: list[str] = []
         self.games: list[dict[str, Any]] = [PORTAL]
         self.popular: list[int] = []
+        self.times: list[dict[str, Any]] = []
         self.logins = 0
         self.valid_token = "token-1"
         self.login_status = 200
@@ -75,6 +76,8 @@ class Igdb:
         self.bodies.append(body)
         if request.url.path.endswith("/popularity_primitives"):
             return httpx.Response(200, json=[{"game_id": i, "value": 1} for i in self.popular])
+        if request.url.path.endswith("/game_time_to_beats"):
+            return httpx.Response(200, json=self.times)
         if request.url.path.endswith(("/genres", "/platforms")):
             return httpx.Response(200, json=[{"id": 6, "name": "PC"}, {"id": 167, "name": "PS5"}])
         found = self.games
@@ -245,6 +248,27 @@ async def test_detail_and_filters(
     assert (await async_client.get("/api/v1/games/abc", headers=user_headers)).status_code == 422
     options = await get(async_client, user_headers, "/filters")
     assert options["platforms"][0] == {"id": 6, "name": "PC"}
+
+
+async def test_time_to_beat(
+    async_client: httpx.AsyncClient, user_headers: dict[str, str], igdb: Igdb
+) -> None:
+    igdb.times = [{"id": 1, "hastily": 30600, "completely": 79200, "count": 41}]
+    expected = {"hastily": 510, "normally": None, "completely": 1320, "count": 41}
+    assert await get(async_client, user_headers, "/72/time-to-beat") == expected
+    assert "where game_id = 72;" in igdb.bodies[-1]
+    asked = len(igdb.bodies)
+    assert await get(async_client, user_headers, "/72/time-to-beat") == expected
+    assert len(igdb.bodies) == asked
+
+    igdb.times = []
+    nothing = {"hastily": None, "normally": None, "completely": None, "count": 0}
+    assert await get(async_client, user_headers, "/73/time-to-beat") == nothing
+    invalid = await async_client.get("/api/v1/games/abc/time-to-beat", headers=user_headers)
+    assert invalid.status_code == 422
+    igdb.failures = [503, 503, 503]
+    down = await async_client.get("/api/v1/games/74/time-to-beat", headers=user_headers)
+    assert down.status_code == 502
 
 
 async def test_missing_keys_only_break_the_lists(

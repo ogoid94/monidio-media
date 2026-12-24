@@ -1,7 +1,9 @@
 <script context="module" lang="ts">
+  import type { MediaKind } from '$lib/utils/media';
+
   export interface RandomPickTarget {
     title: string;
-    kind: string;
+    kind: MediaKind;
     releaseYear?: number | null;
     posterPath?: string | null;
     href: string;
@@ -11,8 +13,9 @@
 
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { kindLabel, tmdbImageUrl } from '$lib/utils/media';
+  import { kindLabel } from '$lib/utils/media';
   import { formatYear } from '$lib/utils/dates';
+  import Cover from './Cover.svelte';
 
   export let open = false;
   export let item: RandomPickTarget | null = null;
@@ -23,7 +26,6 @@
     repick: void;
   }>();
 
-  $: posterUrl = item?.posterPath ? tmdbImageUrl(item.posterPath, 'w300') : null;
 </script>
 
 {#if open && item}
@@ -47,17 +49,13 @@
       </div>
 
       <div class="flex items-center gap-4">
-        {#if posterUrl}
-          <img
-            src={posterUrl}
-            alt={item.title}
-            class="w-20 h-28 rounded-[12px] object-cover border border-white/10 shrink-0 shadow-lg"
-          />
-        {:else}
-          <div class="w-20 h-28 rounded-[12px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-500 shrink-0">
-            No Poster
-          </div>
-        {/if}
+        <Cover
+          path={item.posterPath}
+          kind={item.kind}
+          size="w300"
+          alt={item.title}
+          className="w-20 h-28 rounded-[12px]"
+        />
 
         <div class="min-w-0 space-y-1.5">
           <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">{kindLabel(item.kind)}</span>

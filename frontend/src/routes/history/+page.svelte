@@ -7,10 +7,10 @@
     kindLabel,
     kindTabs,
     mediaHref,
-    tmdbImageUrl,
     type MediaKind
   } from '$lib/utils/media';
   import { visibleKinds } from '$lib/stores/preferences';
+  import Cover from '$lib/components/tracking/Cover.svelte';
   import HistoryCard from '$lib/components/tracking/HistoryCard.svelte';
   import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -410,7 +410,6 @@
                 {:else}
                   {@const groupKey = `${bucket.key}:${group.mediaId}`}
                   {@const isExpanded = Boolean(expandedHistoryGroups[groupKey])}
-                  {@const posterUrl = tmdbImageUrl(group.posterPath, 'w200')}
                   <div class="glass-card overflow-hidden">
                     <button
                       type="button"
@@ -419,18 +418,12 @@
                       class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors"
                     >
                       <div class="flex items-center gap-3.5 min-w-0">
-                        {#if posterUrl}
-                          <img
-                            src={posterUrl}
-                            alt={group.title}
-                            class="w-11 h-16 rounded-[8px] object-cover border border-white/10 shrink-0 shadow-sm"
-                            loading="lazy"
-                          />
-                        {:else}
-                          <div class="w-11 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                            No Pic
-                          </div>
-                        {/if}
+                        <Cover
+                          path={group.posterPath}
+                          kind={group.kind}
+                          alt={group.title}
+                          className="w-11 h-16 rounded-[8px]"
+                        />
 
                         <div class="min-w-0 space-y-1">
                           <div class="flex flex-wrap items-center gap-2">

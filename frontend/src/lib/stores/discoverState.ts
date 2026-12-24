@@ -59,9 +59,6 @@ export interface TitleResults {
 }
 export const titleResults: Partial<Record<TitleKind, TitleResults>> = {};
 
-export function clearTitleResults(): void {
-  for (const kind of Object.keys(titleResults) as TitleKind[]) delete titleResults[kind];
-}
 
 function readDiscoverState(sectionKey: string): DiscoverState | null {
   if (memoryStore[sectionKey]) {
@@ -174,6 +171,12 @@ export function clearDiscoverState(sectionKey: string): void {
       // Ignore
     }
   }
+}
+
+/** Forget all cached lists, after a change that affects many titles. */
+export function clearAllResults(): void {
+  for (const section of ['movie', 'tv', 'anime']) clearDiscoverState(section);
+  for (const kind of Object.keys(titleResults) as TitleKind[]) delete titleResults[kind];
 }
 
 export function clearOtherSections(currentSectionKey: string): void {

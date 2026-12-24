@@ -45,7 +45,7 @@
     <input
       type="number"
       min="0"
-      max="100000"
+      max="99999"
       step="0.1"
       bind:value={hoursDraft}
       class="glass-input w-28 block"

@@ -6,7 +6,8 @@
   import { toast } from '$lib/stores/toast';
   import { runAction } from '$lib/utils/action';
   import { formatYear } from '$lib/utils/dates';
-  import { kindLabel, tmdbImageUrl } from '$lib/utils/media';
+  import { kindLabel } from '$lib/utils/media';
+  import Cover from '../Cover.svelte';
   import { searchAsYouType, type SearchCard } from '$lib/utils/titleSearch';
 
   /** Search box that adds a title to a list. */
@@ -129,14 +130,9 @@
         </div>
       {:else}
         {#each results as hit (keyOf(hit))}
-          {@const poster = tmdbImageUrl(hit.posterPath, 'w200')}
           <div class="flex items-center justify-between gap-2.5 p-2 rounded-[8px] hover:bg-white/[0.05]">
             <div class="flex items-center gap-2.5 min-w-0">
-              {#if poster}
-                <img src={poster} alt="" class="w-7 h-10 rounded-[5px] object-cover border border-white/10 shrink-0" loading="lazy" />
-              {:else}
-                <div class="w-7 h-10 rounded-[5px] bg-[#080a12] border border-white/10 shrink-0"></div>
-              {/if}
+              <Cover path={hit.posterPath} kind={hit.kind} className="w-7 h-10 rounded-[5px]" />
               <div class="min-w-0">
                 <p class="text-xs font-semibold text-slate-100 truncate">{hit.title}</p>
                 <p class="text-[10px] font-mono text-slate-400">{hit.releaseYear == null

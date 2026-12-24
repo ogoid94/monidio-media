@@ -63,6 +63,7 @@ export function searchAsYouType(
   const results = new Map<MediaKind, SearchCard[]>();
   let open = kinds.length;
   let cancelled = false;
+  if (open === 0) onUpdate([], false); // every section is hidden
 
   const timers = kinds.map((kind) =>
     setTimeout(

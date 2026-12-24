@@ -1,9 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { WatchEventResponse } from '$lib/api';
-  import { KINDS, kindLabel, mediaHref, tmdbImageUrl } from '$lib/utils/media';
+  import { KINDS, kindLabel, mediaHref } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
+  import Cover from './Cover.svelte';
 
   export let event: WatchEventResponse;
   export let showMediaInfo = false;
@@ -27,7 +28,6 @@
     dispatch('saveDate', { eventId: event.id, iso });
   }
 
-  $: posterUrl = showMediaInfo ? tmdbImageUrl(event.poster_path, 'w200') : null;
   $: epBadge = epCode(event.season_number, event.episode_number, 'Episode ');
   $: formattedTimestamp = event.watched_at
     ? timeOnly
@@ -45,18 +45,12 @@
 >
   {#if showMediaInfo}
     <div class="flex items-center gap-3.5 min-w-0">
-      {#if posterUrl}
-        <img
-          src={posterUrl}
-          alt={event.title}
-          class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-          loading="lazy"
-        />
-      {:else}
-        <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-          No Pic
-        </div>
-      {/if}
+      <Cover
+        path={event.poster_path}
+        kind={event.kind}
+        alt={event.title}
+        className="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px]"
+      />
 
       <div class="space-y-1 min-w-0">
         <div class="flex flex-wrap items-center gap-2">

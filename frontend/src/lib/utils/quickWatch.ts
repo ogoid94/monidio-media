@@ -1,4 +1,5 @@
 import { api, type LibraryEntryResponse } from '$lib/api';
+import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 import { toast } from '$lib/stores/toast';
 import { epCode } from './episodes';
 import { KINDS, isTitleKind } from './media';
@@ -67,11 +68,16 @@ export async function markNextWatched(
     episodeNumber: item.next_episode?.episode_number,
     done: KINDS[item.kind].history.done,
     onChange: async (watched) => {
-      if (!watched && isTitleKind(item.kind)) {
-        // Removing the entry from the history keeps the new status, so put the old one back
-        await api.PUT('/api/v1/library', {
-          body: { media_id: item.media_id, status: item.status }
-        });
+      if (isTitleKind(item.kind)) {
+        if (!watched) {
+          // Removing the entry from the history keeps the new status, so put the old one back
+          await api.PUT('/api/v1/library', {
+            body: { media_id: item.media_id, status: item.status }
+          });
+        }
+        // A board game stays "Playing" after a play
+        const status = watched && item.kind !== 'boardgame' ? 'completed' : item.status;
+        syncMediaStatusInDiscoverState({ kind: item.kind, externalId: item.external_id, status });
       }
       await refresh();
     }

@@ -8,9 +8,9 @@
     formatLibraryStatus,
     hasEpisodes,
     kindLabel,
-    mediaHref,
-    tmdbImageUrl
+    mediaHref
   } from '$lib/utils/media';
+  import Cover from './Cover.svelte';
 
   export let items: LibraryEntryResponse[];
   export let selectionMode = false;
@@ -37,7 +37,6 @@
     <tbody class="divide-y divide-white/[0.06]">
       {#each items as item (item.media_id)}
         {@const href = mediaHref(item)}
-        {@const poster = tmdbImageUrl(item.poster_path, 'w200')}
         <tr class="hover:bg-white/[0.03] transition-colors {selectedIds[item.media_id] ? 'bg-indigo-500/10' : ''}">
           {#if selectionMode}
             <td class="py-2.5 pl-4 pr-2">
@@ -52,11 +51,7 @@
           {/if}
           <td class="py-2.5 px-4">
             <a {href} class="flex items-center gap-3 min-w-0 group">
-              {#if poster}
-                <img src={poster} alt="" class="w-8 h-11 rounded-[6px] object-cover border border-white/10 shrink-0" loading="lazy" />
-              {:else}
-                <div class="w-8 h-11 rounded-[6px] bg-[#080a12] border border-white/10 shrink-0"></div>
-              {/if}
+              <Cover path={item.poster_path} kind={item.kind} className="w-8 h-11 rounded-[6px]" />
               <span class="font-semibold text-slate-100 group-hover:text-indigo-300 truncate max-w-[200px] sm:max-w-[300px]">
                 {item.title ?? 'Untitled'}
               </span>

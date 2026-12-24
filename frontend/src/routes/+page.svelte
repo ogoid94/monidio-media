@@ -8,6 +8,7 @@
     type CalendarReleaseItem as CalendarReleaseItemType,
     type TimeLeftItem
   } from '$lib/api';
+  import Cover from '$lib/components/tracking/Cover.svelte';
   import MediaShelf from '$lib/components/tracking/MediaShelf.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
@@ -27,7 +28,6 @@
     kindLabel,
     isTitleKind,
     mediaHref,
-    tmdbImageUrl,
     type MediaKind
   } from '$lib/utils/media';
 
@@ -254,24 +254,17 @@
         <div class="space-y-2.5">
           {#each recentEvents as ev (ev.id)}
             {@const href = mediaHref(ev)}
-            {@const posterUrl = tmdbImageUrl(ev.poster_path, 'w200')}
             <a
               {href}
               class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-indigo-400/40 transition-all group rounded-[12px]"
             >
               <div class="flex items-center gap-3 min-w-0">
-                {#if posterUrl}
-                  <img
-                    src={posterUrl}
-                    alt={ev.title}
-                    class="w-8 h-12 rounded-[6px] object-cover shrink-0 border border-white/10 shadow-sm"
-                    loading="lazy"
-                  />
-                {:else}
-                  <div class="w-8 h-12 rounded-[6px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                    No Pic
-                  </div>
-                {/if}
+                <Cover
+                  path={ev.poster_path}
+                  kind={ev.kind}
+                  alt={ev.title}
+                  className="w-8 h-12 rounded-[6px]"
+                />
                 <div class="min-w-0 space-y-0.5">
                   <p class="text-slate-100 font-semibold group-hover:text-indigo-300 transition-colors truncate">
                     {ev.title}

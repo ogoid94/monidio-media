@@ -8,11 +8,11 @@
     isTitleKind,
     kindLabel,
     mediaHref,
-    nextEpisodeHref,
-    tmdbImageUrl
+    nextEpisodeHref
   } from '$lib/utils/media';
+  import Cover from './Cover.svelte';
   import { titleProgress } from '$lib/utils/cards';
-  import { formatMinutes } from '$lib/utils/dates';
+  import { formatMinutes, formatYear } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
 
   /** A title in progress. Books and games have one button to log a finish or a play. */
@@ -27,7 +27,6 @@
     drop: LibraryEntryResponse;
   }>();
 
-  $: posterUrl = tmdbImageUrl(item.poster_path, 'w200');
   $: itemHref = mediaHref(item);
   $: nextHref = nextEpisodeHref(item);
   $: nextCode = item.next_episode
@@ -61,15 +60,13 @@
       href={itemHref}
       tabindex="-1"
       aria-hidden="true"
-      class="shrink-0 flex items-center justify-center rounded-[10px] overflow-hidden bg-[#080a12] border border-white/10 {compact
-        ? 'w-10 h-14'
-        : 'w-14 h-20'}"
+      class="shrink-0"
     >
-      {#if posterUrl}
-        <img src={posterUrl} alt="" class="w-full h-full object-cover" loading="lazy" />
-      {:else}
-        <Icon name={KINDS[item.kind].icon} className="w-5 h-5 text-slate-500" />
-      {/if}
+      <Cover
+        path={item.poster_path}
+        kind={item.kind}
+        className="{compact ? 'w-10 h-14' : 'w-14 h-20'} rounded-[10px]"
+      />
     </a>
 
     <div class="min-w-0 flex-1 space-y-1">
@@ -78,7 +75,7 @@
           {kindLabel(item.kind)}
         </span>
         {#if item.release_year}
-          <span class="text-[11px] text-slate-500">{item.release_year}</span>
+          <span class="text-[11px] text-slate-500">{formatYear(item.release_year)}</span>
         {/if}
       </div>
 

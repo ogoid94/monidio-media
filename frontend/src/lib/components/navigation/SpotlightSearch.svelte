@@ -9,10 +9,10 @@
     LIBRARY_STATUS_DOT,
     formatLibraryStatus,
     kindLabel,
-    tmdbImageUrl,
     type MediaKind
   } from '$lib/utils/media';
   import { searchAsYouType, type SearchCard } from '$lib/utils/titleSearch';
+  import Cover from '$lib/components/tracking/Cover.svelte';
   import Icon from './Icons.svelte';
 
   export let mobileOpen = false;
@@ -79,7 +79,7 @@
       kind: card.kind,
       title: card.title,
       year: card.releaseYear,
-      poster: tmdbImageUrl(card.posterPath, 'w200'),
+      poster: card.posterPath ?? null,
       score,
       status: card.status,
       url: `${KINDS[card.kind].path}/${id}`
@@ -259,15 +259,7 @@
                 ? 'bg-indigo-500/20 text-white'
                 : 'hover:bg-white/[0.06] focus-visible:bg-white/[0.06]'}"
             >
-              <div class="w-8 h-11 rounded-[6px] overflow-hidden shrink-0 bg-[#080a12] border border-white/10">
-                {#if item.poster}
-                  <img src={item.poster} alt="" class="w-full h-full object-cover" loading="lazy" />
-                {:else}
-                  <div class="w-full h-full flex items-center justify-center">
-                    <Icon name={KINDS[item.kind].icon} className="w-3.5 h-3.5 text-slate-600" />
-                  </div>
-                {/if}
-              </div>
+              <Cover path={item.poster} kind={item.kind} className="w-8 h-11 rounded-[6px]" />
               <div class="flex-1 min-w-0">
                 <h4 class="text-xs font-semibold text-slate-100 group-hover:text-indigo-300 truncate">
                   {item.title}

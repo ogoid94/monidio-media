@@ -1,9 +1,9 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { WatchEventResponse } from '$lib/api';
-  import Icon from '$lib/components/navigation/Icons.svelte';
-  import { kindLabel, mediaHref, tmdbImageUrl } from '$lib/utils/media';
+  import { kindLabel, mediaHref } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
+  import Cover from './Cover.svelte';
 
   export let event: WatchEventResponse;
 
@@ -17,7 +17,6 @@
   let editDateVal = '';
   let rootEl: HTMLDivElement | null = null;
 
-  $: imageUrl = tmdbImageUrl(event.poster_path, 'w500');
   $: subtitle =
     event.episode_number != null
       ? `${event.season_number != null ? `S${event.season_number} • ` : ''}E${event.episode_number}`
@@ -61,18 +60,14 @@
       data-on-dark
       class="relative aspect-video rounded-[12px] overflow-hidden bg-[#080a12] border border-white/10"
     >
-      {#if imageUrl}
-        <img
-          src={imageUrl}
-          alt={event.title}
-          loading="lazy"
-          class="w-full h-full object-cover object-[center_22%] transition-transform duration-500 group-hover:scale-[1.04]"
-        />
-      {:else}
-        <div class="w-full h-full flex items-center justify-center text-xs text-slate-600">
-          <Icon name="film" className="w-6 h-6" />
-        </div>
-      {/if}
+      <Cover
+        path={event.poster_path}
+        kind={event.kind}
+        size="w500"
+        alt={event.title}
+        className="w-full h-full !border-0"
+        imageClass="object-[center_22%] transition-transform duration-500 group-hover:scale-[1.04]"
+      />
       <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
       <span
         class="absolute left-2 bottom-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] font-semibold text-white"

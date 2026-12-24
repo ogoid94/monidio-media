@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api, type ListSummaryResponse } from '$lib/api';
+  import { clearAllResults } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
   import { statusOptions, type LibraryStatus, type MediaKind } from '$lib/utils/media';
 
@@ -45,6 +46,7 @@
       } else {
         toast.success(`Updated ${data.updated} item${data.updated === 1 ? '' : 's'}.`);
       }
+      if (action !== 'add_to_list') clearAllResults();
       dispatch('done');
     } catch {
       toast.error('Failed to apply bulk action.');

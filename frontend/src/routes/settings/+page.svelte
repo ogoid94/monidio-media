@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api } from '$lib/api';
   import { authStore, currentUser } from '$lib/stores/auth';
-  import { clearDiscoverState, clearTitleResults } from '$lib/stores/discoverState';
+  import { clearAllResults } from '$lib/stores/discoverState';
   import { themePreference, setTheme } from '$lib/stores/theme';
   import {
     hideSpoilers,
@@ -123,8 +123,7 @@
     if (error) {
       errorMessage = 'Failed to save settings.';
     } else {
-      clearDiscoverState('anime');
-      clearTitleResults(); // the 18+ setting changes what video games are listed
+      clearAllResults(); // the 18+ setting changes what is listed
       await authStore.fetchMe();
       statusMessage = 'Settings saved.';
     }

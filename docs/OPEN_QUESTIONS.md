@@ -6,6 +6,12 @@ None open.
 
 ## Decisions log
 
+### 2026-12-24 — Where to watch
+
+| ID | Topic | Decision |
+|---|---|---|
+| R77 | Where to watch | Adds T-17 and removes streaming availability from PRD §12. `GET /api/v1/watch-providers/{kind}/{tmdb_id}` returns the TMDB (JustWatch) offers for the country in `user_settings.preferences.watch_region` (default `CH`). Loaded separately from the detail page, so it never delays it; cached per title and country, not stored. TMDB only links to its own offers page, not directly to each service. |
+
 ### 2026-12-23 — UI and workflow audit
 
 | ID | Topic | Decision |

@@ -42,6 +42,7 @@ export type ScreenPageResponse = components['schemas']['ScreenPageResponse'];
 export type ScreenRecommendationItem = components['schemas']['ScreenRecommendationItem'];
 export type ScreenRecommendationsResponse = components['schemas']['ScreenRecommendationsResponse'];
 export type ExternalRatingItem = components['schemas']['ExternalRatingItem'];
+export type WatchProvidersResponse = components['schemas']['WatchProvidersResponse'];
 export type MovieDetailResponse = components['schemas']['MovieDetailResponse'];
 export type ShowDetailResponse = components['schemas']['ShowDetailResponse'];
 export type ActorCreditItem = components['schemas']['ActorCreditItem'];

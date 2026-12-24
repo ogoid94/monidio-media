@@ -8742,6 +8742,82 @@
         "title": "WatchEventsPageResponse",
         "type": "object"
       },
+      "WatchProviderItem": {
+        "description": "One service that offers a title.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "logo_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Path"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "WatchProviderItem",
+        "type": "object"
+      },
+      "WatchProvidersResponse": {
+        "description": "Where to watch a title in one country (T-17).",
+        "properties": {
+          "free": {
+            "items": {
+              "$ref": "#/components/schemas/WatchProviderItem"
+            },
+            "title": "Free",
+            "type": "array"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "rent_or_buy": {
+            "items": {
+              "$ref": "#/components/schemas/WatchProviderItem"
+            },
+            "title": "Rent Or Buy",
+            "type": "array"
+          },
+          "stream": {
+            "items": {
+              "$ref": "#/components/schemas/WatchProviderItem"
+            },
+            "title": "Stream",
+            "type": "array"
+          }
+        },
+        "required": [
+          "region"
+        ],
+        "title": "WatchProvidersResponse",
+        "type": "object"
+      },
       "WatchTimeTotals": {
         "description": "Overall watch time summary and temporal series (PRD \u00a79, DATA_MODEL \u00a77).",
         "properties": {
@@ -12977,6 +13053,62 @@
         "summary": "Patch Watch Event",
         "tags": [
           "tracking"
+        ]
+      }
+    },
+    "/api/v1/watch-providers/{kind}/{tmdb_id}": {
+      "get": {
+        "description": "Return where to watch a title in the user's country (T-17).",
+        "operationId": "get_watch_provider_offers_api_v1_watch_providers__kind___tmdb_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "movie",
+                "tv"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tmdb_id",
+            "required": true,
+            "schema": {
+              "title": "Tmdb Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchProvidersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Watch Provider Offers",
+        "tags": [
+          "screen"
         ]
       }
     },

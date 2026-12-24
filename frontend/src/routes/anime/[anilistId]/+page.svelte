@@ -17,6 +17,7 @@
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
+  import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
@@ -430,6 +431,10 @@
         </div>
       </svelte:fragment>
     </MediaDetailHero>
+
+    {#if showMetadata}
+      <WhereToWatch kind="tv" tmdbId={showMetadata.tmdb_id} wholeShow />
+    {/if}
 
     <!-- 3-Column Bento Metadata Row -->
     <MediaBentoMeta

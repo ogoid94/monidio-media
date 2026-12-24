@@ -242,6 +242,9 @@ tmdb_search_cache = register_cache(
 tmdb_details_cache = register_cache(
     BoundedTTLCache(name="tmdb_details", maxsize=2000, ttl=86400)
 )
+tmdb_watch_providers_cache = register_cache(
+    BoundedTTLCache(name="tmdb_watch_providers", maxsize=2000, ttl=86400)
+)
 mdblist_ratings_cache = register_cache(
     BoundedTTLCache(name="mdblist_ratings", maxsize=2000, ttl=86400)
 )
@@ -265,5 +268,6 @@ __all__ = [
     "tmdb_details_cache",
     "tmdb_search_cache",
     "tmdb_trending_cache",
+    "tmdb_watch_providers_cache",
 ]
 

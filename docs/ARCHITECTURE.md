@@ -236,6 +236,7 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | TMDB trending | 6 h | 50 |
 | TMDB search / discover | 1 h | 500 |
 | TMDB details (non-stored) | 1 day | 2 000 |
+| TMDB watch providers (one country per entry) | 1 day | 2 000 |
 | MDBList ratings (detail-only) | 1 day | 2 000 |
 | For You recommendations (`for_you_recs`) | 15 min | 200 |
 | CF Access keys | 1 h | 1 |

@@ -2967,7 +2967,11 @@ def test_user_preferences_hide_unmapped_anime_schema() -> None:
     assert user_prefs.hide_unmapped_anime is True
 
     dumped = user_prefs.model_dump()
-    assert dumped == {"hide_unmapped_anime": True, "show_mdblist_ratings": True}
+    assert dumped == {
+        "hide_unmapped_anime": True,
+        "show_mdblist_ratings": True,
+        "watch_region": "CH",
+    }
 
     restored = UserPreferences.model_validate(dumped)
     assert restored.hide_unmapped_anime is True

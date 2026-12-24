@@ -156,3 +156,9 @@ export function formatHours(minutes: number): string {
   if (hours === 0) return `${rest}m`;
   return rest === 0 ? `${hours.toLocaleString()}h` : `${hours.toLocaleString()}h ${rest}m`;
 }
+
+/** Release year; some board games are older than our calendar, e.g. "2200 BC". */
+export function formatYear(year: number | null | undefined): string {
+  if (year == null) return 'TBA';
+  return year < 0 ? `${-year} BC` : String(year);
+}

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from decimal import Decimal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from app.catalog.kinds import MediaKind
 
 LibraryStatus = Literal["watching", "completed", "plan_to_watch", "dropped"]
-MediaKindLiteral = Literal["movie", "tv", "anime"]
 LibrarySortBy = Literal[
     "updated_at",
     "last_watched",
@@ -19,6 +21,16 @@ LibrarySortBy = Literal[
     "release_year",
 ]
 SortDir = Literal["asc", "desc"]
+
+
+def _plausible_date(value: datetime) -> datetime:
+    # A half-typed year ("0002") would otherwise be saved; year 1 even breaks the statistics
+    if not 1900 <= value.year <= 2100:
+        raise ValueError("Enter a date between 1900 and 2100.")
+    return value
+
+
+WatchDate = Annotated[datetime, AfterValidator(_plausible_date)]
 
 
 class EpisodePosition(BaseModel):
@@ -37,6 +49,11 @@ class LibraryEntryUpsertRequest(BaseModel):
     status: LibraryStatus | None = None
     is_followed: bool | None = None
     notes: str | None = Field(default=None, max_length=10000)
+    # Video games only (S-6)
+    hours_played: Decimal | None = Field(
+        default=None, ge=0, le=99_999, max_digits=7, decimal_places=1
+    )
+    platform: str | None = Field(default=None, max_length=60)
 
 
 class LibraryEntryResponse(BaseModel):
@@ -47,9 +64,10 @@ class LibraryEntryResponse(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
     media_id: uuid.UUID
-    kind: MediaKindLiteral
+    kind: MediaKind
     tmdb_id: int | None = None
     anilist_id: int | None = None
+    external_id: str | None = None
     title: str
     release_year: int | None = None
     poster_path: str | None = None
@@ -61,6 +79,10 @@ class LibraryEntryResponse(BaseModel):
     episodes_watched: int = 0
     total_episodes: int | None = None
     next_episode: EpisodePosition | None = None
+    #: History entries of the whole title: watches, finished reads, plays or playthroughs
+    play_count: int = 0
+    hours_played: float | None = None
+    platform: str | None = None
     status_updated_at: datetime
     notes_updated_at: datetime | None = None
     created_at: datetime
@@ -107,7 +129,7 @@ class WatchEventCreateRequest(BaseModel):
     media_id: uuid.UUID
     season_number: int | None = Field(default=None, ge=0)
     episode_number: int | None = Field(default=None, ge=1)
-    watched_at: datetime | None = None
+    watched_at: WatchDate | None = None
     unknown_date: bool | None = None
 
 
@@ -116,7 +138,7 @@ class WatchEventUpdateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    watched_at: datetime | None = None
+    watched_at: WatchDate | None = None
 
 
 class WatchEventBulkEpisodeItem(BaseModel):
@@ -164,16 +186,17 @@ class WatchEventResponse(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
     media_id: uuid.UUID
-    kind: MediaKindLiteral
+    kind: MediaKind
     tmdb_id: int | None = None
     anilist_id: int | None = None
+    external_id: str | None = None
     title: str
     poster_path: str | None = None
     season_number: int | None = None
     episode_number: int | None = None
     watched_at: datetime | None = None
     play_index: int
-    source: Literal["app", "trakt", "mal"]
+    source: Literal["app", "trakt", "mal", "hltb"]
     created_at: datetime
 
 
@@ -207,7 +230,7 @@ class RatingResponse(BaseModel):
     episode_number: int | None = None
     rating: int
     rated_at: datetime
-    source: Literal["app", "trakt", "mal"]
+    source: Literal["app", "trakt", "mal", "hltb"]
     created_at: datetime
     updated_at: datetime
 
@@ -252,9 +275,10 @@ class ListItemResponse(BaseModel):
 
     list_id: uuid.UUID
     media_id: uuid.UUID
-    kind: MediaKindLiteral
+    kind: MediaKind
     tmdb_id: int | None = None
     anilist_id: int | None = None
+    external_id: str | None = None
     title: str
     release_year: int | None = None
     poster_path: str | None = None
@@ -312,10 +336,12 @@ class LibraryQuickUpsertRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: MediaKindLiteral
+    kind: MediaKind
     media_id: uuid.UUID | None = None
     tmdb_id: int | None = Field(default=None, gt=0)
     anilist_id: int | None = Field(default=None, gt=0)
+    #: Books, board games and video games
+    external_id: str | None = Field(default=None, max_length=20)
     status: LibraryStatus
 
 

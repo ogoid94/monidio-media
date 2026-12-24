@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from datetime import datetime
-from typing import Any, Literal
+from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.kinds import TITLE_KINDS
 from app.catalog.service import get_media_by_id
 from app.core.datetime_utils import ensure_utc as _ensure_utc
 from app.imports.models import UserSourceSync
@@ -18,6 +19,7 @@ from app.imports.schemas import (
     ImportCounts,
     ImportDecisionEntry,
     ImportReport,
+    ImportSourceLiteral,
 )
 from app.tracking.episodes import is_media_unreleased, is_series_still_airing
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
@@ -28,6 +30,9 @@ logger = logging.getLogger(__name__)
 _LOCAL_IMPORT_LOCKS: dict[uuid.UUID, asyncio.Lock] = {}
 
 MAX_REPORT_ENTRIES = 200
+
+#: MAL dates are stored as 12:00, so this covers the whole day and the night after it
+MAL_DATE_TOLERANCE = timedelta(hours=24)
 
 
 def append_report_decision(
@@ -86,6 +91,33 @@ def should_apply_field_change(
     return True, "Applied undated import"
 
 
+def _find_event_to_date(
+    existing_events: list[WatchEvent],
+    *,
+    source: str,
+    play_index: int,
+    watched_at: datetime,
+) -> WatchEvent | None:
+    """Return the stored watch that a dated import describes more exactly.
+
+    That is the same source's watch without a date or, for Trakt, one from MAL: MAL has no
+    time of day, and often no date at all.
+    """
+    for ev in existing_events:
+        if ev.source == source and ev.watched_at is None and ev.play_index == play_index:
+            return ev
+    if source != "trakt":
+        return None
+    from_mal = sorted(
+        (ev for ev in existing_events if ev.source == "mal"), key=lambda ev: ev.play_index
+    )
+    for ev in from_mal:
+        ev_dt = _ensure_utc(ev.watched_at)
+        if ev_dt is not None and abs(ev_dt - watched_at) <= MAL_DATE_TOLERANCE:
+            return ev
+    return next((ev for ev in from_mal if ev.watched_at is None), None)
+
+
 async def reconcile_watch_event(
     session: AsyncSession,
     *,
@@ -96,7 +128,7 @@ async def reconcile_watch_event(
     episode_number: int | None,
     watched_at: datetime | None,
     play_index: int,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
     counts: ImportCounts,
     report: ImportReport,
     now: datetime,
@@ -125,7 +157,7 @@ async def reconcile_watch_event(
         if season_number is not None and episode_number is not None
         else f"Ep {episode_number}"
         if episode_number is not None
-        else "Movie"
+        else "title"
     )
 
     if imp_dt is not None:
@@ -143,81 +175,58 @@ async def reconcile_watch_event(
                 )
                 return False
 
-        # 2. If same source previously imported an undated event at same position + play_index,
-        # fill in its watched_at date (DATA_MODEL §8)
-        for ev in existing_events:
-            if (
-                ev.source == source
-                and ev.watched_at is None
-                and ev.play_index == play_index
-            ):
-                ev.watched_at = imp_dt
-                if events_cache is None:
-                    await session.flush()
-                counts.updated += 1
-                report.updated.append(
-                    ImportDecisionEntry(
-                        title=title,
-                        field=f"watch_event:{pos_label}",
-                        reason="Filled date on previously undated watch event",
-                    )
-                )
-                return True
-
-        # 3. Insert new dated watch event
-        new_ev = WatchEvent(
-            user_id=user_id,
-            media_id=media_id,
-            season_number=season_number,
-            episode_number=episode_number,
-            watched_at=imp_dt,
-            play_index=play_index,
-            source=source,
-            created_at=now,
+        # 2. Give an already imported watch its date instead of adding a second one
+        to_date = _find_event_to_date(
+            existing_events, source=source, play_index=play_index, watched_at=imp_dt
         )
-        session.add(new_ev)
-        if events_cache is not None:
-            existing_events.append(new_ev)
-        else:
-            await session.flush()
-        counts.imported += 1
-        append_report_decision(
-            report.imported,
-            ImportDecisionEntry(
-                title=title,
-                field=f"watch_event:{pos_label}",
-                reason="Imported dated watch event",
-            ),
-        )
-        return True
-
-    # Undated watch event: deduplicate by (position, play_index, source)
-    for ev in existing_events:
-        if ev.source == source and ev.play_index == play_index:
-            counts.skipped += 1
+        if to_date is not None:
+            to_date.watched_at = imp_dt
+            to_date.source = source
+            to_date.play_index = play_index
+            if events_cache is None:
+                await session.flush()
+            counts.updated += 1
             append_report_decision(
-                report.skipped,
+                report.updated,
                 ImportDecisionEntry(
                     title=title,
-                    field=f"watch_event:{pos_label}#p{play_index}",
-                    reason="Skipped duplicate undated watch event (same play_index)",
+                    field=f"watch_event:{pos_label}",
+                    reason="Filled date on previously undated watch event",
                 ),
             )
-            return False
+            return True
 
-    new_undated = WatchEvent(
+    # Only Trakt has exact plays. The others know how often something was finished, and a day
+    # at most: nothing to add when there are that many watches already.
+    is_known = len(existing_events) >= play_index or any(
+        ev.source == source and ev.play_index == play_index for ev in existing_events
+    )
+    if is_known and (imp_dt is None or source != "trakt"):
+        counts.skipped += 1
+        append_report_decision(
+            report.skipped,
+            ImportDecisionEntry(
+                title=title,
+                field=f"watch_event:{pos_label}#p{play_index}",
+                reason="Skipped watch event that is already logged",
+            ),
+        )
+        return False
+
+    # 3. Insert a new watch event
+    new_event = WatchEvent(
         user_id=user_id,
         media_id=media_id,
         season_number=season_number,
         episode_number=episode_number,
-        watched_at=None,
+        watched_at=imp_dt,
         play_index=play_index,
         source=source,
         created_at=now,
     )
-    session.add(new_undated)
+    session.add(new_event)
     if events_cache is not None:
-        existing_events.append(new_undated)
+        existing_events.append(new_event)
     else:
         await session.flush()
     counts.imported += 1
@@ -225,8 +234,8 @@ async def reconcile_watch_event(
         report.imported,
         ImportDecisionEntry(
             title=title,
-            field=f"watch_event:{pos_label}#p{play_index}",
-            reason="Imported undated watch event",
+            field=f"watch_event:{pos_label}" + ("" if imp_dt else f"#p{play_index}"),
+            reason=f"Imported {'dated' if imp_dt else 'undated'} watch event",
         ),
     )
     return True
@@ -262,8 +271,9 @@ async def reconcile_library_entry(
     eff_notes_ts = _ensure_utc(notes_ts) or now
 
     media = await get_media_by_id(session, media_id)
+    is_unreleased = media is not None and await is_media_unreleased(session, media)
     if media is not None:
-        if await is_media_unreleased(session, media):
+        if is_unreleased:
             status = "plan_to_watch"
             default_status_if_created = "plan_to_watch"
         elif status == "completed" and media.kind in ("tv", "anime"):
@@ -274,7 +284,11 @@ async def reconcile_library_entry(
 
     if entry is None:
         initial_status = status or default_status_if_created
-        initial_follow = initial_status in ("watching", "completed")
+        if media is not None and media.kind in TITLE_KINDS:
+            # Only a planned game that isn't out yet, for the calendar (S-13)
+            initial_follow = is_unreleased
+        else:
+            initial_follow = initial_status in ("watching", "completed")
         entry = LibraryEntry(
             user_id=user_id,
             media_id=media_id,
@@ -353,7 +367,8 @@ async def reconcile_library_entry(
             )
 
     if changed:
-        if entry.status in ("watching", "completed") and not was_active:
+        is_title = media is not None and media.kind in TITLE_KINDS
+        if entry.status in ("watching", "completed") and not was_active and not is_title:
             entry.is_followed = True
         await session.flush()
     return changed
@@ -369,7 +384,7 @@ async def reconcile_rating(
     episode_number: int | None,
     rating_val: int,
     rated_at: datetime | None,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
     last_import_at: datetime | None,
     counts: ImportCounts,
     report: ImportReport,
@@ -466,7 +481,7 @@ async def reconcile_rating(
 async def get_last_import_at(
     session: AsyncSession,
     user_id: uuid.UUID,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
 ) -> datetime | None:
     """Retrieve the timestamp of the last successful import for a user and source."""
     row = (
@@ -483,7 +498,7 @@ async def get_last_import_at(
 async def update_last_import_at(
     session: AsyncSession,
     user_id: uuid.UUID,
-    source: Literal["trakt", "mal"],
+    source: ImportSourceLiteral,
     now: datetime,
 ) -> None:
     """Persist the timestamp of the latest completed import for a user and source."""

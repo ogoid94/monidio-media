@@ -9,6 +9,7 @@
     type LanesStatusResponse
   } from '$lib/api';
   import AnimeOverrides from '$lib/components/admin/AnimeOverrides.svelte';
+  import BoardGameUpload from '$lib/components/admin/BoardGameUpload.svelte';
   import RunRow from '$lib/components/admin/RunRow.svelte';
   import UserManagement from '$lib/components/admin/UserManagement.svelte';
   import {
@@ -21,7 +22,7 @@
 
   let lanes: LanesStatusResponse | null = null;
   let caches: Record<string, CacheMetrics> = {};
-  let apiKeys: { tmdb: boolean; mdblist: boolean } | null = null;
+  let apiKeys: { tmdb: boolean; mdblist: boolean; igdb: boolean } | null = null;
   let backups: BackupHistoryResponse | null = null;
   let ingestionRuns: IngestionRunsResponse | null = null;
   let jobFailures: JobFailuresResponse | null = null;
@@ -40,7 +41,9 @@
     { type: 'mal_sync', label: 'MAL Sync' },
     { type: 'imdb_refresh', label: 'IMDb Refresh' },
     { type: 'anibridge_sync', label: 'AniBridge Sync' },
-    { type: 'tmdb_refresh_library', label: 'TMDB Library Refresh' }
+    { type: 'tmdb_refresh_library', label: 'TMDB Library Refresh' },
+    { type: 'book_refresh', label: 'Book Refresh' },
+    { type: 'game_refresh', label: 'Video Game Refresh' }
   ];
 
   async function loadAdminStatus(silent = false) {
@@ -228,6 +231,12 @@
       {/if}
     </div>
 
+    <BoardGameUpload
+      runs={ingestionRuns?.items ?? []}
+      busy={Boolean(activeJobMap['boardgame_import'])}
+      on:uploaded={() => loadAdminStatus(true)}
+    />
+
     <!-- Job Lanes -->
     {#if lanes}
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -301,7 +310,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {#each [
             { name: 'TMDB', env: 'TMDB_API_KEY', ok: apiKeys.tmdb },
-            { name: 'MDBList (optional)', env: 'MDBLIST_API_KEY', ok: apiKeys.mdblist }
+            { name: 'MDBList (optional)', env: 'MDBLIST_API_KEY', ok: apiKeys.mdblist },
+            {
+              name: 'IGDB (video games)',
+              env: 'IGDB_CLIENT_ID, IGDB_CLIENT_SECRET',
+              ok: apiKeys.igdb
+            }
           ] as key (key.env)}
             <div class="glass-inset p-3.5 text-xs flex items-center justify-between gap-2">
               <div class="space-y-1">

@@ -506,7 +506,7 @@ async def test_admin_api_key_status_never_exposes_keys(
 
     res = await api_client.get("/api/v1/admin/api-keys")
     assert res.status_code == status.HTTP_200_OK
-    assert res.json() == {"tmdb": True, "mdblist": False}
+    assert res.json() == {"tmdb": True, "mdblist": False, "igdb": False}
 
 
 @pytest.mark.asyncio
@@ -2991,7 +2991,7 @@ def test_adversarial_backup_script_invariants() -> None:
     assert "-Fc" in sh_content, "pg_dump must use custom archive format (-Fc)"
 
     # Invariant: Must exclude table DATA for rebuildable/transient tables, NOT table schema
-    catalog_tables = ["movies", "shows", "anime_entries", "jobs"]
+    catalog_tables = ["movies", "shows", "anime_entries", "jobs", "games"]
     for tbl in catalog_tables:
         assert f"--exclude-table-data={tbl}" in sh_content, (
             f"backup.sh must use --exclude-table-data={tbl} (not --exclude-table) to preserve DDL"
@@ -3010,6 +3010,8 @@ def test_adversarial_backup_script_invariants() -> None:
         "watch_events",
         "media",
         "backup_runs",
+        "books",
+        "boardgames",
     ]
     for tbl in preserved_tables:
         assert f"--exclude-table-data={tbl}" not in sh_content, (

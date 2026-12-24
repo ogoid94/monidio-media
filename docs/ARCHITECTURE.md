@@ -35,6 +35,10 @@ flowchart LR
   WK --> DB
   BK --> DB
   APP --> TMDB[TMDB API]
+  APP --> OL[Open Library API]
+  APP --> IGDB[IGDB API]
+  WK --> OL
+  WK --> IGDB
   WK --> TMDB
   WK --> KAG[Kaggle<br/>AniList dataset]
   WK --> ANI[AniList GraphQL API]
@@ -57,19 +61,25 @@ flowchart LR
 `depends_on: { migrate: { condition: service_completed_successfully } }`.
 Only `migrate` runs Alembic; `app` and `worker` never migrate. At startup both check that
 the DB revision equals the code's Alembic head and exit with an error otherwise.
+Containers run the packages built into the image (`UV_NO_SYNC=1`) and start without internet.
 
 Secrets/config in `.env`: `TMDB_API_KEY`, `DATABASE_URL`,
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
 `IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev/test only, alongside `X-Dev-Auth-Email` header; refused when `ENV=production`),
-optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required), optional `MDBLIST_API_KEY` (detail-page extra ratings).
+optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required), optional `MDBLIST_API_KEY` (detail-page extra ratings),
+optional `IGDB_CLIENT_ID`/`IGDB_CLIENT_SECRET` (video games),
+optional `OPENLIBRARY_CONTACT` (email or URL sent to Open Library in the User-Agent; identified
+clients get 3 instead of 1 request per second).
 
 ### Backup
 
 Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
 `--exclude-table-data` for rebuildable catalog and transient tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
 `anime_relations`, `anime_recommendations`, `mal_stats`, `imdb_*`,
-`tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `jobs`). Files older than 14 days are deleted. Restore =
-`pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, AniBridge (`anibridge_sync`), and TMDB library refresh (`tmdb_refresh_library`).
+`tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `games`, `jobs`).
+`boardgames` and `books` **are** in the dump: board games come from an uploaded file the app
+can't download again, and Open Library asks not to be used for many single-book requests. Files older than 14 days are deleted. Restore =
+`pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, AniBridge (`anibridge_sync`), TMDB library refresh (`tmdb_refresh_library`) and `game_refresh`.
 
 **Status reporting:** the backup script records every attempt in the `backup_runs` table
 (DATA_MODEL §1) using `psql`: it inserts a `running` row before `pg_dump` and updates it to
@@ -99,8 +109,11 @@ mediatracker/
       screen/            # TMDB client, ensure_stored(), tmdb_external cache, anime exclusion,
                          # IMDb lookup + IMDb discover
       anime/             # anime catalog queries
+      books/             # Open Library client, ensure_stored(), search
+      boardgames/        # CSV upload job, browse, manual add
+      games/             # IGDB client, ensure_stored(), Discover, Trending
       tracking/          # library, watch events, ratings, lists (incl. Favourites), follow
-      imports/           # trakt, mal parsers + reconciler
+      imports/           # trakt, mal, hltb parsers + reconciler
       calendar/
       stats/
       admin/
@@ -112,6 +125,8 @@ mediatracker/
 Boundary rules:
 
 - `screen` never imports `anime`; `anime` may import `screen.service` (for read-only TMDB show/season comparison lookups); other modules use them only via `service.py`.
+- `books`, `boardgames` and `games` never import each other, `screen` or `anime`; they may import
+  `tracking.queries` (read-only). Other modules use them only via `service.py`.
 - `catalog` imports only `core`. `ingestion` imports only `core` and `catalog.service`.
 - `core` imports no feature module.
 - `catalog` creates **identity rows only**. Storing TMDB details is
@@ -140,7 +155,10 @@ Boundary rules:
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
 | `anibridge_sync` | bulk | Daily 04:45 (enqueued) + admin button | INGESTION §4 (AniBridge mappings.json) |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
-| `import_file` | other | User upload | Trakt/MAL |
+| `import_file` | other | User upload | Trakt/MAL/HowLongToBeat |
+| `boardgame_import` | other | Admin upload | INGESTION §6 (CSV) |
+| `book_refresh` | other | Daily 05:00 (enqueued) | Stored books older than 30 days, in batches |
+| `game_refresh` | other | Daily 05:15 (enqueued) | Followed and unreleased games daily, others when older than 7 days, missing ones after a restore; in batches |
 
 ### Lanes
 
@@ -223,8 +241,25 @@ Since nothing is ever removed after rendering, a card that appears is final.
   - If several results of the right kind exist, take the first.
   - "No match" rows (`tmdb_id IS NULL`) are re-checked when `checked_at` is older than 30 days.
     Positive matches are kept.
-- Retry with backoff on 429/5xx; one anime-exclusion function (`screen.service.filter_anime()`)
+- Retry with backoff on 429/5xx, then `502`; a title TMDB doesn't know → `404`. Lists return the
+  items found so far instead. One anime-exclusion function (`screen.service.filter_anime()`)
   on every TMDB result path.
+
+### Open Library and IGDB
+
+- **Open Library** (`books/client.py`): `search.json` for search and batch refresh, the work
+  record for the description. Spaced to 1 request/s per process (3/s with
+  `OPENLIBRARY_CONTACT`). Merged works answer with a redirect, which is followed.
+- **IGDB** (`games/client.py`): app token from Twitch, kept in memory and renewed before it
+  expires or once after a 401. Spaced to 4 requests/s per process. Every list query excludes
+  editions (`version_parent`) and add-ons, and themes `42` (erotic) unless `show_adult`; the
+  result is checked again on the server.
+- **Completion times** (`game_time_to_beats`, `GET /games/{id}/time-to-beat`) are loaded separately
+  from the detail page and never stored; without data or IGDB the page simply leaves them out.
+- Lists use an opaque cursor over the upstream position. Titles with a hidden library status
+  are excluded in the IGDB query itself, so pages stay full.
+- Both: retry with backoff on 429/5xx/network errors, then `502`; IGDB without keys → `503`.
+- Covers are loaded by the browser from the provider, never stored.
 
 ### In-memory caches
 
@@ -239,6 +274,10 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | TMDB watch providers (one country per entry) | 1 day | 2 000 |
 | MDBList ratings (detail-only) | 1 day | 2 000 |
 | For You recommendations (`for_you_recs`) | 15 min | 200 |
+| Open Library search | 1 h | 500 |
+| Open Library details (non-stored) | 1 day | 1 000 |
+| IGDB lists | 1 h (trending 6 h) | 500 / 10 |
+| IGDB details (non-stored), completion times | 1 day | 1 000 |
 | CF Access keys | 1 h | 1 |
 
 The admin page shows entry count, maxsize and hit rate per cache.
@@ -252,6 +291,7 @@ One policy for all sources:
 | TMDB search, discover, trending | Always `include_adult=false`; no user toggle |
 | IMDb Discover | `is_adult` titles hidden unless `user_settings.show_adult` |
 | Anime catalog, Trending | `is_adult` entries hidden unless `show_adult` |
+| Video games: Discover, Trending, search | IGDB theme 42 hidden unless `show_adult` |
 | Imports | Imported regardless of the setting |
 | Titles already in the user's library, lists, ratings or history | Always visible on Library, Lists, Calendar, Stats and detail pages; the setting only filters discovery surfaces |
 
@@ -268,6 +308,7 @@ One policy for all sources:
 ```
 /anime /movies /tv   -> tabs: Discover | Trending | For You | Library
 /movies/[id]  /tv/[id]  /tv/[id]/season/[n]  /anime/[anilistId]  /actors/[id]
+/books  /books/[id]  /boardgames  /boardgames/[id]  /games  /games/[id]
 /library  /calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
 ```
 
@@ -287,12 +328,12 @@ service (§2).
 | Max upload size | 50 MB (checked while streaming; reject with 413) |
 | Max decompressed size (ZIP / .gz) | 500 MB total |
 | Max files in a ZIP | 1 000 |
-| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz` |
+| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz`; HowLongToBeat: `.csv`; board games (admin): `.csv` |
 
 - ZIP entries with absolute paths, `..` segments, symlinks or drive letters → reject the upload.
   Never extract to disk by entry name; read entries in memory-bounded streams.
 - Stored as `uploads/<user_id>/<uuid>` (random name); the original filename is kept only in
   `import_runs.file_name` and never used as a path. Users can see only their own runs.
-- The input file is deleted when the `import_file` job reaches `done` or `failed`.
+- The input file is deleted when the `import_file` or `boardgame_import` job reaches `done` or `failed`.
 - Once a day the worker's reaper deletes files in `uploads/` older than 24 h that no
   queued/running job references.

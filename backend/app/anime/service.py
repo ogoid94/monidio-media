@@ -25,6 +25,12 @@ from app.anime.schemas import (
     RelatedAnimeItem,
     SortDirection,
 )
+from app.anime.tmdb_lookup import (
+    AnimeMatch,
+    NoAnimeMatchError,
+    TmdbAnimeLookup,
+    load_tmdb_anime_lookup,
+)
 from app.catalog.anibridge import AniBridgeMapping
 from app.core.datetime_utils import current_anime_season
 from app.core.pagination import (
@@ -40,6 +46,18 @@ from app.tracking.queries import (
 )
 
 logger = logging.getLogger(__name__)
+
+__all__ = [
+    "AnimeMatch",
+    "NoAnimeMatchError",
+    "TmdbAnimeLookup",
+    "get_anime_detail",
+    "get_anime_summaries_by_media_ids",
+    "list_anime",
+    "list_trending_anime",
+    "load_tmdb_anime_lookup",
+    "resolve_anime_by_mal_ids",
+]
 
 anime_view = sa.table(
     "anime_view",

@@ -1,45 +1,34 @@
+import { KINDS, type MediaKind } from '$lib/utils/media';
+
 export interface NavItem {
   path: string;
   label: string;
-  icon:
-    | 'home'
-    | 'movies'
-    | 'tv'
-    | 'anime'
-    | 'play'
-    | 'lists'
-    | 'library'
-    | 'history'
-    | 'calendar'
-    | 'stats'
-    | 'admin'
-    | 'settings'
-    | 'about';
-  adminOnly?: boolean;
-  mobilePrimary?: boolean;
-  /** Desktop dock grouping (docs/UI_REVAMP_SPEC.md section 4.2). */
-  group?: 'catalog' | 'tracking';
+  /** Name in Icons.svelte. */
+  icon: string;
 }
 
-export const PRIMARY_NAV_ITEMS: NavItem[] = [
-  { path: '/', label: 'Home', icon: 'home', mobilePrimary: true, group: 'catalog' },
-  { path: '/anime', label: 'Anime', icon: 'anime', mobilePrimary: true, group: 'catalog' },
-  { path: '/movies', label: 'Movies', icon: 'movies', mobilePrimary: true, group: 'catalog' },
-  { path: '/tv', label: 'TV Shows', icon: 'tv', mobilePrimary: true, group: 'catalog' },
-  { path: '/continue-watching', label: 'Watching', icon: 'play', group: 'tracking' },
-  { path: '/lists', label: 'Lists', icon: 'lists', group: 'tracking' },
-  { path: '/library', label: 'Library', icon: 'library', group: 'tracking' },
-  { path: '/history', label: 'History', icon: 'history', group: 'tracking' },
-  { path: '/calendar', label: 'Calendar', icon: 'calendar', group: 'tracking' },
-  { path: '/stats', label: 'Stats', icon: 'stats', group: 'tracking' }
+/** Home and the sections the user has not hidden. */
+export function catalogNavItems(visible: MediaKind[]): NavItem[] {
+  return [
+    { path: '/', label: 'Home', icon: 'home' },
+    ...visible.map((kind) => ({
+      path: KINDS[kind].path,
+      label: KINDS[kind].section,
+      icon: KINDS[kind].icon
+    }))
+  ];
+}
+
+export const TRACKING_NAV_ITEMS: NavItem[] = [
+  { path: '/continue-watching', label: 'Watching', icon: 'play' },
+  { path: '/lists', label: 'Lists', icon: 'lists' },
+  { path: '/library', label: 'Library', icon: 'library' },
+  { path: '/history', label: 'History', icon: 'history' },
+  { path: '/calendar', label: 'Calendar', icon: 'calendar' },
+  { path: '/stats', label: 'Stats', icon: 'stats' }
 ];
 
-export const ADMIN_NAV_ITEM: NavItem = {
-  path: '/admin',
-  label: 'Admin',
-  icon: 'admin',
-  adminOnly: true
-};
+export const ADMIN_NAV_ITEM: NavItem = { path: '/admin', label: 'Admin', icon: 'admin' };
 
 export const FOOTER_NAV_ITEMS: NavItem[] = [
   { path: '/settings', label: 'Settings', icon: 'settings' },
@@ -49,8 +38,4 @@ export const FOOTER_NAV_ITEMS: NavItem[] = [
 export function isPathActive(path: string, currentPath: string): boolean {
   if (path === '/') return currentPath === '/';
   return currentPath === path || currentPath.startsWith(path + '/');
-}
-
-export function filterNavByAccess(items: NavItem[], admin: boolean): NavItem[] {
-  return items.filter((item) => !item.adminOnly || admin);
 }

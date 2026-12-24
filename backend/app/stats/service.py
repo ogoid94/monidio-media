@@ -53,6 +53,7 @@ from app.stats.schemas import (
     StreakAndHeatmapStats,
     WatchTimeTotals,
 )
+from app.stats.titles import compute_title_sections
 
 type ProviderLiteral = Literal["mal", "anilist", "tmdb", "imdb"]
 
@@ -340,5 +341,8 @@ async def get_user_stats(
         recap=recap_stats,
         activity_summary=ActivitySummaryStats(this_month=this_month, all_time=all_time),
         screen_time=screen_time,
+        title_sections=await compute_title_sections(
+            session, user_id, canonical_tz, today_local.year
+        ),
     )
 

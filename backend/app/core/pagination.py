@@ -12,6 +12,8 @@ from fastapi import status
 
 from app.core.errors import ValidationError
 
+MAX_INT32 = 2**31 - 1
+
 
 def encode_cursor(payload: Mapping[str, Any]) -> str:
     """Encode a keyset cursor dictionary as an unpadded URL-safe base64 string."""
@@ -57,3 +59,15 @@ def decode_cursor(
             )
 
     return data
+
+
+def decode_position(cursor: str | None, key: str, *, default: int = 0) -> int:
+    """Return the whole number stored under `key`, or `default` without a cursor."""
+    if not cursor:
+        return default
+    value = decode_cursor(cursor, required_keys=(key,))[key]
+    if type(value) is not int or not 0 <= value <= MAX_INT32:
+        raise ValidationError(
+            "Malformed pagination cursor.", status_code=status.HTTP_400_BAD_REQUEST
+        )
+    return value

@@ -2,9 +2,10 @@
   import { createEventDispatcher } from 'svelte';
   import type { CalendarReleaseItem as ReleaseItem } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { kindLabel, mediaHref } from '$lib/utils/media';
   import { formatCalendarBadge } from '$lib/utils/calendarGrid';
   import { getRelativeDayKey } from '$lib/utils/dates';
+  import Cover from './Cover.svelte';
 
   export let item: ReleaseItem;
   export let variant: 'cell' | 'agenda' | 'row' = 'row';
@@ -16,14 +17,14 @@
   const dispatch = createEventDispatcher<{ quickWatch: ReleaseItem }>();
 
   $: href = mediaHref(item);
-  $: posterUrl = variant === 'cell' ? null : tmdbImageUrl(item.poster_path, 'w200');
   $: badgeText = formatCalendarBadge(item);
-  $: badgeColor =
-    item.kind === 'anime'
-      ? 'text-sky-400'
-      : item.kind === 'tv'
-        ? 'text-indigo-400'
-        : 'text-emerald-400';
+  const BADGE_COLORS: Record<string, string> = {
+    anime: 'text-sky-400',
+    tv: 'text-indigo-400',
+    movie: 'text-emerald-400',
+    game: 'text-amber-400'
+  };
+  $: badgeColor = BADGE_COLORS[item.kind];
   $: dateLabel = item.release_date ? getRelativeDayKey(item.release_date) : null;
 </script>
 
@@ -52,18 +53,12 @@
     {href}
     class="flex items-center gap-3.5 p-2.5 rounded-[10px] glass-inset hover:border-indigo-400/40 transition-colors group"
   >
-    {#if posterUrl}
-      <img
-        src={posterUrl}
-        alt={item.title}
-        class="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[8px] object-cover shrink-0 border border-white/10"
-        loading="lazy"
-      />
-    {:else}
-      <div class="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-        No Pic
-      </div>
-    {/if}
+    <Cover
+      path={item.poster_path}
+      kind={item.kind}
+      alt={item.title}
+      className="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[8px]"
+    />
     <div class="min-w-0 flex-1 space-y-0.5">
       <div class="flex items-center gap-1.5 flex-wrap">
         <span
@@ -75,7 +70,7 @@
         </span>
         {#if variant === 'row'}
           <span class="text-[10px] uppercase font-bold text-slate-500">
-            {item.kind}
+            {kindLabel(item.kind)}
           </span>
         {/if}
       </div>

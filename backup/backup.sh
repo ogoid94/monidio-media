@@ -107,6 +107,7 @@ SQL
         --exclude-table-data="mal_stats" \
         --exclude-table-data="imdb_*" \
         --exclude-table-data="tmdb_external" \
+        --exclude-table-data=games \
         -f "${dump_filepath}" 2>"${stderr_file}"
     pg_dump_exit=$?
 

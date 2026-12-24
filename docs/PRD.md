@@ -1,12 +1,12 @@
 # PRD — Self-hosted Media Tracker (Trakt replacement)
 
-Status: v8 · Owner: Diogo · Updated 2026-10-12
+Status: v9 · Owner: Diogo · Updated 2026-12-24
 
 ## 1. Purpose
 
 A self-hosted, customizable replacement for Trakt: track Movies, TV shows and Anime at
 episode level, and discover new titles through trending lists and custom
-filtering. Personal project, runs on a home mini PC.
+filtering. Books, board games and video games are tracked per title (§13). Personal project, runs on a home mini PC.
 
 ## 2. Users & access
 
@@ -23,8 +23,9 @@ filtering. Personal project, runs on a home mini PC.
 
 ## 3. Structure
 
-Three sections: **Anime**, **Movies**, **TV**. Each has Discover, Trending, For You,
-Library. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, Admin, About.
+Main sections: **Anime**, **Movies**, **TV**. Each has Discover, Trending, For You,
+Library. Further sections: **Books** (Search, Library), **Board Games** (Browse, Library) and
+**Video Games** (Discover, Trending, Library), see §13. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, Admin, About.
 
 ## 4. Data sources
 
@@ -36,6 +37,9 @@ Library. Global pages: Library (`/library`), Calendar, Stats, Lists, Settings, A
 | Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
 | Where to watch | **TMDB API** (data by JustWatch) | Detail-page only, never stored; JustWatch is credited next to the offers and on the About page. |
 | Extra Movie/TV/Anime ratings | **MDBList API** (optional, `MDBLIST_API_KEY`) | Detail-page only (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert). Cached in-process; toggleable per user via `show_mdblist_ratings`. |
+| Books | **Open Library API** (no key) | Live search; only tracked books are stored. |
+| Board games | **CSV file uploaded by an admin** | BoardGameGeek data. The app never contacts BGG. |
+| Video games | **IGDB API** (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`, free Twitch developer app) | Live lists; only tracked games are stored. |
 
 All data is written directly to Postgres (INGESTION.md).
 
@@ -48,7 +52,8 @@ All data is written directly to Postgres (INGESTION.md).
 - AN-SEG-2 Fallback, applied immediately on every list: hide TMDB items with genre
   _Animation_ **and** Japanese original language / origin country.
 - AN-SEG-3 Admin override table to force-show or force-hide TMDB IDs.
-- AN-SEG-4 Trakt-imported anime items are skipped and listed in the import report with a
+- AN-SEG-4 Anime in a Trakt export is imported onto the AniList entries (I-10), never as a TMDB
+  title. Anime without an exact match is left out and listed in the import report with a
   prominent warning and count.
 
 ### 4.2 Adult content
@@ -87,15 +92,17 @@ All data is written directly to Postgres (INGESTION.md).
 
 | ID | Requirement |
 |---|---|
-| I-1 | File uploads: **Trakt** export ZIP/JSON and **MAL** anime list XML (.xml/.xml.gz). No AniList import. |
+| I-1 | File uploads: **Trakt** export ZIP/JSON, **MAL** anime list XML (.xml/.xml.gz) and **HowLongToBeat** export CSV (video games, I-11). No AniList import. |
 | I-2 | Re-sync = re-upload; imports are idempotent. |
 | I-3 | Conflict rule: **most recent change wins** (DATA_MODEL §8). |
 | I-4 | Import report: imported, updated, skipped, unmatched, ambiguous (with reasons). |
 | I-5 | No push back. |
 | I-6 | MAL statuses map directly; **On-Hold → Watching**. |
-| I-7 | An imported watch is skipped if the same title/position already has a watch within ±1 h (any source). |
+| I-7 | An imported watch is skipped if the same title/position already has a watch within ±1 h (any source). An imported watch without a date, and any watch from MAL or HowLongToBeat (which only know how often something was finished, and a day at most), is skipped if there are already that many watches. |
 | I-8 | Upload limits: 50 MB per file, 500 MB / 1 000 files after decompression; unsafe ZIP paths rejected; files deleted after the import finishes; abandoned files removed after 24 h (ARCHITECTURE §11). |
 | I-9 | Two imports for the same user are reconciled one after the other, so they can't create duplicate watches. |
+| I-10 | **Anime in Trakt exports:** each watched or rated episode is saved on its AniList entry, using the AniBridge mapping (S3E13 → "Season 3 Part 2", episode 1). Season and show ratings are imported only if the season or show is a single AniList entry. A show on the watchlist or a list stands for its first entry; a season that was already watched is not set back to Plan to watch. A Trakt watch replaces the MAL watch of the same episode that has no date or one within a day, so using both imports counts every episode once, in either order. Anime movies and everything without an exact match stay in the report. |
+| I-11 | **HowLongToBeat:** Playing → Watching, Completed → Completed with a playthrough on the completion date, Retired → Dropped, Backlog → Plan to watch; the first of these lists a game is on counts. Also hours played (the longest time entered), platform, rating and notes. Games are found on IGDB by their exact title, with the platform deciding between games of the same name; unclear and unknown titles are reported. The app never contacts HowLongToBeat. A file without the expected columns is refused and changes nothing. |
 
 ## 7. Discovery
 
@@ -137,7 +144,8 @@ Stats count every stored watch event (no de-duplication in stats).
 - TMDB anime override list.
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
 - In-memory cache stats (entries, max size, hit rate).
-- API key status (TMDB, MDBList: configured or missing). Keys stay in `.env` and are never shown.
+- Board game CSV upload (§13, S-8).
+- API key status (TMDB, MDBList, IGDB: configured or missing). Keys stay in `.env` and are never shown.
 - Backups: last attempts with status, file name, size, age; warning if the last success is
   older than 36 h or the last attempt failed.
 
@@ -161,4 +169,31 @@ Social, notifications, LLMs/embeddings, offline, native apps,
 push-back sync, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,
-HTML scraping, TMDB `/changes`-based refresh, adult TMDB results.
+HTML scraping, TMDB `/changes`-based refresh, adult TMDB results. For books, board games and
+video games also: For You, reading progress by page, ownership, players and scores of a play,
+Steam/Goodreads/BGG imports, HowLongToBeat account access (only its export file, I-11), any automated access to BoardGameGeek, and linking manga
+to anime.
+
+## 13. Books, board games and video games
+
+These sections track whole titles: no seasons, episodes or "next" item.
+
+| ID | Requirement |
+|---|---|
+| S-1 | The four stored statuses are the same as in T-1; only the labels differ. Books: Want to Read / Reading / Read / Dropped. Board games: Want to Play / Playing / Played / Dropped. Video games: Want to Play / Playing / Completed / Dropped. |
+| S-2 | Title rating 1–10, notes, custom lists, Favourites, Library and History work as for movies. |
+| S-3 | History: each finished read, each board game play, each finished playthrough, with an editable date. |
+| S-4 | Marking a book Read or a video game Completed logs it dated now, if it has no history yet or was being read/played again (previous status Reading/Playing, nothing logged in the last 24 h). Marking a board game Played logs nothing. |
+| S-5 | Logging a finish sets a book or video game to Read/Completed. Logging a play sets a board game to Played, unless it is Playing. Removing history never removes the title from the library or changes its status. |
+| S-6 | Video games have two optional fields: hours played and platform. |
+| S-7 | Books: search by title or author; detail page with cover, authors, year, pages, description. |
+| S-8 | Board games: an admin uploads a CSV (own file or BGG's rankings CSV). Games are matched by BGG ID, empty cells never erase data, missing games are never deleted, expansions are skipped. New games are limited to the best N per release year (default 50, all years before 1990 count as one), by geek rating; games already in the catalogue are always updated. Report: added, updated, left out, rejected rows with reasons. |
+| S-9 | Board games: browse by year, player count and play time; sort by geek rating, BGG rank, year or title; search by title incl. alternate names. "#n of year" is calculated from the geek rating. |
+| S-10 | Board games: any user can add a missing game with its BGG link and title. If it already exists, only empty fields are filled in. |
+| S-11 | Video games: Discover (genre, platform, year, minimum rating, hide unreleased), Trending (IGDB popularity), search, detail page with average completion times (main story, main + extras, completionist) from IGDB users. |
+| S-12 | Video games with IGDB's erotic theme are hidden from Discover, Trending and search unless 18+ is on; tracked ones always stay visible (AD-4). |
+| S-13 | Video games can be followed; followed ones with a release date appear in the Calendar. Planned unreleased games are followed automatically. Unreleased games can only be Want to Play. Books and board games can't be followed. |
+| S-14 | Stats: books read, plays and games finished per year, hours played, average rating. Watch time, Screen Time, streaks and the recap stay limited to movies, TV and anime. |
+| S-15 | Each user can hide sections from the navigation and search in Settings; their data is kept. |
+| S-16 | Books and board games credit Open Library and BoardGameGeek, video games IGDB (About page and detail pages). |
+| S-17 | If Open Library or IGDB is unavailable or not configured, tracked titles keep working; only search and lists show an error. |

@@ -2,6 +2,7 @@
 
 All catalog data is written **directly to Postgres** by worker jobs. No SQLite, no
 subprocess, no HTML scraping (except MAL seasonal HTML scraping in `app/ingestion/mal/`).
+BoardGameGeek is never accessed by the app (§6).
 Bulk jobs are started from the Admin page; `anilist_ingest` also runs daily at 04:30 (enqueued by
 APScheduler in the worker).
 
@@ -139,9 +140,17 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 | `watched-movies*` / `watched-shows*` | only to derive status when history is incomplete (`watched-playback.json` ignored) |
 
 - Matching by TMDB ID (fallback IMDb/TVDB via TMDB `find`).
-- **Anime items are skipped.** The report shows a prominent warning with the count and the
-  list of skipped titles, suggesting a MAL import for anime history.
-- Status: all aired episodes watched → Completed; some → Watching.
+- **Anime** (PRD I-10): titles that AN-SEG-1/2/3 or AniBridge identify as anime are not stored as
+  TMDB titles. `app/anime/tmdb_lookup.py` turns each TMDB episode into its AniList episode with
+  `anibridge_mappings`, in both directions of the mapping:
+  - One TMDB episode that AniList splits logs all its parts. An AniList episode that TMDB splits
+    is logged with its last part.
+  - A TMDB episode that several AniList entries claim is not guessed.
+  - Mappings without an end are followed up to the last episode in the export.
+  - Left out and reported per title, with the episodes and the reason: no exact match, season or
+    show ratings of several entries, anime movies (the mappings only cover shows). If no mappings
+    are loaded at all, the report says to run the AniBridge sync first.
+- Status: all aired episodes watched → Completed; some → Watching (anime: per AniList entry).
 
 ### MAL (`animelist_*.xml` or `.xml.gz`)
 
@@ -158,3 +167,60 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 
 Parse XML with `lxml` (`resolve_entities=False`, `no_network=True`), i.e. entity resolution
 and network access disabled.
+
+### HowLongToBeat (`.csv`, video games)
+
+**The column names below are not confirmed with a real export yet** (OPEN_QUESTIONS Q2). They are
+kept in one place (`app/imports/hltb.py`). Upper/lower case, spaces and punctuation don't matter.
+
+| Column | Mapped to |
+|---|---|
+| `Title` (required) | the IGDB game with exactly this name; `Name (2017)` also matches the release year |
+| `Platform` | decides between games of the same name; saved as the platform, with IGDB's name for it |
+| `Playing`, `Completed`, `Retired`, `Backlog` (at least one) | status Watching, Completed, Dropped, Plan to watch; any mark counts, the first one in this order wins |
+| `Completed` + `Completion Date` | one playthrough, 12:00 user timezone, or without a date |
+| `Progress`, `Main Story`, `Main + Extras`, `Completionist` | hours played: the longest one (`12h 30m`, `45m` or `12:30:05`) |
+| `Review` | rating; 0–100 if any value needs it, otherwise 0–10; 0 = unrated |
+| `General Notes`, `Review Notes` | notes |
+| `Updated` | conflict timestamp, else the completion date |
+
+- Dates must be `YYYY-MM-DD`. Values that can't be read are left out with a warning.
+- Rows only on Replay or a custom list are reported, not imported.
+- The same game on several platforms is one title: the most active row sets the status, hours,
+  rating and notes; every completed row counts as a playthrough.
+- Unreleased games become Plan to watch, without a playthrough or rating (S-13).
+- All titles are matched before anything is written: if IGDB fails, the import fails and changes
+  nothing. At most 5 000 rows; IGDB allows 4 requests/s, so 500 games take 2 to 5 minutes.
+
+## 6. `boardgame_import` (board game CSV)
+
+Module: `backend/app/boardgames/`. An admin uploads a CSV on the Admin page (limits:
+ARCHITECTURE §11); the job runs in lane `other` and writes an `ingestion_runs` row with source
+`boardgames`. The app never requests anything from BoardGameGeek.
+
+- UTF-8 CSV with a header, separated by commas, semicolons or tabs (Excel writes semicolons in
+  many countries). Required columns: ID, title, year. Two layouts are understood:
+
+| Field | Own file | BGG rankings CSV |
+|---|---|---|
+| BGG ID, title, year | `id`, `name`, `year_published` | `id`, `name`, `yearpublished` |
+| Geek rating, average, ratings, rank | `geek_rating`, `average_rating`, `users_rated`, `overall_rank` | `bayesaverage`, `average`, `usersrated`, `rank` |
+| Expansion marker | `subtype` other than `boardgame` | `is_expansion` = 1 |
+| Everything else | `alternate_names`, `min_players`, `max_players`, `best_players`, `min_playtime`, `max_playtime`, `min_age`, `weight`, `designers`, `categories`, `mechanics` (`; `-separated), `short_description`, `description`, `image_url` | — |
+
+- Empty, `None` and `N/A` cells, and 0 where it means "unknown", count as empty and never
+  replace stored values.
+- Selection (PRD S-8): per release year the best N new games by geek rating (then number of
+  ratings). The file is streamed and only the best N per year are kept in memory. Known games
+  are always updated and count towards the N of their year.
+- Rejected rows (no ID, title or valid year) are counted and the first 20 listed in the run log.
+  A file without the required columns, or where every row is rejected, fails without changing
+  anything. All writes are one transaction.
+
+## 7. `book_refresh` and `game_refresh`
+
+- `book_refresh`: books older than 30 days, 50 per `search.json` request (authors, year, pages,
+  cover). The description is only fetched when a book is stored.
+- `game_refresh`: 200 per IGDB request; also stores tracked games without details (after a
+  restore). Games that were only viewed are never stored.
+- Failed batches keep the stored data and are retried the next night.

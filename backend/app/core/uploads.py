@@ -39,9 +39,13 @@ ABANDONED_UPLOAD_MAX_AGE_HOURS = 24
 
 _DOCTYPE_ENTITY_RE = re.compile(rb"<!ENTITY\b", re.IGNORECASE)
 
+type UploadSource = Literal["trakt", "mal", "hltb", "boardgames"]
+
 ALLOWED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "trakt": (".zip", ".json"),
     "mal": (".xml", ".xml.gz"),
+    "hltb": (".csv",),
+    "boardgames": (".csv",),
 }
 
 
@@ -117,7 +121,7 @@ class BoundedBinaryReader(io.RawIOBase):
         super().close()
 
 
-def validate_upload_filename(source: Literal["trakt", "mal"], filename: str) -> str:
+def validate_upload_filename(source: UploadSource, filename: str) -> str:
     """Validate original filename extension against allowed types for source."""
     clean_name = (filename or "").strip()
     if not clean_name:
@@ -195,7 +199,7 @@ def read_bounded_stream(
 def validate_archive_on_disk(
     path: Path,
     *,
-    source: Literal["trakt", "mal"],
+    source: UploadSource,
     original_filename: str,
     max_decompressed_bytes: int | None = None,
     max_zip_files: int | None = None,
@@ -323,7 +327,7 @@ async def save_streamed_upload(
     upload: UploadFile,
     *,
     user_id: uuid.UUID,
-    source: Literal["trakt", "mal"],
+    source: UploadSource,
     uploads_dir: Path | None = None,
     max_upload_bytes: int | None = None,
     max_decompressed_bytes: int | None = None,
@@ -439,7 +443,7 @@ async def sweep_abandoned_uploads(
     cutoff_ts = (current_time - timedelta(hours=max_age_hours)).timestamp()
 
     stmt = select(Job.payload).where(
-        Job.type == JobType.IMPORT_FILE.value,
+        Job.type.in_([JobType.IMPORT_FILE.value, JobType.BOARDGAME_IMPORT.value]),
         Job.status.in_([JobStatus.QUEUED.value, JobStatus.RUNNING.value]),
     )
     rows = (await session.execute(stmt)).scalars().all()

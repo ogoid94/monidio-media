@@ -211,7 +211,7 @@
         anilistId={anime.anilist_id}
         {tracking}
         {isUnreleased}
-        noun="anime"
+        kind="anime"
         canFollow
         single={isMovieOrSingleStandalone}
         singleEpisode={anime.episodes === 1 ? 1 : null}

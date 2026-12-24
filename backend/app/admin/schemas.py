@@ -114,6 +114,7 @@ class ApiKeyStatus(BaseModel):
 
     tmdb: bool
     mdblist: bool
+    igdb: bool
 
 
 class AdminUserItem(BaseModel):

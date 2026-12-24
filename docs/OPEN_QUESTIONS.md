@@ -2,9 +2,37 @@
 
 Agents: add new questions here (with a suggested default) instead of guessing.
 
-None open.
+| # | Question | Suggested default |
+|---|---|---|
+| Q3 | **Anime movies in Trakt imports** stay in the report (I-10). Match them too? | Yes, if the AniBridge file contains TMDB movies: extend the sync to store them. Not confirmed yet; the app currently ignores every provider except AniList and TMDB shows. |
+| Q2 | **HowLongToBeat export columns** (I-11) are taken from general knowledge, not from a real file. Are they right? | Upload a real export. If it is refused, the report lists the columns it found; then adjust `COLUMNS` in `app/imports/hltb.py`. |
 
 ## Decisions log
+
+### 2026-12-24 — Anime in Trakt imports, HowLongToBeat
+
+| ID | Topic | Decision |
+|---|---|---|
+| R92 | HowLongToBeat | Adds I-11 and completion times to S-11. Import by uploading the site's export file, matched with IGDB by exact title. Completion times on the game page come from IGDB users (`game_time_to_beats`), so they differ from the numbers on HowLongToBeat, which is never contacted. |
+| R91 | Trakt anime | Supersedes R29 and amends AN-SEG-4, I-7; adds I-10. Trakt episodes are saved on their AniList entry through the AniBridge mapping; anything without an exact match stays in the report. Because both imports now reach the same entries, MAL and Trakt watches of one episode count once: Trakt's exact time wins, and MAL adds nothing that is already logged. Watchlist and lists hold whole shows, so the show's first entry is used. |
+
+### 2026-12-24 — Retest of the whole app
+
+| ID | Topic | Decision |
+|---|---|---|
+| R90 | Fixes after retesting all sections | **Simultaneous changes:** one user's tracking changes run one after the other (advisory lock, DATA_MODEL §6), so a double tap no longer fails with an error. **TMDB problems:** a TMDB outage answers 502 and an unknown title 404, and detail pages show that message instead of "not found". Malformed page cursors return 400 everywhere. **Undo** (Home, Continue Watching, Calendar, History) puts back the status and the follow setting. Removing the last watch of a movie, show or anime by any other way still takes it out of the library, unless it has notes. **Settings:** the form can be used once the saved settings have loaded, and a failed save keeps what was entered. **Start without internet:** new containers no longer download development tools when they start. Cards without a poster are readable in the light theme, and the side menu fits windows from 600 px height. |
+
+### 2026-12-24 — Books, board games and video games
+
+| ID | Topic | Decision |
+|---|---|---|
+| R83 | New sections | Adds PRD §13 (S-1–S-17) and milestones M10–M12; amends PRD §1, §3, §4, §10, §12. Books and board games stay basic on purpose; video games get Discover, Trending and the Calendar. |
+| R84 | Books: Open Library | Chosen over Hardcover: no key and no expiring token. It allows 1 request/s (3/s when identified) and asks for batch requests instead of many single ones, so refreshes are batched and `books` is part of the backup. |
+| R85 | Board games: uploaded CSV | BoardGameGeek doesn't allow scraping and its API needs an approved token, so the app never contacts it. An admin uploads a CSV. `boardgames` is part of the backup because it can't be downloaded again. Covers are links to the image in the file; a title tile is shown when it fails. |
+| R86 | Video games: IGDB | Free for non-commercial use; storing data locally is allowed. Needs a Twitch developer app (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`). |
+| R87 | One ID field in the API | The three new kinds use `external_id` in API responses and quick add, instead of one field per provider. |
+| R88 | Screens of the new sections | Where all sections are mixed, the statuses are called In Progress / Completed / Planned / Dropped. Home has a "Reading & Playing" block next to Continue Watching, which stays limited to movies, TV and anime. On phones the bottom bar shows Home and the first three visible sections; the others are under More. `GET /library` accepts several kinds. |
+| R89 | Fixes after testing the new sections | Watch dates must be between 1900 and 2100: a half-typed year was saved, and year 1 broke the Stats page (all sections). Several identical requests at once (a double tap) save a book, board game or video game once. Malformed page cursors return 400 instead of 500. Covers that can't be loaded show the section's icon in every list. |
 
 ### 2026-12-24 — Cloudflare setup check
 
@@ -192,7 +220,7 @@ later decision refined one, the later decision stays. Only these changes were ma
 | R26 | Backups | `backup` sidecar, nightly pg_dump (catalog tables schema-only), 14 days. NF-1 raised to ~2.6 GB |
 | R27 | Anime airing data | `anilist_ingest` stays primary; `anilist_airing` GraphQL job for followed airing entries, delivered in M7 |
 | R28 | MAL data | MAL API v2 only (job renamed `mal_sync`, R49); scraper dropped, BeautifulSoup4 removed; lxml kept only for MAL XML import (R50) |
-| R29 | Trakt anime | Still skipped; prominent warning + count in report |
+| R29 | Trakt anime | Still skipped; prominent warning + count in report. **Superseded by R91** |
 | R30 | Docs | Rewritten as proper multi-line markdown; memory checks moved into M1/M2 |
 | R31 | Small fixes | Logout URL includes team domain; MAL date-only → 12:00 user tz; XML parsed without entity resolution |
 

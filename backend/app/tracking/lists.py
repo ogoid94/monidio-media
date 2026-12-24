@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
+from fastapi import status
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import ValidationError
 from app.tracking.episodes import (
     decode_tracking_cursor,
     encode_tracking_cursor,
@@ -172,6 +175,23 @@ async def delete_custom_list(
     await session.flush()
 
 
+def _item_response(item: ListItem, meta: dict[str, Any]) -> ListItemResponse:
+    return ListItemResponse(
+        list_id=item.list_id,
+        media_id=item.media_id,
+        kind=meta.get("kind", "movie"),
+        tmdb_id=meta.get("tmdb_id"),
+        anilist_id=meta.get("anilist_id"),
+        external_id=meta.get("external_id"),
+        title=meta.get("title", "Untitled"),
+        release_year=meta.get("release_year"),
+        poster_path=meta.get("poster_path"),
+        is_adult=bool(meta.get("is_adult", False)),
+        position=item.position,
+        added_at=item.added_at,
+    )
+
+
 async def add_item_to_list(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -216,20 +236,7 @@ async def add_item_to_list(
         await session.flush()
 
     meta_map = await fetch_media_metadata_map(session, [media.id])
-    meta = meta_map.get(media.id, {})
-    return ListItemResponse(
-        list_id=item.list_id,
-        media_id=item.media_id,
-        kind=media.kind,
-        tmdb_id=media.tmdb_id,
-        anilist_id=media.anilist_id,
-        title=meta.get("title") or media.title or "Untitled",
-        release_year=meta.get("release_year") or media.release_year,
-        poster_path=meta.get("poster_path"),
-        is_adult=bool(meta.get("is_adult", False)),
-        position=item.position,
-        added_at=item.added_at,
-    )
+    return _item_response(item, meta_map.get(item.media_id, {}))
 
 
 async def remove_item_from_list(
@@ -306,9 +313,14 @@ async def list_items_in_list(
 
     stmt = select(ListItem).where(ListItem.list_id == list_id)
     if cursor:
-        raw_pos, raw_id = decode_tracking_cursor(cursor)
-        cursor_pos = int(raw_pos)
-        cursor_mid = uuid.UUID(raw_id)
+        try:
+            raw_pos, raw_id = decode_tracking_cursor(cursor)
+            cursor_pos = int(raw_pos)
+            cursor_mid = uuid.UUID(raw_id)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(
+                "Malformed pagination cursor.", status_code=status.HTTP_400_BAD_REQUEST
+            ) from exc
         stmt = stmt.where(
             or_(
                 ListItem.position > cursor_pos,
@@ -324,22 +336,7 @@ async def list_items_in_list(
     kept = rows[:limit]
 
     meta_map = await fetch_media_metadata_map(session, [it.media_id for it in kept])
-    items = [
-        ListItemResponse(
-            list_id=it.list_id,
-            media_id=it.media_id,
-            kind=meta_map.get(it.media_id, {}).get("kind", "movie"),
-            tmdb_id=meta_map.get(it.media_id, {}).get("tmdb_id"),
-            anilist_id=meta_map.get(it.media_id, {}).get("anilist_id"),
-            title=meta_map.get(it.media_id, {}).get("title", "Untitled"),
-            release_year=meta_map.get(it.media_id, {}).get("release_year"),
-            poster_path=meta_map.get(it.media_id, {}).get("poster_path"),
-            is_adult=bool(meta_map.get(it.media_id, {}).get("is_adult", False)),
-            position=it.position,
-            added_at=it.added_at,
-        )
-        for it in kept
-    ]
+    items = [_item_response(it, meta_map.get(it.media_id, {})) for it in kept]
 
     next_cursor = (
         encode_tracking_cursor(kept[-1].position, str(kept[-1].media_id))

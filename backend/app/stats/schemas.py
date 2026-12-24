@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.catalog.kinds import TitleKind
+
 StatsSectionLiteral = Literal["movie", "tv", "anime"]
 
 
@@ -256,6 +258,30 @@ class ScreenTimeStats(BaseModel):
     last_30_days: ScreenTimePeriodStats
 
 
+class YearCount(BaseModel):
+    """History entries of one calendar year in the user's timezone."""
+
+    year: int
+    count: int
+
+
+class TitleSectionStats(BaseModel):
+    """Statistics of books, board games or video games (S-14)."""
+
+    section: TitleKind
+    #: Titles in the library
+    titles: int = 0
+    #: Titles marked Read, Played or Completed
+    finished: int = 0
+    #: Finished reads, plays or playthroughs, including undated ones
+    events: int = 0
+    events_this_year: int = 0
+    by_year: list[YearCount] = Field(default_factory=list)
+    average_rating: float | None = None
+    #: Video games only
+    hours_played: float | None = None
+
+
 class StatsResponse(BaseModel):
     """Complete payload for GET /api/v1/stats (M8, PRD §9)."""
 
@@ -269,3 +295,4 @@ class StatsResponse(BaseModel):
     recap: YearlyRecapStats
     activity_summary: ActivitySummaryStats
     screen_time: ScreenTimeStats
+    title_sections: list[TitleSectionStats] = Field(default_factory=list)

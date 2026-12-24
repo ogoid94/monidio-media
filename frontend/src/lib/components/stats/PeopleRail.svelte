@@ -73,7 +73,7 @@
                 class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
               />
             {:else}
-              <div class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500 bg-gradient-to-br from-indigo-950/40 via-[#0d111e] to-[#080a12]">
+              <div data-on-dark class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500 bg-gradient-to-br from-indigo-950/40 via-[#0d111e] to-[#080a12]">
                 <Icon name="user" className="w-7 h-7 opacity-60" />
                 <span class="text-[10px] font-mono">No Photo</span>
               </div>

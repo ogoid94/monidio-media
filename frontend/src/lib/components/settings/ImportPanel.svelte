@@ -3,9 +3,15 @@
   import { api, type ImportRunResponse } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
-  /** Upload a Trakt or MAL export and read the reports of past imports. */
+  /** Upload an export of another tracker and read the reports of past imports. */
 
-  let importSource: 'trakt' | 'mal' = 'trakt';
+  const SOURCES = {
+    trakt: { name: 'Trakt', content: 'movies, TV, anime', accept: '.zip,.json' },
+    mal: { name: 'MyAnimeList', content: 'anime', accept: '.xml,.gz' },
+    hltb: { name: 'HowLongToBeat', content: 'video games', accept: '.csv' }
+  };
+
+  let importSource: keyof typeof SOURCES = 'trakt';
   let selectedFile: File | null = null;
   let uploading = false;
   let uploadError: string | null = null;
@@ -115,8 +121,9 @@
           bind:value={importSource}
           class="glass-input w-full"
         >
-          <option value="trakt">Trakt (.zip, .json)</option>
-          <option value="mal">MyAnimeList (.xml, .xml.gz)</option>
+          {#each Object.entries(SOURCES) as [id, source] (id)}
+            <option value={id}>{source.name} ({source.content})</option>
+          {/each}
         </select>
       </div>
 
@@ -124,13 +131,13 @@
         <label for="import-file" class="block text-xs font-medium text-slate-300 mb-1.5">
           Export File
           <span class="text-slate-400 font-normal">
-            (Max 50 MB upload · Max 500 MB / 1,000 files decompressed)
+            ({SOURCES[importSource].accept.replace(',', ', ')} · max 50 MB)
           </span>
         </label>
         <input
           id="import-file"
           type="file"
-          accept={importSource === 'trakt' ? '.zip,.json' : '.xml,.gz'}
+          accept={SOURCES[importSource].accept}
           on:change={handleFileChange}
           class="glass-input w-full !py-1.5 file:mr-3 file:py-1 file:px-2.5 file:rounded-[8px] file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/20 file:text-indigo-300"
         />
@@ -153,7 +160,7 @@
       disabled={uploading}
       class="btn-primary-action disabled:opacity-50"
     >
-      {uploading ? 'Uploading...' : `Upload ${importSource.toUpperCase()} Export`}
+      {uploading ? 'Uploading...' : `Upload ${SOURCES[importSource].name} Export`}
     </button>
   </form>
 </div>
@@ -208,7 +215,7 @@
               <div class="min-w-0 space-y-0.5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-300">
-                    {run.source}
+                    {SOURCES[run.source].name}
                   </span>
                   <span class="text-slate-600">·</span>
                   <span class="text-xs font-semibold text-slate-100 break-all">
@@ -266,61 +273,46 @@
                 </div>
               {/if}
 
-              {#if (run.report?.warnings?.length ?? 0) > 0 || (run.report?.anime_skipped_count ?? 0) > 0}
-                <div class="p-3 rounded-[10px] border border-amber-500/25 bg-amber-500/[0.07] text-slate-200 space-y-1">
-                  {#each run.report?.warnings ?? [] as warning}
+              {#if run.report?.warnings?.length}
+                <div class="p-3 rounded-[10px] border border-amber-500/25 bg-amber-500/[0.07] space-y-1">
+                  {#each run.report.warnings as warning}
                     <p class="text-xs text-amber-200/90">{warning}</p>
                   {/each}
-                  {#if (run.report?.anime_skipped_titles?.length ?? 0) > 0}
-                    <p class="text-[11px] font-mono text-slate-400 pt-1">
-                      Skipped titles: {run.report?.anime_skipped_titles?.join(', ')}
-                    </p>
-                  {/if}
                 </div>
               {/if}
 
-              {#if run.report?.ambiguous && run.report.ambiguous.length > 0}
-                <div class="space-y-1.5">
-                  <span class="bento-label !text-[10px]">Ambiguous Entries ({run.report.ambiguous.length})</span>
-                  <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-[#06070b]/60">
-                    {#each run.report.ambiguous as item}
-                      <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-                        <span class="font-medium text-slate-200">
-                          {item.title}
-                          {#if item.external_id}
-                            <span class="font-mono text-slate-500">(#{item.external_id})</span>
-                          {/if}
-                        </span>
-                        <span class="text-slate-400 font-mono">
-                          {item.reason}
-                          {#if item.matching_anilist_ids?.length}
-                            (AniList: {item.matching_anilist_ids.join(', ')})
-                          {/if}
-                        </span>
-                      </div>
-                    {/each}
+              {#each [
+                { label: 'Anime Not Imported', items: run.report?.anime_skipped },
+                { label: 'Ambiguous Entries', items: run.report?.ambiguous },
+                { label: 'Unmatched Entries', items: run.report?.unmatched }
+              ] as group (group.label)}
+                {#if group.items?.length}
+                  <div class="space-y-1.5">
+                    <span class="bento-label !text-[10px]">{group.label} ({group.items.length})</span>
+                    <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-[#06070b]/60">
+                      {#each group.items as item}
+                        <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-x-4 gap-y-1 text-[11px]">
+                          <span class="font-medium text-slate-200">
+                            {item.title}
+                            {#if item.external_id}
+                              <span class="font-mono text-slate-500">(#{item.external_id})</span>
+                            {/if}
+                            {#if item.field}
+                              <span class="font-normal text-slate-400">{item.field}</span>
+                            {/if}
+                          </span>
+                          <span class="text-slate-400 sm:text-right">
+                            {item.reason}
+                            {#if item.matching_anilist_ids?.length}
+                              (AniList: {item.matching_anilist_ids.join(', ')})
+                            {/if}
+                          </span>
+                        </div>
+                      {/each}
+                    </div>
                   </div>
-                </div>
-              {/if}
-
-              {#if run.report?.unmatched && run.report.unmatched.length > 0}
-                <div class="space-y-1.5">
-                  <span class="bento-label !text-[10px]">Unmatched Entries ({run.report.unmatched.length})</span>
-                  <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[10px] bg-[#06070b]/60">
-                    {#each run.report.unmatched as item}
-                      <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-                        <span class="font-medium text-slate-200">
-                          {item.title}
-                          {#if item.external_id}
-                            <span class="font-mono text-slate-500">(#{item.external_id})</span>
-                          {/if}
-                        </span>
-                        <span class="text-slate-400">{item.reason}</span>
-                      </div>
-                    {/each}
-                  </div>
-                </div>
-              {/if}
+                {/if}
+              {/each}
             </div>
           {/if}
         </div>

@@ -25,7 +25,7 @@ class Media(Base):
     __tablename__ = "media"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('movie', 'tv', 'anime')",
+            "kind IN ('movie', 'tv', 'anime', 'book', 'boardgame', 'game')",
             name="ck_media_kind_values",
         ),
         CheckConstraint(
@@ -33,11 +33,26 @@ class Media(Base):
             name="ck_media_anime_anilist",
         ),
         CheckConstraint(
-            "(kind <> 'anime') = (tmdb_id IS NOT NULL)",
+            "(kind IN ('movie', 'tv')) = (tmdb_id IS NOT NULL)",
             name="ck_media_screen_tmdb",
+        ),
+        CheckConstraint(
+            "(kind = 'book') = (openlibrary_id IS NOT NULL)",
+            name="ck_media_book_openlibrary",
+        ),
+        CheckConstraint(
+            "(kind = 'boardgame') = (bgg_id IS NOT NULL)",
+            name="ck_media_boardgame_bgg",
+        ),
+        CheckConstraint(
+            "(kind = 'game') = (igdb_id IS NOT NULL)",
+            name="ck_media_game_igdb",
         ),
         UniqueConstraint("kind", "tmdb_id", name="uq_media_kind_tmdb_id"),
         UniqueConstraint("anilist_id", name="uq_media_anilist_id"),
+        UniqueConstraint("openlibrary_id", name="uq_media_openlibrary_id"),
+        UniqueConstraint("bgg_id", name="uq_media_bgg_id"),
+        UniqueConstraint("igdb_id", name="uq_media_igdb_id"),
         Index(
             "ix_media_imdb_id",
             "imdb_id",
@@ -83,8 +98,21 @@ class Media(Base):
         Integer,
         nullable=True,
     )
+    openlibrary_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    bgg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    igdb_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
     )
+
+    @property
+    def external_id(self) -> str | None:
+        """Provider ID of a book, board game or video game as text; None for other kinds."""
+        value = {
+            "book": self.openlibrary_id,
+            "boardgame": self.bgg_id,
+            "game": self.igdb_id,
+        }.get(self.kind)
+        return None if value is None else str(value)

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { ListItemResponse } from '$lib/api';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { kindLabel, mediaHref } from '$lib/utils/media';
+  import { formatYear } from '$lib/utils/dates';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import Cover from './Cover.svelte';
 
   export let item: ListItemResponse;
   export let index: number | null = null;
@@ -23,7 +25,6 @@
     dropItem: number;
   }>();
 
-  $: posterUrl = tmdbImageUrl(item.poster_path, 'w200');
   $: canDrag = index !== null && !selectable;
   $: addedText = timeOnly
     ? new Date(item.added_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -74,24 +75,18 @@
       <span class="text-xs font-mono text-slate-500 w-6 text-center shrink-0">#{index + 1}</span>
     {/if}
 
-    {#if posterUrl}
-      <img
-        src={posterUrl}
-        alt={item.title}
-        class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-        loading="lazy"
-      />
-    {:else}
-      <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-        No Pic
-      </div>
-    {/if}
+    <Cover
+      path={item.poster_path}
+      kind={item.kind}
+      alt={item.title}
+      className="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px]"
+    />
 
     <div class="min-w-0 space-y-1">
       <div class="flex items-center gap-2 flex-wrap">
         {#if showKindChip}
           <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-            {item.kind}
+            {kindLabel(item.kind)}
           </span>
         {/if}
         <a
@@ -102,7 +97,7 @@
         </a>
       </div>
       <p class="text-[11px] text-slate-400 font-mono">
-        {#if item.release_year}<span>{item.release_year} · </span>{/if}
+        {#if item.release_year}<span>{formatYear(item.release_year)} · </span>{/if}
         <span>Added {addedText}</span>
       </p>
     </div>

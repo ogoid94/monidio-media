@@ -42,6 +42,27 @@
         Anime cross-references and user list import compatibility provided via MyAnimeList.
       </p>
     </div>
+
+    <div class="p-5 space-y-1.5">
+      <h2 class="text-sm font-bold text-white">Open Library</h2>
+      <p class="text-xs text-slate-300/90 leading-relaxed">
+        Book data and covers come from Open Library (https://openlibrary.org), a project of the Internet Archive.
+      </p>
+    </div>
+
+    <div class="p-5 space-y-1.5">
+      <h2 class="text-sm font-bold text-white">BoardGameGeek</h2>
+      <p class="text-xs text-slate-300/90 leading-relaxed">
+        Board game data comes from BoardGameGeek (https://boardgamegeek.com), through a file uploaded by an admin. Ratings and ranks are as old as that file.
+      </p>
+    </div>
+
+    <div class="p-5 space-y-1.5">
+      <h2 class="text-sm font-bold text-white">IGDB</h2>
+      <p class="text-xs text-slate-300/90 leading-relaxed">
+        Video game data and covers are provided by IGDB.com (https://www.igdb.com).
+      </p>
+    </div>
   </div>
 
   <div class="glass-card p-5 space-y-3">

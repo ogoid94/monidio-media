@@ -1,9 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { WatchEventResponse } from '$lib/api';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { KINDS, kindLabel, mediaHref } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
+  import Cover from './Cover.svelte';
 
   export let event: WatchEventResponse;
   export let showMediaInfo = false;
@@ -27,7 +28,6 @@
     dispatch('saveDate', { eventId: event.id, iso });
   }
 
-  $: posterUrl = showMediaInfo ? tmdbImageUrl(event.poster_path, 'w200') : null;
   $: epBadge = epCode(event.season_number, event.episode_number, 'Episode ');
   $: formattedTimestamp = event.watched_at
     ? timeOnly
@@ -45,23 +45,17 @@
 >
   {#if showMediaInfo}
     <div class="flex items-center gap-3.5 min-w-0">
-      {#if posterUrl}
-        <img
-          src={posterUrl}
-          alt={event.title}
-          class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] object-cover border border-white/10 shrink-0 shadow-sm"
-          loading="lazy"
-        />
-      {:else}
-        <div class="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-          No Pic
-        </div>
-      {/if}
+      <Cover
+        path={event.poster_path}
+        kind={event.kind}
+        alt={event.title}
+        className="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px]"
+      />
 
       <div class="space-y-1 min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-            {event.kind}
+            {kindLabel(event.kind)}
           </span>
           <a href={mediaHref(event)} class="text-sm font-semibold text-white hover:text-indigo-300 truncate">
             {event.title}
@@ -83,7 +77,7 @@
       {#if epBadge}
         <span class="font-mono text-indigo-400 font-semibold">{epBadge}</span>
       {:else}
-        <span class="text-slate-300 font-medium">Watched</span>
+        <span class="text-slate-300 font-medium">{KINDS[event.kind].history.done}</span>
       {/if}
       {#if event.play_index > 1}
         <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
@@ -99,7 +93,7 @@
       <input
         type="datetime-local"
         bind:value={editDateVal}
-        aria-label="Watched date and time"
+        aria-label="Date and time"
         class="glass-input !py-1 !px-2 max-w-full"
       />
       <button

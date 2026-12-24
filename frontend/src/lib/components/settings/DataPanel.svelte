@@ -2,7 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { clearDiscoverState } from '$lib/stores/discoverState';
+  import { clearAllResults } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
 
   /** Export or delete everything the user has tracked. */
@@ -57,9 +57,7 @@
       if (res.error) {
         deleteError = 'Failed to delete user data.';
       } else {
-        clearDiscoverState('movie');
-        clearDiscoverState('tv');
-        clearDiscoverState('anime');
+        clearAllResults();
         sessionStorage.clear();
         deleteSuccess =
           'All your library tracking, ratings, watch history, and imports have been permanently deleted.';

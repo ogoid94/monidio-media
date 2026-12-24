@@ -87,6 +87,7 @@ type = "forbidden"
 source_modules = ["app.core"]
 forbidden_modules = [
     "app.users", "app.catalog", "app.ingestion", "app.screen", "app.anime",
+    "app.books", "app.boardgames", "app.games",
     "app.tracking", "app.imports", "app.calendar", "app.stats",
     "app.admin", "app.main", "app.worker",
 ]
@@ -97,6 +98,7 @@ type = "forbidden"
 source_modules = ["app.catalog"]
 forbidden_modules = [
     "app.users", "app.ingestion", "app.screen", "app.anime", "app.tracking",
+    "app.books", "app.boardgames", "app.games",
     "app.imports", "app.calendar", "app.stats", "app.admin",
 ]
 
@@ -106,6 +108,7 @@ type = "forbidden"
 source_modules = ["app.ingestion"]
 forbidden_modules = [
     "app.users", "app.screen", "app.anime", "app.tracking", "app.imports",
+    "app.books", "app.boardgames", "app.games",
     "app.calendar", "app.stats", "app.admin",
     "app.catalog.models", "app.catalog.schemas",
 ]
@@ -142,8 +145,50 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "books imports no other section and tracking only via tracking.queries"
+type = "forbidden"
+source_modules = ["app.books"]
+forbidden_modules = [
+    "app.boardgames", "app.games", "app.screen", "app.anime",
+    "app.tracking.service", "app.tracking.router",
+    "app.imports", "app.calendar", "app.stats", "app.admin",
+]
+
+[[tool.importlinter.contracts]]
+name = "boardgames imports no other section and tracking only via tracking.queries"
+type = "forbidden"
+source_modules = ["app.boardgames"]
+forbidden_modules = [
+    "app.books", "app.games", "app.screen", "app.anime",
+    "app.tracking.service", "app.tracking.router",
+    "app.imports", "app.calendar", "app.stats", "app.admin",
+]
+
+[[tool.importlinter.contracts]]
+name = "games imports no other section and tracking only via tracking.queries"
+type = "forbidden"
+source_modules = ["app.games"]
+forbidden_modules = [
+    "app.books", "app.boardgames", "app.screen", "app.anime",
+    "app.tracking.service", "app.tracking.router",
+    "app.imports", "app.calendar", "app.stats", "app.admin",
+]
+
+[[tool.importlinter.contracts]]
 name = "users never imports tracking or admin"
 type = "forbidden"
 source_modules = ["app.users"]
 forbidden_modules = ["app.tracking", "app.admin"]
 
+
+
+[[tool.importlinter.contracts]]
+name = "books, boardgames and games are only used via service"
+type = "forbidden"
+source_modules = ["app.tracking", "app.calendar", "app.stats", "app.admin", "app.imports"]
+forbidden_modules = [
+    "app.books.client", "app.books.models", "app.books.router",
+    "app.boardgames.models", "app.boardgames.parser", "app.boardgames.router",
+    "app.games.client", "app.games.models", "app.games.router",
+]
+allow_indirect_imports = true

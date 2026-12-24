@@ -1,26 +1,175 @@
-export type MediaKind = 'movie' | 'tv' | 'anime';
+/** Tracked as a whole title: no seasons, episodes or "next" item. */
+export type TitleKind = 'book' | 'boardgame' | 'game';
+export type MediaKind = 'movie' | 'tv' | 'anime' | TitleKind;
 export type LibraryStatus = 'watching' | 'completed' | 'plan_to_watch' | 'dropped';
 
-export const LIBRARY_STATUSES: { id: LibraryStatus; label: string }[] = [
-  { id: 'watching', label: 'Watching' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'plan_to_watch', label: 'Plan to Watch' },
-  { id: 'dropped', label: 'Dropped' }
-];
+/** Words for the entries in a title's history. */
+export interface HistoryWords {
+  one: string;
+  many: string;
+  /** What happened, e.g. "Watched". */
+  done: string;
+  /** Buttons to log the first one, another one, and to remove them. */
+  log: string;
+  again: string;
+  remove: string;
+}
 
-export const KIND_TABS: { id: MediaKind | ''; label: string }[] = [
-  { id: '', label: 'All' },
-  { id: 'anime', label: 'Anime' },
-  { id: 'movie', label: 'Movies' },
-  { id: 'tv', label: 'TV Shows' }
-];
+interface KindInfo {
+  /** One title, e.g. "Book". */
+  label: string;
+  /** The section, e.g. "Books". */
+  section: string;
+  icon: string;
+  path: string;
+  /** Names of the stored statuses in this section. */
+  statuses: Record<LibraryStatus, string>;
+  history: HistoryWords;
+}
+
+const WATCH_STATUSES = {
+  watching: 'Watching',
+  completed: 'Completed',
+  plan_to_watch: 'Plan to Watch',
+  dropped: 'Dropped'
+};
+const MIXED_STATUSES = {
+  watching: 'In Progress',
+  completed: 'Completed',
+  plan_to_watch: 'Planned',
+  dropped: 'Dropped'
+};
+const WATCHES = {
+  one: 'watch',
+  many: 'watches',
+  done: 'Watched',
+  log: 'Mark Watched',
+  again: 'Rewatch',
+  remove: 'Unwatch'
+};
+
+/** What the sections are called, in the order of the navigation. */
+export const KINDS: Record<MediaKind, KindInfo> = {
+  anime: {
+    label: 'Anime',
+    section: 'Anime',
+    icon: 'anime',
+    path: '/anime',
+    statuses: WATCH_STATUSES,
+    history: WATCHES
+  },
+  movie: {
+    label: 'Movie',
+    section: 'Movies',
+    icon: 'movies',
+    path: '/movies',
+    statuses: WATCH_STATUSES,
+    history: WATCHES
+  },
+  tv: {
+    label: 'TV Series',
+    section: 'TV Shows',
+    icon: 'tv',
+    path: '/tv',
+    statuses: WATCH_STATUSES,
+    history: WATCHES
+  },
+  book: {
+    label: 'Book',
+    section: 'Books',
+    icon: 'book',
+    path: '/books',
+    statuses: {
+      watching: 'Reading',
+      completed: 'Read',
+      plan_to_watch: 'Want to Read',
+      dropped: 'Dropped'
+    },
+    history: {
+      one: 'read',
+      many: 'reads',
+      done: 'Read',
+      log: 'Mark as Read',
+      again: 'Read Again',
+      remove: 'Remove Reads'
+    }
+  },
+  boardgame: {
+    label: 'Board Game',
+    section: 'Board Games',
+    icon: 'dice',
+    path: '/boardgames',
+    statuses: {
+      watching: 'Playing',
+      completed: 'Played',
+      plan_to_watch: 'Want to Play',
+      dropped: 'Dropped'
+    },
+    history: {
+      one: 'play',
+      many: 'plays',
+      done: 'Played',
+      log: 'Log a Play',
+      again: 'Log a Play',
+      remove: 'Remove Plays'
+    }
+  },
+  game: {
+    label: 'Video Game',
+    section: 'Video Games',
+    icon: 'gamepad',
+    path: '/games',
+    statuses: {
+      watching: 'Playing',
+      completed: 'Completed',
+      plan_to_watch: 'Want to Play',
+      dropped: 'Dropped'
+    },
+    history: {
+      one: 'playthrough',
+      many: 'playthroughs',
+      done: 'Completed',
+      log: 'Mark Completed',
+      again: 'Replayed',
+      remove: 'Remove Playthroughs'
+    }
+  }
+};
+
+export const ALL_KINDS = Object.keys(KINDS) as MediaKind[];
+export const WATCHED_KINDS: MediaKind[] = ['anime', 'movie', 'tv'];
+export const TITLE_KINDS: TitleKind[] = ['book', 'boardgame', 'game'];
+
+export const isTitleKind = (kind: string): kind is TitleKind =>
+  (TITLE_KINDS as string[]).includes(kind);
+/** Tracked per episode, so it has progress and a next episode. */
+export const hasEpisodes = (kind: string) => kind === 'tv' || kind === 'anime';
+
+export const kindLabel = (kind: string): string => KINDS[kind as MediaKind]?.label ?? kind;
+
+/** "1 play", "3 plays" */
+export function historyCount(kind: string, count: number): string {
+  const { one, many } = KINDS[kind as MediaKind]?.history ?? WATCHES;
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Tabs to switch between sections. */
+export function kindTabs(kinds: MediaKind[]): { id: MediaKind | ''; label: string }[] {
+  return [{ id: '', label: 'All' }, ...kinds.map((id) => ({ id, label: KINDS[id].section }))];
+}
+
+/** Status tabs and options in the words of a section, or neutral ones when sections are mixed. */
+export function statusOptions(kind: MediaKind | '' = ''): { id: LibraryStatus; label: string }[] {
+  const labels = kind ? KINDS[kind].statuses : MIXED_STATUSES;
+  return (Object.keys(labels) as LibraryStatus[]).map((id) => ({ id, label: labels[id] }));
+}
 
 export function parseKind(value: string | null): MediaKind | '' {
-  return KIND_TABS.find((t) => t.id === value)?.id ?? '';
+  return ALL_KINDS.find((kind) => kind === value) ?? '';
 }
 
 export function parseLibraryStatus(value: string | null): LibraryStatus | '' {
-  return LIBRARY_STATUSES.find((s) => s.id === value)?.id ?? '';
+  return statusOptions().find((s) => s.id === value)?.id ?? '';
 }
 
 export function tmdbImageUrl(
@@ -35,10 +184,14 @@ export function mediaHref(item: {
   kind: string;
   tmdb_id?: number | null;
   anilist_id?: number | null;
+  external_id?: string | null;
   tconst?: string | null;
   imdb_id?: string | null;
   season_number?: number | null;
 }): string {
+  if (isTitleKind(item.kind)) {
+    return item.external_id ? `${KINDS[item.kind].path}/${item.external_id}` : '#';
+  }
   if (item.kind === 'anime') {
     if (!item.anilist_id) return '#';
     return item.season_number != null
@@ -95,12 +248,6 @@ export function airedAnimeEpisodes(anime: {
   return anime.status === 'NOT_YET_RELEASED' ? 0 : (anime.episodes ?? null);
 }
 
-export function libraryKindLabel(kind: string): string {
-  if (kind === 'tv') return 'TV Series';
-  if (kind === 'anime') return 'Anime';
-  return 'Movie';
-}
-
 export const LIBRARY_STATUS_DOT: Record<string, string> = {
   plan_to_watch: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]',
   watching: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
@@ -108,8 +255,8 @@ export const LIBRARY_STATUS_DOT: Record<string, string> = {
   dropped: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
 };
 
-export function formatLibraryStatus(status: string): string {
-  return LIBRARY_STATUSES.find((s) => s.id === status)?.label ?? status.replace(/_/g, ' ');
+export function formatLibraryStatus(status: string, kind: string): string {
+  return KINDS[kind as MediaKind]?.statuses[status as LibraryStatus] ?? titleCase(status);
 }
 
 export function computePopoverOffset(

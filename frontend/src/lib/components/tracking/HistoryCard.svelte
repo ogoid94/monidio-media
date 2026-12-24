@@ -1,9 +1,9 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { WatchEventResponse } from '$lib/api';
-  import Icon from '$lib/components/navigation/Icons.svelte';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { kindLabel, mediaHref } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
+  import Cover from './Cover.svelte';
 
   export let event: WatchEventResponse;
 
@@ -17,15 +17,10 @@
   let editDateVal = '';
   let rootEl: HTMLDivElement | null = null;
 
-  $: imageUrl = tmdbImageUrl(event.poster_path, 'w500');
   $: subtitle =
-    event.kind === 'movie'
-      ? 'Movie'
-      : event.episode_number != null
-        ? `${event.season_number != null ? `S${event.season_number} • ` : ''}E${event.episode_number}`
-        : event.kind === 'anime'
-          ? 'Anime'
-          : 'TV Show';
+    event.episode_number != null
+      ? `${event.season_number != null ? `S${event.season_number} • ` : ''}E${event.episode_number}`
+      : kindLabel(event.kind);
   $: timeLabel = event.watched_at
     ? new Date(event.watched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : 'Unknown';
@@ -65,18 +60,14 @@
       data-on-dark
       class="relative aspect-video rounded-[12px] overflow-hidden bg-[#080a12] border border-white/10"
     >
-      {#if imageUrl}
-        <img
-          src={imageUrl}
-          alt={event.title}
-          loading="lazy"
-          class="w-full h-full object-cover object-[center_22%] transition-transform duration-500 group-hover:scale-[1.04]"
-        />
-      {:else}
-        <div class="w-full h-full flex items-center justify-center text-xs text-slate-600">
-          <Icon name="film" className="w-6 h-6" />
-        </div>
-      {/if}
+      <Cover
+        path={event.poster_path}
+        kind={event.kind}
+        size="w500"
+        alt={event.title}
+        className="w-full h-full !border-0"
+        imageClass="object-[center_22%] transition-transform duration-500 group-hover:scale-[1.04]"
+      />
       <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
       <span
         class="absolute left-2 bottom-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] font-semibold text-white"
@@ -86,7 +77,6 @@
       {#if event.play_index > 1}
         <span
           class="absolute right-2 bottom-2 px-2 py-0.5 rounded-full bg-amber-500/85 text-[10px] font-bold text-black"
-          title="Rewatch"
         >
           Play {event.play_index}
         </span>
@@ -124,7 +114,7 @@
         on:click|stopPropagation={openEdit}
         class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-xs font-medium text-slate-200 hover:bg-white/10"
       >
-        Edit watch date
+        Edit date
       </button>
       <button
         type="button"

@@ -25,6 +25,9 @@ class JobType(StrEnum):
     ANIBRIDGE_SYNC = "anibridge_sync"
     TMDB_REFRESH_LIBRARY = "tmdb_refresh_library"
     IMPORT_FILE = "import_file"
+    BOARDGAME_IMPORT = "boardgame_import"
+    BOOK_REFRESH = "book_refresh"
+    GAME_REFRESH = "game_refresh"
 
 
 class Lane(StrEnum):
@@ -49,4 +52,7 @@ JOB_TYPE_TO_LANE: dict[JobType, Lane] = {
     JobType.ANIBRIDGE_SYNC: Lane.BULK,
     JobType.TMDB_REFRESH_LIBRARY: Lane.OTHER,
     JobType.IMPORT_FILE: Lane.OTHER,
+    JobType.BOARDGAME_IMPORT: Lane.OTHER,
+    JobType.BOOK_REFRESH: Lane.OTHER,
+    JobType.GAME_REFRESH: Lane.OTHER,
 }

@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for Trakt and MAL import runs and reports."""
+"""Pydantic v2 schemas for import runs and their reports."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ImportSourceLiteral = Literal["trakt", "mal"]
+ImportSourceLiteral = Literal["trakt", "mal", "hltb"]
 ImportStatusLiteral = Literal["queued", "running", "done", "failed"]
 
 
@@ -43,6 +43,8 @@ class ImportReport(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     anime_skipped_count: int = 0
     anime_skipped_titles: list[str] = Field(default_factory=list)
+    #: Anime without a match: `field` lists the episodes, ratings or lists that were left out
+    anime_skipped: list[ImportDecisionEntry] = Field(default_factory=list)
     ambiguous: list[ImportDecisionEntry] = Field(default_factory=list)
     unmatched: list[ImportDecisionEntry] = Field(default_factory=list)
     skipped: list[ImportDecisionEntry] = Field(default_factory=list)

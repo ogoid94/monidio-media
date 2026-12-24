@@ -10,13 +10,13 @@
 
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { LIBRARY_STATUSES, type LibraryStatus, type MediaKind } from '$lib/utils/media';
+  import { KINDS, statusOptions, type LibraryStatus, type MediaKind } from '$lib/utils/media';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import ForYouView from './ForYouView.svelte';
   import LibraryView from './LibraryView.svelte';
 
-  /** Frame of the Anime, Movies and TV pages. The default slot shows Discover and Trending. */
+  /** Frame of a section's page. The default slot shows every tab except For You and My Library. */
   export let kind: MediaKind;
   export let title: string;
   export let mode: SectionMode;
@@ -24,19 +24,20 @@
   export let hiddenStatuses: string[] = [];
   export let hideUnreleased = false;
   export let showHideUnreleased = true;
+  /** Filter by library status; not offered for books and board games. */
+  export let showStatusFilter = true;
+  export let modes: { id: SectionMode; label: string }[] = [
+    { id: 'discover', label: 'Discover' },
+    { id: 'trending', label: 'Trending' },
+    { id: 'for-you', label: 'For You' },
+    { id: 'library', label: 'My Library' }
+  ];
 
   const dispatch = createEventDispatcher<{
     modeChange: SectionMode;
     libraryStatusChange: void;
     filterChange: void;
   }>();
-
-  const MODES: { id: SectionMode; label: string }[] = [
-    { id: 'discover', label: 'Discover' },
-    { id: 'trending', label: 'Trending' },
-    { id: 'for-you', label: 'For You' },
-    { id: 'library', label: 'My Library' }
-  ];
 
   function toggleStatus(id: string) {
     hiddenStatuses = hiddenStatuses.includes(id)
@@ -55,7 +56,7 @@
     <h1 class="page-title">{title}</h1>
     <SegmentedTabs
       label="{title} views"
-      tabs={MODES}
+      tabs={modes}
       value={mode}
       on:change={(e) => dispatch('modeChange', e.detail)}
     />
@@ -66,7 +67,7 @@
       {kind}
       bind:status={libraryStatus}
       emptyMessage="No {title.toLowerCase()} found in this library category."
-      emptyActionLabel="Discover {title}"
+      emptyActionLabel="{modes[0].label} {title}"
       on:statusChange={() => dispatch('libraryStatusChange')}
       on:emptyAction={() => dispatch('modeChange', 'discover')}
     />
@@ -75,31 +76,33 @@
   {:else}
     <div class="glass-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <slot name="search" />
-      <div class="flex flex-wrap flex-1 items-center justify-between gap-3">
-        <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Hide titles by status">
-          <span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
-          {#each LIBRARY_STATUSES as st (st.id)}
-            {@const hidden = hiddenStatuses.includes(st.id)}
-            <button
-              type="button"
-              aria-pressed={hidden}
-              on:click={() => toggleStatus(st.id)}
-              class="filter-chip {hidden
-                ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
-                : ''}"
-            >
-              {hidden ? '✕ ' : ''}{st.label}
-            </button>
-          {/each}
+      {#if showStatusFilter}
+        <div class="flex flex-wrap flex-1 items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Hide titles by status">
+            <span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
+            {#each statusOptions(kind) as st (st.id)}
+              {@const hidden = hiddenStatuses.includes(st.id)}
+              <button
+                type="button"
+                aria-pressed={hidden}
+                on:click={() => toggleStatus(st.id)}
+                class="filter-chip {hidden
+                  ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
+                  : ''}"
+              >
+                {hidden ? '✕ ' : ''}{st.label}
+              </button>
+            {/each}
+          </div>
+          {#if showHideUnreleased}
+            <ToggleSwitch
+              bind:checked={hideUnreleased}
+              label="Hide unreleased"
+              on:change={() => dispatch('filterChange')}
+            />
+          {/if}
         </div>
-        {#if showHideUnreleased}
-          <ToggleSwitch
-            bind:checked={hideUnreleased}
-            label="Hide unreleased"
-            on:change={() => dispatch('filterChange')}
-          />
-        {/if}
-      </div>
+      {/if}
     </div>
     <slot />
   {/if}

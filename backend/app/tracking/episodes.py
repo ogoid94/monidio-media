@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.kinds import TITLE_KINDS
 from app.catalog.service import Media, get_media_by_id
 from app.core.pagination import decode_cursor, encode_cursor
 from app.screen.models import Episode, Movie, Season, Show
@@ -21,6 +22,7 @@ from app.screen.service import (
 )
 from app.tracking.exceptions import InvalidPositionError, TrackingNotFoundError
 from app.tracking.models import WatchEvent
+from app.tracking.titles import ensure_title_stored, is_title_unreleased
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +59,7 @@ def validate_position(
     - movie: season_number IS NULL and episode_number IS NULL.
     - anime: season_number must be None. episode_number may be None (title level / movie)
       or >= 1 (native AniList episode).
+    - book, boardgame, game: both must be None.
     - tv:
       - rating: (NULL, NULL) show rating, (n, NULL) season rating, or (n, m) episode rating.
         (NULL, m) is forbidden on TV.
@@ -99,6 +102,13 @@ def validate_position(
             raise InvalidPositionError("TV season_number must be >= 0.")
         if episode_number is not None and episode_number < 1:
             raise InvalidPositionError("TV episode_number must be >= 1.")
+        return
+
+    if kind in TITLE_KINDS:
+        if season_number is not None or episode_number is not None:
+            raise InvalidPositionError(
+                "Books, board games and video games have no seasons or episodes."
+            )
         return
 
     raise InvalidPositionError(f"Unsupported media kind: {kind!r}")
@@ -166,7 +176,10 @@ def _is_future_partial_date(value: str, today: date) -> bool:
 
 
 async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
-    """Return True if the movie, TV show, or anime has not been released/aired yet."""
+    """Return True if the title has not been released/aired yet."""
+    if media.kind in TITLE_KINDS:
+        return await is_title_unreleased(session, media)
+
     today = datetime.now(UTC).date()
 
     if media.kind == "movie":
@@ -264,6 +277,25 @@ async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
     return False
 
 
+async def is_anime_complete(
+    session: AsyncSession, media: Media, watched_episodes: Collection[int | None]
+) -> bool:
+    """Return True if these watches (episode numbers) finish an anime entry that has ended."""
+    if not watched_episodes or await is_series_still_airing(session, media):
+        return False
+    row = (
+        await session.execute(
+            text("SELECT episodes, format FROM anime_entries WHERE media_id = :mid"),
+            {"mid": media.id},
+        )
+    ).mappings().first()
+    if row is None:
+        return False
+    if str(row["format"] or "").upper() == "MOVIE":
+        return True
+    return bool(row["episodes"]) and len(set(watched_episodes) - {None}) >= row["episodes"]
+
+
 # ---------------------------------------------------------------------------
 # Internal Helpers: Media Storage and Episode Counting
 # ---------------------------------------------------------------------------
@@ -271,12 +303,14 @@ async def resolve_and_ensure_stored(
     session: AsyncSession,
     media_id: uuid.UUID,
 ) -> Media:
-    """Verify media_id exists and ensure Movie/TV details are stored in Postgres (R1, R3)."""
+    """Verify media_id exists and ensure its details are stored in Postgres (R1, R3)."""
     media = await get_media_by_id(session, media_id)
     if media is None:
         raise TrackingNotFoundError(f"Media {media_id} not found.")
 
-    if media.kind in ("movie", "tv") and media.tmdb_id is not None:
+    if media.kind in TITLE_KINDS:
+        await ensure_title_stored(session, media)
+    elif media.kind in ("movie", "tv") and media.tmdb_id is not None:
         already_stored = await is_screen_media_stored(
             session,
             media.kind,  # type: ignore[arg-type]

@@ -15,9 +15,10 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import sqlalchemy as sa
-from sqlalchemy import ScalarSelect, select
+from sqlalchemy import ColumnElement, ScalarSelect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.kinds import TitleKind
 from app.catalog.models import Media
 from app.tracking.models import LibraryEntry, List, ListItem, Rating, WatchEvent
 
@@ -52,6 +53,16 @@ async def is_media_tracked_by_user(
         .limit(1)
     )
     return (await session.execute(stmt)).first() is not None
+
+
+def is_tracked(media_id: Any) -> ColumnElement[bool]:
+    """Condition: any user has the title in the library, a list, the ratings or the history."""
+    return sa.or_(
+        *(
+            sa.exists().where(table.media_id == media_id)
+            for table in (LibraryEntry, ListItem, Rating, WatchEvent)
+        )
+    )
 
 
 async def fetch_followed_media_ids(session: AsyncSession) -> set[uuid.UUID]:
@@ -135,6 +146,48 @@ async def fetch_user_library_status_maps(
         "by_tmdb_id": by_tmdb_id,
         "by_imdb_id": by_imdb_id,
     }
+
+
+async def fetch_statuses_by_external_id(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    kind: TitleKind,
+    external_ids: Sequence[str],
+) -> dict[str, str]:
+    """Return {external_id: library status} for books, board games or video games."""
+    if not external_ids:
+        return {}
+    column = {
+        "book": Media.openlibrary_id,
+        "boardgame": Media.bgg_id,
+        "game": Media.igdb_id,
+    }[kind]
+    values = external_ids if kind == "book" else [int(i) for i in external_ids]
+    rows = await session.execute(
+        select(column, LibraryEntry.status)
+        .join(LibraryEntry, LibraryEntry.media_id == Media.id)
+        .where(LibraryEntry.user_id == user_id, column.in_(values))
+    )
+    return {str(external_id): status for external_id, status in rows}
+
+
+async def fetch_library_game_ids(
+    session: AsyncSession, user_id: uuid.UUID, statuses: Sequence[str]
+) -> list[int]:
+    """Return the IGDB IDs of the user's video games with one of the statuses."""
+    if not statuses:
+        return []
+    rows = await session.scalars(
+        select(Media.igdb_id)
+        .join(LibraryEntry, LibraryEntry.media_id == Media.id)
+        .where(
+            LibraryEntry.user_id == user_id,
+            Media.kind == "game",
+            LibraryEntry.status.in_(statuses),
+        )
+        .order_by(Media.igdb_id)
+    )
+    return [igdb_id for igdb_id in rows if igdb_id is not None]
 
 
 async def fetch_user_anime_progress_maps(

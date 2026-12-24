@@ -8,7 +8,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 
 ## Structure
 
-- Modules: users, catalog, ingestion, screen, anime, tracking, imports, calendar,
+- Modules: users, catalog, ingestion, screen, anime, books, boardgames, games, tracking, imports, calendar,
   stats, admin. Each has router.py (HTTP only), service.py (public API), models.py, schemas.py.
 - screen never imports anime; anime may import screen.service only (for read-only TMDB show/season comparison lookups); others use them only via service.py.
 - catalog imports only core. ingestion imports only core and catalog.service.
@@ -19,13 +19,15 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 - All user data references media_id (table media). Never add per-section foreign keys
   or text keys to user tables.
 - Positions are (season_number, episode_number), both nullable (DATA_MODEL §6). Validate
-  in the service layer: TV may use both; anime only episode_number; movies neither.
-- Create media rows only through catalog.service (`get_or_create`, `bulk_upsert_anime`).
+  in the service layer: TV may use both; anime only episode_number; all other kinds neither.
+- Branch on `kind` explicitly (`catalog.kinds`); never treat "anything else" as TMDB or anime.
+- Create media rows only through catalog.service (`get_or_create`, `get_or_create_title`,
+  `bulk_upsert_anime`, `bulk_upsert_boardgames`).
   catalog never fetches external data.
 - Store Movies/TV details only through `screen.service.ensure_stored()`, and only when a title
   enters a library, list, rating or watch history.
 - The first watch event or rating for a title creates its library entry
-  (movies Completed, else Watching).
+  (TV and anime Watching, all others Completed).
 
 ## Auth
 
@@ -58,7 +60,7 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 
 - Long work (ingestion, imports, TMDB refresh) goes into the jobs table, never inside a request.
 - Lanes in core/jobs.py: `bulk` (anilist_ingest, mal_sync, imdb_refresh, anibridge_sync) concurrency 1;
-  `other` (tmdb_refresh_library, import_file) concurrency 2.
+  `other` (tmdb_refresh_library, import_file, boardgame_import, book_refresh, game_refresh) concurrency 2.
 - Claim sets a new `lease_token`. Heartbeat (every 30 s, own task/thread) and finish use
   `WHERE id = :id AND lease_token = :token`; 0 rows → stop, roll back, log `lease_lost`.
 - CPU-heavy parsing runs in `asyncio.to_thread`.
@@ -81,6 +83,8 @@ description: Backend conventions for FastAPI/SQLAlchemy code
   cursor = last consumed upstream item. Never return an item whose anime status is unknown.
 - IMDb → TMDB `/find`: accept only results of the kind matching the IMDb section; re-check
   "no match" after 30 days.
+- Open Library only via books/client.py, IGDB only via games/client.py (spacing and limits in
+  ARCHITECTURE §6). Never request anything from boardgamegeek.com.
 - MAL only via the seasonal HTML scraper client (`app/ingestion/mal/`); AniList GraphQL only in `app/ingestion/anilist/client.py`.
 
 ## Adult content

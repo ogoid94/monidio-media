@@ -1,12 +1,14 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api, type ListSummaryResponse } from '$lib/api';
+  import { clearAllResults } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
-  import { LIBRARY_STATUSES, type LibraryStatus } from '$lib/utils/media';
+  import { statusOptions, type LibraryStatus, type MediaKind } from '$lib/utils/media';
 
   /** Actions for the titles selected in the library. */
   export let selectedIds: string[];
   export let userLists: ListSummaryResponse[] = [];
+  export let kind: MediaKind | '' = '';
 
   const dispatch = createEventDispatcher<{ selectAll: void; clear: void; done: void }>();
 
@@ -44,6 +46,7 @@
       } else {
         toast.success(`Updated ${data.updated} item${data.updated === 1 ? '' : 's'}.`);
       }
+      if (action !== 'add_to_list') clearAllResults();
       dispatch('done');
     } catch {
       toast.error('Failed to apply bulk action.');
@@ -68,7 +71,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <div class="flex items-center gap-1.5">
         <select aria-label="New status" bind:value={bulkStatus} class="glass-input !py-1">
-          {#each LIBRARY_STATUSES as st (st.id)}
+          {#each statusOptions(kind) as st (st.id)}
             <option value={st.id}>{st.label}</option>
           {/each}
         </select>
@@ -114,7 +117,7 @@
   {#if confirmBulkDelete && selectedIds.length > 0}
     <div class="p-3 rounded-[10px] bg-rose-950/40 border border-rose-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
       <span class="text-rose-200 font-medium">
-        Remove {selectedIds.length} selected {selectedIds.length === 1 ? 'entry' : 'entries'} and their watch history from your library?
+        Remove {selectedIds.length} selected {selectedIds.length === 1 ? 'entry' : 'entries'} and their history from your library?
       </span>
       <div class="flex items-center gap-2">
         <button

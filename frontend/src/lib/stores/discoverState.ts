@@ -1,4 +1,6 @@
 import { browser } from '$app/environment';
+import type { TitleCardItem } from '$lib/api';
+import type { TitleKind } from '$lib/utils/media';
 
 // Clear sessionStorage caches on hard browser refresh so F5 always fetches fresh data
 if (browser) {
@@ -48,6 +50,16 @@ export interface DiscoverState {
 
 const memoryStore: Record<string, DiscoverState> = {};
 
+/** Last results of the books, board games and video games pages, to return to after a detail page. */
+export interface TitleResults {
+  /** The filters these results belong to. */
+  key: string;
+  items: TitleCardItem[];
+  cursor: string | null;
+}
+export const titleResults: Partial<Record<TitleKind, TitleResults>> = {};
+
+
 function readDiscoverState(sectionKey: string): DiscoverState | null {
   if (memoryStore[sectionKey]) {
     return memoryStore[sectionKey];
@@ -76,10 +88,21 @@ export function syncMediaStatusInDiscoverState(opts: {
   mediaId?: string | null;
   tmdbId?: number | null;
   anilistId?: number | null;
+  /** With kind: a book, board game or video game. */
+  externalId?: string | null;
+  kind?: string;
   status?: string | null;
   imdbRating?: number | null;
   tmdbRating?: number | null;
 }): void {
+  const results = titleResults[opts.kind as TitleKind];
+  if (results && opts.externalId) {
+    results.items = results.items.map((item) =>
+      item.external_id === opts.externalId ? { ...item, library_status: opts.status } : item
+    );
+    return;
+  }
+
   const sections = ['movie', 'tv', 'anime'];
   for (const sec of sections) {
     const state = readDiscoverState(sec);
@@ -148,6 +171,12 @@ export function clearDiscoverState(sectionKey: string): void {
       // Ignore
     }
   }
+}
+
+/** Forget all cached lists, after a change that affects many titles. */
+export function clearAllResults(): void {
+  for (const section of ['movie', 'tv', 'anime']) clearDiscoverState(section);
+  for (const kind of Object.keys(titleResults) as TitleKind[]) delete titleResults[kind];
 }
 
 export function clearOtherSections(currentSectionKey: string): void {

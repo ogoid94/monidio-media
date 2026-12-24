@@ -1,4 +1,4 @@
-"""Reconciliation logic for Trakt exports (movies, shows, episodes, ratings, lists)."""
+"""Reconciliation logic for Trakt exports (movies, shows, anime, ratings, lists)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import logging
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
+from typing import cast
 
 import httpx
 from sqlalchemy import select, text
@@ -26,6 +27,7 @@ from app.imports.reconcile_common import (
 )
 from app.imports.schemas import ImportCounts, ImportDecisionEntry, ImportReport
 from app.imports.trakt import ParsedTraktExport, TraktMediaRef
+from app.imports.trakt_anime import MediaKey, Target, TraktAnimeMatcher, media_key
 from app.screen.service import (
     TmdbApiClient,
     ensure_stored,
@@ -33,7 +35,7 @@ from app.screen.service import (
     get_overrides_map,
     get_stored_aired_episode_positions,
 )
-from app.tracking.episodes import is_series_still_airing
+from app.tracking.episodes import is_anime_complete, is_series_still_airing
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
 from app.users.models import List
 
@@ -51,10 +53,11 @@ async def reconcile_trakt_export(
     counts = ImportCounts()
     report = ImportReport()
 
-    # Cache resolved TraktMediaRef -> media_id (or "anime" / "unmatched")
-    resolved_cache: dict[tuple[str, int | None, str | None, int | None], uuid.UUID | str] = {}
-    unmatched_reasons: dict[tuple[str, int | None, str | None, int | None], str] = {}
-    anime_titles_seen: set[str] = set()
+    # Resolved titles of the export: media_id, or None when TMDB doesn't know it.
+    # Anime is kept apart: it is saved on AniList entries (I-10).
+    resolved_cache: dict[MediaKey, uuid.UUID | None] = {}
+    unmatched_reasons: dict[MediaKey, str] = {}
+    anime_tmdb_ids: dict[MediaKey, int] = {}
 
     shared_http: httpx.AsyncClient | None = None
     if tmdb_client is not None:
@@ -67,18 +70,10 @@ async def reconcile_trakt_export(
         )
         effective_client = TmdbApiClient(http_client=shared_http)
 
-    async def _resolve_trakt_media(ref: TraktMediaRef) -> uuid.UUID | None:
-        key = (ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id)
-        if key in resolved_cache:
-            cached = resolved_cache[key]
-            if cached == "anime":
-                counts.anime_skipped += 1
-                return None
-            if cached == "unmatched":
-                counts.unmatched += 1
-                return None
-            return cached  # type: ignore[return-value]
-
+    async def _resolve_trakt_media(ref: TraktMediaRef) -> None:
+        key = media_key(ref)
+        if key in resolved_cache or key in anime_tmdb_ids:
+            return
         tmdb_id = ref.tmdb_id
         try:
             async with session.begin_nested():
@@ -90,51 +85,18 @@ async def reconcile_trakt_export(
                         tvdb_id=ref.tvdb_id,
                         tmdb_client=effective_client,
                     )
-
                 if tmdb_id is None:
-                    resolved_cache[key] = "unmatched"
+                    resolved_cache[key] = None
                     unmatched_reasons[key] = "Could not resolve TMDB ID for Trakt item"
-                    counts.unmatched += 1
-                    report.unmatched.append(
-                        ImportDecisionEntry(
-                            title=ref.title,
-                            external_id=ref.imdb_id or ref.tvdb_id,
-                            reason="Could not resolve TMDB ID for Trakt item",
-                        )
-                    )
-                    return None
-
-                media_id = await ensure_stored(
+                    return
+                resolved_cache[key] = await ensure_stored(
                     session, ref.kind, tmdb_id, tmdb_client=effective_client, reject_anime=True
                 )
-            resolved_cache[key] = media_id
-            return media_id
         except AnimeSegregationError:
-            resolved_cache[key] = "anime"
-            counts.anime_skipped += 1
-            if ref.title not in anime_titles_seen:
-                anime_titles_seen.add(ref.title)
-                report.anime_skipped_titles.append(ref.title)
-            report.skipped.append(
-                ImportDecisionEntry(
-                    title=ref.title,
-                    external_id=tmdb_id,
-                    reason="Skipped anime item in Trakt import (use MAL import for anime)",
-                )
-            )
-            return None
+            anime_tmdb_ids[key] = cast(int, tmdb_id)
         except Exception as exc:
-            resolved_cache[key] = "unmatched"
+            resolved_cache[key] = None
             unmatched_reasons[key] = f"Failed to fetch TMDB details: {exc}"
-            counts.unmatched += 1
-            report.unmatched.append(
-                ImportDecisionEntry(
-                    title=ref.title,
-                    external_id=tmdb_id or ref.imdb_id or ref.tvdb_id,
-                    reason=f"Failed to fetch TMDB details: {exc}",
-                )
-            )
-            return None
 
     # Pre-resolve and store all referenced TMDB titles BEFORE taking the per-user
     # reconciliation lock so ensure_stored()'s commits never release the advisory lock.
@@ -146,9 +108,9 @@ async def reconcile_trakt_export(
     for cl in parsed.lists:
         all_refs.extend(li.media for li in cl.items)
 
-    unique_refs: dict[tuple[str, int | None, str | None, int | None], TraktMediaRef] = {}
+    unique_refs: dict[MediaKey, TraktMediaRef] = {}
     for ref in all_refs:
-        unique_refs.setdefault((ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id), ref)
+        unique_refs.setdefault(media_key(ref), ref)
 
     try:
         stored_movie_tids: set[int] = set()
@@ -175,10 +137,7 @@ async def reconcile_trakt_export(
                     }
                     for key, ref in unique_refs.items():
                         if ref.kind == "tv" and ref.tmdb_id in ab_anime_tids:
-                            resolved_cache[key] = "anime"
-                            if ref.title not in anime_titles_seen:
-                                anime_titles_seen.add(ref.title)
-                                report.anime_skipped_titles.append(ref.title)
+                            anime_tmdb_ids[key] = ref.tmdb_id
                 except Exception as exc:
                     logger.debug("Skipping anibridge_mappings precheck: %s", exc)
 
@@ -205,8 +164,7 @@ async def reconcile_trakt_export(
         async def _prewarm_details(ref: TraktMediaRef) -> None:
             if ref.tmdb_id is None:
                 return
-            key = (ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id)
-            if key in resolved_cache:
+            if media_key(ref) in anime_tmdb_ids:
                 return
             if ref.kind == "movie" and ref.tmdb_id in stored_movie_tids:
                 return
@@ -239,60 +197,92 @@ async def reconcile_trakt_export(
         if shared_http is not None:
             await shared_http.aclose()
 
-    # Reset per-occurrence counters so the reconciliation pass counts accurately
-    counts.anime_skipped = 0
-    counts.unmatched = 0
-    report.unmatched.clear()
-    report.skipped.clear()
+    anime = await TraktAnimeMatcher.load(session, parsed, anime_tmdb_ids)
 
-    async def _lookup_resolved_media(ref: TraktMediaRef) -> uuid.UUID | None:
-        key = (ref.kind, ref.tmdb_id, ref.imdb_id, ref.tvdb_id)
-        cached = resolved_cache.get(key)
-        if cached == "anime":
-            counts.anime_skipped += 1
-            report.skipped.append(
-                ImportDecisionEntry(
-                    title=ref.title,
-                    external_id=ref.tmdb_id or ref.imdb_id or ref.tvdb_id,
-                    reason="Skipped anime item in Trakt import (use MAL import for anime)",
-                )
-            )
-            return None
-        if cached == "unmatched" or cached is None:
+    def _lookup_resolved_media(ref: TraktMediaRef) -> uuid.UUID | None:
+        key = media_key(ref)
+        media_id = resolved_cache.get(key)
+        if media_id is None:
             counts.unmatched += 1
-            reason = unmatched_reasons.get(key, "Could not resolve TMDB ID for Trakt item")
             report.unmatched.append(
                 ImportDecisionEntry(
                     title=ref.title,
                     external_id=ref.tmdb_id or ref.imdb_id or ref.tvdb_id,
-                    reason=reason,
+                    reason=unmatched_reasons.get(key, "Could not resolve TMDB ID for Trakt item"),
                 )
             )
-            return None
-        return cached  # type: ignore[return-value]
+        return media_id
+
+    def _watch_targets(
+        ref: TraktMediaRef, season: int | None, episode: int | None
+    ) -> list[Target]:
+        if media_key(ref) in anime_tmdb_ids:
+            return anime.watch(ref, season, episode)
+        media_id = _lookup_resolved_media(ref)
+        return [Target(media_id, ref.title, season, episode)] if media_id else []
+
+    def _listed_targets(ref: TraktMediaRef, where: str) -> list[Target]:
+        if media_key(ref) in anime_tmdb_ids:
+            return anime.listed(ref, where)
+        media_id = _lookup_resolved_media(ref)
+        return [Target(media_id, ref.title)] if media_id else []
 
     # Now start the atomic reconciliation transaction and acquire the advisory lock first
     await acquire_user_import_lock(session, user_id)
     now = datetime.now(UTC)
     last_import_at = await get_last_import_at(session, user_id, "trakt")
 
-    # Track touched movies and shows to derive library status after events
+    # Track touched titles to derive library status after events
     touched_movies: dict[uuid.UUID, tuple[str, datetime | None]] = {}
     touched_shows: dict[uuid.UUID, tuple[str, datetime | None]] = {}
+    touched_anime: dict[uuid.UUID, tuple[str, datetime | None]] = {}
 
-    def _record_touch(
-        target: dict[uuid.UUID, tuple[str, datetime | None]],
-        mid: uuid.UUID,
-        title: str,
-        ts: datetime | None,
-    ) -> None:
-        ts_utc = _ensure_utc(ts)
-        if mid not in target:
-            target[mid] = (title, ts_utc)
+    def _record_touch(ref: TraktMediaRef, target: Target, ts: datetime | None) -> None:
+        if media_key(ref) in anime_tmdb_ids:
+            touched = touched_anime
         else:
-            prev_title, prev_ts = target[mid]
-            if ts_utc is not None and (prev_ts is None or ts_utc > prev_ts):
-                target[mid] = (prev_title, ts_utc)
+            touched = touched_movies if ref.kind == "movie" else touched_shows
+        ts_utc = _ensure_utc(ts)
+        _, prev_ts = touched.get(target.media_id, (target.title, None))
+        latest = max((t for t in (prev_ts, ts_utc) if t is not None), default=None)
+        touched[target.media_id] = (target.title, latest)
+
+    async def _save_watch(target: Target, watched_at: datetime | None) -> None:
+        await reconcile_watch_event(
+            session,
+            user_id=user_id,
+            media_id=target.media_id,
+            title=target.title,
+            season_number=target.season_number,
+            episode_number=target.episode_number,
+            watched_at=watched_at,
+            play_index=1,
+            source="trakt",
+            counts=counts,
+            report=report,
+            now=now,
+            events_cache=events_cache,
+        )
+
+    async def _save_status(
+        media_id: uuid.UUID, title: str, status: str, ts: datetime | None
+    ) -> None:
+        await reconcile_library_entry(
+            session,
+            user_id=user_id,
+            media_id=media_id,
+            title=title,
+            status=status,
+            status_ts=ts,
+            notes=None,
+            notes_ts=None,
+            default_status_if_created=status,
+            last_import_at=last_import_at,
+            counts=counts,
+            report=report,
+            now=now,
+            entries_cache=entries_by_media,
+        )
 
     events_cache: dict[tuple[uuid.UUID, int | None, int | None], list[WatchEvent]] = {}
     existing_user_events = (
@@ -335,96 +325,38 @@ async def reconcile_trakt_export(
 
     # 1. Reconcile history watch events
     for w in parsed.watches:
-        media_id = await _lookup_resolved_media(w.media)
-        if media_id is None:
-            continue
-        await reconcile_watch_event(
-            session,
-            user_id=user_id,
-            media_id=media_id,
-            title=w.media.title,
-            season_number=w.season_number,
-            episode_number=w.episode_number,
-            watched_at=w.watched_at,
-            play_index=1,
-            source="trakt",
-            counts=counts,
-            report=report,
-            now=now,
-            events_cache=events_cache,
-        )
-        if w.media.kind == "movie":
-            _record_touch(touched_movies, media_id, w.media.title, w.watched_at)
-        else:
-            _record_touch(touched_shows, media_id, w.media.title, w.watched_at)
+        for target in _watch_targets(w.media, w.season_number, w.episode_number):
+            await _save_watch(target, w.watched_at)
+            _record_touch(w.media, target, w.watched_at)
     await session.flush()
 
     # 2. Reconcile watched-* summaries (fallback when history is incomplete)
     for ws in parsed.watched_summaries:
-        media_id = await _lookup_resolved_media(ws.media)
-        if media_id is None:
-            continue
-        if ws.media.kind == "movie":
-            has_any = bool(events_cache.get((media_id, None, None)))
-            if not has_any:
-                await reconcile_watch_event(
-                    session,
-                    user_id=user_id,
-                    media_id=media_id,
-                    title=ws.media.title,
-                    season_number=None,
-                    episode_number=None,
-                    watched_at=ws.last_watched_at,
-                    play_index=1,
-                    source="trakt",
-                    counts=counts,
-                    report=report,
-                    now=now,
-                    events_cache=events_cache,
-                )
-            _record_touch(touched_movies, media_id, ws.media.title, ws.last_watched_at)
-        else:
-            for s_num, e_num, ep_dt in ws.episodes:
-                has_ep = bool(events_cache.get((media_id, s_num, e_num)))
-                if not has_ep:
-                    await reconcile_watch_event(
-                        session,
-                        user_id=user_id,
-                        media_id=media_id,
-                        title=ws.media.title,
-                        season_number=s_num,
-                        episode_number=e_num,
-                        watched_at=ep_dt,
-                        play_index=1,
-                        source="trakt",
-                        counts=counts,
-                        report=report,
-                        now=now,
-                        events_cache=events_cache,
-                    )
-            _record_touch(touched_shows, media_id, ws.media.title, ws.last_watched_at)
+        plays: list[tuple[int | None, int | None, datetime | None]] = [*ws.episodes]
+        if media_key(ws.media) not in anime_tmdb_ids:
+            media_id = _lookup_resolved_media(ws.media)
+            if media_id is None:
+                continue
+            _record_touch(ws.media, Target(media_id, ws.media.title), ws.last_watched_at)
+        if ws.media.kind == "movie" or (not plays and media_key(ws.media) in anime_tmdb_ids):
+            plays = [(None, None, ws.last_watched_at)]
+        for s_num, e_num, played_at in plays:
+            for target in _watch_targets(ws.media, s_num, e_num):
+                position = (target.media_id, target.season_number, target.episode_number)
+                # An imported watch without a date gets this one
+                if all(
+                    ev.watched_at is None and ev.source != "app"
+                    for ev in events_cache.get(position, ())
+                ):
+                    await _save_watch(target, played_at)
+                _record_touch(ws.media, target, played_at)
     await session.flush()
 
-    # 3. Derive status for watched Movies (Completed) and TV shows
-    for mid, (m_title, latest_ts) in touched_movies.items():
-        await reconcile_library_entry(
-            session,
-            user_id=user_id,
-            media_id=mid,
-            title=m_title,
-            status="completed",
-            status_ts=latest_ts,
-            notes=None,
-            notes_ts=None,
-            default_status_if_created="completed",
-            last_import_at=last_import_at,
-            counts=counts,
-            report=report,
-            now=now,
-            entries_cache=entries_by_media,
-        )
+    # 3. Derive status for watched movies (Completed), TV shows and anime
+    for mid, (title, latest_ts) in touched_movies.items():
+        await _save_status(mid, title, "completed", latest_ts)
 
-    for mid, (s_title, latest_ts) in touched_shows.items():
+    for mid, (title, latest_ts) in touched_shows.items():
         media_obj = await get_media_by_id(session, mid)
         still_airing = (
             await is_series_still_airing(session, media_obj)
@@ -450,98 +382,88 @@ async def reconcile_trakt_export(
             and aired_positions
             and aired_positions.issubset(watched_positions)
         )
-        derived_status = "completed" if is_complete else "watching"
-        await reconcile_library_entry(
-            session,
-            user_id=user_id,
-            media_id=mid,
-            title=s_title,
-            status=derived_status,
-            status_ts=latest_ts,
-            notes=None,
-            notes_ts=None,
-            default_status_if_created=derived_status,
-            last_import_at=last_import_at,
-            counts=counts,
-            report=report,
-            now=now,
-            entries_cache=entries_by_media,
+        await _save_status(mid, title, "completed" if is_complete else "watching", latest_ts)
+
+    watched_by_media: dict[uuid.UUID, set[int | None]] = defaultdict(set)
+    for (mid, _, episode_number), events in events_cache.items():
+        if events:
+            watched_by_media[mid].add(episode_number)
+    for mid, (title, latest_ts) in touched_anime.items():
+        media_obj = await get_media_by_id(session, mid)
+        is_complete = media_obj is not None and await is_anime_complete(
+            session, media_obj, watched_by_media[mid]
         )
+        await _save_status(mid, title, "completed" if is_complete else "watching", latest_ts)
+
+    watched_ids = touched_movies.keys() | touched_shows.keys() | touched_anime.keys()
 
     # 4. Reconcile ratings (movies, shows, seasons, episodes)
-    for rating_item in parsed.ratings:
-        media_id = await _lookup_resolved_media(rating_item.media)
-        if media_id is None:
-            continue
-        default_status = "completed" if rating_item.media.kind == "movie" else "watching"
-        if media_id not in touched_movies and media_id not in touched_shows:
-            await reconcile_library_entry(
+    for item in parsed.ratings:
+        if media_key(item.media) in anime_tmdb_ids:
+            targets = anime.rating(item.media, item.season_number, item.episode_number)
+        else:
+            targets = _watch_targets(item.media, item.season_number, item.episode_number)
+        for target in targets:
+            if target.media_id not in watched_ids:
+                await reconcile_library_entry(
+                    session,
+                    user_id=user_id,
+                    media_id=target.media_id,
+                    title=target.title,
+                    status=None,
+                    status_ts=item.rated_at,
+                    notes=None,
+                    notes_ts=None,
+                    default_status_if_created=(
+                        "completed" if item.media.kind == "movie" else "watching"
+                    ),
+                    last_import_at=last_import_at,
+                    counts=counts,
+                    report=report,
+                    now=now,
+                    entries_cache=entries_by_media,
+                )
+            await reconcile_rating(
                 session,
                 user_id=user_id,
-                media_id=media_id,
-                title=rating_item.media.title,
-                status=None,
-                status_ts=rating_item.rated_at,
-                notes=None,
-                notes_ts=None,
-                default_status_if_created=default_status,
+                media_id=target.media_id,
+                title=target.title,
+                season_number=target.season_number,
+                episode_number=target.episode_number,
+                rating_val=item.rating,
+                rated_at=item.rated_at,
+                source="trakt",
                 last_import_at=last_import_at,
                 counts=counts,
                 report=report,
                 now=now,
-                entries_cache=entries_by_media,
+                ratings_cache=ratings_by_key,
             )
-
-        await reconcile_rating(
-            session,
-            user_id=user_id,
-            media_id=media_id,
-            title=rating_item.media.title,
-            season_number=rating_item.season_number,
-            episode_number=rating_item.episode_number,
-            rating_val=rating_item.rating,
-            rated_at=rating_item.rated_at,
-            source="trakt",
-            last_import_at=last_import_at,
-            counts=counts,
-            report=report,
-            now=now,
-            ratings_cache=ratings_by_key,
-        )
 
     # 5. Reconcile watchlist -> status 'plan_to_watch'
     for wl in parsed.watchlist:
-        media_id = await _lookup_resolved_media(wl.media)
-        if media_id is None:
-            continue
-        if (media_id in touched_movies or media_id in touched_shows) and wl.listed_at is None:
-            counts.skipped += 1
-            report.skipped.append(
-                ImportDecisionEntry(
-                    title=wl.media.title,
-                    field="status",
-                    reason=(
-                        "Skipped undated watchlist status because title has watch history in export"
-                    ),
+        for target in _listed_targets(wl.media, "watchlist"):
+            # An anime on the watchlist is the whole show: it doesn't put a season that was
+            # already watched back to Plan to Watch
+            is_anime = media_key(wl.media) in anime_tmdb_ids
+            if (is_anime and watched_by_media.get(target.media_id)) or (
+                wl.listed_at is None and target.media_id in watched_ids
+            ):
+                counts.skipped += 1
+                report.skipped.append(
+                    ImportDecisionEntry(
+                        title=target.title,
+                        field="status",
+                        reason=(
+                            "Skipped undated watchlist status because title has watch history "
+                            "in export"
+                            if not is_anime
+                            else "Skipped watchlist status because the entry was already watched"
+                        ),
+                    )
                 )
-            )
-            continue
-        await reconcile_library_entry(
-            session,
-            user_id=user_id,
-            media_id=media_id,
-            title=wl.media.title,
-            status="plan_to_watch",
-            status_ts=wl.listed_at,
-            notes=None,
-            notes_ts=None,
-            default_status_if_created="plan_to_watch",
-            last_import_at=last_import_at,
-            counts=counts,
-            report=report,
-            now=now,
-            entries_cache=entries_by_media,
-        )
+                continue
+            await _save_status(target.media_id, target.title, "plan_to_watch", wl.listed_at)
 
     # 6. Reconcile custom lists
     for cl in parsed.lists:
@@ -564,46 +486,36 @@ async def reconcile_trakt_export(
             await session.flush()
 
         for idx, list_item in enumerate(cl.items, start=1):
-            media_id = await _lookup_resolved_media(list_item.media)
-            if media_id is None:
-                continue
-            if media_id not in existing_items_by_list[lst.id]:
-                session.add(
-                    ListItem(
-                        list_id=lst.id,
-                        media_id=media_id,
-                        position=list_item.rank or idx,
-                        added_at=_ensure_utc(list_item.listed_at) or now,
+            for target in _listed_targets(list_item.media, f'list "{cl.name}"'):
+                if target.media_id not in existing_items_by_list[lst.id]:
+                    session.add(
+                        ListItem(
+                            list_id=lst.id,
+                            media_id=target.media_id,
+                            position=list_item.rank or idx,
+                            added_at=_ensure_utc(list_item.listed_at) or now,
+                        )
                     )
-                )
-                await session.flush()
-                existing_items_by_list[lst.id].add(media_id)
-                counts.imported += 1
-                report.imported.append(
-                    ImportDecisionEntry(
-                        title=list_item.media.title,
-                        field=f"list:{cl.name}",
-                        reason="Added item to custom list",
+                    await session.flush()
+                    existing_items_by_list[lst.id].add(target.media_id)
+                    counts.imported += 1
+                    report.imported.append(
+                        ImportDecisionEntry(
+                            title=target.title,
+                            field=f"list:{cl.name}",
+                            reason="Added item to custom list",
+                        )
                     )
-                )
-            else:
-                counts.skipped += 1
-                report.skipped.append(
-                    ImportDecisionEntry(
-                        title=list_item.media.title,
-                        field=f"list:{cl.name}",
-                        reason="Item already in custom list",
+                else:
+                    counts.skipped += 1
+                    report.skipped.append(
+                        ImportDecisionEntry(
+                            title=target.title,
+                            field=f"list:{cl.name}",
+                            reason="Item already in custom list",
+                        )
                     )
-                )
 
-    report.anime_skipped_count = counts.anime_skipped
-    if counts.anime_skipped > 0:
-        report.warnings.append(
-            f"Skipped {counts.anime_skipped} anime item(s) found in your Trakt export "
-            f"({', '.join(report.anime_skipped_titles[:10])}). "
-            "Anime is tracked separately — please use a MyAnimeList (MAL) XML export "
-            "to import your anime history."
-        )
-
+    await anime.add_to_report(session, counts, report)
     await update_last_import_at(session, user_id, "trakt", now)
     return counts, report

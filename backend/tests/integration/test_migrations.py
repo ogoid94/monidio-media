@@ -133,6 +133,28 @@ async def test_alembic_upgrade_downgrade_cycle(tmp_path: Path) -> None:
             )
             assert ext_res.scalar_one_or_none() == "pg_trgm"
 
+        # Undoing the HowLongToBeat migration keeps what was imported
+        async with engine.begin() as conn:
+            for statement in (
+                "INSERT INTO users (email) VALUES ('player@example.com')",
+                "INSERT INTO media (kind, title, igdb_id) VALUES ('game', 'Hades', 1)",
+                "INSERT INTO watch_events (user_id, media_id, watched_at, source) "
+                "SELECT u.id, m.id, v.day::timestamptz, v.source FROM users u, media m, "
+                "(VALUES (NULL, 'app'), (NULL, 'hltb'), ('2024-05-01', 'hltb')) v(day, source)",
+                "INSERT INTO ratings (user_id, media_id, rating, source) "
+                "SELECT u.id, m.id, 9, 'hltb' FROM users u, media m",
+                "INSERT INTO import_runs (user_id, source, file_name) "
+                "SELECT id, 'hltb', 'x.csv' FROM users",
+            ):
+                await conn.execute(text(statement))
+        await asyncio.to_thread(command.downgrade, cfg, "0012_books_boardgames_games")
+        async with engine.connect() as conn:
+            for table, expected_sources in (
+                ("watch_events", ["app", "app"]), ("ratings", ["app"]), ("import_runs", []),
+            ):
+                sources = await conn.scalars(text(f"SELECT source FROM {table}"))
+                assert list(sources) == expected_sources, table
+
         # 2. Downgrade to base
         await asyncio.to_thread(command.downgrade, cfg, "base")
 

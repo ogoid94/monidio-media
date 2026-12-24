@@ -8,6 +8,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.catalog.kinds import ALL_KINDS, MediaKind
+
 DEFAULT_WATCH_REGION = "CH"
 
 
@@ -19,6 +21,13 @@ class UserPreferences(BaseModel):
     hide_unmapped_anime: bool = False
     show_mdblist_ratings: bool = True
     watch_region: str = DEFAULT_WATCH_REGION
+    #: Sections left out of the navigation and search (S-15)
+    hidden_sections: list[MediaKind] = Field(default_factory=list)
+
+    @field_validator("hidden_sections", mode="before")
+    @classmethod
+    def _known_sections(cls, value: Any) -> list[Any]:
+        return [kind for kind in value if kind in ALL_KINDS] if isinstance(value, list) else []
 
     @field_validator("watch_region", mode="before")
     @classmethod

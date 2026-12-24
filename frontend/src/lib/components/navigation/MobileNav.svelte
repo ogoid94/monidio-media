@@ -2,26 +2,26 @@
   import { onDestroy } from 'svelte';
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
+  import { visibleKinds } from '$lib/stores/preferences';
   import {
-    PRIMARY_NAV_ITEMS,
     ADMIN_NAV_ITEM,
     FOOTER_NAV_ITEMS,
-    isPathActive,
-    filterNavByAccess
+    TRACKING_NAV_ITEMS,
+    catalogNavItems,
+    isPathActive
   } from './NavLinks';
   import Icon from './Icons.svelte';
 
   let isDrawerOpen = false;
 
-  const mobileTabs = PRIMARY_NAV_ITEMS.filter((i) => i.mobilePrimary);
-  $: secondaryTabs = filterNavByAccess(
-    PRIMARY_NAV_ITEMS.filter((i) => !i.mobilePrimary),
-    $isAdmin
-  );
-  $: adminItems = filterNavByAccess([ADMIN_NAV_ITEM], $isAdmin);
-  $: footerItems = filterNavByAccess(FOOTER_NAV_ITEMS, $isAdmin);
+  // Home and three sections fit in the bar; the other sections go under "More"
+  const BAR_ITEMS = 4;
+  $: catalogItems = catalogNavItems($visibleKinds);
+  $: mobileTabs = catalogItems.slice(0, BAR_ITEMS);
+  $: secondaryTabs = [...catalogItems.slice(BAR_ITEMS), ...TRACKING_NAV_ITEMS];
+  $: adminItems = $isAdmin ? [ADMIN_NAV_ITEM] : [];
   $: isMoreActive =
-    [...secondaryTabs, ...adminItems, ...footerItems].some((item) =>
+    [...secondaryTabs, ...adminItems, ...FOOTER_NAV_ITEMS].some((item) =>
       isPathActive(item.path, $page.url.pathname)
     ) || $page.url.pathname.startsWith('/actors');
 
@@ -169,7 +169,7 @@
 
       <!-- Footer links -->
       <div class="pt-3 flex gap-2 border-t border-white/[0.08]">
-        {#each footerItems as item (item.path)}
+        {#each FOOTER_NAV_ITEMS as item (item.path)}
           <a href={item.path} on:click={closeDrawer} class="glass-control flex-1">
             <Icon name={item.icon} className="w-4 h-4 text-slate-400" />
             {item.label}

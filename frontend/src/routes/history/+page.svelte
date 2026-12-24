@@ -1,11 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, type WatchEventResponse } from '$lib/api';
-  import { KIND_TABS, tmdbImageUrl, mediaHref, type MediaKind } from '$lib/utils/media';
+  import {
+    historyCount,
+    isTitleKind,
+    kindLabel,
+    kindTabs,
+    mediaHref,
+    type MediaKind
+  } from '$lib/utils/media';
+  import { visibleKinds } from '$lib/stores/preferences';
+  import Cover from '$lib/components/tracking/Cover.svelte';
   import HistoryCard from '$lib/components/tracking/HistoryCard.svelte';
   import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { toast } from '$lib/stores/toast';
+  import { currentEntry, restoreEntry } from '$lib/utils/quickWatch';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let items: WatchEventResponse[] = [];
@@ -54,7 +64,7 @@
     } else {
       toast.error(
         response.status === 409
-          ? 'This watch is already logged at that date and time.'
+          ? 'There is already an entry at that date and time.'
           : `Could not change the date (${response.status})`
       );
     }
@@ -62,13 +72,14 @@
 
   async function handleRemoveEvent(eventId: string) {
     const removed = items.find((i) => i.id === eventId);
+    const entry = removed ? await currentEntry(removed.media_id) : null;
     const { response } = await api.DELETE('/api/v1/watch-events/{event_id}', {
       params: { path: { event_id: eventId } }
     });
     if (response.ok) {
       items = items.filter((i) => i.id !== eventId);
       if (removed) {
-        toast.info(`Removed watch event for ${removed.title}`, {
+        toast.info(`Removed ${removed.title} from your history`, {
           durationMs: 6000,
           action: {
             label: 'Undo',
@@ -83,8 +94,9 @@
                 }
               });
               if (res.response.ok) {
+                await restoreEntry(entry);
                 await loadHistory(true);
-                toast.success(`Restored watch event for ${removed.title}`);
+                toast.success(`Restored ${removed.title}`);
               } else {
                 toast.error(`Could not restore event (${res.response.status})`);
               }
@@ -93,7 +105,7 @@
         });
       }
     } else {
-      toast.error(`Could not remove the watch (${response.status})`);
+      toast.error(`Could not remove it (${response.status})`);
     }
   }
 
@@ -206,8 +218,6 @@
     title: string;
     kind: WatchEventResponse['kind'];
     posterPath: string | null;
-    tmdbId: number | null;
-    anilistId: number | null;
     events: WatchEventResponse[];
   }
 
@@ -221,8 +231,6 @@
           title: ev.title,
           kind: ev.kind,
           posterPath: ev.poster_path ?? null,
-          tmdbId: ev.tmdb_id ?? null,
-          anilistId: ev.anilist_id ?? null,
           events: []
         };
         map.set(ev.media_id, grp);
@@ -267,7 +275,7 @@
     <div class="flex items-center gap-2 flex-wrap">
       <SegmentedTabs
         label="Section"
-        tabs={KIND_TABS}
+        tabs={kindTabs($visibleKinds)}
         bind:value={kindFilter}
         on:change={() => loadHistory(true)}
       />
@@ -405,7 +413,6 @@
                 {:else}
                   {@const groupKey = `${bucket.key}:${group.mediaId}`}
                   {@const isExpanded = Boolean(expandedHistoryGroups[groupKey])}
-                  {@const posterUrl = tmdbImageUrl(group.posterPath, 'w200')}
                   <div class="glass-card overflow-hidden">
                     <button
                       type="button"
@@ -414,26 +421,20 @@
                       class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors"
                     >
                       <div class="flex items-center gap-3.5 min-w-0">
-                        {#if posterUrl}
-                          <img
-                            src={posterUrl}
-                            alt={group.title}
-                            class="w-11 h-16 rounded-[8px] object-cover border border-white/10 shrink-0 shadow-sm"
-                            loading="lazy"
-                          />
-                        {:else}
-                          <div class="w-11 h-16 rounded-[8px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                            No Pic
-                          </div>
-                        {/if}
+                        <Cover
+                          path={group.posterPath}
+                          kind={group.kind}
+                          alt={group.title}
+                          className="w-11 h-16 rounded-[8px]"
+                        />
 
                         <div class="min-w-0 space-y-1">
                           <div class="flex flex-wrap items-center gap-2">
                             <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-                              {group.kind}
+                              {kindLabel(group.kind)}
                             </span>
                             <a
-                              href={mediaHref(group)}
+                              href={mediaHref({ ...group.events[0], season_number: null })}
                               on:click|stopPropagation
                               class="text-sm font-semibold text-white hover:text-indigo-300 truncate"
                             >
@@ -441,7 +442,9 @@
                             </a>
                           </div>
                           <p class="text-xs text-slate-400">
-                            {group.events.length} episodes watched
+                            {isTitleKind(group.kind)
+                              ? historyCount(group.kind, group.events.length)
+                              : `${group.events.length} episodes watched`}
                           </p>
                         </div>
                       </div>
@@ -475,8 +478,8 @@
   {:else if !loading}
     <div class="glass-card p-8 text-center">
       <p class="text-slate-400 text-sm">{kindFilter || searchQuery.trim()
-          ? 'No watches match this filter.'
-          : 'No watch events recorded yet.'}</p>
+          ? 'Nothing matches this filter.'
+          : 'Nothing in your history yet.'}</p>
     </div>
   {/if}
 

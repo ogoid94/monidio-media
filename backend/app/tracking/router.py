@@ -10,7 +10,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.kinds import MediaKind
 from app.core.db import get_db_session
+from app.tracking.dependencies import get_change_session
 from app.tracking.exceptions import (
     ImmutableListError,
     InvalidPositionError,
@@ -83,7 +85,7 @@ router = APIRouter(tags=["tracking"])
 
 @router.get("/library", response_model=LibraryPageResponse)
 async def get_library(
-    kind: Literal["movie", "tv", "anime"] | None = Query(default=None),
+    kind: list[MediaKind] = Query(default=[], max_length=6),
     status_filter: LibraryStatus | None = Query(default=None, alias="status"),
     is_followed: bool | None = Query(default=None),
     forgotten: bool = Query(default=False),
@@ -101,7 +103,7 @@ async def get_library(
         return await list_library_entries(
             session,
             current_user.id,
-            kind=kind,
+            kinds=kind,
             status=status_filter,
             is_followed=is_followed,
             forgotten=forgotten,
@@ -131,9 +133,9 @@ async def get_time_left(
 async def quick_add_library_entry(
     payload: LibraryQuickUpsertRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> LibraryEntryResponse:
-    """Quick-add or update a library entry by media_id, tmdb_id, or anilist_id."""
+    """Quick-add or update a library entry by media_id or provider ID."""
     try:
         res = await quick_upsert_library_entry(session, current_user.id, payload)
         await session.commit()
@@ -156,7 +158,7 @@ async def quick_add_library_entry(
 async def apply_library_bulk_action(
     payload: LibraryBulkActionRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> BulkActionResponse:
     """Apply a batch action (set_status, delete, add_to_list) across multiple library entries."""
     try:
@@ -177,7 +179,7 @@ async def apply_library_bulk_action(
 async def put_library_entry(
     payload: LibraryEntryUpsertRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> LibraryEntryResponse:
     """Create or update a library entry for a media_id."""
     try:
@@ -198,7 +200,7 @@ async def put_library_entry(
 async def remove_library_entry(
     media_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> Response:
     """Remove a media item from the current user's library."""
     try:
@@ -229,7 +231,7 @@ async def get_tracking_state(
 @router.get("/watch-events", response_model=WatchEventsPageResponse)
 async def get_watch_events(
     media_id: uuid.UUID | None = Query(default=None),
-    kind: Literal["movie", "tv", "anime"] | None = Query(default=None),
+    kind: MediaKind | None = Query(default=None),
     q: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
     cursor: str | None = Query(default=None),
@@ -261,7 +263,7 @@ async def get_watch_events(
 async def post_watch_event(
     payload: WatchEventCreateRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> WatchEventResponse:
     """Log a new watch event (creates library entry if untracked)."""
     try:
@@ -282,7 +284,7 @@ async def post_watch_event(
 async def post_watch_events_bulk(
     payload: WatchEventBulkCreateRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> dict[str, int]:
     """Log multiple episode watch events atomically."""
     try:
@@ -303,7 +305,7 @@ async def post_watch_events_bulk(
 async def post_unwatch_events(
     payload: WatchEventUnwatchRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> dict[str, int]:
     """Remove watch events for an episode or season."""
     try:
@@ -320,7 +322,7 @@ async def post_unwatch_events(
 async def post_watch_event_pass(
     payload: WatchEventPassRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> dict[str, int]:
     """Complete all unwatched aired episodes for a TV show or Anime, or log a full rewatch pass."""
     try:
@@ -342,7 +344,7 @@ async def patch_watch_event(
     event_id: uuid.UUID,
     payload: WatchEventUpdateRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> WatchEventResponse:
     """Edit the watched_at timestamp on a watch event (PRD T-6)."""
     try:
@@ -361,7 +363,7 @@ async def patch_watch_event(
 async def remove_watch_event(
     event_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> Response:
     """Delete a watch event owned by the current user."""
     try:
@@ -378,7 +380,7 @@ async def remove_watch_event(
 async def put_rating(
     payload: RatingUpsertRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> RatingResponse:
     """Upsert a 1..10 rating at title, season (TV), or episode level."""
     try:
@@ -401,7 +403,7 @@ async def remove_rating(
     season_number: int | None = Query(default=None, ge=0),
     episode_number: int | None = Query(default=None, ge=1),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> Response:
     """Delete a rating at the specified position."""
     try:
@@ -439,7 +441,7 @@ async def get_lists(
 async def post_list(
     payload: ListCreateRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> ListSummaryResponse:
     """Create a custom list."""
     res = await create_custom_list(session, current_user.id, payload)
@@ -452,7 +454,7 @@ async def patch_list(
     list_id: uuid.UUID,
     payload: ListUpdateRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> ListSummaryResponse:
     """Rename or update description of a custom list."""
     try:
@@ -473,7 +475,7 @@ async def patch_list(
 async def remove_list(
     list_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> Response:
     """Delete a custom list."""
     try:
@@ -522,7 +524,7 @@ async def post_list_item(
     list_id: uuid.UUID,
     payload: ListItemAddRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> ListItemResponse:
     """Add a media item to a list."""
     try:
@@ -540,7 +542,7 @@ async def put_list_order(
     list_id: uuid.UUID,
     payload: ListReorderRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> list[ListItemResponse]:
     """Reorder items in a custom list."""
     try:
@@ -561,7 +563,7 @@ async def remove_list_item(
     list_id: uuid.UUID,
     media_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> Response:
     """Remove a media item from a list."""
     try:
@@ -579,7 +581,7 @@ async def bulk_remove_from_list(
     list_id: uuid.UUID,
     payload: ListBulkRemoveRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncSession = Depends(get_change_session),
 ) -> BulkActionResponse:
     """Remove multiple media items from a list in one request."""
     try:

@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     # External APIs (M1, M2)
     tmdb_api_key: str = ""
     mdblist_api_key: str = ""
+    igdb_client_id: str = ""  # Video games (free Twitch developer app)
+    igdb_client_secret: str = ""
+    openlibrary_contact: str = ""  # Email or URL sent to Open Library; allows 3 requests/s
     kaggle_username: str = ""  # Optional; AniList dataset is public (zero credentials needed)
     kaggle_key: str = ""  # Optional; AniList dataset is public (zero credentials needed)
     imdb_min_votes: int = 100

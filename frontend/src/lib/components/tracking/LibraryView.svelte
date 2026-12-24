@@ -1,7 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import { api, type LibraryEntryResponse, type ListSummaryResponse } from '$lib/api';
-  import { LIBRARY_STATUSES, mediaHref, type LibraryStatus, type MediaKind } from '$lib/utils/media';
+  import { titleProgress } from '$lib/utils/cards';
+  import { mediaHref, statusOptions, type LibraryStatus, type MediaKind } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
@@ -22,10 +23,10 @@
 
   type SortBy = 'updated_at' | 'rating' | 'title' | 'release_year';
 
-  const STATUS_TABS: { id: LibraryStatus | ''; label: string }[] = [
-    { id: '', label: 'All' },
-    ...LIBRARY_STATUSES
-  ];
+  let statusTabs: { id: LibraryStatus | ''; label: string }[];
+  $: statusTabs = [{ id: '', label: 'All' }, ...statusOptions(kind)];
+  // Books and board games can't be followed
+  $: canFollow = kind !== 'book' && kind !== 'boardgame';
 
   let sortBy: SortBy = 'updated_at';
   let sortDir: 'asc' | 'desc' = 'desc';
@@ -59,9 +60,9 @@
     const { data } = await api.GET('/api/v1/library', {
       params: {
         query: {
-          kind: kind || undefined,
+          kind: kind ? [kind] : undefined,
           status: status || undefined,
-          is_followed: followedOnly || undefined,
+          is_followed: (canFollow && followedOnly) || undefined,
           unrated: unratedOnly || undefined,
           q: search.trim() || undefined,
           sort_by: sortBy,
@@ -146,7 +147,7 @@
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <SegmentedTabs
       label="Library status"
-      tabs={STATUS_TABS}
+      tabs={statusTabs}
       bind:value={status}
       on:change={() => dispatch('statusChange')}
     />
@@ -167,7 +168,9 @@
 
   <div class="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <ToggleSwitch bind:checked={followedOnly} label="Following only" on:change={reload} />
+      {#if canFollow}
+        <ToggleSwitch bind:checked={followedOnly} label="Following only" on:change={reload} />
+      {/if}
       <ToggleSwitch bind:checked={unratedOnly} label="Unrated" on:change={reload} />
     </div>
 
@@ -223,6 +226,7 @@
   <LibraryBulkBar
     {selectedIds}
     {userLists}
+    {kind}
     on:selectAll={() => (selected = Object.fromEntries(items.map((it) => [it.media_id, true])))}
     on:clear={() => (selected = {})}
     on:done={() => {
@@ -263,6 +267,8 @@
         posterPath={item.poster_path ?? null}
         tmdbId={item.tmdb_id ?? null}
         anilistId={item.anilist_id ?? null}
+        externalId={item.external_id ?? null}
+        progressText={titleProgress(item)}
         status={item.status}
         rating={item.title_rating ?? null}
         isAdult={item.is_adult ?? false}

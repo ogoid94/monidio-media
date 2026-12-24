@@ -8,16 +8,28 @@
     type CalendarReleaseItem as CalendarReleaseItemType,
     type TimeLeftItem
   } from '$lib/api';
+  import Cover from '$lib/components/tracking/Cover.svelte';
   import MediaShelf from '$lib/components/tracking/MediaShelf.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { hideFutureContinueWatching, continueWatchingSort } from '$lib/stores/preferences';
+  import {
+    continueWatchingSort,
+    hideFutureContinueWatching,
+    visibleKinds
+  } from '$lib/stores/preferences';
   import { formatTimeAgo } from '$lib/utils/dates';
   import { animeCard, screenCard } from '$lib/utils/cards';
   import { epCode } from '$lib/utils/episodes';
   import { markNextWatched } from '$lib/utils/quickWatch';
-  import { mediaHref, tmdbImageUrl } from '$lib/utils/media';
+  import {
+    TITLE_KINDS,
+    WATCHED_KINDS,
+    kindLabel,
+    isTitleKind,
+    mediaHref,
+    type MediaKind
+  } from '$lib/utils/media';
 
   const SHELF_SIZE = 14;
 
@@ -25,6 +37,8 @@
   let calendarLoading = true;
   let timeLeft: TimeLeftItem[] = [];
   let watchingItems: LibraryEntryResponse[] = [];
+  /** Books being read, board games and video games being played. */
+  let currentTitles: LibraryEntryResponse[] = [];
   let trendingMovies: ReturnType<typeof screenCard>[] = [];
   let trendingShows: ReturnType<typeof screenCard>[] = [];
   let trendingAnime: ReturnType<typeof animeCard>[] = [];
@@ -42,13 +56,21 @@
       : sortedWatchingItems
   ).slice(0, 8);
 
-  async function loadWatching() {
+  async function loadInProgress(kind: MediaKind[], limit: number) {
     const { data } = await api.GET('/api/v1/library', {
       params: {
-        query: { status: 'watching', limit: 20, sort_by: $continueWatchingSort, sort_dir: 'desc' }
+        query: { kind, status: 'watching', limit, sort_by: $continueWatchingSort, sort_dir: 'desc' }
       }
     });
-    if (data) watchingItems = data.items;
+    return data?.items ?? null;
+  }
+
+  async function loadWatching() {
+    watchingItems = (await loadInProgress(WATCHED_KINDS, 20)) ?? watchingItems;
+  }
+
+  async function loadCurrentTitles() {
+    currentTitles = (await loadInProgress(TITLE_KINDS, 6)) ?? currentTitles;
   }
 
   async function loadTimeLeft() {
@@ -102,13 +124,19 @@
 
   onMount(() => {
     // Independent, so a slow or failing source never blocks the rest
-    void Promise.allSettled([refreshWatching(), loadTrending(), loadHistory(), loadCalendar()]);
+    void Promise.allSettled([
+      refreshWatching(),
+      loadCurrentTitles(),
+      loadTrending(),
+      loadHistory(),
+      loadCalendar()
+    ]);
   });
 
   async function handleQuickWatchNext(item: LibraryEntryResponse) {
     if (busyWatchMediaId) return;
     busyWatchMediaId = item.media_id;
-    await markNextWatched(item, refreshWatching);
+    await markNextWatched(item, isTitleKind(item.kind) ? loadCurrentTitles : refreshWatching);
     busyWatchMediaId = null;
   }
 </script>
@@ -177,9 +205,34 @@
     </div>
   {/if}
 
-  <MediaShelf title="Trending Movies" href="/movies?tab=trending" cards={trendingMovies} {loading} />
-  <MediaShelf title="Trending Shows" href="/tv?tab=trending" cards={trendingShows} {loading} />
-  <MediaShelf title="Trending Anime" href="/anime?tab=trending" cards={trendingAnime} {loading} />
+  {#if currentTitles.length > 0}
+    <div class="space-y-4">
+      <h2>
+        <a href="/library?status=watching" class="section-link">
+          Reading &amp; Playing <Icon name="chevron-right" className="section-link-arrow" />
+        </a>
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {#each currentTitles as item (item.media_id)}
+          <ContinueWatchingCard
+            {item}
+            busy={busyWatchMediaId === item.media_id}
+            on:markNext={(e) => handleQuickWatchNext(e.detail)}
+          />
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if $visibleKinds.includes('movie')}
+    <MediaShelf title="Trending Movies" href="/movies?tab=trending" cards={trendingMovies} {loading} />
+  {/if}
+  {#if $visibleKinds.includes('tv')}
+    <MediaShelf title="Trending Shows" href="/tv?tab=trending" cards={trendingShows} {loading} />
+  {/if}
+  {#if $visibleKinds.includes('anime')}
+    <MediaShelf title="Trending Anime" href="/anime?tab=trending" cards={trendingAnime} {loading} />
+  {/if}
 
   <!-- Bottom Section: Recent Activity & Upcoming Releases (Item 10) -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-white/[0.08]">
@@ -195,30 +248,23 @@
 
       {#if recentEvents.length === 0}
         <p class="text-xs text-slate-500 py-10 text-center">
-          No watch history logged yet. Start watching to see your timeline!
+          Nothing in your history yet.
         </p>
       {:else}
         <div class="space-y-2.5">
           {#each recentEvents as ev (ev.id)}
             {@const href = mediaHref(ev)}
-            {@const posterUrl = tmdbImageUrl(ev.poster_path, 'w200')}
             <a
               {href}
               class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-indigo-400/40 transition-all group rounded-[12px]"
             >
               <div class="flex items-center gap-3 min-w-0">
-                {#if posterUrl}
-                  <img
-                    src={posterUrl}
-                    alt={ev.title}
-                    class="w-8 h-12 rounded-[6px] object-cover shrink-0 border border-white/10 shadow-sm"
-                    loading="lazy"
-                  />
-                {:else}
-                  <div class="w-8 h-12 rounded-[6px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[9px] text-slate-600 shrink-0">
-                    No Pic
-                  </div>
-                {/if}
+                <Cover
+                  path={ev.poster_path}
+                  kind={ev.kind}
+                  alt={ev.title}
+                  className="w-8 h-12 rounded-[6px]"
+                />
                 <div class="min-w-0 space-y-0.5">
                   <p class="text-slate-100 font-semibold group-hover:text-indigo-300 transition-colors truncate">
                     {ev.title}
@@ -227,6 +273,8 @@
                     <span class="inline-block px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 font-mono text-[10px] font-bold">
                       {epCode(ev.season_number, ev.episode_number)}
                     </span>
+                  {:else}
+                    <span class="text-[11px] text-slate-400">{kindLabel(ev.kind)}</span>
                   {/if}
                 </div>
               </div>
@@ -260,7 +308,7 @@
             No upcoming releases scheduled for your followed titles this week.
           </p>
           <p class="text-[11px] text-slate-500">
-            Follow shows or anime to track their upcoming air dates automatically.
+            Follow shows, anime or video games to see their release dates here.
           </p>
         </div>
       {:else}

@@ -50,13 +50,15 @@ class ConflictError(DomainError):
     code = "conflict"
 
 
-async def domain_error_handler(_request: Request, exc: Exception) -> JSONResponse:
+async def domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Serialize DomainError instances into standard FastAPI JSON error responses."""
     if not isinstance(exc, DomainError):
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"detail": "Internal server error"},
         )
+    if exc.status_code >= status.HTTP_500_INTERNAL_SERVER_ERROR:
+        logger.warning("%s %s failed: %s", request.method, request.url.path, exc)
     detail: Any = exc.details if exc.details is not None else exc.message
     return JSONResponse(status_code=exc.status_code, content={"detail": detail})
 

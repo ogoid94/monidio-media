@@ -1,4 +1,4 @@
-"""FastAPI endpoints for uploading Trakt/MAL exports and viewing import reports."""
+"""FastAPI endpoints for uploading exports of other trackers and viewing import reports."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ async def upload_import_file(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> ImportRunResponse:
-    """Stream-validate an uploaded Trakt or MAL file and enqueue an `import_file` job."""
+    """Stream-validate an uploaded file and enqueue an `import_file` job."""
     try:
         stored_path, clean_filename = await save_streamed_upload(
             file,

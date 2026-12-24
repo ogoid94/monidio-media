@@ -345,7 +345,7 @@
         on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
         aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
-        class="w-8 h-8 md:w-6 md:h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {quickMenuOpen
+        class="w-9 h-9 md:w-6 md:h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {quickMenuOpen
           ? '!opacity-100 bg-indigo-600 border-indigo-400'
           : ''}"
       >

@@ -52,7 +52,7 @@
 
 <!-- Floating mobile navigation bar (visible only on < md) -->
 <nav
-  class="md:hidden fixed safe-bottom-dock left-3 right-3 h-16 glass-dock !rounded-[22px] z-40 flex items-center justify-around px-2 select-none"
+  class="md:hidden fixed safe-bottom-dock h-16 glass-dock !rounded-[22px] z-40 flex items-center justify-around px-2 select-none"
   aria-label="Primary navigation"
 >
   {#each mobileTabs as item (item.path)}

@@ -26,13 +26,16 @@
   });
 </script>
 
-<div class="relative min-h-screen text-slate-900 dark:text-[#f3f5f8] flex flex-col antialiased">
+<div class="relative safe-x min-h-screen text-slate-900 dark:text-[#f3f5f8] flex flex-col antialiased">
   <!-- Subtle ambient surface shading (dark mode only, fixed, non-interactive) -->
   <div
     class="hidden dark:block pointer-events-none fixed inset-0 z-0 overflow-hidden"
     style="contain: strict; background: radial-gradient(circle 460px at 10% 5%, rgba(99, 102, 241, 0.035), transparent 70%), radial-gradient(circle 420px at 92% 40%, rgba(14, 165, 233, 0.03), transparent 70%), radial-gradient(circle 460px at 38% 95%, rgba(168, 85, 247, 0.03), transparent 70%);"
     aria-hidden="true"
   ></div>
+
+  <!-- Behind the phone's clock and battery icons (zero height elsewhere) -->
+  <div class="fixed inset-x-0 top-0 z-50 safe-top-strip" aria-hidden="true"></div>
 
   <!-- Full-width sticky top header bar -->
   <Header />

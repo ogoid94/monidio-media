@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
-  import { computePopoverOffset } from '$lib/utils/media';
+  import { computePopoverOffset, reveal } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let mediaId: string;
@@ -128,6 +128,7 @@
   <!-- 10-Star Glass Popover -->
   {#if open}
     <div
+      use:reveal
       class="glass-popover absolute top-full mt-2 w-[280px] p-3.5 z-50"
       style="left: {popoverLeftPx}px;"
       role="dialog"
@@ -147,8 +148,8 @@
 
       <div class="h-px bg-white/10 my-2.5" aria-hidden="true"></div>
 
-      <!-- 10-Star Interactive Row -->
-      <div class="flex items-center justify-between gap-0.5 py-1" role="group" aria-label="Choose rating from 1 to 10">
+      <!-- 10 stars: two rows of five on phones, so each one is easy to hit -->
+      <div class="grid grid-cols-5 sm:grid-cols-10 gap-0.5 py-1" role="group" aria-label="Choose rating from 1 to 10">
         {#each STARS as n (n)}
           {@const lit = displayScore != null && n <= displayScore}
           <button
@@ -160,7 +161,7 @@
             on:click={() => submitRating(n)}
             aria-label="Rate {n} out of 10"
             aria-pressed={rating === n}
-            class="w-6 h-8 sm:h-7 touch-manipulation inline-flex items-center justify-center rounded-[6px] text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
+            class="h-11 sm:h-7 touch-manipulation inline-flex items-center justify-center rounded-[6px] text-2xl sm:text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
               ? 'text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)] scale-110'
               : 'text-slate-600 hover:text-slate-400'}"
           >
@@ -175,7 +176,7 @@
             type="button"
             disabled={saving}
             on:click={() => submitRating(null)}
-            class="w-full py-1.5 rounded-[8px] text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+            class="w-full py-2.5 sm:py-1.5 rounded-[8px] text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           >
             Clear rating
           </button>

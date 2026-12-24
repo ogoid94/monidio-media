@@ -215,7 +215,7 @@
             sortDir = sortBy === 'title' ? 'asc' : 'desc';
             fetchWatching(true);
           }}
-          class="glass-input !py-1.5 !text-xs"
+          class="glass-input !py-1.5"
         >
           <option value="last_watched">Last Episode Watched</option>
           <option value="created_at">Last Added</option>

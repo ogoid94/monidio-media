@@ -102,7 +102,7 @@
       menuOpen = !menuOpen;
       editing = false;
     }}
-    class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/45 hover:bg-black/75 text-white inline-flex items-center justify-center transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 {menuOpen ||
+    class="absolute top-1.5 right-1.5 w-9 h-9 md:w-7 md:h-7 rounded-full bg-black/45 hover:bg-black/75 text-white inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {menuOpen ||
     editing
       ? '!opacity-100'
       : ''}"
@@ -116,13 +116,13 @@
     <div
       data-on-dark
       role="menu"
-      class="absolute top-10 right-1.5 z-30 w-40 rounded-[12px] bg-[#0b0e18]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1"
+      class="absolute top-12 md:top-10 right-1.5 z-30 w-40 rounded-[12px] bg-[#0b0e18]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1"
     >
       <button
         type="button"
         role="menuitem"
         on:click|stopPropagation={openEdit}
-        class="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-slate-200 hover:bg-white/10"
+        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-xs font-medium text-slate-200 hover:bg-white/10"
       >
         Edit watch date
       </button>
@@ -133,7 +133,7 @@
           menuOpen = false;
           dispatch('deleteEvent', event.id);
         }}
-        class="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-rose-300 hover:bg-rose-500/15"
+        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-xs font-medium text-rose-300 hover:bg-rose-500/15"
       >
         Remove from history
       </button>
@@ -146,7 +146,7 @@
       on:submit|preventDefault={submitDate}
       class="absolute top-10 right-1.5 left-1.5 z-30 rounded-[12px] bg-[#0b0e18]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-2 space-y-2"
     >
-      <input type="datetime-local" bind:value={editDateVal} class="glass-input w-full !text-xs" />
+      <input type="datetime-local" bind:value={editDateVal} class="glass-input w-full" />
       <div class="flex justify-end gap-1.5">
         <button type="button" on:click={() => (editing = false)} class="glass-control !h-7 !text-xs">Cancel</button>
         <button type="submit" class="btn-primary-action !h-7 !text-xs">Save</button>

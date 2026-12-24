@@ -177,7 +177,7 @@
           aria-label="Sort library by"
           bind:value={sortBy}
           on:change={handleSortChange}
-          class="glass-input !py-1.5 !text-xs"
+          class="glass-input !py-1.5"
         >
           <option value="updated_at">Recently Updated</option>
           <option value="rating">Your Rating</option>

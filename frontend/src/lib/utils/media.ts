@@ -129,6 +129,11 @@ export function computePopoverOffset(
   return 0;
 }
 
+/** Svelte action: scroll a menu that just opened out from behind the phone's bottom bar. */
+export function reveal(node: HTMLElement): void {
+  node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 /** Turn a provider constant like "NOT_YET_RELEASED" into "Not Yet Released". */
 export function titleCase(value: string | null | undefined): string {
   return (value ?? '')

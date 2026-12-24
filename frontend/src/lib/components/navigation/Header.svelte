@@ -18,7 +18,7 @@
 
   function handleScroll() {
     if (typeof window === 'undefined') return;
-    if (window.innerWidth >= 768 || mobileSearchOpen) {
+    if (mobileSearchOpen) {
       headerHidden = false;
       return;
     }
@@ -85,7 +85,7 @@
     ? '-translate-y-full md:translate-y-0'
     : ''}"
 >
-  <div class="flex items-center min-w-0 shrink sm:flex-1">
+  <div class="flex items-center min-w-0 shrink sm:flex-1 sm:min-w-fit">
     <a
       href="/"
       class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded-[10px] pr-1"

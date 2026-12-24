@@ -67,7 +67,7 @@
 
     <div class="flex flex-wrap items-center gap-2">
       <div class="flex items-center gap-1.5">
-        <select aria-label="New status" bind:value={bulkStatus} class="glass-input !py-1 !text-xs">
+        <select aria-label="New status" bind:value={bulkStatus} class="glass-input !py-1">
           {#each LIBRARY_STATUSES as st (st.id)}
             <option value={st.id}>{st.label}</option>
           {/each}
@@ -84,7 +84,7 @@
 
       {#if userLists.length > 0}
         <div class="flex items-center gap-1.5">
-          <select aria-label="List" bind:value={bulkListId} class="glass-input !py-1 !text-xs max-w-[160px]">
+          <select aria-label="List" bind:value={bulkListId} class="glass-input !py-1 max-w-[160px]">
             {#each userLists as lst (lst.id)}
               <option value={lst.id}>{lst.name}</option>
             {/each}

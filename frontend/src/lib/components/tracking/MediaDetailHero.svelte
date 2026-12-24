@@ -39,7 +39,7 @@
 <section class="relative z-20">
   {#if backdropUrl}
     <div
-      class="pointer-events-none absolute -top-4 md:-top-8 -inset-x-4 md:-inset-x-8 h-[280px] sm:h-[350px] md:h-[420px] overflow-hidden z-0"
+      class="pointer-events-none absolute -top-16 md:-top-20 -inset-x-4 md:-inset-x-8 h-[328px] sm:h-[398px] md:h-[468px] overflow-hidden z-0"
       aria-hidden="true"
     >
       <img

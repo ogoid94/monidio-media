@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch';
 import type { paths, components } from './schema';
+import { toast } from '$lib/stores/toast';
 
 /**
  * Type-safe API client configured for same-origin requests.
@@ -8,6 +9,27 @@ import type { paths, components } from './schema';
  */
 export const api = createClient<paths>({
   baseUrl: ''
+});
+
+// An expired Cloudflare Access login redirects API calls to another site, which the browser reports
+// as a network error. Reloading opens the login page; an installed app has no reload button.
+let lostToast: number | null = null;
+
+function setReachable(reachable: boolean): void {
+  if (reachable && lostToast !== null) {
+    toast.dismiss(lostToast);
+    lostToast = null;
+  } else if (!reachable && lostToast === null) {
+    lostToast = toast.error("Can't reach the server. Check your connection or sign in again.", {
+      durationMs: 0,
+      action: { label: 'Reload', onClick: () => window.location.reload() }
+    });
+  }
+}
+
+api.use({
+  onResponse: ({ response }) => setReachable(response.status !== 401),
+  onError: () => setReachable(false)
 });
 
 // Re-export paths and components

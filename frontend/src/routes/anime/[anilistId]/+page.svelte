@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { todayIso } from '$lib/utils/dates';
   import { page } from '$app/stores';
   import {
     api,
@@ -32,7 +33,7 @@
   let loading = true;
   let error: string | null = null;
 
-  $: todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayIso();
   $: currentYear = new Date().getFullYear();
   $: isUnreleased =
     anime?.status === 'NOT_YET_RELEASED' ||

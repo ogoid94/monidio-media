@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { todayIso } from '$lib/utils/dates';
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -48,7 +49,7 @@
     statusUpdated: { status: string; mediaId: string };
   }>();
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const currentYear = new Date().getFullYear();
 
   let quickMenuOpen = false;
@@ -73,7 +74,7 @@
       : airingStatus === 'NOT_YET_RELEASED' ||
         airingStatus === 'NOT_YET_AIRED' ||
         airingStatus === 'not_yet_released' ||
-        (releaseDate != null && releaseDate !== '' && releaseDate > todayIso) ||
+        (releaseDate != null && releaseDate !== '' && releaseDate > today) ||
         (releaseDate == null && releaseYear != null && releaseYear > currentYear);
 
   $: href = mediaHref({ kind, tmdb_id: tmdbId, anilist_id: anilistId, tconst });

@@ -19,8 +19,8 @@
 <div class="flex flex-col gap-1 w-full {compact ? 'text-[10px]' : 'text-xs'}">
   {#if showText}
     <div class="flex items-center justify-between text-slate-400 font-medium">
-      <span>Progress</span>
-      <span class="font-mono text-slate-200">
+      <span class={compact ? 'sr-only' : ''}>Progress</span>
+      <span class="font-mono text-slate-200 whitespace-nowrap">
         {total !== null && total > 0 ? `${current} / ${total}` : current}{#if total !== null && total > 0}&nbsp;<span class="text-slate-500">({percent}%)</span>{/if}
       </span>
     </div>

@@ -81,7 +81,7 @@
 
   <div class="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-3">
     <!-- 1. Daily Breakdown -->
-    <div class="glass-inset p-4 col-span-2 md:col-span-3 lg:col-span-3 flex flex-col justify-between gap-3 min-h-[132px]">
+    <div class="glass-inset p-4 col-span-2 order-first md:order-none md:col-span-3 lg:col-span-3 flex flex-col justify-between gap-3 min-h-[132px]">
       <span class="text-xs font-semibold text-slate-300">Daily Breakdown</span>
       {#if period.total_minutes === 0}
         <div class="flex-1 flex items-center justify-center text-xs text-slate-500 text-center">
@@ -133,7 +133,7 @@
     </div>
 
     <!-- 3. Peak Hours -->
-    <div class="glass-inset p-4 col-span-2 md:col-span-6 lg:col-span-3 flex flex-col justify-between gap-3 min-h-[132px]">
+    <div class="glass-inset p-4 col-span-2 order-first md:order-none md:col-span-6 lg:col-span-3 flex flex-col justify-between gap-3 min-h-[132px]">
       <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-semibold text-slate-300">Peak Hours</span>
         {#if period.peak_hour_start != null}

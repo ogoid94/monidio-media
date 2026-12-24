@@ -3,7 +3,7 @@
   import type { StatsResponse } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
-  import { formatHours } from '$lib/utils/dates';
+  import { formatHours, formatPeriod } from '$lib/utils/dates';
   import ActivityHeatmap from './ActivityHeatmap.svelte';
   import CompletionRates from './CompletionRates.svelte';
   import PeopleRail from './PeopleRail.svelte';
@@ -55,10 +55,10 @@
 </script>
 
 <!-- Top KPI Summary Cards -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-  <div class="glass-card p-6 space-y-1.5">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+  <div class="glass-card p-4 sm:p-6 space-y-1.5">
     <span class="bento-label text-indigo-400">Total Watch Time</span>
-    <div class="text-2xl font-extrabold text-white font-mono">
+    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
       {stats.watch_time.total_hours.toLocaleString()} h
     </div>
     <p class="text-xs text-slate-400 font-mono">
@@ -66,20 +66,20 @@
     </p>
   </div>
 
-  <div class="glass-card p-6 space-y-1.5">
+  <div class="glass-card p-4 sm:p-6 space-y-1.5">
     <span class="bento-label text-emerald-400">Recent Activity</span>
-    <div class="text-2xl font-extrabold text-white font-mono">
+    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
       {(stats.watch_time.this_month_minutes / 60).toFixed(1)} h
-      <span class="text-xs font-sans font-normal text-slate-400">this month</span>
+      <span class="block sm:inline text-xs font-sans font-normal text-slate-400">this month</span>
     </div>
     <p class="text-xs text-slate-400 font-mono">
       {(stats.watch_time.this_week_minutes / 60).toFixed(1)} h week · {(stats.watch_time.this_year_minutes / 60).toFixed(1)} h year
     </p>
   </div>
 
-  <div class="glass-card p-6 space-y-1.5">
+  <div class="glass-card p-4 sm:p-6 space-y-1.5">
     <span class="bento-label text-amber-400">Average Rating</span>
-    <div class="text-2xl font-extrabold text-white font-mono">
+    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
       {stats.ratings.overall_average != null ? `★ ${stats.ratings.overall_average.toFixed(2)}` : '—'}
     </div>
     <p class="text-xs text-slate-400">
@@ -87,9 +87,9 @@
     </p>
   </div>
 
-  <div class="glass-card p-6 space-y-1.5">
+  <div class="glass-card p-4 sm:p-6 space-y-1.5">
     <span class="bento-label text-sky-400">Watch Streaks</span>
-    <div class="text-2xl font-extrabold text-white font-mono">
+    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
       {stats.streaks.current_streak_days} {stats.streaks.current_streak_days === 1 ? 'day' : 'days'}
     </div>
     <p class="text-xs text-slate-400 font-mono">
@@ -163,7 +163,7 @@
         label="Hours watched over time"
         build={watchTimeBars(
           periods,
-          periods.map((p) => p.period)
+          periods.map((p) => formatPeriod(p.period))
         )}
       />
     </div>
@@ -201,7 +201,7 @@
       <StatsChart
         label="Number of titles per rating"
         build={sectionBars(
-          distribution.map((d) => `${d.rating} ★`),
+          distribution.map((d) => String(d.rating)),
           (i, id) => distribution[i][`${id}_count`],
           { wholeSteps: true }
         )}
@@ -213,7 +213,7 @@
     <h2 class="text-base font-bold text-white">Your Ratings vs. Community Averages</h2>
     <div class="space-y-3">
       {#each stats.ratings?.provider_comparisons ?? [] as comp (comp.provider)}
-        <div class="glass-inset p-4 flex items-center justify-between gap-4">
+        <div class="glass-inset p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5">
           <div class="flex items-center gap-3 min-w-0">
             <Icon name={comp.provider} className="w-10 h-5 shrink-0" />
             <div class="min-w-0">
@@ -225,7 +225,7 @@
           </div>
 
           {#if comp.shared_count > 0 && comp.user_average != null && comp.provider_average != null}
-            <div class="flex items-center gap-4 text-right shrink-0">
+            <div class="flex flex-1 sm:flex-none items-center justify-between gap-4 sm:text-right shrink-0">
               <div>
                 <div class="text-[10px] uppercase text-slate-400">You vs Community</div>
                 <div class="text-xs font-mono font-bold text-white">

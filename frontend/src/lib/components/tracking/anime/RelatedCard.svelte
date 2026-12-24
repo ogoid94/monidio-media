@@ -66,9 +66,9 @@
       </div>
     {/if}
     <div
-      class="flex items-center justify-between gap-1 text-[10px] font-mono text-slate-400 pt-1.5 border-t border-white/[0.07]"
+      class="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 text-[10px] font-mono text-slate-400 pt-1.5 border-t border-white/[0.07]"
     >
-      <span class="truncate">{total ? `${total} eps` : (startYear ?? entry.relation_type)}</span>
+      <span class="whitespace-nowrap">{total ? `${total} ep` : (startYear ?? entry.relation_type)}</span>
       <div class="flex items-center gap-2 shrink-0">
         {#if entry.anilist_score != null}
           <span class="flex items-center gap-1 text-sky-300 font-semibold" title="AniList Score">

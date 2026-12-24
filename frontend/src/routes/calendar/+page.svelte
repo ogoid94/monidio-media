@@ -18,6 +18,7 @@
     normalizeLookaheadDays,
     type CalendarLookaheadDays
   } from '$lib/stores/preferences';
+  import { todayIso } from '$lib/utils/dates';
   import { quickWatch } from '$lib/utils/quickWatch';
   import {
     WEEKDAYS,
@@ -43,7 +44,7 @@
   let watchedItemIds: Record<string, boolean> = {};
   let busyItemIds: Record<string, boolean> = {};
 
-  $: todayIso = calendarData?.today ?? new Date().toISOString().slice(0, 10);
+  $: today = calendarData?.today ?? todayIso();
   $: expandedDay = expandedDayDate
     ? filteredDays.find((d) => d.date === expandedDayDate) ?? null
     : null;
@@ -76,7 +77,7 @@
     loading = true;
     error = null;
 
-    const listStart = view === 'list' ? (anchorDate || new Date().toISOString().slice(0, 10)) : undefined;
+    const listStart = view === 'list' ? (anchorDate || todayIso()) : undefined;
     const listEnd = listStart ? addDaysIso(listStart, lookaheadDays) : undefined;
 
     try {
@@ -136,7 +137,7 @@
   $: applySavedLookahead($calendarLookaheadDays);
 
   function navigatePeriod(delta: number) {
-    const base = anchorDate || calendarData?.reference_date || new Date().toISOString().slice(0, 10);
+    const base = anchorDate || calendarData?.reference_date || todayIso();
     anchorDate =
       view === 'week'
         ? addDaysIso(base, delta * 7)
@@ -162,11 +163,11 @@
 
   // On phones the month list starts at today; earlier days are one tap away
   let showEarlier = false;
-  $: earlierDays = releaseOnlyDays.filter((d) => d.date < todayIso);
+  $: earlierDays = releaseOnlyDays.filter((d) => d.date < today);
   $: hidesEarlier =
     !showEarlier && earlierDays.length > 0 && earlierDays.length < releaseOnlyDays.length;
   $: agendaDays = hidesEarlier
-    ? releaseOnlyDays.filter((d) => d.date >= todayIso)
+    ? releaseOnlyDays.filter((d) => d.date >= today)
     : releaseOnlyDays;
 
   $: totalVisibleReleases = filteredDays.reduce((acc, d) => acc + d.items.length, 0);
@@ -367,7 +368,7 @@
               <CalendarReleaseItem
                 {item}
                 variant="agenda"
-                canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
+                canQuickWatch={item.can_mark_watched && item.release_date <= today}
                 watched={item.is_watched || Boolean(watchedItemIds[item.id])}
                 busy={Boolean(busyItemIds[item.id])}
                 on:quickWatch={(e) => handleQuickWatch(e.detail)}
@@ -393,7 +394,7 @@
             <CalendarReleaseItem
               {item}
               variant="row"
-              canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
+              canQuickWatch={item.can_mark_watched && item.release_date <= today}
               watched={item.is_watched || Boolean(watchedItemIds[item.id])}
               busy={Boolean(busyItemIds[item.id])}
               on:quickWatch={(e) => handleQuickWatch(e.detail)}
@@ -440,7 +441,7 @@
           <CalendarReleaseItem
             {item}
             variant="row"
-            canQuickWatch={item.can_mark_watched && item.release_date <= todayIso}
+            canQuickWatch={item.can_mark_watched && item.release_date <= today}
             watched={item.is_watched || watchedItemIds[item.id]}
             busy={Boolean(busyItemIds[item.id])}
             on:quickWatch={(e) => handleQuickWatch(e.detail)}

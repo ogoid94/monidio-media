@@ -21,8 +21,8 @@
   import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { redirectedAnimeId } from '$lib/utils/titleLookup';
-  import { scrollToEpisode } from '$lib/utils/episodes';
-  import { isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
+  import { offerEarlierEpisodes, scrollToEpisode } from '$lib/utils/episodes';
+  import { formatShortDate, isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
 
   let season: SeasonDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
@@ -63,9 +63,11 @@
   $: releasedEpisodes = (season?.episodes ?? []).filter((ep) =>
     isAirDateReleased(ep.air_date)
   );
-  $: unwatchedReleasedCount = releasedEpisodes.filter(
+  $: unwatchedReleased = releasedEpisodes.filter(
     (ep) => (watchedCounts[ep.episode_number] ?? 0) === 0
-  ).length;
+  );
+  $: unwatchedReleasedCount = unwatchedReleased.length;
+  $: nextEpisode = watchedEpisodeCount > 0 ? unwatchedReleased[0] : undefined;
   $: hasUnreleasedEpisodes =
     (season?.episodes?.length ?? 0) > releasedEpisodes.length;
   $: isAllWatched =
@@ -136,17 +138,13 @@
 
   let unwatchingSeason = false;
 
-  async function markSeasonWatched() {
-    if (!season?.episodes || !season.media_id) return;
+  /** Marks the unwatched episodes, or logs a rewatch when there are none. */
+  async function markEpisodes(
+    toMark = unwatchedReleased.length > 0 ? unwatchedReleased : releasedEpisodes
+  ) {
+    if (!season?.media_id) return;
     markingSeason = true;
     try {
-      const unwatched = season.episodes.filter(
-        (ep) => (watchedCounts[ep.episode_number] ?? 0) === 0 && isAirDateReleased(ep.air_date)
-      );
-      const toMark =
-        unwatched.length > 0
-          ? unwatched
-          : season.episodes.filter((ep) => isAirDateReleased(ep.air_date));
       if (toMark.length > 0) {
         await runAction(api.POST('/api/v1/watch-events/bulk', {
           body: {
@@ -200,9 +198,10 @@
 
   async function logEpisodeWatch(epNum: number) {
     if (!season?.media_id) return;
+    const earlier = unwatchedReleased.filter((ep) => ep.episode_number < epNum);
     busyEps = { ...busyEps, [epNum]: true };
     try {
-      await runAction(api.POST('/api/v1/watch-events', {
+      const ok = await runAction(api.POST('/api/v1/watch-events', {
         body: {
           media_id: season.media_id,
           season_number: season.season_number,
@@ -210,6 +209,7 @@
         }
       }), 'Could not mark the episode as watched');
       await loadTracking(season.media_id);
+      if (ok) offerEarlierEpisodes(earlier.length, () => markEpisodes(earlier));
     } finally {
       busyEps = { ...busyEps, [epNum]: false };
     }
@@ -256,7 +256,7 @@
 
       <svelte:fragment slot="meta-top">
         <p class="text-xs font-mono text-slate-400 mt-1">
-          {#if season.air_date}Premiered {season.air_date} · {/if}
+          {#if season.air_date}Premiered {formatShortDate(season.air_date)} · {/if}
           {season.episodes?.length ?? 0} Episodes
         </p>
       </svelte:fragment>
@@ -281,7 +281,7 @@
             released={releasedEpisodes.length}
             left={unwatchedReleasedCount}
             busy={markingSeason}
-            on:click={markSeasonWatched}
+            on:click={() => markEpisodes()}
           />
 
           {#if watchedEpisodeCount > 0}
@@ -316,13 +316,22 @@
 
     <!-- Episodes Detailed List -->
     <div class="space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-semibold text-white">Episode Details</h2>
           <p class="text-xs text-slate-400">
             Ratings, overview, countdowns, and tracking status per episode
           </p>
         </div>
+        {#if nextEpisode}
+          <button
+            type="button"
+            on:click={() => nextEpisode && scrollToEpisode(nextEpisode.episode_number)}
+            class="glass-control !h-8 shrink-0"
+          >
+            Go to E{nextEpisode.episode_number}
+          </button>
+        {/if}
       </div>
 
       {#if season.episodes && season.episodes.length > 0}

@@ -161,7 +161,12 @@
 
   $: mainSeasons = comparison?.main_seasons ?? [];
   $: specialsSeason = comparison?.specials_season ?? null;
-  $: otherRelated = comparison?.other_related_entries ?? [];
+  // Titles already shown in the franchise row are not repeated below it
+  $: franchiseParts = comparison?.franchise_collection?.parts ?? [];
+  $: showFranchise = franchiseParts.length > 1;
+  $: otherRelated = (comparison?.other_related_entries ?? []).filter(
+    (entry) => !showFranchise || !franchiseParts.some((p) => p.anilist_id === entry.anilist_id)
+  );
   $: visibleRelated = showAllRelated ? otherRelated : otherRelated.slice(0, 6);
   $: hiddenRelatedCount = Math.max(0, otherRelated.length - 6);
   $: updatedDateLabel = formatShortDate(comparison?.dataset_status?.last_updated_at);
@@ -333,7 +338,7 @@
             <SeasonRow
               number={1}
               name={focalTitle}
-              detail="{focalEpisodes ? `${focalEpisodes} episodes` : 'Episodes'} · Native AniList Tracking"
+              detail={focalEpisodes ? `${focalEpisodes} episodes` : 'Episodes'}
               posterUrl={focalCoverImage}
               href={buildSeasonHref(1)}
               current
@@ -391,26 +396,26 @@
     {/if}
 
     <!-- Empty state for standalone movie without franchise relations or other related entries -->
-    {#if isStandaloneMovie && (!comparison.franchise_collection || (comparison.franchise_collection.parts?.length ?? 0) <= 1) && otherRelated.length === 0}
+    {#if isStandaloneMovie && !showFranchise && otherRelated.length === 0}
       <div class="glass-inset p-6 text-center text-xs text-slate-400">
         No related franchise entries found.
       </div>
     {/if}
 
     <!-- Part of the Franchise Collection (Linear/Chronological Universe Order) -->
-    {#if comparison.franchise_collection && (comparison.franchise_collection.parts?.length ?? 0) > 1}
+    {#if comparison.franchise_collection && showFranchise}
       <div class="pt-4 border-t border-white/[0.08] space-y-3">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-3">
           <h3 class="text-sm font-bold text-slate-100">
             Part of the {comparison.franchise_collection.name}
           </h3>
-          <span class="text-xs text-slate-400 font-mono">
-            {comparison.franchise_collection.parts?.length ?? 0} entries
+          <span class="text-xs text-slate-400 font-mono shrink-0">
+            {franchiseParts.length} entries
           </span>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {#each comparison.franchise_collection.parts ?? [] as part (part.anilist_id)}
+          {#each franchiseParts as part (part.anilist_id)}
             <RelatedCard entry={part} />
           {/each}
         </div>
@@ -420,11 +425,11 @@
     <!-- Other Related Entries Horizontal Strip (Zero Duplication) -->
     {#if otherRelated.length > 0}
       <div class="pt-4 border-t border-white/[0.08] space-y-3">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-3">
           <h3 class="text-sm font-bold text-slate-100">
             Other Related Entries (Movies, Spin-offs, Picture Dramas)
           </h3>
-          <span class="text-xs text-slate-400 font-mono">{otherRelated.length} entries</span>
+          <span class="text-xs text-slate-400 font-mono shrink-0">{otherRelated.length} {otherRelated.length === 1 ? 'entry' : 'entries'}</span>
         </div>
 
         <div class="flex gap-3 overflow-x-auto pb-2">

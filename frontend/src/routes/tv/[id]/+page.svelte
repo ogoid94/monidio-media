@@ -22,7 +22,7 @@
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
-  import { formatIsoDateLong } from '$lib/utils/dates';
+  import { formatIsoDateLong, todayIso } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
   import { redirectedAnimeId, resolveTitleId } from '$lib/utils/titleLookup';
   import { tmdbImageUrl } from '$lib/utils/media';
@@ -32,7 +32,7 @@
   let loading = true;
   let error: string | null = null;
 
-  $: todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayIso();
   $: isUnreleased = (!show?.first_air_date || show.first_air_date > todayStr) && (totalEpisodes ?? 0) === 0;
 
   $: if ($page.params.id) load($page.params.id);

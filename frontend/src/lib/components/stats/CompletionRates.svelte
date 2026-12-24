@@ -5,7 +5,7 @@
   export let items: NonNullable<StatsResponse['completion']> = [];
 
   const SCOPES: Record<string, { label: string; icon: string }> = {
-    all: { label: 'Entire Library', icon: 'library' },
+    all: { label: 'All', icon: 'library' },
     movie: { label: 'Movies', icon: 'movies' },
     tv: { label: 'TV Shows', icon: 'tv' },
     anime: { label: 'Anime', icon: 'anime' }

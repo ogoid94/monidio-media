@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { EpisodeItem } from '$lib/api';
-  import { isAirDateReleased } from '$lib/utils/dates';
+  import { formatShortDate, isAirDateReleased } from '$lib/utils/dates';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   export let episodes: EpisodeItem[] = [];
@@ -87,7 +87,7 @@
         <button
           type="button"
           on:click={() => dispatch('select', ep.episode_number)}
-          title={`E${ep.episode_number}: ${ep.name} — ${!released ? `Unreleased (Airs ${ep.air_date ?? 'TBA'})` : score != null ? `${score.toFixed(1)}/10` : 'No score'}`}
+          title={`E${ep.episode_number}: ${ep.name} — ${!released ? `Unreleased (Airs ${formatShortDate(ep.air_date) ?? 'TBA'})` : score != null ? `${score.toFixed(1)}/10` : 'No score'}`}
           class="p-2 rounded-[12px] border flex flex-col items-center justify-center gap-1 transition-all duration-150 hover:scale-105 hover:z-10 focus:outline-none focus:ring-2 focus:ring-indigo-400/50 {getScoreColorClass(score, released)}"
         >
           <span class="text-[10px] font-mono opacity-80">E{ep.episode_number}</span>

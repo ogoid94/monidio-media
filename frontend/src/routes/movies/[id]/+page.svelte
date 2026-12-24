@@ -21,7 +21,7 @@
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { hideSpoilers } from '$lib/stores/preferences';
-  import { formatIsoDateLong, formatUsdCurrency } from '$lib/utils/dates';
+  import { formatIsoDateLong, formatUsdCurrency, todayIso } from '$lib/utils/dates';
   import { resolveTitleId } from '$lib/utils/titleLookup';
   import { tmdbImageUrl } from '$lib/utils/media';
 
@@ -30,7 +30,7 @@
   let loading = true;
   let error: string | null = null;
 
-  $: todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayIso();
   $: isUnreleased = !movie?.release_date || movie.release_date > todayStr;
 
   $: if ($page.params.id) load($page.params.id);

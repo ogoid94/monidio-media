@@ -135,9 +135,9 @@
   let suppressScrollSyncUntil = 0;
   let scrollRaf = 0;
 
-  function sundayOf(d: Date): Date {
+  function mondayOf(d: Date): Date {
     const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    s.setDate(s.getDate() - s.getDay());
+    s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
     return s;
   }
 
@@ -150,8 +150,8 @@
     }
   }
   $: weekStart = (() => {
-    const d = new Date(anchorDate);
-    d.setDate(d.getDate() - d.getDay() + weekOffset * 7);
+    const d = mondayOf(anchorDate);
+    d.setDate(d.getDate() + weekOffset * 7);
     return d;
   })();
   $: weekDays = Array.from({ length: 7 }, (_, i) => {
@@ -192,7 +192,7 @@
     if (key !== activeDayKey) {
       activeDayKey = key;
       const diff = Math.round(
-        (sundayOf(parseIso(key)).getTime() - sundayOf(anchorDate).getTime()) / (7 * 86400000)
+        (mondayOf(parseIso(key)).getTime() - mondayOf(anchorDate).getTime()) / (7 * 86400000)
       );
       if (!isNaN(diff)) weekOffset = diff;
     }

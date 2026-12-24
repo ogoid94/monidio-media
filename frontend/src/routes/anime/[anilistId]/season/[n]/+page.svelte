@@ -25,8 +25,8 @@
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
-  import { formatEpisodeSpans, episodeInSpans, scrollToEpisode } from '$lib/utils/episodes';
-  import { isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
+  import { formatEpisodeSpans, episodeInSpans, offerEarlierEpisodes, scrollToEpisode } from '$lib/utils/episodes';
+  import { formatShortDate, isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
 
   let anime: AnimeDetailResponse | null = null;
   let comparison: AnimeTmdbComparisonResponse | null = null;
@@ -371,9 +371,9 @@
   $: releasedTrackableEpisodes = trackableEpisodes.filter((ep) =>
     isAirDateReleased(ep.air_date, true)
   );
-  $: unwatchedReleasedTrackableCount = releasedTrackableEpisodes.filter(
-    (ep) => !isEpisodeWatched(ep)
-  ).length;
+  $: unwatchedReleased = releasedTrackableEpisodes.filter((ep) => !isEpisodeWatched(ep));
+  $: unwatchedReleasedTrackableCount = unwatchedReleased.length;
+  $: nextEpisode = watchedEpisodeCount > 0 ? unwatchedReleased[0] : undefined;
   $: hasUnreleasedAnimeEpisodes =
     trackableEpisodes.length > releasedTrackableEpisodes.length;
   $: isAllWatched =
@@ -384,9 +384,14 @@
   $: firstUnreleasedEpNum =
     displayedEpisodes.find((ep) => !isAirDateReleased(ep.air_date, true))?.episode_number ?? null;
 
-  async function changeEpisodeWatch(ref: MappedEpisodeRef, action: 'log' | 'remove') {
+  async function changeEpisodeWatch(
+    ep: TmdbEpisodeComparisonItem,
+    ref: MappedEpisodeRef,
+    action: 'log' | 'remove'
+  ) {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return;
+    const earlier = unwatchedReleased.filter((e) => e.episode_number < ep.episode_number);
     const key = `${ref.anilist_id}-${ref.episode_number}`;
     const body = { media_id: mid, season_number: null, episode_number: ref.episode_number };
     busyKeys = { ...busyKeys, [key]: true };
@@ -402,15 +407,18 @@
           );
     if (ok) await refreshTrackingForMedia(mid);
     busyKeys = { ...busyKeys, [key]: false };
+    if (ok && action === 'log') {
+      offerEarlierEpisodes(earlier.length, () => markEpisodes(earlier));
+    }
   }
 
-  async function markDisplayedEpisodesWatched() {
-    if (trackableEpisodes.length === 0) return;
+  /** Marks the unwatched episodes, or logs a rewatch when there are none. */
+  async function markEpisodes(
+    targetEps = unwatchedReleased.length > 0 ? unwatchedReleased : releasedTrackableEpisodes
+  ) {
+    if (targetEps.length === 0) return;
     markingSeason = true;
     try {
-      const unwatched = releasedTrackableEpisodes.filter((ep) => !isEpisodeWatched(ep));
-      const targetEps = unwatched.length > 0 ? unwatched : releasedTrackableEpisodes;
-
       const items: Array<{
         media_id: string;
         season_number: null;
@@ -567,7 +575,7 @@
 
       <svelte:fragment slot="meta-top">
         <p class="text-xs font-mono text-slate-400 mt-1">
-          {#if mainSeason?.air_date}Premiered {mainSeason.air_date} · {/if}
+          {#if mainSeason?.air_date}Premiered {formatShortDate(mainSeason.air_date)} · {/if}
           {displayedEpisodes.length} {displayedEpisodes.length === 1 ? 'Episode' : 'Episodes'}
           {#if seasonParts.length > 1 && !activePart}
             · {seasonParts.length} Anime Parts
@@ -607,7 +615,7 @@
             released={releasedTrackableEpisodes.length}
             left={unwatchedReleasedTrackableCount}
             busy={markingSeason}
-            on:click={markDisplayedEpisodesWatched}
+            on:click={() => markEpisodes()}
           />
 
           {#if watchedEpisodeCount > 0}
@@ -684,13 +692,22 @@
 
     <!-- Episodes Detailed List -->
     <div class="space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-semibold text-white">Episode Details</h2>
           <p class="text-xs text-slate-400">
             Ratings, overview, countdowns, and progress tracking per episode
           </p>
         </div>
+        {#if nextEpisode}
+          <button
+            type="button"
+            on:click={() => nextEpisode && scrollToEpisode(nextEpisode.episode_number)}
+            class="glass-control !h-8 shrink-0"
+          >
+            Go to E{nextEpisode.episode_number}
+          </button>
+        {/if}
       </div>
 
       {#if displayedEpisodes.length > 0}
@@ -742,7 +759,7 @@
                             <button
                               type="button"
                               disabled={busyKeys[key]}
-                              on:click={() => changeEpisodeWatch(ref, 'log')}
+                              on:click={() => changeEpisodeWatch(ep, ref, 'log')}
                               class={count > 0 ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
                             >
                               {#if busyKeys[key]}
@@ -758,7 +775,7 @@
                               <button
                                 type="button"
                                 disabled={busyKeys[key]}
-                                on:click={() => changeEpisodeWatch(ref, 'remove')}
+                                on:click={() => changeEpisodeWatch(ep, ref, 'remove')}
                                 class="glass-control !h-8 !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
                               >
                                 Unwatch

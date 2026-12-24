@@ -66,7 +66,7 @@ def _save_progress(
     game: GameData,
     row: HltbGame,
     *,
-    changed_on: datetime | None,
+    changed_at: datetime | None,
     entry_updated_at: datetime | None,
     last_import_at: datetime | None,
     counts: ImportCounts,
@@ -79,7 +79,7 @@ def _save_progress(
         should_apply, reason = should_apply_field_change(
             existing_val=current,
             new_val=value,
-            imported_ts=changed_on if current is not None else None,
+            imported_ts=changed_at if current is not None else None,
             existing_updated_at=entry_updated_at if current is not None else None,
             last_import_at=last_import_at,
         )
@@ -123,20 +123,20 @@ async def reconcile_hltb_export(
         media = await store_game(session, game)
         previous = entries.get(media.id)
         entry_updated_at = previous.updated_at if previous else None
-        changed_on = main.updated_on or main.completed_on
+        changed_at = main.updated_at or main.completed_on
         if last_import_at and entry_updated_at and entry_updated_at <= last_import_at:
-            # Nothing changed in the app since the last upload, so the file is newer. Its dates
-            # have no time of day and would miss a second change on the same day.
-            changed_on = None
+            # Nothing changed in the app since the last upload, so the file counts. Comparing times
+            # would miss a change made between the last export and its upload.
+            changed_at = None
         await reconcile_library_entry(
             session,
             user_id=user_id,
             media_id=media.id,
             title=game.title,
             status=main.status,
-            status_ts=changed_on,
+            status_ts=changed_at,
             notes=main.notes,
-            notes_ts=changed_on,
+            notes_ts=changed_at,
             default_status_if_created=main.status or "plan_to_watch",
             last_import_at=last_import_at,
             counts=counts,
@@ -151,7 +151,7 @@ async def reconcile_hltb_export(
             entries[media.id],
             game,
             main,
-            changed_on=changed_on,
+            changed_at=changed_at,
             entry_updated_at=entry_updated_at,
             last_import_at=last_import_at,
             counts=counts,
@@ -166,7 +166,7 @@ async def reconcile_hltb_export(
                 season_number=None,
                 episode_number=None,
                 rating_val=main.rating,
-                rated_at=changed_on,
+                rated_at=changed_at,
                 source="hltb",
                 last_import_at=last_import_at,
                 counts=counts,

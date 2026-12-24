@@ -170,21 +170,24 @@ and network access disabled.
 
 ### HowLongToBeat (`.csv`, video games)
 
-**The column names below are not confirmed with a real export yet** (OPEN_QUESTIONS Q2). They are
-kept in one place (`app/imports/hltb.py`). Upper/lower case, spaces and punctuation don't matter.
+The columns are those of a real export (December 2026). Upper/lower case, spaces and punctuation
+in their names don't matter.
 
 | Column | Mapped to |
 |---|---|
 | `Title` (required) | the IGDB game with exactly this name; `Name (2017)` also matches the release year |
 | `Platform` | decides between games of the same name; saved as the platform, with IGDB's name for it |
-| `Playing`, `Completed`, `Retired`, `Backlog` (at least one) | status Watching, Completed, Dropped, Plan to watch; any mark counts, the first one in this order wins |
+| `Playing`, `Completed`, `Retired`, `Backlog` (at least one) | status Watching, Completed, Dropped, Plan to watch; marked with `X`, the first one in this order wins |
 | `Completed` + `Completion Date` | one playthrough, 12:00 user timezone, or without a date |
-| `Progress`, `Main Story`, `Main + Extras`, `Completionist` | hours played: the longest one (`12h 30m`, `45m` or `12:30:05`) |
-| `Review` | rating; 0–100 if any value needs it, otherwise 0–10; 0 = unrated |
-| `General Notes`, `Review Notes` | notes |
-| `Updated` | conflict timestamp, else the completion date |
+| `Progress`, `Main Story`, `Main + Sides`, `Completionist`, `Co-Op`, `Multi-Player` | hours played: the longest one (`12:30:05`; `--` = none) |
+| `Review` | rating: 0–100 becomes 1–10, halves are rounded up (75 → 8); 0 = unrated |
+| `General Notes`, `Review Notes`, `Retired Notes` | notes |
+| `Updated` | conflict timestamp, else the completion date. The file names no timezone; the times fit UTC and are read as such |
 
-- Dates must be `YYYY-MM-DD`. Values that can't be read are left out with a warning.
+- Not used: speedrun times, notes on single times, `Storefront`, `Playthrough`, `Start Date`, `Added`.
+- Values that can't be read are left out with a warning.
+- Whole games are searched first. If none has the title, editions and collections are: an edition
+  ("Definitive Edition") is saved as the main game IGDB links it to, a collection as itself.
 - Rows only on Replay or a custom list are reported, not imported.
 - The same game on several platforms is one title: the most active row sets the status, hours,
   rating and notes; every completed row counts as a playthrough.

@@ -37,6 +37,7 @@ POPULARITY_TYPE_VISITS = 1
 STANDALONE_GAME_TYPES = (0, 4, 8, 9, 10)
 #: also expansions and ports, which are only found by name
 SEARCH_GAME_TYPES = (0, 2, 4, 8, 9, 10, 11)
+BUNDLE_GAME_TYPE = 3
 TRENDING_SIZE = 200
 #: PC, PS5, PS4, PS3, PS2, Xbox Series, One, 360, Switch, Switch 2, Wii, Wii U, 3DS, DS,
 #: Mac, Linux, iOS, Android. Names come from IGDB.
@@ -45,7 +46,7 @@ PLATFORM_IDS = (6, 167, 48, 9, 8, 169, 49, 12, 130, 508, 5, 41, 37, 20, 14, 3, 3
 _GAME_FIELDS = (
     "fields name,summary,first_release_date,genres.name,platforms.name,cover.image_id,"
     "involved_companies.developer,involved_companies.company.name,total_rating,"
-    "total_rating_count,themes,url;"
+    "total_rating_count,themes,url,version_parent;"
 )
 
 
@@ -73,6 +74,8 @@ class GameData:
     rating_count: int | None = None
     is_adult: bool = False
     url: str | None = None
+    #: The main game, if this is an edition of it
+    version_parent: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +126,7 @@ def parse_game(raw: dict[str, Any]) -> GameData | None:
         rating_count=raw.get("total_rating_count"),
         is_adult=EROTIC_THEME_ID in (raw.get("themes") or []),
         url=raw.get("url"),
+        version_parent=raw.get("version_parent"),
     )
 
 

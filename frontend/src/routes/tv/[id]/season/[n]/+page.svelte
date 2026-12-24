@@ -209,7 +209,11 @@
         }
       }), 'Could not mark the episode as watched');
       await loadTracking(season.media_id);
-      if (ok) offerEarlierEpisodes(earlier.length, () => markEpisodes(earlier));
+      if (ok) {
+        offerEarlierEpisodes(earlier.length, () =>
+          markEpisodes(earlier.filter((ep) => !watchedCounts[ep.episode_number]))
+        );
+      }
     } finally {
       busyEps = { ...busyEps, [epNum]: false };
     }

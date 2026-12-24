@@ -161,6 +161,7 @@
 
   $: mainSeasons = comparison?.main_seasons ?? [];
   $: specialsSeason = comparison?.specials_season ?? null;
+  $: isMapped = [...mainSeasons, specialsSeason].some((s) => s?.parts?.some((p) => p.is_focal));
   // Titles already shown in the franchise row are not repeated below it
   $: franchiseParts = comparison?.franchise_collection?.parts ?? [];
   $: showFranchise = franchiseParts.length > 1;
@@ -269,6 +270,29 @@
       {/if}
 
       <div class="space-y-3">
+        {#if !isMapped}
+          <!-- This entry has no TMDB season: its own episodes can still be tracked -->
+          <div class="glass-inset overflow-hidden !border-indigo-400/40">
+            <SeasonRow
+              number={mainSeasons.length > 0 ? null : 1}
+              name={focalTitle}
+              detail={[
+                focalEpisodes ? `${focalEpisodes} episodes` : 'Episodes',
+                mainSeasons.length > 0 ? 'not on TMDB' : ''
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              posterUrl={focalCoverImage}
+              href={buildSeasonHref(1, mainSeasons.length > 0 ? anilistId : null)}
+              current
+              watched={focalEpisodesWatched}
+              total={focalEpisodes ?? 0}
+              completed={focalLibraryStatus === 'completed'}
+            >
+              <ScoreBadges mal={focalMalScore} anilist={focalAnilistScore} />
+            </SeasonRow>
+          </div>
+        {/if}
         {#each mainSeasons as season (season.season_number)}
           {@const parts = season.parts ?? []}
           {@const current = parts.some((p) => p.is_focal)}
@@ -331,23 +355,6 @@
                 </div>
               </div>
             {/if}
-          </div>
-        {:else}
-          <!-- No TMDB mapping: episodes can still be tracked -->
-          <div class="glass-inset overflow-hidden !border-indigo-400/40">
-            <SeasonRow
-              number={1}
-              name={focalTitle}
-              detail={focalEpisodes ? `${focalEpisodes} episodes` : 'Episodes'}
-              posterUrl={focalCoverImage}
-              href={buildSeasonHref(1)}
-              current
-              watched={focalEpisodesWatched}
-              total={focalEpisodes ?? 0}
-              completed={focalLibraryStatus === 'completed'}
-            >
-              <ScoreBadges mal={focalMalScore} anilist={focalAnilistScore} />
-            </SeasonRow>
           </div>
         {/each}
       </div>

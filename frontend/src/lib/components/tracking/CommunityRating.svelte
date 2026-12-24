@@ -32,7 +32,7 @@
   >
     <Icon name={provider} className="{STYLES[provider].icon} shrink-0" />
     <span class="font-bold text-white">{text}</span>
-    {#if votes != null}
+    {#if votes}
       <span class="text-slate-400 text-[11px]">({votes.toLocaleString()})</span>
     {/if}
   </svelte:element>

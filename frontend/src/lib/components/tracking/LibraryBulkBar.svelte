@@ -60,7 +60,7 @@
       <button type="button" on:click={() => dispatch('selectAll')} class="glass-control !h-7 !px-2.5 !text-[11px]">
         Select All
       </button>
-      <button type="button" on:click={() => dispatch('clear')} class="glass-control !h-7 !px-2.5 !text-[11px]">
+      <button type="button" disabled={selectedIds.length === 0} on:click={() => dispatch('clear')} class="glass-control !h-7 !px-2.5 !text-[11px]">
         Clear
       </button>
     </div>

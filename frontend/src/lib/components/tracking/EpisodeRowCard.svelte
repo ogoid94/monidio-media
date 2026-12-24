@@ -157,8 +157,7 @@
       </div>
 
       <p class="text-[11px] font-mono text-slate-400">
-        {#if airDate}{formatShortDate(airDate)}{/if}
-        {#if runtime} · {runtime} min{/if}
+        {[formatShortDate(airDate), runtime ? `${runtime} min` : null].filter(Boolean).join(' · ')}
       </p>
 
       {#if overview}

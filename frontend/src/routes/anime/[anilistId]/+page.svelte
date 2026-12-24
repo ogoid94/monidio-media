@@ -21,7 +21,7 @@
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
-  import { titleCase } from '$lib/utils/media';
+  import { airedAnimeEpisodes, titleCase } from '$lib/utils/media';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   let anime: AnimeDetailResponse | null = null;
@@ -36,7 +36,7 @@
   const todayStr = todayIso();
   $: currentYear = new Date().getFullYear();
   $: isUnreleased =
-    anime?.status === 'NOT_YET_RELEASED' ||
+    (anime?.status === 'NOT_YET_RELEASED' && !airedEpisodeCount) ||
     Boolean(anime?.start_date && anime.start_date.length >= 10 && anime.start_date.slice(0, 10) > todayStr) ||
     Boolean(anime?.start_date && anime.start_date.length === 7 && anime.start_date > todayStr.slice(0, 7)) ||
     Boolean(anime?.start_date && anime.start_date.length === 4 && Number(anime.start_date) > currentYear) ||
@@ -49,10 +49,7 @@
       anime?.next_airing_episode != null ||
       Boolean(anime?.end_date && anime.end_date.length >= 10 && anime.end_date.slice(0, 10) > todayStr));
 
-  $: airedEpisodeCount =
-    anime?.status === 'RELEASING' && anime?.next_airing_episode != null
-      ? Math.max(0, anime.next_airing_episode - 1)
-      : (anime?.episodes ?? null);
+  $: airedEpisodeCount = anime ? airedAnimeEpisodes(anime) : null;
 
   $: anilistId = Number($page.params.anilistId);
   $: if (anilistId) {
@@ -221,7 +218,7 @@
         watchCount={isMovieOrSingleStandalone ? movieWatchCount : episodesWatched}
         finished={isAllCompleted}
         markLabel={isStillAiring ? 'Mark Aired Watched' : 'Mark All Watched'}
-        canMark={isMovieOrSingleStandalone || !isAllAiredWatched || isAllCompleted}
+        canMark={isMovieOrSingleStandalone || (Boolean(airedEpisodeCount) && !isAllAiredWatched)}
         on:change={() => anime && loadTracking(anime.media_id)}
       />
 

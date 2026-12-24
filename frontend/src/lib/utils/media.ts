@@ -73,10 +73,26 @@ export function nextEpisodeHref(item: {
     return `/tv/${item.tmdb_id}/season/${item.next_episode.season_number}`;
   }
   if (item.kind === 'anime' && item.anilist_id) {
-    const seasonNum = item.next_episode?.season_number ?? 1;
-    return `/anime/${item.anilist_id}/season/${seasonNum}`;
+    // The season page finds the TMDB season that holds this AniList episode
+    return `/anime/${item.anilist_id}/season/1?ep=${item.next_episode?.episode_number ?? 1}`;
   }
   return mediaHref(item);
+}
+
+/** Aired episodes of an anime, null when unknown (same rule as AIRED_ANIME_EPISODES_SQL). */
+export function airedAnimeEpisodes(anime: {
+  status?: string | null;
+  episodes?: number | null;
+  next_airing_episode?: number | null;
+  next_airing_at?: string | null;
+}): number | null {
+  const upcoming = anime.status === 'RELEASING' || anime.status === 'NOT_YET_RELEASED';
+  if (upcoming && anime.next_airing_episode != null) {
+    const nextHasAired = anime.next_airing_at != null && new Date(anime.next_airing_at) <= new Date();
+    const aired = Math.max(0, anime.next_airing_episode - (nextHasAired ? 0 : 1));
+    return anime.episodes ? Math.min(aired, anime.episodes) : aired;
+  }
+  return anime.status === 'NOT_YET_RELEASED' ? 0 : (anime.episodes ?? null);
 }
 
 export function libraryKindLabel(kind: string): string {

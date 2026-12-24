@@ -438,7 +438,7 @@
               <button type="button" on:click={selectAllItems} class="glass-control !h-7 !px-2.5 !text-[11px]">
                 Select All
               </button>
-              <button type="button" on:click={clearSelection} class="glass-control !h-7 !px-2.5 !text-[11px]">
+              <button type="button" disabled={selectedMediaIds.length === 0} on:click={clearSelection} class="glass-control !h-7 !px-2.5 !text-[11px]">
                 Clear
               </button>
             </div>

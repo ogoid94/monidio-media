@@ -3,7 +3,8 @@
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
 
   /** One season: a link to its page, or a button that opens its parts when `href` is empty. */
-  export let number: number;
+  /** Null for an entry that is not a numbered season. */
+  export let number: number | null;
   export let name: string;
   export let detail: string;
   export let posterUrl: string | null = null;
@@ -30,7 +31,7 @@
     <div
       class="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 flex items-center justify-center text-xs font-extrabold font-mono shrink-0"
     >
-      {number || 'S0'}
+      {number === null ? '•' : number || 'S0'}
     </div>
 
     <div
@@ -39,7 +40,7 @@
       {#if posterUrl}
         <img src={posterUrl} alt="" loading="lazy" class="w-full h-full object-cover" />
       {:else}
-        S{number}
+        {number === null ? '' : `S${number}`}
       {/if}
     </div>
 

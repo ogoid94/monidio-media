@@ -253,7 +253,7 @@ Since nothing is ever removed after rendering, a card that appears is final.
 - **IGDB** (`games/client.py`): app token from Twitch, kept in memory and renewed before it
   expires or once after a 401. Spaced to 4 requests/s per process. Every list query excludes
   editions (`version_parent`) and add-ons, and themes `42` (erotic) unless `show_adult`; the
-  result is checked again on the server.
+  result is checked again on the server. Only imports look for editions and collections (I-11).
 - **Completion times** (`game_time_to_beats`, `GET /games/{id}/time-to-beat`) are loaded separately
   from the detail page and never stored; without data or IGDB the page simply leaves them out.
 - Lists use an opaque cursor over the upstream position. Titles with a hidden library status

@@ -26,8 +26,10 @@ pytestmark = [pytest.mark.docker, pytest.mark.usefixtures("clean_provider_caches
 PC, SWITCH = "PC (Microsoft Windows)", "Nintendo Switch"
 
 
-def game(igdb_id: int, name: str, released: int, *platforms: str) -> dict[str, Any]:
-    return {
+def game(
+    igdb_id: int, name: str, released: int, *platforms: str, **extra: int
+) -> dict[str, Any]:
+    return extra | {
         "id": igdb_id,
         "name": name,
         "first_release_date": released,
@@ -45,6 +47,17 @@ GAMES = [
     game(7, "Next Game", 4_000_000_000, PC),
     game(8, "Prey", 1493942400, PC),
     game(9, "Prey", 1152576000, PC),
+    game(10, "Hades: Gold Edition", 1610000000, PC, version_parent=1),
+    game(11, "Hades: Gold Edition", 1620000000, PC, version_parent=1),
+    game(12, "Hades Collection", 1758758400, PC, game_type=3),
+    game(13, "Doom: Lost Edition", 1463097600, PC, version_parent=999),
+    # The game itself is preferred to an edition with its name
+    game(14, "Inside", 1467158400, PC, version_parent=1),
+    game(15, "Control", 1566864000, PC, total_rating_count=900),
+    game(16, "Control", 946684800, SWITCH, total_rating_count=90),
+    game(17, "Control", 978307200),
+    game(18, "Limbo", 1279670400, PC, total_rating_count=899),
+    game(19, "Limbo", 978307200, PC, total_rating_count=90),
 ]
 
 
@@ -62,16 +75,18 @@ class Igdb:
             return httpx.Response(503)
         body = request.content.decode()
         self.queries.append(body)
+        if match := re.search(r"where id = \((\d+)\)", body):
+            return httpx.Response(200, json=[g for g in GAMES if g["id"] == int(match[1])])
+        is_special = "version_parent != null | game_type = 3" in body
+        games = [g for g in GAMES if is_special == bool(g.keys() & {"version_parent", "game_type"})]
         if match := re.search(r'search "([^"]*)"', body):
             # Like a search that ranks other games higher
-            found = [g for g in GAMES if match[1].lower() in g["name"].lower() and g["id"] != 6]
-            if match[1] == "Pokemon Snap":
-                found = [GAMES[4]]
+            found = [g for g in games if match[1].lower() in g["name"].lower() and g["id"] != 6]
             return httpx.Response(200, json=found)
         prefix = re.search(r'name ~ "([^"]*)"\*', body)
         assert prefix
         return httpx.Response(
-            200, json=[g for g in GAMES if g["name"].lower().startswith(prefix[1].lower())]
+            200, json=[g for g in games if g["name"].lower().startswith(prefix[1].lower())]
         )
 
 
@@ -146,11 +161,11 @@ def importer(
 
 async def test_games_are_saved_with_their_details(importer: Importer) -> None:
     rows = [
-        "Hades,PC,,,X,,40h 15m,90%,Escaped,2024-05-01,2024-05-02",
-        "Hades II,PC,X,,,,3h,,,,",
-        "Pokemon Snap,Nintendo 64,,,,X,,,,,",
+        "Hades,PC,,,X,,40:15:00,90,Escaped,2024-05-01,2024-05-02 18:00:00",
+        "Hades II,PC,X,,,,3:00:00,0,,,",
+        "Pokémon Snap,Nintendo 64,,,,X,--,,,,",
         "Inside,PC,,X,,,,,,,",
-        "Next Game,PC,X,,X,,5h,80%,,2024-05-01,",
+        "Next Game,PC,X,,X,,5:00:00,80,,2024-05-01,",
     ]
     run = await importer.run(*rows)
     assert run.status == "done"
@@ -201,10 +216,45 @@ async def test_unclear_titles_are_reported(importer: Importer) -> None:
         assert sorted(media) == [4, 8]
 
 
+async def test_best_known_game_of_a_shared_title(importer: Importer) -> None:
+    """Backlog rows have no platform. Only a clear difference in ratings decides."""
+    run = await importer.run("Control,,,X,,,,,,,", "Limbo,,,X,,,,,,,")
+    assert run.report["warnings"] == [
+        '3 games are called "Control". The best known one, from 2019, was used.'
+    ]
+    assert [e["title"] for e in run.report["ambiguous"]] == ["Limbo"]
+
+    # A platform still comes first
+    run = await importer.run("Control,Nintendo Switch,X,,,,,,,,")
+    assert run.report["warnings"] == []
+    async with importer.factory() as session:
+        saved = await session.execute(
+            select(Media.igdb_id, LibraryEntry.status)
+            .join(LibraryEntry, LibraryEntry.media_id == Media.id)
+            .order_by(Media.igdb_id)
+        )
+        assert [tuple(row) for row in saved] == [(15, "plan_to_watch"), (16, "watching")]
+
+
+async def test_editions_and_collections(importer: Importer) -> None:
+    run = await importer.run(
+        # Saved as the game they belong to
+        "Hades - Gold Edition,PC,,,X,,20:00:00,,,,",
+        "Hades Collection,PC,,X,,,,,,,",
+        "Doom: Lost Edition,PC,X,,,,,,,,",
+    )
+    assert [e["title"] for e in run.report["unmatched"]] == ["Doom: Lost Edition"]
+    entries = await importer.entries()
+    assert {title: entry.status for title, entry in entries.items()} == {
+        "Hades": "completed", "Hades Collection": "plan_to_watch",
+    }
+    assert await importer.finishes() == [("Hades", None, "hltb")]
+
+
 async def test_same_game_on_two_platforms(importer: Importer) -> None:
     rows = [
-        "Hades,Nintendo Switch,,,X,,20h,,,2023-01-01,",
-        "Hades,PC,X,,X,,8h,,,,",
+        "Hades,Nintendo Switch,,,X,,20:00:00,,,2023-01-01,",
+        "Hades,PC,X,,X,,8:00:00,,,,",
     ]
     await importer.run(*rows)
     entry = (await importer.entries())["Hades"]
@@ -216,9 +266,10 @@ async def test_same_game_on_two_platforms(importer: Importer) -> None:
 
 
 async def test_changes_in_the_app_and_in_the_file(importer: Importer) -> None:
-    await importer.run("Hades,PC,X,,,,10h,,,,2024-05-02")
-    # Same "Updated" day, but nothing changed in the app since the upload
-    await importer.run("Hades,PC,,,X,,12h,70%,,2024-05-02,2024-05-02")
+    await importer.run("Hades,PC,X,,,,10:00:00,,,,2024-05-02 09:00:00")
+    # Changed before the first upload, but nothing changed in the app since then
+    changed = "Hades,PC,,,X,,12:00:00,70,,2024-05-02,2024-05-02 09:30:00"
+    await importer.run(changed)
     entry = (await importer.entries())["Hades"]
     assert (entry.status, float(entry.hours_played or 0)) == ("completed", 12)
 
@@ -230,7 +281,7 @@ async def test_changes_in_the_app_and_in_the_file(importer: Importer) -> None:
             )
         )
         await session.commit()
-    await importer.run("Hades,PC,,,X,,12h,70%,,2024-05-02,2024-05-02")
+    await importer.run(changed)
     entry = (await importer.entries())["Hades"]
     assert (entry.status, float(entry.hours_played or 0)) == ("dropped", 30)
 

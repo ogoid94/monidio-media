@@ -132,7 +132,7 @@ def validate_upload_filename(source: UploadSource, filename: str) -> str:
     if not any(lower_name.endswith(ext) for ext in allowed):
         allowed_str = ", ".join(allowed)
         raise InvalidUploadArchiveError(
-            f"Unsupported file type for {source} import. Allowed: {allowed_str}."
+            f"Unsupported file type. Allowed: {allowed_str}."
         )
     return Path(clean_name).name
 

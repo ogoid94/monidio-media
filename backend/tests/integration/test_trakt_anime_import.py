@@ -22,6 +22,7 @@ from app.imports.schemas import ImportCounts, ImportReport
 from app.imports.trakt import parse_trakt_file
 from app.imports.trakt_reconciler import reconcile_trakt_export
 from app.screen.models import Show, TmdbOverride
+from app.screen.service import TmdbNotFoundError
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
 from app.users.models import List, User
 
@@ -405,4 +406,21 @@ async def test_show_forced_to_tv_stays_tv(
 async def test_without_mappings_nothing_is_guessed(importer: Importer) -> None:
     counts, report = await importer.trakt(history=[_play(WALLS, 1, 1)])
     assert (counts.imported, counts.anime_skipped) == (0, 1)
-    assert "AniBridge sync" in report.warnings[1]
+    # Not "add them by hand": the sync brings most of them
+    assert len(report.warnings) == 1
+    assert "AniBridge sync" in report.warnings[0] and "by hand" not in report.warnings[0]
+
+
+async def test_title_missing_on_tmdb_is_reported(
+    importer: Importer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def not_found(*_: object, **__: object) -> None:
+        raise TmdbNotFoundError("TMDB resource not found: /movie/42")
+
+    monkeypatch.setattr("app.imports.trakt_reconciler.ensure_stored", not_found)
+    movie = {"title": "Lost Film", "ids": {"tmdb": 42}}
+    counts, report = await importer.trakt(
+        history=[{"watched_at": "2024-05-01T19:00:00.000Z", "type": "movie", "movie": movie}]
+    )
+    assert (counts.imported, counts.unmatched) == (0, 1)
+    assert [(e.title, e.reason) for e in report.unmatched] == [("Lost Film", "Not found on TMDB")]

@@ -1,8 +1,7 @@
 """Parser for the CSV export of a HowLongToBeat profile (INGESTION §5).
 
-The column names were not confirmed with a real export yet (OPEN_QUESTIONS Q2). They are all
-in `COLUMNS` and `TIME_COLUMNS`. A file with other columns is refused as a whole, and values
-that can't be read are left out with a warning, never guessed.
+A file with other columns is refused as a whole, and values that can't be read are left out
+with a warning, never guessed.
 """
 
 from __future__ import annotations
@@ -11,8 +10,8 @@ import csv
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from app.core.csv_files import open_csv_reader
@@ -20,26 +19,40 @@ from app.core.uploads import InvalidUploadArchiveError
 from app.imports.mal import parse_mal_date_to_utc
 
 MAX_GAMES = 5000
-MAX_HOURS = Decimal(99999)
 MAX_NOTES_LENGTH = 10_000
 MAX_PLATFORM_LENGTH = 60
 
-#: Field -> accepted column names, without spaces and punctuation
-COLUMNS: dict[str, tuple[str, ...]] = {
-    "title": ("title", "game", "name"),
-    "platform": ("platform",),
-    "playing": ("playing",),
-    "completed": ("completed",),
-    "retired": ("retired",),
-    "backlog": ("backlog",),
-    "review": ("review", "rating", "score"),
-    "notes": ("generalnotes", "notes"),
-    "review_notes": ("reviewnotes",),
-    "completed_on": ("completiondate", "completeddate", "datecompleted"),
-    "updated_on": ("updated", "lastupdated", "dateupdated"),
+#: Field -> column name, without spaces and punctuation
+COLUMNS = {
+    "title": "title",
+    "platform": "platform",
+    "playing": "playing",
+    "completed": "completed",
+    "retired": "retired",
+    "backlog": "backlog",
+    "review": "review",
+    "general_notes": "generalnotes",
+    "review_notes": "reviewnotes",
+    "retired_notes": "retirednotes",
+    "completed_on": "completiondate",
+    "updated_at": "updated",
+    "progress": "progress",
+    "main_story": "mainstory",
+    "main_sides": "mainsides",
+    "completionist": "completionist",
+    "co_op": "coop",
+    "multi_player": "multiplayer",
 }
-#: Times the person entered; the longest one is the time played
-TIME_COLUMNS = ("progress", "mainstory", "mainextras", "mainextra", "completionist")
+#: Times the person entered; the longest one is the time played. Speedruns are left out.
+TIME_COLUMNS = (
+    "progress",
+    "main_story",
+    "main_sides",
+    "completionist",
+    "co_op",
+    "multi_player",
+)
+NOTES_COLUMNS = ("general_notes", "review_notes", "retired_notes")
 #: Lists and the status they stand for. The first one a game is on counts.
 STATUS_COLUMNS = {
     "playing": "watching",
@@ -48,11 +61,7 @@ STATUS_COLUMNS = {
     "backlog": "plan_to_watch",
 }
 
-_NOT_MARKED = frozenset({"", "0", "no", "n", "false", "-", "--"})
-_DURATION = re.compile(
-    r"^(?:(?P<h>\d+)\s*h[a-z]*)?\s*(?:(?P<m>\d+)\s*m[a-z]*)?\s*(?:(?P<s>\d+)\s*s[a-z]*)?$", re.I
-)
-_CLOCK = re.compile(r"^(?P<h>\d+):(?P<m>[0-5]\d):(?P<s>[0-5]\d)$")
+_DURATION = re.compile(r"^(\d{1,5}):([0-5]\d):([0-5]\d)$")
 
 
 @dataclass(slots=True)
@@ -65,7 +74,7 @@ class HltbGame:
     status: str | None = None
     is_completed: bool = False
     completed_on: datetime | None = None
-    updated_on: datetime | None = None
+    updated_at: datetime | None = None
     hours: Decimal | None = None
     rating: int | None = None
     notes: str | None = None
@@ -83,12 +92,7 @@ def _key(name: str | None) -> str:
 
 def _find_columns(headers: list[str]) -> dict[str, str]:
     by_key = {_key(header): header for header in reversed(headers)}
-    columns = {
-        name: by_key[key]
-        for name, keys in COLUMNS.items()
-        if (key := next((k for k in keys if k in by_key), None))
-    }
-    columns |= {key: by_key[key] for key in TIME_COLUMNS if key in by_key}
+    columns = {name: by_key[key] for name, key in COLUMNS.items() if key in by_key}
     if "title" not in columns or not columns.keys() & STATUS_COLUMNS.keys():
         found = ", ".join(header for header in headers if header)[:500] or "none"
         raise InvalidUploadArchiveError(
@@ -99,42 +103,33 @@ def _find_columns(headers: list[str]) -> dict[str, str]:
 
 
 def _hours(value: str) -> Decimal | None:
-    match = _CLOCK.match(value) or _DURATION.match(value)
+    match = _DURATION.match(value)
     if match is None:
         raise ValueError(value)
-    hours, minutes, seconds = (int(match[part] or 0) for part in "hms")
+    hours, minutes, seconds = map(int, match.groups())
     total = (Decimal(hours * 3600 + minutes * 60 + seconds) / 3600).quantize(
         Decimal("0.1"), rounding=ROUND_HALF_UP
     )
-    if total > MAX_HOURS:
-        raise ValueError(value)
     return total or None
 
 
-def _score(value: str) -> Decimal | None:
-    try:
-        score = Decimal(value.removesuffix("%").strip())
-    except InvalidOperation as exc:
-        raise ValueError(value) from exc
-    if not 0 <= score <= 100:
+def _rating(value: str) -> int | None:
+    """Convert a review from 0-100, where 0 is "not rated", to 1-10."""
+    review = int(value)
+    if not 0 <= review <= 100:
         raise ValueError(value)
-    return score or None
+    return max(1, (review + 5) // 10) if review else None
 
 
-def _set_ratings(games: list[HltbGame], scores: list[tuple[Decimal | None, bool]]) -> None:
-    """Convert to 1-10. The scale is 0-100 if any value in the file needs it."""
-    is_percent = any(score is not None and (percent or score > 10) for score, percent in scores)
-    for game, (score, _) in zip(games, scores, strict=True):
-        if score is not None:
-            value = score / 10 if is_percent else score
-            game.rating = max(1, int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP)))
+def _utc_time(value: str) -> datetime:
+    """Read the time of a change. The file names no timezone; the times fit UTC."""
+    return datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
 
 
 def parse_hltb_csv(path: Path, *, user_timezone: str = "Europe/Zurich") -> ParsedHltbExport:
     """Read an export. Raises InvalidUploadArchiveError if it can't be used at all."""
     export = ParsedHltbExport()
     unreadable: dict[str, tuple[int, str]] = {}
-    scores: list[tuple[Decimal | None, bool]] = []
 
     try:
         with path.open(encoding="utf-8-sig", newline="") as file:
@@ -144,7 +139,7 @@ def parse_hltb_csv(path: Path, *, user_timezone: str = "Europe/Zurich") -> Parse
             def read[T](row: dict[str, str], name: str, convert: Callable[[str], T]) -> T | None:
                 """Convert a cell; count it as unreadable if that fails."""
                 value = text(row, name)
-                if not value or value in ("--", "-"):
+                if not value or value == "--":
                     return None
                 try:
                     return convert(value)
@@ -158,10 +153,8 @@ def parse_hltb_csv(path: Path, *, user_timezone: str = "Europe/Zurich") -> Parse
                 raw = row.get(columns[name]) if name in columns else None
                 return (raw or "").replace("\x00", "").strip()
 
-            def to_date(value: str) -> datetime | None:
-                if value.startswith("0000-00-00"):
-                    return None
-                parsed = parse_mal_date_to_utc(value[:10], user_timezone)
+            def to_date(value: str) -> datetime:
+                parsed = parse_mal_date_to_utc(value, user_timezone)
                 if parsed is None:
                     raise ValueError(value)
                 return parsed
@@ -172,10 +165,8 @@ def parse_hltb_csv(path: Path, *, user_timezone: str = "Europe/Zurich") -> Parse
                     continue
                 if len(export.games) >= MAX_GAMES:
                     raise InvalidUploadArchiveError(f"More than {MAX_GAMES} games in the file.")
-                marked = [
-                    name for name in STATUS_COLUMNS if text(row, name).lower() not in _NOT_MARKED
-                ]
-                notes = [text(row, name) for name in ("notes", "review_notes")]
+                marked = [name for name in STATUS_COLUMNS if text(row, name)]
+                notes = [text(row, name) for name in NOTES_COLUMNS]
                 hours = [read(row, name, _hours) for name in TIME_COLUMNS]
                 export.games.append(
                     HltbGame(
@@ -184,12 +175,12 @@ def parse_hltb_csv(path: Path, *, user_timezone: str = "Europe/Zurich") -> Parse
                         status=STATUS_COLUMNS[marked[0]] if marked else None,
                         is_completed="completed" in marked,
                         completed_on=read(row, "completed_on", to_date),
-                        updated_on=read(row, "updated_on", to_date),
+                        updated_at=read(row, "updated_at", _utc_time),
                         hours=max((h for h in hours if h is not None), default=None),
+                        rating=read(row, "review", _rating),
                         notes="\n\n".join(filter(None, notes))[:MAX_NOTES_LENGTH] or None,
                     )
                 )
-                scores.append((read(row, "review", _score), text(row, "review").endswith("%")))
     except UnicodeDecodeError as exc:
         raise InvalidUploadArchiveError(
             'Not a UTF-8 file. If you saved it with Excel, choose "CSV UTF-8".'
@@ -199,7 +190,6 @@ def parse_hltb_csv(path: Path, *, user_timezone: str = "Europe/Zurich") -> Parse
 
     if not export.games:
         raise InvalidUploadArchiveError("No games in the file.")
-    _set_ratings(export.games, scores)
     export.warnings = [
         f'{count} value(s) in the column "{column}" could not be read and were left out, for '
         f'example "{example[:60]}".'

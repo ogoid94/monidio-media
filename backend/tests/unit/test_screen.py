@@ -1758,24 +1758,27 @@ class InMemoryM5Session:
             if hasattr(stmt, "table") and stmt.table.name == "imdb_tmdb_map":
                 compiled = stmt.compile()
                 p = compiled.params
-                tc = str(p.get("tconst", ""))
-                tmdb_id = p.get("tmdb_id")
-                tmdb_kind = p.get("tmdb_kind")
-                poster_path = p.get("poster_path")
-                is_anime = bool(p.get("is_anime", False))
-                checked_at = p.get("checked_at", datetime.now(UTC))
-                tmdb_vote_average = p.get("tmdb_vote_average")
-                entry = ImdbTmdbMap(
-                    tconst=tc,
-                    tmdb_id=tmdb_id,
-                    tmdb_kind=tmdb_kind,
-                    poster_path=poster_path,
-                    is_anime=is_anime,
-                    tmdb_vote_average=tmdb_vote_average,
-                    checked_at=checked_at,
-                )
-                self.db.imdb_tmdb_map[tc] = entry
-                return InMemoryResult([entry])
+                entries = []
+                while f"tconst_m{len(entries)}" in p:
+                    i = len(entries)
+                    entries.append(
+                        ImdbTmdbMap(
+                            **{
+                                col: p[f"{col}_m{i}"]
+                                for col in (
+                                    "tconst",
+                                    "tmdb_id",
+                                    "tmdb_kind",
+                                    "poster_path",
+                                    "is_anime",
+                                    "tmdb_vote_average",
+                                    "checked_at",
+                                )
+                            }
+                        )
+                    )
+                self.db.imdb_tmdb_map.update({e.tconst: e for e in entries})
+                return InMemoryResult(entries)
             return InMemoryResult()
 
         if isinstance(stmt, Update):

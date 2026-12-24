@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -114,74 +114,52 @@ _ONGOING_TV_STATUSES = frozenset(
 _ONGOING_ANIME_STATUSES = frozenset({"RELEASING", "NOT_YET_RELEASED", "HIATUS"})
 
 
-def _row_to_dict(result: Any) -> dict[str, Any] | None:
-    """Extract a dictionary mapping from a result object safely."""
-    if result is None:
-        return None
-    if hasattr(result, "mappings"):
-        with contextlib.suppress(Exception):
-            m = result.mappings()
-            first_m = m.first() if hasattr(m, "first") else None
-            if first_m is not None:
-                return dict(first_m)
-    if hasattr(result, "first"):
-        with contextlib.suppress(Exception):
-            first_row = result.first()
-            if first_row is not None:
-                if isinstance(first_row, dict):
-                    return first_row
-                if hasattr(first_row, "_mapping"):
-                    return dict(first_row._mapping)
-                if hasattr(first_row, "__dict__"):
-                    return {k: v for k, v in first_row.__dict__.items() if not k.startswith("_")}
-    if hasattr(result, "scalar_one_or_none"):
-        with contextlib.suppress(Exception):
-            s = result.scalar_one_or_none()
-            if s is not None and hasattr(s, "__dict__"):
-                return {k: v for k, v in s.__dict__.items() if not k.startswith("_")}
-    return None
+async def _get_show_airing(session: AsyncSession, media_id: uuid.UUID) -> Any:
+    """Return the stored (first_air_date, status, next_episode_air_date) row of a show."""
+    return (
+        await session.execute(
+            select(Show.first_air_date, Show.status, Show.next_episode_air_date).where(
+                Show.media_id == media_id
+            )
+        )
+    ).first()
+
+
+async def _get_anime_airing(session: AsyncSession, media_id: uuid.UUID) -> Any:
+    """Return the airing columns of an anime entry as a mapping."""
+    return (
+        await session.execute(
+            text(
+                """
+                SELECT status, start_date, end_date, season_year, episodes, next_airing_episode
+                FROM anime_entries
+                WHERE media_id = :mid
+                """
+            ),
+            {"mid": media_id},
+        )
+    ).mappings().first()
+
+
+def _is_future_partial_date(value: str, today: date) -> bool:
+    """Compare a stored YYYY, YYYY-MM or YYYY-MM-DD string with today."""
+    if len(value) < 10 and len(value) not in (4, 7):
+        return False
+    return value[:10] > today.isoformat()[: len(value)]
 
 
 async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
     """Return True if the movie, TV show, or anime has not been released/aired yet."""
     today = datetime.now(UTC).date()
-    today_iso = today.isoformat()
 
     if media.kind == "movie":
         rel_date = (
-            await session.execute(
-                select(Movie.release_date).where(Movie.media_id == media.id)
-            )
+            await session.execute(select(Movie.release_date).where(Movie.media_id == media.id))
         ).scalar_one_or_none()
-        if isinstance(rel_date, Movie):
-            rel_date = rel_date.release_date
         return rel_date is None or rel_date > today
 
     if media.kind == "tv":
-        first_air = (
-            await session.execute(
-                select(Show.first_air_date).where(Show.media_id == media.id)
-            )
-        ).scalar_one_or_none()
-        if isinstance(first_air, Show):
-            first_air = first_air.first_air_date
-
-        show_status_res = (
-            await session.execute(
-                select(Show.status).where(Show.media_id == media.id)
-            )
-        ).scalar_one_or_none()
-        show_status = (
-            str(
-                show_status_res.status
-                if isinstance(show_status_res, Show)
-                else (show_status_res or "")
-            )
-            .strip()
-            .lower()
-        )
-
-        aired_ep_count = (
+        aired_episodes = (
             await session.execute(
                 select(func.count())
                 .select_from(Episode)
@@ -193,47 +171,25 @@ async def is_media_unreleased(session: AsyncSession, media: Media) -> bool:
                 )
             )
         ).scalar_one()
-        aired_val = 0
-        if isinstance(aired_ep_count, (int, float)) or (
-            isinstance(aired_ep_count, str) and aired_ep_count.isdigit()
-        ):
-            aired_val = int(aired_ep_count)
-        elif isinstance(aired_ep_count, (tuple, list)) and aired_ep_count:
-            aired_val = int(aired_ep_count[0]) if isinstance(aired_ep_count[0], (int, float)) else 0
-
-        if aired_val > 0:
+        if aired_episodes:
             return False
-        if show_status in _UNRELEASED_TV_STATUSES:
+        show = await _get_show_airing(session, media.id)
+        if show is None:
+            return True
+        first_air, show_status, _ = show
+        if (show_status or "").strip().lower() in _UNRELEASED_TV_STATUSES:
             return True
         return first_air is None or first_air > today
 
-    if media.kind == "anime":
-        res = await session.execute(
-            text(
-                "SELECT status, start_date, season_year "
-                "FROM anime_entries WHERE media_id = :mid"
-            ),
-            {"mid": media.id},
-        )
-        row = _row_to_dict(res)
-        if not row:
-            return False
-        status_upper = str(row.get("status") or "").strip().upper()
-        if status_upper in ("NOT_YET_RELEASED", "NOT_YET_AIRED"):
-            return True
-        start_date = str(row["start_date"]).strip() if row.get("start_date") else ""
-        if start_date:
-            if len(start_date) >= 10 and start_date[:10] > today_iso:
-                return True
-            if len(start_date) == 7 and start_date > today_iso[:7]:
-                return True
-            if len(start_date) == 4 and start_date.isdigit() and int(start_date) > today.year:
-                return True
-        elif row.get("season_year") is not None and int(row["season_year"]) > today.year:
-            return True
+    row = await _get_anime_airing(session, media.id)
+    if not row:
         return False
-
-    return False
+    if str(row.get("status") or "").upper() in ("NOT_YET_RELEASED", "NOT_YET_AIRED"):
+        return True
+    start_date = str(row.get("start_date") or "").strip()
+    if start_date:
+        return _is_future_partial_date(start_date, today)
+    return row.get("season_year") is not None and int(row["season_year"]) > today.year
 
 
 async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
@@ -242,43 +198,17 @@ async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
         return True
 
     today = datetime.now(UTC).date()
-    today_iso = today.isoformat()
 
     if media.kind == "tv":
-        show_status_res = (
-            await session.execute(
-                select(Show.status).where(Show.media_id == media.id)
-            )
-        ).scalar_one_or_none()
-        show_status = (
-            str(
-                show_status_res.status
-                if isinstance(show_status_res, Show)
-                else (show_status_res or "")
-            )
-            .strip()
-            .lower()
-        )
-        if show_status in _ONGOING_TV_STATUSES:
-            return True
-
-        next_air_res = (
-            await session.execute(
-                select(Show.next_episode_air_date).where(Show.media_id == media.id)
-            )
-        ).scalar_one_or_none()
-        next_air = (
-            next_air_res.next_episode_air_date
-            if isinstance(next_air_res, Show)
-            else next_air_res
-        )
-        if isinstance(next_air, datetime):
-            if next_air.date() > today:
+        show = await _get_show_airing(session, media.id)
+        if show is not None:
+            _, show_status, next_air = show
+            if (show_status or "").strip().lower() in _ONGOING_TV_STATUSES:
                 return True
-        elif isinstance(next_air, date) and next_air > today:
-            return True
+            if next_air is not None and next_air > today:
+                return True
 
-        season_air_dates = (
+        seasons = (
             await session.execute(
                 select(Season.air_date, Season.episode_count).where(
                     Season.show_media_id == media.id,
@@ -286,83 +216,33 @@ async def is_series_still_airing(session: AsyncSession, media: Media) -> bool:
                 )
             )
         ).all()
-        for s_row in season_air_dates:
-            s_air = (
-                s_row[0] if isinstance(s_row, tuple) else getattr(s_row, "air_date", None)
-            )
-            s_cnt = (
-                s_row[1]
-                if isinstance(s_row, tuple) and len(s_row) > 1
-                else getattr(s_row, "episode_count", None)
-            )
-            if isinstance(s_air, datetime):
-                if s_air.date() > today:
-                    return True
-            elif isinstance(s_air, date) and s_air > today:
+        for air_date, episode_count in seasons:
+            if air_date is None and (episode_count is None or episode_count > 0):
                 return True
-            if s_air is None and (s_cnt is None or int(s_cnt) > 0):
+            if air_date is not None and air_date > today:
                 return True
 
-        ep_res = (
+        episode_dates = (
             await session.execute(
                 select(Episode.air_date).where(
                     Episode.show_media_id == media.id,
                     Episode.season_number > 0,
                 )
             )
-        ).all()
-        if not ep_res:
-            return True
-        ep_dates: list[date | None] = []
-        for item in ep_res:
-            if isinstance(item, tuple):
-                ep_dates.append(item[-1])
-            elif hasattr(item, "_mapping") and "air_date" in item._mapping:
-                ep_dates.append(item._mapping["air_date"])
-            elif isinstance(item, dict) and "air_date" in item:
-                ep_dates.append(item["air_date"])
-            elif hasattr(item, "air_date"):
-                ep_dates.append(item.air_date)
-            elif isinstance(item, (date, datetime)):
-                ep_dates.append(item.date() if isinstance(item, datetime) else item)
-            else:
-                ep_dates.append(None)
-
-        def _is_future_or_tba(d: Any) -> bool:
-            if d is None:
-                return True
-            if isinstance(d, datetime):
-                return d.date() > today
-            if isinstance(d, date):
-                return d > today
-            return False
-
-        return any(_is_future_or_tba(d) for d in ep_dates)
+        ).scalars().all()
+        return not episode_dates or any(d is None or d > today for d in episode_dates)
 
     if media.kind == "anime":
-        res = await session.execute(
-            text(
-                """
-                SELECT status, episodes, next_airing_episode, end_date
-                FROM anime_entries
-                WHERE media_id = :mid
-                """
-            ),
-            {"mid": media.id},
-        )
-        anime_row = _row_to_dict(res)
-        if not anime_row:
+        row = await _get_anime_airing(session, media.id)
+        if not row:
             return False
-        status_upper = str(anime_row.get("status") or "").strip().upper()
-        if status_upper in _ONGOING_ANIME_STATUSES:
+        status = str(row.get("status") or "").strip().upper()
+        if status in _ONGOING_ANIME_STATUSES or row.get("next_airing_episode") is not None:
             return True
-        if anime_row.get("next_airing_episode") is not None:
+        if not row.get("episodes") and status != "FINISHED":
             return True
-        episodes = anime_row.get("episodes")
-        if (episodes is None or int(episodes) <= 0) and status_upper != "FINISHED":
-            return True
-        end_date = str(anime_row["end_date"]).strip() if anime_row.get("end_date") else ""
-        return bool(len(end_date) >= 10 and end_date[:10] > today_iso)
+        end_date = str(row.get("end_date") or "").strip()
+        return len(end_date) >= 10 and end_date[:10] > today.isoformat()
 
     return False
 
@@ -394,34 +274,46 @@ async def resolve_and_ensure_stored(
     return media
 
 
+async def get_aired_anime_episode_counts(
+    session: AsyncSession,
+    media_ids: Sequence[uuid.UUID],
+) -> dict[uuid.UUID, int | None]:
+    """Return the number of aired episodes per anime media_id (None when unknown)."""
+    if not media_ids:
+        return {}
+    rows = (
+        await session.execute(
+            text(
+                """
+                SELECT media_id, episodes, next_airing_episode, status
+                FROM anime_entries
+                WHERE media_id = ANY(:mids)
+                """
+            ),
+            {"mids": list(media_ids)},
+        )
+    ).mappings().all()
+    counts: dict[uuid.UUID, int | None] = {}
+    for row in rows:
+        status = str(row["status"] or "").upper()
+        episodes = row["episodes"]
+        next_ep = row["next_airing_episode"]
+        if status == "NOT_YET_RELEASED":
+            counts[row["media_id"]] = 0
+        elif status == "RELEASING" and next_ep is not None:
+            aired = max(0, next_ep - 1)
+            counts[row["media_id"]] = min(aired, episodes) if episodes else aired
+        else:
+            counts[row["media_id"]] = episodes
+    return counts
+
+
 async def get_aired_anime_episode_count(
     session: AsyncSession,
     media_id: uuid.UUID,
 ) -> int | None:
-    """Return the number of aired episodes for an anime media_id."""
-    row = (
-        await session.execute(
-            text(
-                """
-                SELECT episodes, next_airing_episode, status
-                FROM anime_entries
-                WHERE media_id = :mid
-                """
-            ),
-            {"mid": media_id},
-        )
-    ).mappings().first()
-    if not row:
-        return None
-    status = str(row.get("status") or "").upper()
-    if status == "NOT_YET_RELEASED":
-        return 0
-    episodes = int(row["episodes"]) if row.get("episodes") is not None else None
-    next_ep = row.get("next_airing_episode")
-    if status == "RELEASING" and next_ep is not None:
-        aired = max(0, int(next_ep) - 1)
-        return min(aired, episodes) if (episodes is not None and episodes > 0) else aired
-    return episodes
+    """Return the number of aired episodes for one anime (None when unknown)."""
+    return (await get_aired_anime_episode_counts(session, [media_id])).get(media_id)
 
 
 async def assert_episode_released(

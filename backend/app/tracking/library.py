@@ -17,7 +17,7 @@ from app.screen.service import get_screen_summaries_by_media_ids
 from app.tracking.episodes import (
     decode_tracking_cursor,
     encode_tracking_cursor,
-    get_aired_anime_episode_count,
+    get_aired_anime_episode_counts,
     is_media_unreleased,
     is_series_still_airing,
     mark_all_regular_episodes_watched,
@@ -233,6 +233,10 @@ async def hydrate_library_entries(
         for sid, s_num, e_num in aired_rows:
             aired_tv_by_show.setdefault(sid, set()).add((int(s_num), int(e_num)))
 
+    aired_anime = await get_aired_anime_episode_counts(
+        session, [mid for mid in media_ids if meta_map.get(mid, {}).get("kind") == "anime"]
+    )
+
     hydrated: list[LibraryEntryResponse] = []
     for entry in entries:
         meta = meta_map.get(entry.media_id, {})
@@ -263,7 +267,7 @@ async def hydrate_library_entries(
             candidate_ep = 1
             while candidate_ep in watched_ep_nums:
                 candidate_ep += 1
-            aired_eps = await get_aired_anime_episode_count(session, entry.media_id)
+            aired_eps = aired_anime.get(entry.media_id)
             within_total = total_eps is None or candidate_ep <= total_eps
             within_aired = aired_eps is None or candidate_ep <= aired_eps
             if within_total and within_aired:

@@ -23,7 +23,10 @@ from app.screen.client import (
     TmdbApiClient,
     get_tmdb_client,
 )
-from app.screen.comparison import get_tmdb_show_seasons_for_comparison
+from app.screen.comparison import (
+    fetch_tmdb_episode_dates,
+    get_tmdb_show_seasons_for_comparison,
+)
 from app.screen.details import (
     get_movie_detail,
     get_season_detail,
@@ -83,6 +86,7 @@ __all__ = [
     "ensure_stored",
     "extract_credit_stingers",
     "extract_youtube_trailer_url",
+    "fetch_tmdb_episode_dates",
     "filter_anime",
     "find_tmdb_by_external_id",
     "get_anibridge_anilist_id_for_tmdb",

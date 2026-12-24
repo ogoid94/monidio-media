@@ -606,6 +606,8 @@ class InMemoryImportsSession:
                 m_obj = next(
                     (m for m in self.db.movies.values() if m.media_id == mid), None
                 )
+                if m_obj and "movies.release_date" in sql_str and "movies.overview" not in sql_str:
+                    return InMemoryResult([m_obj.release_date])
                 return InMemoryResult([m_obj] if m_obj else [])
             tmdb = next((v for k, v in p.items() if "tmdb_id" in k), None)
             if tmdb:
@@ -634,6 +636,9 @@ class InMemoryImportsSession:
                 s_obj = next(
                     (s for s in self.db.shows.values() if s.media_id == mid), None
                 )
+                if s_obj and "shows.first_air_date" in sql_str and "shows.overview" not in sql_str:
+                    row = (s_obj.first_air_date, s_obj.status, s_obj.next_episode_air_date)
+                    return InMemoryResult([row])
                 return InMemoryResult([s_obj] if s_obj else [])
             tmdb = next((v for k, v in p.items() if "tmdb_id" in k), None)
             if tmdb:
@@ -680,6 +685,8 @@ class InMemoryImportsSession:
                     and getattr(ep, "air_date", None) <= today
                 )
                 return InMemoryResult([aired_cnt])
+            if "episodes.season_number" not in sql_str.split("FROM")[0]:
+                return InMemoryResult([ep.air_date for ep in eps])
             tuples_ep = [
                 (ep.season_number, ep.episode_number, getattr(ep, "air_date", None))
                 for ep in eps

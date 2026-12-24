@@ -56,38 +56,35 @@ def is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
 
 
 
-
 async def upsert_imdb_tmdb_map(
     session: AsyncSession,
+    items: Sequence[ImdbPosterItem],
     *,
-    tconst: str,
-    tmdb_id: int | None,
-    tmdb_kind: ImdbSectionLiteral | None,
-    poster_path: str | None,
-    is_anime: bool,
-    tmdb_vote_average: float | None = None,
     now: datetime,
-) -> ImdbPosterItem:
-    """Upsert an IMDb-TMDB mapping entry."""
-    bind = session.get_bind()
-    dialect = getattr(bind.dialect, "name", "") if bind is not None else ""
-    vote_dec = (
-        Decimal(str(round(tmdb_vote_average, 2)))
-        if tmdb_vote_average is not None
-        else None
+) -> None:
+    """Upsert IMDb-TMDB mapping entries in one statement."""
+    if not items:
+        return
+    stmt = pg_insert(ImdbTmdbMap).values(
+        [
+            {
+                "tconst": item.tconst,
+                "tmdb_id": item.tmdb_id,
+                "tmdb_kind": item.tmdb_kind,
+                "poster_path": item.poster_path,
+                "is_anime": item.is_anime,
+                "tmdb_vote_average": (
+                    Decimal(str(round(item.tmdb_vote_average, 2)))
+                    if item.tmdb_vote_average is not None
+                    else None
+                ),
+                "checked_at": now,
+            }
+            for item in items
+        ]
     )
-
-    if dialect == "postgresql":
-        stmt = pg_insert(ImdbTmdbMap).values(
-            tconst=tconst,
-            tmdb_id=tmdb_id,
-            tmdb_kind=tmdb_kind,
-            poster_path=poster_path,
-            is_anime=is_anime,
-            tmdb_vote_average=vote_dec,
-            checked_at=now,
-        )
-        stmt = stmt.on_conflict_do_update(
+    await session.execute(
+        stmt.on_conflict_do_update(
             index_elements=[ImdbTmdbMap.tconst],
             set_={
                 "tmdb_id": stmt.excluded.tmdb_id,
@@ -100,42 +97,6 @@ async def upsert_imdb_tmdb_map(
                 "checked_at": stmt.excluded.checked_at,
             },
         )
-        await session.execute(stmt)
-    else:
-        existing = (
-            await session.execute(
-                select(ImdbTmdbMap).where(ImdbTmdbMap.tconst == tconst)
-            )
-        ).scalar_one_or_none()
-        if existing is None:
-            session.add(
-                ImdbTmdbMap(
-                    tconst=tconst,
-                    tmdb_id=tmdb_id,
-                    tmdb_kind=tmdb_kind,
-                    poster_path=poster_path,
-                    is_anime=is_anime,
-                    tmdb_vote_average=vote_dec,
-                    checked_at=now,
-                )
-            )
-        else:
-            existing.tmdb_id = tmdb_id
-            existing.tmdb_kind = tmdb_kind
-            existing.poster_path = poster_path
-            existing.is_anime = is_anime
-            if vote_dec is not None or existing.tmdb_vote_average is None:
-                existing.tmdb_vote_average = vote_dec
-            existing.checked_at = now
-    await session.flush()
-
-    return ImdbPosterItem(
-        tconst=tconst,
-        tmdb_id=tmdb_id,
-        tmdb_kind=tmdb_kind,
-        poster_path=poster_path,
-        is_anime=is_anime,
-        tmdb_vote_average=tmdb_vote_average,
     )
 
 
@@ -185,31 +146,14 @@ async def resolve_imdb_posters_with_status(
     cached_tmdb_ids = [r.tmdb_id for r in existing_rows if r.tmdb_id is not None]
     stored_scores: dict[int, float] = {}
     if cached_tmdb_ids:
-        try:
-            m_res = (
-                await session.execute(
-                    select(Movie.tmdb_id, Movie.vote_average).where(
-                        Movie.tmdb_id.in_(cached_tmdb_ids),
-                        Movie.vote_average.is_not(None),
-                    )
+        for model in (Movie, Show):
+            score_rows = await session.execute(
+                select(model.tmdb_id, model.vote_average).where(
+                    model.tmdb_id.in_(cached_tmdb_ids),
+                    model.vote_average.is_not(None),
                 )
-            ).all()
-            for tid, vavg in m_res:
-                if tid is not None and vavg is not None:
-                    stored_scores[int(tid)] = float(vavg)
-            s_res = (
-                await session.execute(
-                    select(Show.tmdb_id, Show.vote_average).where(
-                        Show.tmdb_id.in_(cached_tmdb_ids),
-                        Show.vote_average.is_not(None),
-                    )
-                )
-            ).all()
-            for tid, vavg in s_res:
-                if tid is not None and vavg is not None:
-                    stored_scores[int(tid)] = float(vavg)
-        except Exception as exc:
-            logger.debug("Failed querying stored scores for cached imdb posters: %s", exc)
+            )
+            stored_scores.update((tid, float(score or 0)) for tid, score in score_rows.all())
 
     movie_overrides = await get_overrides_map(session, "movie")
     tv_overrides = await get_overrides_map(session, "tv")
@@ -296,6 +240,7 @@ async def resolve_imdb_posters_with_status(
         if failed:
             failed_tconsts.add(tc)
 
+    resolved: list[ImdbPosterItem] = []
     valid_candidates: list[tuple[str, ImdbSectionLiteral, dict[str, Any], int]] = []
     for tc, sec in to_fetch:
         find_data = find_results.get(tc)
@@ -303,36 +248,13 @@ async def resolve_imdb_posters_with_status(
             out[tc] = ImdbPosterItem(tconst=tc)
             continue
 
-        results_key = "movie_results" if sec == "movie" else "tv_results"
-        candidates = find_data.get(results_key)
-        if not isinstance(candidates, list) or not candidates:
-            out[tc] = await upsert_imdb_tmdb_map(
-                session,
-                tconst=tc,
-                tmdb_id=None,
-                tmdb_kind=None,
-                poster_path=None,
-                is_anime=False,
-                now=current_time,
-            )
-            has_writes = True
-            continue
-
-        first = candidates[0]
-        if not isinstance(first, dict) or not isinstance(first.get("id"), int):
-            out[tc] = await upsert_imdb_tmdb_map(
-                session,
-                tconst=tc,
-                tmdb_id=None,
-                tmdb_kind=None,
-                poster_path=None,
-                is_anime=False,
-                now=current_time,
-            )
-            has_writes = True
-            continue
-
-        valid_candidates.append((tc, sec, first, int(first["id"])))
+        candidates = find_data.get("movie_results" if sec == "movie" else "tv_results") or []
+        first = candidates[0] if candidates else {}
+        if isinstance(first.get("id"), int):
+            valid_candidates.append((tc, sec, first, first["id"]))
+        else:
+            out[tc] = ImdbPosterItem(tconst=tc)
+            resolved.append(out[tc])
 
     candidate_tmdb_ids = list(dict.fromkeys(tmdb_id for _, _, _, tmdb_id in valid_candidates))
     tv_tmdb_ids = list(
@@ -415,11 +337,6 @@ async def resolve_imdb_posters_with_status(
                 has_writes = True
 
     for tc, sec, first, tmdb_id in valid_candidates:
-        poster_path = (
-            str(first["poster_path"])
-            if isinstance(first.get("poster_path"), str)
-            else None
-        )
         vote_avg = (
             float(first["vote_average"])
             if first.get("vote_average") is not None
@@ -443,20 +360,18 @@ async def resolve_imdb_posters_with_status(
                 _, has_anime_kw = fetched_externals[(sec, tmdb_id)]
             is_anime = bool(has_anime_kw)
 
-        upserted = await upsert_imdb_tmdb_map(
-            session,
+        out[tc] = ImdbPosterItem(
             tconst=tc,
             tmdb_id=tmdb_id,
             tmdb_kind=sec,
-            poster_path=poster_path,
+            poster_path=first.get("poster_path"),
             is_anime=is_anime,
             tmdb_vote_average=vote_avg,
-            now=current_time,
         )
-        out[tc] = upserted
-        has_writes = True
+        resolved.append(out[tc])
 
-    if has_writes:
+    if resolved or has_writes:
+        await upsert_imdb_tmdb_map(session, resolved, now=current_time)
         await session.commit()
     return out, failed_tconsts
 

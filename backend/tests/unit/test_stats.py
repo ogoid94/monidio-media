@@ -433,9 +433,9 @@ def test_compute_screen_time_period_deltas_and_peak_wrap() -> None:
     """Verify previous-period percentage deltas and circular 24h peak window calculation."""
     today = date(2026, 12, 13)
     daily_activity = {
-        date(2026, 12, 5): {"events": 1, "minutes": 100},  # previous 7d window (Nov 30..Dec 6)
-        date(2026, 12, 12): {"events": 2, "minutes": 90},  # current 7d window (Dec 7..Dec 13)
-        date(2026, 12, 13): {"events": 1, "minutes": 60},  # current 7d window
+        date(2026, 12, 5): {"movie": 100, "tv": 0, "anime": 0, "events": 1},  # previous 7d window
+        date(2026, 12, 12): {"movie": 90, "tv": 0, "anime": 0, "events": 2},  # current 7d window
+        date(2026, 12, 13): {"movie": 60, "tv": 0, "anime": 0, "events": 1},  # current 7d window
     }
     dated_events = [
         (date(2026, 12, 12), 23, 60),

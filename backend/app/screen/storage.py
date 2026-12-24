@@ -443,8 +443,12 @@ async def get_screen_summaries_by_media_ids(
 
     out: dict[uuid.UUID, dict[str, Any]] = {}
     movies = (
-        await session.execute(select(Movie).where(Movie.media_id.in_(media_ids)))
-    ).scalars().all()
+        await session.execute(
+            select(
+                Movie.media_id, Movie.tmdb_id, Movie.title, Movie.release_date, Movie.poster_path
+            ).where(Movie.media_id.in_(media_ids))
+        )
+    ).all()
     for m in movies:
         out[m.media_id] = {
             "tmdb_id": m.tmdb_id,
@@ -456,8 +460,12 @@ async def get_screen_summaries_by_media_ids(
         }
 
     shows = (
-        await session.execute(select(Show).where(Show.media_id.in_(media_ids)))
-    ).scalars().all()
+        await session.execute(
+            select(
+                Show.media_id, Show.tmdb_id, Show.name, Show.first_air_date, Show.poster_path
+            ).where(Show.media_id.in_(media_ids))
+        )
+    ).all()
     show_ids = [s.media_id for s in shows]
     episodes_by_show: dict[uuid.UUID, list[tuple[int, int]]] = {sid: [] for sid in show_ids}
     if show_ids:

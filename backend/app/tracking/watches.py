@@ -15,7 +15,6 @@ from app.core.errors import ConflictError
 from app.screen.models import Episode
 from app.screen.service import get_stored_aired_episode_positions
 from app.tracking.episodes import (
-    _row_to_dict,
     assert_episode_released,
     decode_tracking_cursor,
     encode_tracking_cursor,
@@ -158,7 +157,7 @@ async def _sync_library_status_after_watch_change(
             text("SELECT episodes, format FROM anime_entries WHERE media_id = :mid"),
             {"mid": media.id},
         )
-        row = _row_to_dict(res)
+        row = res.mappings().first()
         total_eps = int(row["episodes"]) if row and row.get("episodes") is not None else None
         is_movie_fmt = bool(row and str(row.get("format") or "").upper() == "MOVIE")
 

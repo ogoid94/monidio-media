@@ -171,7 +171,7 @@ class _MockResult:
         return self
 
     def all(self) -> list[Any]:
-        return self._rows
+        return self._mappings or self._rows
 
     def mappings(self) -> _MockResult:
         return self
@@ -283,7 +283,8 @@ class MockTrackingSession:
                 return _MockResult(rows=matched_shows)
             show = self.shows.get(mid) if isinstance(mid, uuid.UUID) else None
             if "shows.first_air_date" in sql:
-                return _MockResult(scalar_val=show.first_air_date if show else None)
+                row = show and (show.first_air_date, show.status, show.next_episode_air_date)
+                return _MockResult(rows=[row] if row else [])
             if "shows.media_id" in sql:
                 return _MockResult(scalar_val=show.media_id if show else None)
             return _MockResult(scalar_val=show, rows=[show] if show else [])
@@ -305,6 +306,8 @@ class MockTrackingSession:
                 return _MockResult(scalar_val=len(valid_eps))
             select_part = sql.split("FROM")[0]
             sorted_eps = sorted(valid_eps, key=lambda e: (e.season_number, e.episode_number))
+            if "episodes.season_number" not in select_part:
+                return _MockResult(rows=[e.air_date for e in sorted_eps])
             if "episodes.air_date" in select_part:
                 return _MockResult(
                     rows=[
@@ -317,8 +320,16 @@ class MockTrackingSession:
 
         # 5. Anime entry queries (text or select)
         if "FROM anime_entries" in sql:
-            mid = combined_params.get("mid") or self._extract_param(combined_params, "media_id")
-            data = self.anime_entries.get(mid) if mid else None
+            mids = combined_params.get("mids") or [combined_params.get("mid")]
+            data = self.anime_entries.get(mids[0])
+            if data:
+                data = {
+                    "media_id": mids[0],
+                    "status": None,
+                    "episodes": None,
+                    "next_airing_episode": None,
+                    **data,
+                }
             return _MockResult(mappings_data=[data] if data else [])
 
         # 6. LibraryEntry select

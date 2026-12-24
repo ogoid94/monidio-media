@@ -1,18 +1,10 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { isAdmin } from '$lib/stores/auth';
+  import { visibleKinds } from '$lib/stores/preferences';
   import { sidebarCollapsed, toggleSidebar } from '$lib/stores/ui';
-  import {
-    PRIMARY_NAV_ITEMS,
-    isPathActive,
-    filterNavByAccess
-  } from './NavLinks';
+  import { TRACKING_NAV_ITEMS, catalogNavItems, isPathActive } from './NavLinks';
   import DockLink from './DockLink.svelte';
   import Icon from './Icons.svelte';
-
-  $: visiblePrimary = filterNavByAccess(PRIMARY_NAV_ITEMS, $isAdmin);
-  $: catalogItems = visiblePrimary.filter((i) => i.group === 'catalog');
-  $: trackingItems = visiblePrimary.filter((i) => i.group !== 'catalog');
 
   $: collapsed = $sidebarCollapsed;
   $: pathname = $page.url.pathname;
@@ -27,13 +19,13 @@
   <nav
     class="flex flex-col gap-1 {collapsed ? 'overflow-visible' : 'overflow-y-auto overflow-x-hidden'}"
   >
-    {#each catalogItems as item (item.path)}
+    {#each catalogNavItems($visibleKinds) as item (item.path)}
       <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
     {/each}
 
     <div class="h-px bg-white/[0.08] my-1.5 mx-2 shrink-0" aria-hidden="true"></div>
 
-    {#each trackingItems as item (item.path)}
+    {#each TRACKING_NAV_ITEMS as item (item.path)}
       <DockLink {item} {collapsed} active={isPathActive(item.path, pathname)} />
     {/each}
 

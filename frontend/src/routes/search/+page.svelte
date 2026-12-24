@@ -1,62 +1,35 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { api, type ScreenCardItem, type AnimeCardItem } from '$lib/api';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { animeCard, screenCard } from '$lib/utils/cards';
+  import { visibleKinds } from '$lib/stores/preferences';
+  import { KINDS, type MediaKind } from '$lib/utils/media';
+  import { searchSection, type SearchResult } from '$lib/utils/titleSearch';
 
   let q = '';
-  let activeTab: 'all' | 'movie' | 'tv' | 'anime' = 'all';
-
-  let movieItems: ScreenCardItem[] = [];
-  let tvItems: ScreenCardItem[] = [];
-  let animeItems: AnimeCardItem[] = [];
-
-  let loading = false;
-  let error: string | null = null;
+  let activeTab: 'all' | MediaKind = 'all';
+  let results: Partial<Record<MediaKind, SearchResult>> = {};
+  /** Sections that have not answered yet; each one is shown as soon as it arrives. */
+  let pending = 0;
   let activeRequestId = 0;
 
   async function performSearch(queryText: string) {
-    const trimmed = queryText.trim();
-    if (!trimmed) {
-      movieItems = [];
-      tvItems = [];
-      animeItems = [];
-      loading = false;
-      return;
-    }
-
     const reqId = ++activeRequestId;
-    loading = true;
-    error = null;
+    const text = queryText.trim();
+    results = {};
+    pending = text ? $visibleKinds.length : 0;
+    if (!text) return;
 
-    try {
-      const [movRes, tvRes, aniRes] = await Promise.all([
-        api.GET('/api/v1/movies', { params: { query: { mode: 'search', q: trimmed } } }),
-        api.GET('/api/v1/tv', { params: { query: { mode: 'search', q: trimmed } } }),
-        api.GET('/api/v1/anime', { params: { query: { q: trimmed, limit: 36 } } })
-      ]);
-
-      if (reqId !== activeRequestId) return;
-
-      if (movRes.error && tvRes.error && aniRes.error) {
-        error = 'Failed to execute search across catalogs.';
-      } else {
-        movieItems = movRes.data?.items || [];
-        tvItems = tvRes.data?.items || [];
-        animeItems = aniRes.data?.items || [];
-      }
-    } catch {
-      if (reqId === activeRequestId) {
-        error = 'An unexpected error occurred during search.';
-      }
-    } finally {
-      if (reqId === activeRequestId) {
-        loading = false;
-      }
-    }
+    await Promise.all(
+      $visibleKinds.map(async (kind) => {
+        const result = await searchSection(kind, text);
+        if (reqId !== activeRequestId) return;
+        results = { ...results, [kind]: result };
+        pending -= 1;
+      })
+    );
   }
 
   function handleSearchSubmit() {
@@ -72,13 +45,17 @@
     }
   }
 
-  $: totalResultsCount = movieItems.length + tvItems.length + animeItems.length;
-
-  $: sections = [
-    { id: 'movie' as const, label: 'Movies', cards: movieItems.map((i) => screenCard(i, 'movie')) },
-    { id: 'tv' as const, label: 'TV Shows', cards: tvItems.map((i) => screenCard(i, 'tv')) },
-    { id: 'anime' as const, label: 'Anime', cards: animeItems.map(animeCard) }
-  ];
+  $: sections = $visibleKinds.map((id) => {
+    const result = results[id];
+    return {
+      id,
+      label: KINDS[id].section,
+      cards: result && 'cards' in result ? result.cards : [],
+      error: result && 'error' in result ? result.error : null
+    };
+  });
+  $: totalResultsCount = sections.reduce((sum, s) => sum + s.cards.length, 0);
+  $: failed = sections.filter((s) => s.error);
 
   // The address holds the search, so links and the header search box work too
   function searchFromUrl(text: string) {
@@ -108,7 +85,7 @@
     <input
       type="text"
       bind:value={q}
-      placeholder="Search movies, TV shows, and anime..."
+      placeholder="Search all sections..."
       aria-label="Search query"
       class="w-full bg-transparent px-2 py-2 text-base sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
     />
@@ -125,29 +102,24 @@
       label="Show"
       tabs={[
         { id: 'all', label: 'All', count: totalResultsCount },
-        ...sections.map((s) => ({ id: s.id, label: s.label, count: s.cards.length }))
+        ...sections
+          .filter((s) => s.cards.length > 0)
+          .map((s) => ({ id: s.id, label: s.label, count: s.cards.length }))
       ]}
       bind:value={activeTab}
     />
   {/if}
 
   <!-- Results View -->
-  {#if loading}
-    <div class="media-grid-compact animate-pulse">
+  {#each failed as section (section.id)}
+    <p class="text-xs text-rose-400" role="alert">{section.label}: {section.error}</p>
+  {/each}
+
+  {#if pending > 0 && totalResultsCount === 0}
+    <div class="media-grid-compact animate-pulse" aria-busy="true" aria-label="Loading">
       {#each Array(12) as _}
         <div class="aspect-[2/3] glass-card"></div>
       {/each}
-    </div>
-  {:else if error}
-    <div class="glass-card p-8 text-center">
-      <p class="text-sm text-rose-400">{error}</p>
-      <button
-        type="button"
-        on:click={() => performSearch(q)}
-        class="mt-3 glass-control"
-      >
-        Try Again
-      </button>
     </div>
   {:else if !q.trim()}
     <div class="glass-card p-16 text-center text-slate-400 space-y-2.5">
@@ -156,8 +128,12 @@
       </div>
       <h3 class="text-base font-semibold text-white">Start typing to search</h3>
       <p class="text-xs text-slate-400 max-w-sm mx-auto">
-        Search movies, TV shows, and anime.
+        Search {sections.map((s) => s.label).join(', ')}.
       </p>
+    </div>
+  {:else if totalResultsCount === 0 && failed.length > 0}
+    <div class="glass-card p-8 text-center">
+      <button type="button" on:click={() => performSearch(q)} class="glass-control">Try Again</button>
     </div>
   {:else if totalResultsCount === 0}
     <div class="glass-card p-16 text-center text-slate-400 space-y-2.5">
@@ -166,7 +142,7 @@
       </div>
       <h3 class="text-base font-semibold text-white">No matching titles found</h3>
       <p class="text-xs text-slate-400 max-w-md mx-auto">
-        We couldn't find any titles matching "{q}". Try checking your spelling.
+        We couldn't find any titles matching "{urlQuery}". Try checking your spelling.
       </p>
     </div>
   {:else}
@@ -185,6 +161,9 @@
           </div>
         {/if}
       {/each}
+      {#if pending > 0}
+        <p class="text-xs text-slate-400" role="status">Searching more sections...</p>
+      {/if}
     </div>
   {/if}
 </section>

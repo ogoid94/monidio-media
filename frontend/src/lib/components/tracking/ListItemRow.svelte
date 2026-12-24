@@ -1,7 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { ListItemResponse } from '$lib/api';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { kindLabel, mediaHref, tmdbImageUrl } from '$lib/utils/media';
+  import { formatYear } from '$lib/utils/dates';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   export let item: ListItemResponse;
@@ -91,7 +92,7 @@
       <div class="flex items-center gap-2 flex-wrap">
         {#if showKindChip}
           <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-            {item.kind}
+            {kindLabel(item.kind)}
           </span>
         {/if}
         <a
@@ -102,7 +103,7 @@
         </a>
       </div>
       <p class="text-[11px] text-slate-400 font-mono">
-        {#if item.release_year}<span>{item.release_year} · </span>{/if}
+        {#if item.release_year}<span>{formatYear(item.release_year)} · </span>{/if}
         <span>Added {addedText}</span>
       </p>
     </div>

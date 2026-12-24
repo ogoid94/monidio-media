@@ -48,5 +48,6 @@ export function formatCalendarPeriodHeading(
 
 export function formatCalendarBadge(item: CalendarReleaseItem): string {
   if (item.kind === 'movie') return 'Movie Release';
+  if (item.kind === 'game') return 'Game Release';
   return epCode(item.season_number, item.episode_number) || 'Next Airing';
 }

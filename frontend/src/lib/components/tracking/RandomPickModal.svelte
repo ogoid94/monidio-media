@@ -1,7 +1,7 @@
 <script context="module" lang="ts">
   export interface RandomPickTarget {
     title: string;
-    kind: 'movie' | 'tv' | 'anime';
+    kind: string;
     releaseYear?: number | null;
     posterPath?: string | null;
     href: string;
@@ -11,7 +11,8 @@
 
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { tmdbImageUrl } from '$lib/utils/media';
+  import { kindLabel, tmdbImageUrl } from '$lib/utils/media';
+  import { formatYear } from '$lib/utils/dates';
 
   export let open = false;
   export let item: RandomPickTarget | null = null;
@@ -59,12 +60,12 @@
         {/if}
 
         <div class="min-w-0 space-y-1.5">
-          <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">{item.kind}</span>
+          <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">{kindLabel(item.kind)}</span>
           <h3 id="random-pick-title" class="text-base font-bold text-white leading-snug line-clamp-2">
             {item.title}
           </h3>
           <p class="text-xs font-mono text-slate-400">
-            {item.releaseYear ?? 'TBA'}
+            {formatYear(item.releaseYear)}
             {#if item.rating != null}
               <span> · ★ {item.rating}/10</span>
             {/if}

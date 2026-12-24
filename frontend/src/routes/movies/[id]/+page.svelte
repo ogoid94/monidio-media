@@ -160,7 +160,7 @@
         tmdbId={movie.tmdb_id}
         {tracking}
         {isUnreleased}
-        noun="movie"
+        kind="movie"
         single
         {watchCount}
         on:change={loadTracking}

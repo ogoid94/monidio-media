@@ -10,10 +10,11 @@
   import {
     hideFutureContinueWatching,
     setHideFutureContinueWatching,
-    continueWatchingSort
+    continueWatchingSort,
+    visibleKinds
   } from '$lib/stores/preferences';
   import { formatMinutes } from '$lib/utils/dates';
-  import { KIND_TABS, parseKind, type MediaKind } from '$lib/utils/media';
+  import { WATCHED_KINDS, kindTabs, parseKind, type MediaKind } from '$lib/utils/media';
   import { markNextWatched } from '$lib/utils/quickWatch';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
@@ -124,7 +125,7 @@
       params: {
         query: {
           status: 'watching',
-          kind: kindFilter || undefined,
+          kind: kindFilter ? [kindFilter] : WATCHED_KINDS,
           is_followed: followedOnly ? true : undefined,
           forgotten: forgottenOnly || undefined,
           q: searchQuery.trim() || undefined,
@@ -181,7 +182,7 @@
 
     <SegmentedTabs
       label="Section"
-      tabs={KIND_TABS}
+      tabs={kindTabs($visibleKinds.filter((k) => WATCHED_KINDS.includes(k)))}
       bind:value={kindFilter}
       on:change={() => {
         syncUrl();

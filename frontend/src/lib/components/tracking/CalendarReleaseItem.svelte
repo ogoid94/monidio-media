@@ -2,7 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import type { CalendarReleaseItem as ReleaseItem } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { kindLabel, mediaHref, tmdbImageUrl } from '$lib/utils/media';
   import { formatCalendarBadge } from '$lib/utils/calendarGrid';
   import { getRelativeDayKey } from '$lib/utils/dates';
 
@@ -18,12 +18,13 @@
   $: href = mediaHref(item);
   $: posterUrl = variant === 'cell' ? null : tmdbImageUrl(item.poster_path, 'w200');
   $: badgeText = formatCalendarBadge(item);
-  $: badgeColor =
-    item.kind === 'anime'
-      ? 'text-sky-400'
-      : item.kind === 'tv'
-        ? 'text-indigo-400'
-        : 'text-emerald-400';
+  const BADGE_COLORS: Record<string, string> = {
+    anime: 'text-sky-400',
+    tv: 'text-indigo-400',
+    movie: 'text-emerald-400',
+    game: 'text-amber-400'
+  };
+  $: badgeColor = BADGE_COLORS[item.kind];
   $: dateLabel = item.release_date ? getRelativeDayKey(item.release_date) : null;
 </script>
 
@@ -75,7 +76,7 @@
         </span>
         {#if variant === 'row'}
           <span class="text-[10px] uppercase font-bold text-slate-500">
-            {item.kind}
+            {kindLabel(item.kind)}
           </span>
         {/if}
       </div>

@@ -16,6 +16,7 @@
     setCalendarLookaheadDays,
     CALENDAR_LOOKAHEAD_OPTIONS,
     normalizeLookaheadDays,
+    visibleKinds,
     type CalendarLookaheadDays
   } from '$lib/stores/preferences';
   import { todayIso } from '$lib/utils/dates';
@@ -27,7 +28,7 @@
     formatFullDayLabel,
     formatCalendarPeriodHeading
   } from '$lib/utils/calendarGrid';
-  import { KIND_TABS, type MediaKind } from '$lib/utils/media';
+  import { kindTabs, type MediaKind } from '$lib/utils/media';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let view: 'month' | 'week' | 'list' = 'month';
@@ -44,6 +45,8 @@
   let watchedItemIds: Record<string, boolean> = {};
   let busyItemIds: Record<string, boolean> = {};
 
+  // Books and board games can't be followed, so they never appear here
+  $: sectionTabs = kindTabs($visibleKinds.filter((k) => k !== 'book' && k !== 'boardgame'));
   $: today = calendarData?.today ?? todayIso();
   $: expandedDay = expandedDayDate
     ? filteredDays.find((d) => d.date === expandedDayDate) ?? null
@@ -267,7 +270,7 @@
         />
       {/if}
 
-      <SegmentedTabs label="Section" tabs={KIND_TABS} bind:value={sectionFilter} />
+      <SegmentedTabs label="Section" tabs={sectionTabs} bind:value={sectionFilter} />
     </div>
   </div>
 
@@ -349,7 +352,7 @@
         <div class="glass-card p-8 text-center space-y-2">
           <p class="text-sm font-semibold text-white">No upcoming releases this month</p>
           <p class="text-xs text-slate-400">
-            Follow airing TV shows, anime entries, or upcoming movies to see them on your calendar.
+            Follow airing TV shows, anime, or upcoming movies and video games to see them on your calendar.
           </p>
         </div>
       {:else}
@@ -382,7 +385,7 @@
     <div class="glass-card p-10 text-center space-y-2">
       <p class="text-sm font-semibold text-white">No releases scheduled in this period</p>
       <p class="text-xs text-slate-400">
-        Follow airing TV shows, anime entries, or upcoming movies to see them here.
+        Follow airing TV shows, anime, or upcoming movies and video games to see them here.
       </p>
     </div>
   {:else}

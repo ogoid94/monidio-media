@@ -2,7 +2,7 @@
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { WatchEventResponse } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { kindLabel, mediaHref, tmdbImageUrl } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
 
   export let event: WatchEventResponse;
@@ -19,13 +19,9 @@
 
   $: imageUrl = tmdbImageUrl(event.poster_path, 'w500');
   $: subtitle =
-    event.kind === 'movie'
-      ? 'Movie'
-      : event.episode_number != null
-        ? `${event.season_number != null ? `S${event.season_number} • ` : ''}E${event.episode_number}`
-        : event.kind === 'anime'
-          ? 'Anime'
-          : 'TV Show';
+    event.episode_number != null
+      ? `${event.season_number != null ? `S${event.season_number} • ` : ''}E${event.episode_number}`
+      : kindLabel(event.kind);
   $: timeLabel = event.watched_at
     ? new Date(event.watched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : 'Unknown';
@@ -86,7 +82,6 @@
       {#if event.play_index > 1}
         <span
           class="absolute right-2 bottom-2 px-2 py-0.5 rounded-full bg-amber-500/85 text-[10px] font-bold text-black"
-          title="Rewatch"
         >
           Play {event.play_index}
         </span>
@@ -124,7 +119,7 @@
         on:click|stopPropagation={openEdit}
         class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-xs font-medium text-slate-200 hover:bg-white/10"
       >
-        Edit watch date
+        Edit date
       </button>
       <button
         type="button"

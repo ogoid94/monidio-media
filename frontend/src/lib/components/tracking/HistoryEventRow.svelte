@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { WatchEventResponse } from '$lib/api';
-  import { tmdbImageUrl, mediaHref } from '$lib/utils/media';
+  import { KINDS, kindLabel, mediaHref, tmdbImageUrl } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
 
@@ -61,7 +61,7 @@
       <div class="space-y-1 min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-            {event.kind}
+            {kindLabel(event.kind)}
           </span>
           <a href={mediaHref(event)} class="text-sm font-semibold text-white hover:text-indigo-300 truncate">
             {event.title}
@@ -83,7 +83,7 @@
       {#if epBadge}
         <span class="font-mono text-indigo-400 font-semibold">{epBadge}</span>
       {:else}
-        <span class="text-slate-300 font-medium">Watched</span>
+        <span class="text-slate-300 font-medium">{KINDS[event.kind].history.done}</span>
       {/if}
       {#if event.play_index > 1}
         <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
@@ -99,7 +99,7 @@
       <input
         type="datetime-local"
         bind:value={editDateVal}
-        aria-label="Watched date and time"
+        aria-label="Date and time"
         class="glass-input !py-1 !px-2 max-w-full"
       />
       <button

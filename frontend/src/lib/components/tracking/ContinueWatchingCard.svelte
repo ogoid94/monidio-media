@@ -2,10 +2,20 @@
   import { createEventDispatcher } from 'svelte';
   import type { LibraryEntryResponse, TimeLeftItem } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { tmdbImageUrl, mediaHref, nextEpisodeHref, libraryKindLabel } from '$lib/utils/media';
+  import {
+    KINDS,
+    hasEpisodes,
+    isTitleKind,
+    kindLabel,
+    mediaHref,
+    nextEpisodeHref,
+    tmdbImageUrl
+  } from '$lib/utils/media';
+  import { titleProgress } from '$lib/utils/cards';
   import { formatMinutes } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
 
+  /** A title in progress. Books and games have one button to log a finish or a play. */
   export let item: LibraryEntryResponse;
   export let busy = false;
   export let compact = false;
@@ -26,15 +36,16 @@
   $: watched = item.episodes_watched ?? 0;
   $: total = item.total_episodes ?? 0;
   $: remaining = timeLeft?.episodes ?? (total > 0 ? Math.max(0, total - watched) : null);
-  $: progressParts =
-    item.kind === 'movie' || remaining === null
-      ? []
+  $: words = KINDS[item.kind].history;
+  $: progressParts = (
+    !hasEpisodes(item.kind) || remaining === null
+      ? [titleProgress(item)]
       : [
           total > 0 ? `${watched} / ${total}` : `${watched} watched`,
           item.next_episode && remaining > 0 ? `${remaining} left` : '',
           item.next_episode && timeLeft?.minutes ? formatMinutes(timeLeft.minutes) : ''
         ]
-          .filter(Boolean);
+  ).filter(Boolean);
   $: progressPercent = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
   $: progressColor = progressPercent >= 100 ? 'bg-emerald-400' : 'bg-indigo-400';
   $: isUpToDate = !item.next_episode && total > 0 && watched > 0;
@@ -50,19 +61,21 @@
       href={itemHref}
       tabindex="-1"
       aria-hidden="true"
-      class="shrink-0 rounded-[10px] overflow-hidden bg-[#080a12] border border-white/10 {compact
+      class="shrink-0 flex items-center justify-center rounded-[10px] overflow-hidden bg-[#080a12] border border-white/10 {compact
         ? 'w-10 h-14'
         : 'w-14 h-20'}"
     >
       {#if posterUrl}
         <img src={posterUrl} alt="" class="w-full h-full object-cover" loading="lazy" />
+      {:else}
+        <Icon name={KINDS[item.kind].icon} className="w-5 h-5 text-slate-500" />
       {/if}
     </a>
 
     <div class="min-w-0 flex-1 space-y-1">
       <div class="flex items-center gap-2">
         <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-400 shrink-0">
-          {libraryKindLabel(item.kind)}
+          {kindLabel(item.kind)}
         </span>
         {#if item.release_year}
           <span class="text-[11px] text-slate-500">{item.release_year}</span>
@@ -124,6 +137,20 @@
         class="round-action hover:border-emerald-400/60 hover:bg-emerald-500/20 hover:text-emerald-200"
       >
         <Icon name={busy ? 'loader' : 'check'} className="w-4 h-4 {busy ? 'animate-spin' : ''}" />
+      </button>
+    {:else if isTitleKind(item.kind)}
+      <button
+        type="button"
+        disabled={busy}
+        on:click={() => dispatch('markNext', item)}
+        aria-label="{words.log}: {item.title}"
+        title={words.log}
+        class="round-action hover:border-emerald-400/60 hover:bg-emerald-500/20 hover:text-emerald-200"
+      >
+        <Icon
+          name={busy ? 'loader' : item.kind === 'boardgame' ? 'plus' : 'check'}
+          className="w-4 h-4 {busy ? 'animate-spin' : ''}"
+        />
       </button>
     {:else}
       <a

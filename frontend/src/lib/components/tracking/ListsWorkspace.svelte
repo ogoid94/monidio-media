@@ -5,7 +5,7 @@
   import { toast } from '$lib/stores/toast';
   import { getRelativeDayKey } from '$lib/utils/dates';
   import { runAction } from '$lib/utils/action';
-  import { mediaHref } from '$lib/utils/media';
+  import { ALL_KINDS, KINDS, mediaHref } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ListItemRow from '$lib/components/tracking/ListItemRow.svelte';
   import RandomPickModal, { type RandomPickTarget } from '$lib/components/tracking/RandomPickModal.svelte';
@@ -262,16 +262,14 @@
     dragOverIndex = null;
   }
 
-  const KIND_LABELS: Record<string, string> = { movie: 'Movies', tv: 'TV Shows', anime: 'Anime' };
-
   function groupItems(all: ListItemResponse[], grouping: typeof listGrouping) {
     if (grouping === 'order') return [{ label: '', items: all }];
     const groups = new Map<string, ListItemResponse[]>(
-      grouping === 'kind' ? Object.values(KIND_LABELS).map((label) => [label, []]) : []
+      grouping === 'kind' ? ALL_KINDS.map((kind) => [KINDS[kind].section, []]) : []
     );
     for (const item of all) {
       const label =
-        grouping === 'day' ? getRelativeDayKey(item.added_at) : (KIND_LABELS[item.kind] ?? item.kind);
+        grouping === 'day' ? getRelativeDayKey(item.added_at) : KINDS[item.kind].section;
       groups.set(label, [...(groups.get(label) ?? []), item]);
     }
     return [...groups]

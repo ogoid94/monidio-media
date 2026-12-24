@@ -186,7 +186,7 @@
         tmdbId={show.tmdb_id}
         {tracking}
         {isUnreleased}
-        noun="show"
+        kind="tv"
         canFollow
         watchCount={episodesWatched}
         {finished}

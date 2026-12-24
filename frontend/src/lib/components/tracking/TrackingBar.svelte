@@ -4,20 +4,21 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { runAction } from '$lib/utils/action';
+  import { KINDS, historyCount, type MediaKind } from '$lib/utils/media';
   import FollowToggle from './FollowToggle.svelte';
   import ListPicker from './ListPicker.svelte';
   import StatusPicker from './StatusPicker.svelte';
 
   /** Status, follow, lists and watch buttons at the top of a title's page. */
   export let mediaId: string;
+  export let kind: MediaKind;
   export let tmdbId: number | null = null;
   export let anilistId: number | null = null;
+  export let externalId: string | null = null;
   export let tracking: MediaTrackingStateResponse | null;
   export let isUnreleased = false;
-  /** Used in error messages, e.g. "movie". */
-  export let noun: string;
   export let canFollow = false;
-  /** Watched as one item (a movie) instead of per episode. */
+  /** Finished as one item (a movie or a book) instead of per episode. */
   export let single = false;
   /** The episode logged for a single-episode title. */
   export let singleEpisode: number | null = null;
@@ -31,6 +32,7 @@
   let marking = false;
   let unwatching = false;
 
+  $: words = KINDS[kind].history;
   $: done = single ? watchCount > 0 : finished;
 
   async function mark() {
@@ -40,7 +42,7 @@
           body: { media_id: mediaId, episode_number: singleEpisode }
         })
       : api.POST('/api/v1/watch-events/pass', { body: { media_id: mediaId } });
-    await runAction(request, `Could not mark the ${noun} as watched`);
+    await runAction(request, `Could not log the ${words.one}`);
     dispatch('change');
     marking = false;
   }
@@ -49,7 +51,7 @@
     unwatching = true;
     await runAction(
       api.POST('/api/v1/watch-events/unwatch', { body: { media_id: mediaId } }),
-      'Could not remove the watches'
+      `Could not remove the ${words.many}`
     );
     dispatch('change');
     unwatching = false;
@@ -59,8 +61,10 @@
 <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
   <StatusPicker
     {mediaId}
+    {kind}
     {tmdbId}
     {anilistId}
+    {externalId}
     status={tracking?.library_entry?.status ?? null}
     {isUnreleased}
     on:change={() => dispatch('change')}
@@ -92,21 +96,21 @@
             <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
             <span>Saving...</span>
           {:else if done}
-            <span>{single ? `+ Rewatch (${watchCount}×)` : '+ Rewatch All'}</span>
+            <span>{single ? `+ ${words.again} (${watchCount}×)` : `+ ${words.again} All`}</span>
           {:else}
             <Icon name="check" className="w-4 h-4 shrink-0" />
-            <span>{single ? 'Mark Watched' : markLabel}</span>
+            <span>{single ? words.log : markLabel}</span>
           {/if}
         </button>
       {/if}
       {#if watchCount > 0}
         <ConfirmButton
-          label={single ? 'Unwatch' : 'Unwatch All'}
+          label={single ? words.remove : `${words.remove} All`}
           confirmLabel={!single
-            ? 'Remove all watches?'
+            ? `Remove all ${words.many}?`
             : watchCount === 1
-              ? 'Remove the watch?'
-              : `Remove ${watchCount} watches?`}
+              ? `Remove the ${words.one}?`
+              : `Remove ${historyCount(kind, watchCount)}?`}
           busy={unwatching}
           on:confirm={unwatch}
         />

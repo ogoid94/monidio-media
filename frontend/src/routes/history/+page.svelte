@@ -1,7 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, type WatchEventResponse } from '$lib/api';
-  import { KIND_TABS, tmdbImageUrl, mediaHref, type MediaKind } from '$lib/utils/media';
+  import {
+    historyCount,
+    isTitleKind,
+    kindLabel,
+    kindTabs,
+    mediaHref,
+    tmdbImageUrl,
+    type MediaKind
+  } from '$lib/utils/media';
+  import { visibleKinds } from '$lib/stores/preferences';
   import HistoryCard from '$lib/components/tracking/HistoryCard.svelte';
   import HistoryEventRow from '$lib/components/tracking/HistoryEventRow.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -54,7 +63,7 @@
     } else {
       toast.error(
         response.status === 409
-          ? 'This watch is already logged at that date and time.'
+          ? 'There is already an entry at that date and time.'
           : `Could not change the date (${response.status})`
       );
     }
@@ -68,7 +77,7 @@
     if (response.ok) {
       items = items.filter((i) => i.id !== eventId);
       if (removed) {
-        toast.info(`Removed watch event for ${removed.title}`, {
+        toast.info(`Removed ${removed.title} from your history`, {
           durationMs: 6000,
           action: {
             label: 'Undo',
@@ -84,7 +93,7 @@
               });
               if (res.response.ok) {
                 await loadHistory(true);
-                toast.success(`Restored watch event for ${removed.title}`);
+                toast.success(`Restored ${removed.title}`);
               } else {
                 toast.error(`Could not restore event (${res.response.status})`);
               }
@@ -93,7 +102,7 @@
         });
       }
     } else {
-      toast.error(`Could not remove the watch (${response.status})`);
+      toast.error(`Could not remove it (${response.status})`);
     }
   }
 
@@ -206,8 +215,6 @@
     title: string;
     kind: WatchEventResponse['kind'];
     posterPath: string | null;
-    tmdbId: number | null;
-    anilistId: number | null;
     events: WatchEventResponse[];
   }
 
@@ -221,8 +228,6 @@
           title: ev.title,
           kind: ev.kind,
           posterPath: ev.poster_path ?? null,
-          tmdbId: ev.tmdb_id ?? null,
-          anilistId: ev.anilist_id ?? null,
           events: []
         };
         map.set(ev.media_id, grp);
@@ -267,7 +272,7 @@
     <div class="flex items-center gap-2 flex-wrap">
       <SegmentedTabs
         label="Section"
-        tabs={KIND_TABS}
+        tabs={kindTabs($visibleKinds)}
         bind:value={kindFilter}
         on:change={() => loadHistory(true)}
       />
@@ -430,10 +435,10 @@
                         <div class="min-w-0 space-y-1">
                           <div class="flex flex-wrap items-center gap-2">
                             <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
-                              {group.kind}
+                              {kindLabel(group.kind)}
                             </span>
                             <a
-                              href={mediaHref(group)}
+                              href={mediaHref({ ...group.events[0], season_number: null })}
                               on:click|stopPropagation
                               class="text-sm font-semibold text-white hover:text-indigo-300 truncate"
                             >
@@ -441,7 +446,9 @@
                             </a>
                           </div>
                           <p class="text-xs text-slate-400">
-                            {group.events.length} episodes watched
+                            {isTitleKind(group.kind)
+                              ? historyCount(group.kind, group.events.length)
+                              : `${group.events.length} episodes watched`}
                           </p>
                         </div>
                       </div>
@@ -475,8 +482,8 @@
   {:else if !loading}
     <div class="glass-card p-8 text-center">
       <p class="text-slate-400 text-sm">{kindFilter || searchQuery.trim()
-          ? 'No watches match this filter.'
-          : 'No watch events recorded yet.'}</p>
+          ? 'Nothing matches this filter.'
+          : 'Nothing in your history yet.'}</p>
     </div>
   {/if}
 

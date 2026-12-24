@@ -1,4 +1,5 @@
-import type { AnimeCardItem, ScreenCardItem } from '$lib/api';
+import type { AnimeCardItem, LibraryEntryResponse, ScreenCardItem, TitleCardItem } from '$lib/api';
+import { historyCount, isTitleKind } from './media';
 
 /** MediaCard props for an anime catalog item. */
 export function animeCard(item: AnimeCardItem & { reason?: string | null }) {
@@ -48,4 +49,26 @@ export function screenCard(item: ScreenItem, kind: 'movie' | 'tv') {
     status: item.library_status ?? null,
     reason: item.reason ?? null
   };
+}
+
+/** MediaCard props for a book, board game or video game. */
+export function titleCard(item: TitleCardItem) {
+  return {
+    kind: item.kind,
+    externalId: item.external_id,
+    title: item.title,
+    subtitle: item.subtitle ?? null,
+    releaseYear: item.release_year ?? null,
+    isUnreleasedOverride: item.is_unreleased ?? false,
+    posterPath: item.poster_path ?? null,
+    score: item.score ?? null,
+    status: item.library_status ?? null
+  };
+}
+
+/** Hours played or number of reads and plays, for titles without episodes. */
+export function titleProgress(entry: LibraryEntryResponse): string | null {
+  if (!isTitleKind(entry.kind)) return null;
+  if (entry.hours_played) return `${entry.hours_played} h`;
+  return entry.play_count ? historyCount(entry.kind, entry.play_count) : null;
 }

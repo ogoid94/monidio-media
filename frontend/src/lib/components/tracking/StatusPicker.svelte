@@ -1,24 +1,31 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
-  import { computePopoverOffset, reveal } from '$lib/utils/media';
+  import { errorDetail } from '$lib/utils/action';
+  import {
+    KINDS,
+    LIBRARY_STATUS_DOT,
+    computePopoverOffset,
+    reveal,
+    statusOptions,
+    type LibraryStatus,
+    type MediaKind
+  } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   export let mediaId: string;
+  export let kind: MediaKind;
   export let tmdbId: number | null = null;
   export let anilistId: number | null = null;
-  export let status: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | null = null;
+  export let externalId: string | null = null;
+  export let status: LibraryStatus | null = null;
   export let isUnreleased = false;
 
-  $: allowedKeys = isUnreleased
-    ? (['plan_to_watch'] as const)
-    : (['watching', 'completed', 'plan_to_watch', 'dropped'] as const);
+  $: options = statusOptions(kind).filter((s) => !isUnreleased || s.id === 'plan_to_watch');
 
-  const dispatch = createEventDispatcher<{
-    change: { status: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | null };
-  }>();
+  const dispatch = createEventDispatcher<{ change: { status: LibraryStatus | null } }>();
 
   let open = false;
   let saving = false;
@@ -39,25 +46,6 @@
     }
   }
 
-  const STATUS_CONFIG = {
-    plan_to_watch: {
-      label: 'Plan to Watch',
-      dot: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
-    },
-    watching: {
-      label: 'Watching',
-      dot: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
-    },
-    completed: {
-      label: 'Completed',
-      dot: 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-    },
-    dropped: {
-      label: 'Dropped',
-      dot: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
-    }
-  } as const;
-
   function handleWindowClick(e: MouseEvent) {
     if (open && containerEl && !containerEl.contains(e.target as Node)) {
       open = false;
@@ -70,7 +58,13 @@
     }
   }
 
-  async function updateStatus(nextStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped' | null) {
+  function applyStatus(next: LibraryStatus | null) {
+    status = next;
+    syncMediaStatusInDiscoverState({ mediaId, tmdbId, anilistId, externalId, kind, status: next });
+    dispatch('change', { status: next });
+  }
+
+  async function updateStatus(nextStatus: LibraryStatus | null) {
     saving = true;
     errorMsg = null;
     open = false;
@@ -80,22 +74,18 @@
           body: { media_ids: [mediaId], action: 'delete' }
         });
         if (response.ok) {
-          status = null;
-          syncMediaStatusInDiscoverState({ mediaId, tmdbId, anilistId, status: null });
-          dispatch('change', { status: null });
+          applyStatus(null);
         } else {
           errorMsg = `Failed to update status (${response.status}).`;
         }
       } else {
-        const { data, response } = await api.PUT('/api/v1/library', {
+        const { data, error, response } = await api.PUT('/api/v1/library', {
           body: { media_id: mediaId, status: nextStatus }
         });
         if (response.ok && data) {
-          status = data.status;
-          syncMediaStatusInDiscoverState({ mediaId, tmdbId, anilistId, status: data.status });
-          dispatch('change', { status: data.status });
+          applyStatus(data.status);
         } else {
-          errorMsg = `Failed to update status (${response.status}).`;
+          errorMsg = errorDetail(error) ?? `Failed to update status (${response.status}).`;
         }
       }
     } catch {
@@ -119,8 +109,8 @@
     aria-expanded={open}
   >
     {#if status}
-      <span class="w-2 h-2 rounded-full shrink-0 {STATUS_CONFIG[status].dot}"></span>
-      <span>{STATUS_CONFIG[status].label}</span>
+      <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status]}"></span>
+      <span>{KINDS[kind].statuses[status]}</span>
     {:else}
       <span class="w-2 h-2 rounded-full shrink-0 bg-slate-500"></span>
       <span>Add to Library</span>
@@ -144,21 +134,20 @@
         Library Status
       </div>
 
-      {#each allowedKeys as key (key)}
-        {@const cfg = STATUS_CONFIG[key]}
-        {@const isCurrent = status === key}
+      {#each options as option (option.id)}
+        {@const isCurrent = status === option.id}
         <button
           type="button"
           role="option"
           aria-selected={isCurrent}
-          on:click={() => updateStatus(key)}
+          on:click={() => updateStatus(option.id)}
           class="w-full text-left px-2.5 py-2 rounded-[9px] text-xs flex items-center justify-between border transition-colors {isCurrent
             ? 'bg-indigo-500/20 border-indigo-400/30 text-white font-semibold'
             : 'border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'}"
         >
           <span class="flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full shrink-0 {cfg.dot}"></span>
-            <span>{cfg.label}</span>
+            <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[option.id]}"></span>
+            <span>{option.label}</span>
           </span>
           {#if isCurrent}
             <Icon name="check" className="w-3.5 h-3.5 text-indigo-300" />
@@ -170,7 +159,7 @@
         <div class="pt-1 mt-1 border-t border-white/[0.08]">
           <ConfirmButton
             label="Remove from Library"
-            confirmLabel="Remove with watch history?"
+            confirmLabel="Remove with its history?"
             on:confirm={() => updateStatus(null)}
             className="w-full text-left px-2.5 py-2 rounded-[9px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           />

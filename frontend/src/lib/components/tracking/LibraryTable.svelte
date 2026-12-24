@@ -1,10 +1,13 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { LibraryEntryResponse } from '$lib/api';
+  import { titleProgress } from '$lib/utils/cards';
+  import { formatYear } from '$lib/utils/dates';
   import {
     LIBRARY_STATUS_DOT,
     formatLibraryStatus,
-    libraryKindLabel,
+    hasEpisodes,
+    kindLabel,
     mediaHref,
     tmdbImageUrl
   } from '$lib/utils/media';
@@ -33,7 +36,7 @@
     </thead>
     <tbody class="divide-y divide-white/[0.06]">
       {#each items as item (item.media_id)}
-        {@const href = mediaHref({ kind: item.kind, tmdb_id: item.tmdb_id ?? null, anilist_id: item.anilist_id ?? null })}
+        {@const href = mediaHref(item)}
         {@const poster = tmdbImageUrl(item.poster_path, 'w200')}
         <tr class="hover:bg-white/[0.03] transition-colors {selectedIds[item.media_id] ? 'bg-indigo-500/10' : ''}">
           {#if selectionMode}
@@ -59,13 +62,13 @@
               </span>
             </a>
           </td>
-          <td class="py-2.5 px-3 text-slate-400 hidden sm:table-cell">{libraryKindLabel(item.kind)}</td>
-          <td class="py-2.5 px-3 font-mono text-slate-400 hidden md:table-cell">{item.release_year ?? '—'}</td>
+          <td class="py-2.5 px-3 text-slate-400 hidden sm:table-cell">{kindLabel(item.kind)}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-400 hidden md:table-cell">{item.release_year == null ? '—' : formatYear(item.release_year)}</td>
           <td class="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">
-            {#if item.kind === 'movie'}
-              —
-            {:else}
+            {#if hasEpisodes(item.kind)}
               {item.episodes_watched} / {item.total_episodes ?? '—'}
+            {:else}
+              {titleProgress(item) ?? '—'}
             {/if}
           </td>
           <td class="py-2.5 px-3 font-mono whitespace-nowrap">
@@ -78,7 +81,7 @@
           <td class="py-2.5 pl-3 pr-4 whitespace-nowrap">
             <span class="inline-flex items-center gap-1.5 text-slate-200">
               <span class="w-2 h-2 rounded-full {LIBRARY_STATUS_DOT[item.status] ?? 'bg-slate-400'}"></span>
-              <span class="hidden sm:inline">{formatLibraryStatus(item.status)}</span>
+              <span class="hidden sm:inline">{formatLibraryStatus(item.status, item.kind)}</span>
             </span>
           </td>
         </tr>

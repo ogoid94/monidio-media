@@ -1,13 +1,18 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { api } from '$lib/api';
+  import { visibleKinds } from '$lib/stores/preferences';
+  import { formatYear } from '$lib/utils/dates';
   import {
-    tmdbImageUrl,
+    KINDS,
     LIBRARY_STATUS_DOT,
-    formatLibraryStatus
+    formatLibraryStatus,
+    kindLabel,
+    tmdbImageUrl,
+    type MediaKind
   } from '$lib/utils/media';
+  import { searchAsYouType, type SearchCard } from '$lib/utils/titleSearch';
   import Icon from './Icons.svelte';
 
   export let mobileOpen = false;
@@ -21,31 +26,30 @@
   let isSearching = false;
   let activeIndex = -1;
   let shortcutLabel = '⌘K';
-  let searchResults: Array<{
-    id: string | number;
-    kind: 'movie' | 'tv' | 'anime';
+  interface Hit {
+    key: string;
+    kind: MediaKind;
     title: string;
     year: number | null;
     poster: string | null;
     score: number | null;
     status: string | null;
     url: string;
-  }> = [];
-
-  let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+  }
+  let searchResults: Hit[] = [];
+  let cancelSearch = () => {};
 
   onMount(() => {
     const platform = navigator.platform || navigator.userAgent;
     if (!/Mac|iPhone|iPad|iPod/i.test(platform)) shortcutLabel = 'Ctrl K';
   });
 
+  onDestroy(() => cancelSearch());
+
   let lastPathname = $page.url.pathname;
   $: if ($page.url.pathname !== lastPathname) {
     lastPathname = $page.url.pathname;
-    if (!$page.url.pathname.startsWith('/search')) {
-      searchQuery = '';
-      searchResults = [];
-    }
+    if (!$page.url.pathname.startsWith('/search')) clearSearch();
     isSearchFocused = false;
     if (mobileOpen) dispatch('close');
   }
@@ -60,71 +64,53 @@
     focusMobileInput();
   }
 
-  async function executeSearch() {
+  /** Common shape of the results of all sections. */
+  function toHit(card: SearchCard): Hit {
+    const id =
+      'externalId' in card ? card.externalId : 'anilistId' in card ? card.anilistId : card.tmdbId;
+    const score =
+      'score' in card
+        ? card.score
+        : 'anilistId' in card
+          ? (card.malScore ?? (card.anilistScore ? card.anilistScore / 10 : null))
+          : card.tmdbRating;
+    return {
+      key: `${card.kind}:${id}`,
+      kind: card.kind,
+      title: card.title,
+      year: card.releaseYear,
+      poster: tmdbImageUrl(card.posterPath, 'w200'),
+      score,
+      status: card.status,
+      url: `${KINDS[card.kind].path}/${id}`
+    };
+  }
+
+  function clearSearch() {
+    cancelSearch();
+    searchQuery = '';
+    searchResults = [];
+    isSearching = false;
+    activeIndex = -1;
+  }
+
+  function handleSearchInput() {
+    cancelSearch();
     const q = searchQuery.trim();
+    activeIndex = -1;
     if (q.length < 2) {
       searchResults = [];
       isSearching = false;
       return;
     }
-
     isSearching = true;
-
-    try {
-      const [movRes, tvRes, aniRes] = await Promise.all([
-        api.GET('/api/v1/movies', { params: { query: { mode: 'search', q } } }),
-        api.GET('/api/v1/tv', { params: { query: { mode: 'search', q } } }),
-        api.GET('/api/v1/anime', { params: { query: { q, limit: 4 } } })
-      ]);
-
-      const movies = (movRes.data?.items || []).slice(0, 3).map((m) => ({
-        id: m.tmdb_id,
-        kind: 'movie' as const,
-        title: m.title,
-        year: m.release_year ?? null,
-        poster: tmdbImageUrl(m.poster_path, 'w200'),
-        score: m.tmdb_vote_average ?? null,
-        status: m.library_status ?? null,
-        url: `/movies/${m.tmdb_id}`
-      }));
-
-      const shows = (tvRes.data?.items || []).slice(0, 3).map((s) => ({
-        id: s.tmdb_id,
-        kind: 'tv' as const,
-        title: s.title,
-        year: s.release_year ?? null,
-        poster: tmdbImageUrl(s.poster_path, 'w200'),
-        score: s.tmdb_vote_average ?? null,
-        status: s.library_status ?? null,
-        url: `/tv/${s.tmdb_id}`
-      }));
-
-      const anime = (aniRes.data?.items || []).slice(0, 3).map((a) => ({
-        id: a.anilist_id,
-        kind: 'anime' as const,
-        title: a.display_title,
-        year: a.season_year ?? null,
-        poster: a.cover_image ?? null,
-        score: a.mal_score ?? (a.anilist_average_score ? a.anilist_average_score / 10 : null),
-        status: a.library_status ?? null,
-        url: `/anime/${a.anilist_id}`
-      }));
-
-      searchResults = [...movies, ...shows, ...anime].slice(0, 8);
-      activeIndex = -1;
-    } catch {
-      searchResults = [];
-      activeIndex = -1;
-    } finally {
-      isSearching = false;
-    }
-  }
-
-  function handleSearchInput() {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(() => {
-      executeSearch();
-    }, 250);
+    cancelSearch = searchAsYouType($visibleKinds, q, 3, (cards, searching) => {
+      // Results arrive section by section: keep the selected row selected
+      const selected = searchResults[activeIndex]?.key;
+      searchResults = cards.map(toHit);
+      isSearching = searching;
+      activeIndex = selected ? searchResults.findIndex((hit) => hit.key === selected) : -1;
+    });
   }
 
   function submitSearch() {
@@ -145,9 +131,7 @@
 
   function selectResult(url: string) {
     isSearchFocused = false;
-    activeIndex = -1;
-    searchQuery = '';
-    searchResults = [];
+    clearSearch();
     if (mobileOpen) dispatch('close');
     goto(url);
   }
@@ -203,7 +187,7 @@
     class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 rounded-[10px] bg-slate-100/90 dark:bg-[#0c0f1a]/90 border border-slate-900/10 dark:border-white/[0.12] transition-all focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/15"
   >
     <Icon name="search" className="w-4 h-4 text-indigo-400 shrink-0" />
-    <label for="global-search" class="sr-only">Search movies, TV shows, anime</label>
+    <label for="global-search" class="sr-only">Search all sections</label>
     <input
       id="global-search"
       type="text"
@@ -213,15 +197,14 @@
       on:input={handleSearchInput}
       on:focus={() => (isSearchFocused = true)}
       on:keydown={handleInputKeydown}
-      placeholder="Search movies, TV shows, anime..."
+      placeholder="Search all sections..."
       class="flex-1 min-w-0 bg-transparent border-none text-base sm:text-xs text-slate-100 placeholder-slate-500 px-3 focus:outline-none"
     />
     {#if mobileOpen && searchQuery}
       <button
         type="button"
         on:click={() => {
-          searchQuery = '';
-          searchResults = [];
+          clearSearch();
           searchInput?.focus();
         }}
         class="sm:hidden text-xs text-slate-400 hover:text-white px-1.5 py-1 shrink-0"
@@ -263,15 +246,13 @@
             No results found for "{searchQuery}".
           </div>
         {:else}
-          {#each searchResults as item, idx (item.kind + ':' + item.id)}
+          {#each searchResults as item, idx (item.key)}
             <a
               href={item.url}
               on:mouseenter={() => (activeIndex = idx)}
               on:click={() => {
                 isSearchFocused = false;
-                activeIndex = -1;
-                searchQuery = '';
-                searchResults = [];
+                clearSearch();
                 if (mobileOpen) dispatch('close');
               }}
               class="group flex items-center gap-3 p-2 rounded-[8px] outline-none transition-colors {activeIndex === idx
@@ -283,7 +264,7 @@
                   <img src={item.poster} alt="" class="w-full h-full object-cover" loading="lazy" />
                 {:else}
                   <div class="w-full h-full flex items-center justify-center">
-                    <Icon name={item.kind === 'movie' ? 'movies' : item.kind} className="w-3.5 h-3.5 text-slate-600" />
+                    <Icon name={KINDS[item.kind].icon} className="w-3.5 h-3.5 text-slate-600" />
                   </div>
                 {/if}
               </div>
@@ -298,13 +279,13 @@
                   {#if item.status}
                     <span class="inline-flex items-center gap-1.5 capitalize text-slate-300">
                       <span class="w-1.5 h-1.5 rounded-full {LIBRARY_STATUS_DOT[item.status] ?? 'bg-slate-400'}"></span>
-                      {formatLibraryStatus(item.status)}
+                      {formatLibraryStatus(item.status, item.kind)}
                     </span>
                   {/if}
                 </div>
               </div>
               <span class="text-[11px] font-mono text-slate-400 shrink-0">
-                {item.year ?? 'TBA'} · {item.kind.toUpperCase()}
+                {item.year == null ? '' : `${formatYear(item.year)} · `}{kindLabel(item.kind)}
               </span>
             </a>
           {/each}

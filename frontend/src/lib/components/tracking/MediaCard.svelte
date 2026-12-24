@@ -1,25 +1,36 @@
 <script lang="ts">
-  import { todayIso } from '$lib/utils/dates';
+  import { formatYear, todayIso } from '$lib/utils/dates';
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { toast } from '$lib/stores/toast';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import {
-    tmdbImageUrl,
-    mediaHref,
+    KINDS,
     LIBRARY_STATUS_DOT,
-    formatLibraryStatus
+    formatLibraryStatus,
+    hasEpisodes,
+    isTitleKind,
+    mediaHref,
+    statusOptions,
+    tmdbImageUrl,
+    type LibraryStatus,
+    type MediaKind
   } from '$lib/utils/media';
+  import { errorDetail } from '$lib/utils/action';
   import { epCode } from '$lib/utils/episodes';
 
   export let mediaId: string | null = null;
-  export let kind: 'movie' | 'tv' | 'anime';
+  export let kind: MediaKind;
   export let title: string;
+  /** Author of a book. */
+  export let subtitle: string | null = null;
   export let releaseYear: number | null = null;
   export let posterPath: string | null = null;
   export let tmdbId: number | null = null;
   export let anilistId: number | null = null;
+  /** ID of a book, board game or video game. */
+  export let externalId: string | null = null;
   export let tconst: string | null = null;
   export let status: string | null = null;
   export let rating: number | null = null;
@@ -27,12 +38,16 @@
   export let imdbRating: number | null = null;
   export let malScore: number | null = null;
   export let anilistScore: number | null = null;
+  /** BGG or IGDB rating on a 0-10 scale. */
+  export let score: number | null = null;
   export let isAdult = false;
   export let rank: number | null = null;
   export let episodesWatched = 0;
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
   export let airingStatus: string | null = null;
+  /** Plays or hours played, shown instead of episodes. */
+  export let progressText: string | null = null;
   export let reason: string | null = null;
 
   /** Optional full release date (YYYY-MM-DD) for precise same-year unreleased detection. */
@@ -49,6 +64,7 @@
     statusUpdated: { status: string; mediaId: string };
   }>();
 
+  const SCORE_SOURCE: Partial<Record<MediaKind, string>> = { boardgame: 'BGG', game: 'IGDB' };
   const today = todayIso();
   const currentYear = new Date().getFullYear();
 
@@ -71,33 +87,38 @@
   $: isUnreleased =
     isUnreleasedOverride != null
       ? isUnreleasedOverride
-      : airingStatus === 'NOT_YET_RELEASED' ||
-        airingStatus === 'NOT_YET_AIRED' ||
-        airingStatus === 'not_yet_released' ||
-        (releaseDate != null && releaseDate !== '' && releaseDate > today) ||
-        (releaseDate == null && releaseYear != null && releaseYear > currentYear);
+      : // Books and board games can be tracked before their release year
+        kind !== 'book' &&
+        kind !== 'boardgame' &&
+        (airingStatus === 'NOT_YET_RELEASED' ||
+          airingStatus === 'NOT_YET_AIRED' ||
+          airingStatus === 'not_yet_released' ||
+          (releaseDate != null && releaseDate !== '' && releaseDate > today) ||
+          (releaseDate == null && releaseYear != null && releaseYear > currentYear));
 
-  $: href = mediaHref({ kind, tmdb_id: tmdbId, anilist_id: anilistId, tconst });
+  $: href = mediaHref({
+    kind,
+    tmdb_id: tmdbId,
+    anilist_id: anilistId,
+    external_id: externalId,
+    tconst
+  });
   $: posterUrl = tmdbImageUrl(posterPath, 'w500');
+  // Covers of board games are links to another site and can stop working
+  let posterFailed = false;
+  $: if (posterUrl) posterFailed = false;
   $: canQuickAdd =
     enableQuickAdd &&
     !selectable &&
     (mediaId != null ||
-      (kind !== 'anime' && tmdbId != null && tmdbId > 0) ||
-      (kind === 'anime' && anilistId != null && anilistId > 0));
+      (isTitleKind(kind)
+        ? externalId != null
+        : kind === 'anime'
+          ? anilistId != null && anilistId > 0
+          : tmdbId != null && tmdbId > 0));
 
-  $: quickStatuses = isUnreleased
-    ? [{ id: 'plan_to_watch' as const, label: 'Plan to Watch' }]
-    : [
-        { id: 'plan_to_watch' as const, label: 'Plan to Watch' },
-        { id: 'watching' as const, label: 'Watching' },
-        { id: 'completed' as const, label: 'Completed' },
-        { id: 'dropped' as const, label: 'Dropped' }
-      ];
-
-  $: kindIconName = kind === 'movie' ? 'movies' : kind === 'tv' ? 'tv' : 'anime';
-  $: hasProgressBar =
-    (kind === 'tv' || kind === 'anime') && Boolean(totalEpisodes) && episodesWatched > 0;
+  $: quickStatuses = statusOptions(kind).filter((s) => !isUnreleased || s.id === 'plan_to_watch');
+  $: hasProgressBar = hasEpisodes(kind) && Boolean(totalEpisodes) && episodesWatched > 0;
   $: progressPercent =
     hasProgressBar && totalEpisodes
       ? Math.min(100, Math.round((episodesWatched / totalEpisodes) * 100))
@@ -116,23 +137,22 @@
     }
   }
 
-  async function applyQuickStatus(
-    newStatus: 'watching' | 'completed' | 'plan_to_watch' | 'dropped'
-  ) {
+  async function applyQuickStatus(newStatus: LibraryStatus) {
     if (savingQuick) return;
     savingQuick = true;
     try {
-      const { data, response } = await api.POST('/api/v1/library/quick', {
+      const { data, error, response } = await api.POST('/api/v1/library/quick', {
         body: {
           kind,
           media_id: mediaId ?? undefined,
+          external_id: externalId ?? undefined,
           tmdb_id: kind !== 'anime' && tmdbId && tmdbId > 0 ? tmdbId : undefined,
           anilist_id: kind === 'anime' && anilistId && anilistId > 0 ? anilistId : undefined,
           status: newStatus
         }
       });
       if (!response.ok || !data) {
-        toast.error(`Could not update "${title}" (${response.status})`);
+        toast.error(errorDetail(error) ?? `Could not update "${title}" (${response.status})`);
         return;
       }
       status = data.status;
@@ -142,10 +162,12 @@
         mediaId: data.media_id,
         tmdbId: data.tmdb_id,
         anilistId: data.anilist_id,
+        externalId: data.external_id,
+        kind,
         status: data.status
       });
       dispatch('statusUpdated', { status: data.status, mediaId: data.media_id });
-      toast.success(`"${title}" → ${formatLibraryStatus(data.status)}`);
+      toast.success(`"${title}" → ${formatLibraryStatus(data.status, kind)}`);
     } catch {
       toast.error(`Failed to update "${title}"`);
     } finally {
@@ -172,13 +194,17 @@
     data-media-id={mediaId ?? undefined}
   >
     <div class="aspect-[2/3] relative overflow-hidden bg-[#080a12]">
-      {#if posterUrl}
+      {#if posterUrl && !posterFailed}
         <img
           src={posterUrl}
           alt={title}
           loading="lazy"
           decoding="async"
-          class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+          referrerpolicy="no-referrer"
+          on:error={() => (posterFailed = true)}
+          class="w-full h-full {kind === 'boardgame'
+            ? 'object-contain'
+            : 'object-cover'} transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
         />
       {:else}
         <div
@@ -187,25 +213,29 @@
           <div
             class="w-11 h-11 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
           >
-            <Icon name={kindIconName} className="w-5 h-5" />
+            <Icon name={KINDS[kind].icon} className="w-5 h-5" />
           </div>
           <span class="text-[11px] font-medium text-slate-400 line-clamp-2 px-1">{title}</span>
-          <span class="text-[10px] font-mono text-slate-500 uppercase tracking-wider">No Poster</span>
+          <span class="text-[10px] font-mono text-slate-500 uppercase tracking-wider">
+            {isTitleKind(kind) ? 'No Cover' : 'No Poster'}
+          </span>
         </div>
       {/if}
 
-      <!-- Gradient Vignette -->
-      <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
+      <!-- Gradient Vignette; it would darken the empty bands around square board game art -->
+      {#if kind !== 'boardgame'}
+        <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
+      {/if}
 
       <!-- Status Badge (Top Left, aligned to 24px height with Quick-Add) -->
       {#if status}
         <span
           data-on-dark
-          title={formatLibraryStatus(status)}
+          title={formatLibraryStatus(status, kind)}
           class="absolute top-2 left-2 h-6 w-6 sm:w-auto sm:px-2.5 justify-center rounded-full inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15"
         >
           <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-          <span class="hidden sm:inline">{formatLibraryStatus(status)}</span>
+          <span class="hidden sm:inline">{formatLibraryStatus(status, kind)}</span>
         </span>
       {/if}
 
@@ -261,8 +291,13 @@
         <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] group-hover:text-indigo-300 transition-colors leading-snug">
           {title}
         </h3>
+        {#if subtitle}
+          <p class="text-[11px] text-slate-300 mt-0.5 truncate" title={subtitle}>{subtitle}</p>
+        {/if}
         <p class="text-[11px] text-slate-400 mt-0.5">
-          {releaseYear ?? 'TBA'}
+          {releaseYear == null && isTitleKind(kind) && kind !== 'game'
+            ? 'Year unknown'
+            : formatYear(releaseYear)}
         </p>
         {#if reason}
           <p
@@ -314,17 +349,24 @@
               </span>
             {/if}
           </div>
+        {:else if score != null}
+          <span class="text-cyan-300 font-semibold" title="{SCORE_SOURCE[kind]} rating">
+            <span class="text-[10px] text-slate-400 font-medium">{SCORE_SOURCE[kind]}</span>
+            {score.toFixed(1)}
+          </span>
         {:else}
           <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
         {/if}
 
-        {#if nextEpisode && status !== 'dropped'}
+        {#if progressText}
+          <span class="text-slate-400 text-[10px] font-medium">{progressText}</span>
+        {:else if nextEpisode && status !== 'dropped'}
           <span class="text-indigo-300 text-[10px] font-semibold">
             Next: <span class="font-mono">{epCode(nextEpisode.season_number, nextEpisode.episode_number)}</span>
           </span>
-        {:else if status === 'watching' && episodesWatched > 0}
+        {:else if hasEpisodes(kind) && status === 'watching' && episodesWatched > 0}
           <span class="text-slate-400 text-[10px] font-medium">Up to date</span>
-        {:else if (kind === 'tv' || kind === 'anime') && (episodesWatched > 0 || totalEpisodes != null)}
+        {:else if hasEpisodes(kind) && (episodesWatched > 0 || totalEpisodes != null)}
           <span class="text-slate-400 text-[10px] font-medium">
             {#if totalEpisodes != null && totalEpisodes > 0}
               {totalEpisodes} eps

@@ -8,6 +8,7 @@
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { formatIsoDateLong, computeAge } from '$lib/utils/dates';
+  import { errorDetail } from '$lib/utils/action';
   import { tmdbImageUrl } from '$lib/utils/media';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
@@ -48,7 +49,7 @@
       params: { path: { person_id: personId } }
     });
     if (apiErr || !data) {
-      error = 'Actor details not found.';
+      error = errorDetail(apiErr) ?? 'Actor details not found.';
       person = null;
     } else {
       person = data;

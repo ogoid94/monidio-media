@@ -18,7 +18,7 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
-  import { runAction } from '$lib/utils/action';
+  import { errorDetail, runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { redirectedAnimeId } from '$lib/utils/titleLookup';
   import { offerEarlierEpisodes, scrollToEpisode } from '$lib/utils/episodes';
@@ -113,7 +113,7 @@
     }
 
     if (apiErr || !data) {
-      error = 'Season details not found.';
+      error = errorDetail(apiErr) ?? 'Season details not found.';
       season = null;
     } else {
       season = data;

@@ -7,13 +7,16 @@ import logging
 from typing import Any, Literal, cast
 
 import httpx
+from fastapi import status
 
 from app.core.cache import get_or_create_cache
 from app.core.config import get_settings
+from app.core.upstream import UpstreamError
 
 logger = logging.getLogger(__name__)
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
+TMDB_MAX_PAGE = 500  # TMDB refuses higher page numbers
 ANIME_KEYWORD_ID = 210024
 ANIMATION_GENRE_ID = 16
 AFTER_CREDITS_KEYWORD_ID = 179430
@@ -61,12 +64,23 @@ TMDB_TV_GENRES: dict[int, str] = {
 }
 
 
-class TmdbApiError(Exception):
-    """Raised when TMDB API requests fail after retries."""
+class TmdbApiError(UpstreamError):
+    """TMDB can't be reached or keeps failing (HTTP 502). `str()` is the reason, for the log."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.message = "TMDB is not available right now. Try again later."
 
 
 class TmdbNotFoundError(TmdbApiError):
-    """Raised when TMDB returns 404 Not Found."""
+    """TMDB doesn't know the requested title or person (HTTP 404)."""
+
+    status_code = status.HTTP_404_NOT_FOUND
+    code = "not_found"
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.message = "Not found on TMDB."
 
 
 def _unrated_as_none(obj: dict[str, Any]) -> dict[str, Any]:

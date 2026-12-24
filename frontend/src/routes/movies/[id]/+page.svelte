@@ -22,6 +22,7 @@
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { hideSpoilers } from '$lib/stores/preferences';
   import { formatIsoDateLong, formatUsdCurrency, todayIso } from '$lib/utils/dates';
+  import { errorDetail } from '$lib/utils/action';
   import { resolveTitleId } from '$lib/utils/titleLookup';
   import { tmdbImageUrl } from '$lib/utils/media';
 
@@ -50,12 +51,12 @@
       return;
     }
 
-    const { data } = await api.GET('/api/v1/movies/{tmdb_id}', {
+    const { data, error: failure } = await api.GET('/api/v1/movies/{tmdb_id}', {
       params: { path: { tmdb_id: found.tmdbId } }
     });
     if (rawId !== $page.params.id) return;
     movie = data ?? null;
-    if (!movie) error = 'Movie entry not found.';
+    if (!movie) error = errorDetail(failure) ?? 'Movie entry not found.';
     loading = false;
     await loadTracking();
   }

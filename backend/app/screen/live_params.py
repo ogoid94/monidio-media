@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from app.core.errors import ValidationError
 from app.core.pagination import decode_cursor, encode_cursor
+from app.screen.client import TMDB_MAX_PAGE
 
 TMDB_MOVIE_GENRES: dict[int, str] = {
     28: "Action",
@@ -81,7 +82,7 @@ def decode_live_cursor(cursor: str | None) -> tuple[int, int]:
         data = decode_cursor(cursor, required_keys=("p", "i"), error_status_code=400)
         page = int(data["p"])
         idx = int(data["i"])
-        if page < 1 or idx < 0:
+        if not 1 <= page <= TMDB_MAX_PAGE or idx < 0:
             raise ValidationError("Invalid cursor coordinates", status_code=400)
         return (page, idx)
     except ValidationError:

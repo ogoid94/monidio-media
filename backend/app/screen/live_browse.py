@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.anibridge import get_anibridge_mapped_show_ids
 from app.core.errors import ValidationError
-from app.screen.client import TmdbApiClient
+from app.screen.client import TMDB_MAX_PAGE, TmdbApiClient
 from app.screen.imdb_discover import execute_imdb_discovery
 from app.screen.imdb_enrichment import (
     match_imdb_ratings_by_title_and_year,
@@ -225,7 +225,7 @@ async def assemble_live_page(
 
         pages_fetched += 1
         results: list[dict[str, Any]] = upstream_data.get("results") or []
-        total_pages = int(upstream_data.get("total_pages") or 1)
+        total_pages = min(int(upstream_data.get("total_pages") or 1), TMDB_MAX_PAGE)
 
         if not results or current_idx >= len(results):
             if current_page >= total_pages:

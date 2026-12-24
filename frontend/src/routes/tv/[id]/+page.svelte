@@ -20,7 +20,7 @@
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
-  import { runAction } from '$lib/utils/action';
+  import { errorDetail, runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { formatIsoDateLong, todayIso } from '$lib/utils/dates';
   import { epCode } from '$lib/utils/episodes';
@@ -52,7 +52,7 @@
       return;
     }
 
-    const { data, response } = await api.GET('/api/v1/tv/{tmdb_id}', {
+    const { data, error: failure, response } = await api.GET('/api/v1/tv/{tmdb_id}', {
       params: { path: { tmdb_id: found.tmdbId } }
     });
     const anilistId = redirectedAnimeId(response);
@@ -62,7 +62,7 @@
     }
     if (rawId !== $page.params.id) return;
     show = data ?? null;
-    if (!show) error = 'TV show entry not found.';
+    if (!show) error = errorDetail(failure) ?? 'TV show entry not found.';
     loading = false;
     await loadTracking();
   }

@@ -9,6 +9,7 @@
   import FilterChips from '$lib/components/ui/FilterChips.svelte';
   import PresetChips from '$lib/components/ui/PresetChips.svelte';
   import SearchInput from '$lib/components/ui/SearchInput.svelte';
+  import SortControl from '$lib/components/ui/SortControl.svelte';
   import { parseLibraryStatus } from '$lib/utils/media';
   import { setUrlParams, urlNumber } from '$lib/utils/url';
 
@@ -17,52 +18,86 @@
   const SORTS = [
     { id: 'popularity', label: 'Popularity' },
     { id: 'rating', label: 'Rating' },
-    { id: 'newest', label: 'Newest' },
-    { id: 'anticipated', label: 'Most Anticipated' }
+    { id: 'release_date', label: 'Release Date' },
+    { id: 'title', label: 'Title' },
+    { id: 'anticipated', label: 'Most Anticipated', fixed: true }
   ] as const;
+  const SEARCH_SORTS = [{ id: 'relevance', label: 'Best Match', fixed: true }, ...SORTS] as const;
+  type Sort = (typeof SEARCH_SORTS)[number]['id'];
 
-  interface Filters {
-    genres: string[];
-    platforms: string[];
+  /** Filters with several values, and their names in the address. */
+  const LISTS = {
+    genres: 'genre',
+    excludedGenres: 'xgenre',
+    themes: 'theme',
+    excludedThemes: 'xtheme',
+    gameModes: 'gmode',
+    platforms: 'platform'
+  } as const;
+  type ListName = keyof typeof LISTS;
+
+  interface Filters extends Record<ListName, string[]> {
     yearFrom: number;
     yearTo: number;
     minRating: string;
-    sort: (typeof SORTS)[number]['id'];
+    minVotes: string;
+    sort: Sort;
+    dir: 'asc' | 'desc';
     hiddenStatuses: string[];
     hideUnreleased: boolean;
   }
 
+  const defaultSort = (search: string): Sort => (search ? 'relevance' : 'popularity');
+  const defaultDir = (sort: Sort) => (sort === 'title' ? 'asc' : 'desc');
+
   function readFilters(params: URLSearchParams): Filters {
     const list = (name: string) => (params.get(name) ?? '').split(',');
-    const ids = (name: string) => list(name).filter((id) => /^\d+$/.test(id));
+    const ids = (name: ListName) => list(LISTS[name]).filter((id) => /^\d+$/.test(id));
+    const sorts = params.get('q') ? SEARCH_SORTS : SORTS;
+    const sort =
+      sorts.find((s) => s.id === params.get('sort'))?.id ?? defaultSort(params.get('q') ?? '');
+    const dir = params.get('dir');
     return {
-      genres: ids('genre'),
-      platforms: ids('platform'),
+      genres: ids('genres'),
+      excludedGenres: ids('excludedGenres'),
+      themes: ids('themes'),
+      excludedThemes: ids('excludedThemes'),
+      gameModes: ids('gameModes'),
+      platforms: ids('platforms'),
       yearFrom: urlNumber(params.get('yfrom'), MIN_YEAR, MAX_YEAR) ?? MIN_YEAR,
       yearTo: urlNumber(params.get('yto'), MIN_YEAR, MAX_YEAR) ?? MAX_YEAR,
       minRating: String(urlNumber(params.get('minr'), 1, 10) ?? ''),
-      sort: SORTS.find((s) => s.id === params.get('sort'))?.id ?? 'popularity',
+      minVotes: String(urlNumber(params.get('minv'), 1, 1_000_000) ?? ''),
+      sort,
+      dir: dir === 'asc' || dir === 'desc' ? dir : defaultDir(sort),
       hiddenStatuses: list('hide').filter((status) => parseLibraryStatus(status)),
       hideUnreleased: params.get('unrel') === '1'
     };
   }
-  const DEFAULTS = readFilters(new URLSearchParams());
 
-  function applyFilters(next: Filters, search = q) {
+  function applyFilters(next: Filters) {
     setUrlParams({
-      q: search,
-      genre: next.genres.join(','),
-      platform: next.platforms.join(','),
+      ...Object.fromEntries(
+        Object.entries(LISTS).map(([name, param]) => [param, next[name as ListName].join(',')])
+      ),
       yfrom: next.yearFrom === MIN_YEAR ? null : next.yearFrom,
       yto: next.yearTo === MAX_YEAR ? null : next.yearTo,
       minr: next.minRating,
-      sort: next.sort === 'popularity' ? null : next.sort,
+      minv: next.minVotes,
+      sort: next.sort === defaultSort(q) ? null : next.sort,
+      dir: next.dir === defaultDir(next.sort) ? null : next.dir,
       hide: next.hiddenStatuses.join(','),
       unrel: next.hideUnreleased ? '1' : null
     });
   }
 
-  let options: GameFiltersResponse = { genres: [], platforms: [] };
+  /** The best match is what a new search is for, whatever the list was sorted by before. */
+  function search(text: string) {
+    const starts = Boolean(text) !== Boolean(q);
+    setUrlParams({ q: text, ...(starts ? { sort: null, dir: null } : {}) });
+  }
+
+  let options: GameFiltersResponse = { genres: [], themes: [], game_modes: [], platforms: [] };
   let libraryStatus = parseLibraryStatus($page.url.searchParams.get('status'));
 
   $: params = $page.url.searchParams;
@@ -76,53 +111,83 @@
   $: query = buildQuery(mode, q, applied);
 
   function buildQuery(mode: SectionMode, q: string, filters: Filters) {
-    const hidden = filters.hiddenStatuses.length > 0 ? filters.hiddenStatuses : undefined;
-    const hideUnreleased = filters.hideUnreleased || undefined;
-    if (mode === 'trending') {
-      return { mode, exclude_status: hidden, hide_unreleased: hideUnreleased };
-    }
-    if (q) return { mode: 'search' as const, q, exclude_status: hidden };
+    const exclude_status = filters.hiddenStatuses.length > 0 ? filters.hiddenStatuses : undefined;
+    const hide_unreleased = filters.hideUnreleased || undefined;
+    if (mode === 'trending') return { mode, exclude_status, hide_unreleased };
     return {
-      mode: 'discover' as const,
+      mode: q ? ('search' as const) : ('discover' as const),
+      q: q || undefined,
       genre: filters.genres.map(Number),
+      excluded_genre: filters.excludedGenres.map(Number),
+      theme: filters.themes.map(Number),
+      excluded_theme: filters.excludedThemes.map(Number),
+      game_mode: filters.gameModes.map(Number),
       platform: filters.platforms.map(Number),
       year_from: filters.yearFrom === MIN_YEAR ? undefined : filters.yearFrom,
       year_to: filters.yearTo === MAX_YEAR ? undefined : filters.yearTo,
       min_rating: filters.minRating ? Number(filters.minRating) : undefined,
+      min_votes: filters.minVotes ? Number(filters.minVotes) : undefined,
       sort_by: filters.sort,
-      exclude_status: hidden,
+      sort_dir: filters.dir,
+      exclude_status,
       // "Most Anticipated" holds only unreleased games
-      hide_unreleased: filters.sort === 'anticipated' ? undefined : hideUnreleased
+      hide_unreleased: filters.sort === 'anticipated' ? undefined : hide_unreleased
     };
   }
 
-  const nameOf = (list: { id: number; name: string }[] | undefined, id: string) =>
-    list?.find((option) => String(option.id) === id)?.name ?? '...';
+  const toOptions = (list: { id: number; name: string }[] | undefined) =>
+    (list ?? []).map((option) => ({ id: String(option.id), label: option.name }));
+  const thousands = (votes: string) =>
+    Number(votes) >= 1000 ? `${Number(votes) / 1000}k+` : `${votes}+`;
 
-  $: chips = [
-    ...applied.genres.map((id) => ({ id: `genre:${id}`, label: nameOf(options.genres, id) })),
-    ...applied.platforms.map((id) => ({ id: `platform:${id}`, label: nameOf(options.platforms, id) })),
-    ...(applied.yearFrom !== MIN_YEAR || applied.yearTo !== MAX_YEAR
-      ? [{ id: 'year', label: `Year: ${applied.yearFrom}–${applied.yearTo}` }]
-      : []),
-    ...(applied.minRating ? [{ id: 'rating', label: `Rating ≥ ${applied.minRating}` }] : []),
-    ...(applied.sort !== 'popularity'
-      ? [{ id: 'sort', label: `Sort: ${SORTS.find((s) => s.id === applied.sort)?.label}` }]
-      : [])
-  ];
+  $: genres = toOptions(options.genres);
+  $: themes = toOptions(options.themes);
+  $: gameModes = toOptions(options.game_modes);
+  $: platforms = toOptions(options.platforms);
 
-  function removeChip(chip: string) {
-    const [name, id] = chip.split(':');
-    const next = { ...applied };
-    if (name === 'genre') next.genres = next.genres.filter((g) => g !== id);
-    if (name === 'platform') next.platforms = next.platforms.filter((p) => p !== id);
-    if (name === 'year') Object.assign(next, { yearFrom: MIN_YEAR, yearTo: MAX_YEAR });
-    if (name === 'rating') next.minRating = '';
-    if (name === 'sort') next.sort = 'popularity';
-    applyFilters(next);
+  function listChips(filters: Filters, name: ListName, names: typeof genres, prefix = '') {
+    return filters[name].map((id) => ({
+      id: `${name}:${id}`,
+      label: prefix + (names.find((option) => option.id === id)?.label ?? '...'),
+      without: { [name]: filters[name].filter((other) => other !== id) }
+    }));
   }
 
-  const resetAll = () => applyFilters(DEFAULTS, '');
+  /** Active filters, each with the values that switch it off. */
+  $: chips = [
+    ...listChips(applied, 'genres', genres, '+ '),
+    ...listChips(applied, 'excludedGenres', genres, '− '),
+    ...listChips(applied, 'themes', themes, '+ '),
+    ...listChips(applied, 'excludedThemes', themes, '− '),
+    ...listChips(applied, 'gameModes', gameModes),
+    ...listChips(applied, 'platforms', platforms),
+    (applied.yearFrom !== MIN_YEAR || applied.yearTo !== MAX_YEAR) && {
+      id: 'year',
+      label: `Year: ${applied.yearFrom === applied.yearTo ? applied.yearFrom : `${applied.yearFrom}–${applied.yearTo}`}`,
+      without: { yearFrom: MIN_YEAR, yearTo: MAX_YEAR }
+    },
+    applied.minRating && {
+      id: 'rating',
+      label: `Rating ≥ ${applied.minRating}`,
+      without: { minRating: '' }
+    },
+    applied.minVotes && {
+      id: 'votes',
+      label: `${thousands(applied.minVotes)} votes`,
+      without: { minVotes: '' }
+    }
+  ].filter((chip) => typeof chip === 'object');
+
+  $: activeCount =
+    chips.length + (applied.hiddenStatuses.length > 0 ? 1 : 0) + (applied.hideUnreleased ? 1 : 0);
+
+  function removeChip(id: string) {
+    applyFilters({ ...applied, ...chips.find((chip) => chip.id === id)?.without });
+  }
+
+  /** Remove all filters; the search and the sort order stay. */
+  const resetFilters = () =>
+    applyFilters({ ...readFilters(new URLSearchParams()), sort: applied.sort, dir: applied.dir });
 
   onMount(async () => {
     const { data } = await api.GET('/api/v1/games/filters');
@@ -142,7 +207,6 @@
   bind:libraryStatus
   bind:hiddenStatuses={draft.hiddenStatuses}
   bind:hideUnreleased={draft.hideUnreleased}
-  showHideUnreleased={mode === 'trending' || !q}
   on:modeChange={(e) => setUrlParams({ tab: e.detail === 'discover' ? null : e.detail })}
   on:libraryStatusChange={() => setUrlParams({ status: libraryStatus })}
   on:filterChange={() => applyFilters(draft)}
@@ -153,36 +217,57 @@
         value={q}
         label="Search video games"
         className="w-full lg:w-72"
-        on:search={(e) => setUrlParams({ q: e.detail })}
+        on:search={(e) => search(e.detail)}
       />
     {/if}
   </svelte:fragment>
 
-  {#if mode === 'discover' && !q}
+  {#if mode === 'discover'}
     <FilterPanel
-      activeCount={chips.length +
-        (applied.hiddenStatuses.length > 0 ? 1 : 0) +
-        (applied.hideUnreleased ? 1 : 0)}
+      title="Filters"
+      {activeCount}
       {chips}
       {hasPendingChanges}
       on:removeChip={(e) => removeChip(e.detail)}
       on:apply={() => applyFilters(draft)}
-      on:reset={resetAll}
+      on:reset={resetFilters}
     >
+      <SortControl
+        slot="actions"
+        label="Sort video games by"
+        options={q ? SEARCH_SORTS : SORTS}
+        value={applied.sort}
+        dir={applied.dir}
+        on:change={(e) => applyFilters({ ...draft, sort: e.detail.value, dir: e.detail.dir })}
+      />
       <div class="space-y-5">
         <FilterChips
           label="Genres"
-          canExclude={false}
-          options={(options.genres ?? []).map((g) => ({ id: String(g.id), label: g.name }))}
+          options={genres}
           bind:included={draft.genres}
+          bind:excluded={draft.excludedGenres}
         />
         <FilterChips
-          label="Platforms"
-          canExclude={false}
-          options={(options.platforms ?? []).map((p) => ({ id: String(p.id), label: p.name }))}
-          bind:included={draft.platforms}
+          label="Themes"
+          options={themes}
+          bind:included={draft.themes}
+          bind:excluded={draft.excludedThemes}
         />
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <FilterChips
+            label="Platforms (any of these)"
+            canExclude={false}
+            options={platforms}
+            bind:included={draft.platforms}
+          />
+          <FilterChips
+            label="Game Modes"
+            canExclude={false}
+            options={gameModes}
+            bind:included={draft.gameModes}
+          />
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <RangeSlider
             label="Release Year"
             min={MIN_YEAR}
@@ -192,18 +277,15 @@
           />
           <PresetChips
             label="Minimum Rating (IGDB)"
-            options={['6', '7', '8', '9'].map((n) => ({ value: n, label: `${n}+` }))}
+            options={['6', '7', '7.5', '8', '8.5', '9'].map((n) => ({ value: n, label: `${n}+` }))}
             bind:value={draft.minRating}
           />
+          <PresetChips
+            label="Minimum Votes (IGDB)"
+            options={['10', '50', '100', '500', '1000'].map((n) => ({ value: n, label: thousands(n) }))}
+            bind:value={draft.minVotes}
+          />
         </div>
-        <label class="block max-w-xs">
-          <span class="block text-[11px] font-medium text-slate-400 mb-1">Sort By</span>
-          <select bind:value={draft.sort} class="glass-input w-full">
-            {#each SORTS as option (option.id)}
-              <option value={option.id}>{option.label}</option>
-            {/each}
-          </select>
-        </label>
       </div>
     </FilterPanel>
   {/if}
@@ -213,7 +295,7 @@
     {query}
     ranked={mode === 'trending'}
     emptyMessage="No video games found."
-    emptyActionLabel={mode === 'discover' ? 'Reset Filters' : null}
-    on:emptyAction={resetAll}
+    emptyActionLabel={activeCount > 0 ? 'Reset Filters' : null}
+    on:emptyAction={resetFilters}
   />
 </SectionPage>

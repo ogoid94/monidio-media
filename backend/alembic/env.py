@@ -37,6 +37,7 @@ from app.screen.models import (
     TmdbExternal,
     TmdbOverride,
 )
+from app.sync.models import SyncConnection, SyncItem
 from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
 from app.users.models import List, User, UserSettings
 
@@ -75,6 +76,8 @@ _models = (
     UserSettings,
     ImportRun,
     UserSourceSync,
+    SyncConnection,
+    SyncItem,
 )
 
 config = context.config

@@ -15,11 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.exceptions import AnimeSegregationError
 from app.catalog.service import get_or_create as catalog_get_or_create
-from app.screen.client import TmdbApiClient, get_tmdb_client
+from app.screen.client import TmdbApiClient, TmdbNotFoundError, get_tmdb_client
 from app.screen.models import Episode, Movie, Season, Show, TmdbExternal
 from app.screen.segregation import (
     clean_imdb_id,
     extract_keywords_from_details,
+    get_cached_tmdb_externals_map,
     get_overrides_map,
     is_anime_title,
     upsert_tmdb_external,
@@ -445,13 +446,19 @@ async def get_screen_summaries_by_media_ids(
     movies = (
         await session.execute(
             select(
-                Movie.media_id, Movie.tmdb_id, Movie.title, Movie.release_date, Movie.poster_path
+                Movie.media_id,
+                Movie.tmdb_id,
+                Movie.imdb_id,
+                Movie.title,
+                Movie.release_date,
+                Movie.poster_path,
             ).where(Movie.media_id.in_(media_ids))
         )
     ).all()
     for m in movies:
         out[m.media_id] = {
             "tmdb_id": m.tmdb_id,
+            "imdb_id": m.imdb_id,
             "title": m.title,
             "release_year": m.release_date.year if m.release_date else None,
             "poster_path": m.poster_path,
@@ -461,7 +468,12 @@ async def get_screen_summaries_by_media_ids(
     shows = (
         await session.execute(
             select(
-                Show.media_id, Show.tmdb_id, Show.name, Show.first_air_date, Show.poster_path
+                Show.media_id,
+                Show.tmdb_id,
+                Show.imdb_id,
+                Show.name,
+                Show.first_air_date,
+                Show.poster_path,
             ).where(Show.media_id.in_(media_ids))
         )
     ).all()
@@ -478,6 +490,7 @@ async def get_screen_summaries_by_media_ids(
     for s in shows:
         out[s.media_id] = {
             "tmdb_id": s.tmdb_id,
+            "imdb_id": s.imdb_id,
             "title": s.name,
             "release_year": s.first_air_date.year if s.first_air_date else None,
             "poster_path": s.poster_path,
@@ -552,6 +565,47 @@ async def find_tmdb_by_external_id(
             return int(matches[0]["id"])
 
     return None
+
+
+async def fetch_imdb_ids(
+    session: AsyncSession,
+    kind: Literal["movie", "tv"],
+    tmdb_ids: Sequence[int],
+    *,
+    tmdb_client: TmdbApiClient | None = None,
+) -> dict[int, str]:
+    """Return the IMDb IDs of titles that aren't stored (anime), asking TMDB if necessary."""
+    known = await get_cached_tmdb_externals_map(session, kind, list(tmdb_ids))
+    client = tmdb_client or get_tmdb_client()
+    for tmdb_id in dict.fromkeys(tmdb_ids):
+        if tmdb_id in known:
+            continue
+        try:
+            details = await client.fetch_details(
+                kind, tmdb_id, append_to_response="credits,keywords,external_ids"
+            )
+        except TmdbNotFoundError:
+            continue
+        external_ids = details.get("external_ids") or {}
+        imdb_id = clean_imdb_id(external_ids.get("imdb_id") or details.get("imdb_id"))
+        _, is_anime = extract_keywords_from_details(details)
+        await upsert_tmdb_external(
+            session, kind=kind, tmdb_id=tmdb_id, imdb_id=imdb_id, has_anime_keyword=is_anime
+        )
+        known[tmdb_id] = (imdb_id, is_anime)
+    return {tmdb_id: imdb_id for tmdb_id, (imdb_id, _) in known.items() if imdb_id}
+
+
+async def get_stored_episode_positions(
+    session: AsyncSession, show_media_id: uuid.UUID
+) -> set[tuple[int, int]]:
+    """Return {(season_number, episode_number)} of a stored show, specials included."""
+    rows = await session.execute(
+        select(Episode.season_number, Episode.episode_number).where(
+            Episode.show_media_id == show_media_id
+        )
+    )
+    return {(season, episode) for season, episode in rows}
 
 
 async def get_stored_aired_episode_positions(

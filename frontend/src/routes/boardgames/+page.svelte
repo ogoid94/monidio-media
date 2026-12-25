@@ -1,24 +1,40 @@
 <script lang="ts">
   import { page } from '$app/stores';
+  import type { BoardGameSubdomain } from '$lib/api';
   import AddBoardGame from '$lib/components/tracking/AddBoardGame.svelte';
   import SectionPage, { type SectionMode } from '$lib/components/tracking/SectionPage.svelte';
   import TitleResults from '$lib/components/tracking/TitleResults.svelte';
   import SearchInput from '$lib/components/ui/SearchInput.svelte';
+  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { isAdmin } from '$lib/stores/auth';
   import { parseLibraryStatus } from '$lib/utils/media';
   import { setUrlParams, urlNumber } from '$lib/utils/url';
 
-  // The catalogue holds the best games of each year; all years before 1990 count as one
+  // Older games are few, so their years are one choice
   const FIRST_YEAR = 1990;
   const NEXT_YEAR = new Date().getFullYear() + 1;
   const YEARS = Array.from({ length: NEXT_YEAR - FIRST_YEAR + 1 }, (_, i) => NEXT_YEAR - i);
   const SORTS = [
     { id: 'geek_rating', label: 'Geek Rating' },
     { id: 'rank', label: 'BGG Rank' },
+    { id: 'votes', label: 'Most Votes' },
     { id: 'year', label: 'Newest' },
     { id: 'title', label: 'Title' }
   ] as const;
+
+  // The names of BoardGameGeek's subdomains, the largest first
+  const SUBDOMAINS: { id: BoardGameSubdomain | ''; label: string }[] = [
+    { id: '', label: 'All' },
+    { id: 'strategy', label: 'Strategy' },
+    { id: 'family', label: 'Family' },
+    { id: 'thematic', label: 'Thematic' },
+    { id: 'party', label: 'Party' },
+    { id: 'abstract', label: 'Abstract' },
+    { id: 'wargames', label: 'Wargames' },
+    { id: 'childrens', label: "Children's" },
+    { id: 'customizable', label: 'Customizable' }
+  ];
 
   let adding = false;
   let libraryStatus = parseLibraryStatus($page.url.searchParams.get('status'));
@@ -32,9 +48,11 @@
   $: players = urlNumber(params.get('players'), 1, 99);
   $: playtime = urlNumber(params.get('time'), 1, 9999);
   $: sort = SORTS.find((s) => s.id === params.get('sort'))?.id ?? 'geek_rating';
-  $: isFiltered = Boolean(q || olderYears || year || players || playtime);
+  $: subdomain = SUBDOMAINS.find((s) => s.id === params.get('type')) ?? SUBDOMAINS[0];
+  $: isFiltered = Boolean(q || olderYears || year || players || playtime || subdomain.id);
 
-  const clearFilters = () => setUrlParams({ q: null, year: null, players: null, time: null });
+  const clearFilters = () =>
+    setUrlParams({ q: null, year: null, players: null, time: null, type: null });
 
   const pick = (name: string) => (e: Event) =>
     setUrlParams({ [name]: (e.currentTarget as HTMLSelectElement).value });
@@ -87,7 +105,9 @@
       </select>
       <select aria-label="Sort by" value={sort} on:change={pick('sort')} class="glass-input">
         {#each SORTS as option (option.id)}
-          <option value={option.id}>{option.label}</option>
+          <option value={option.id}>
+            {option.id === 'rank' && subdomain.id ? `${subdomain.label} Rank` : option.label}
+          </option>
         {/each}
       </select>
       <button
@@ -106,6 +126,13 @@
     <AddBoardGame title={q} on:cancel={() => (adding = false)} />
   {/if}
 
+  <SegmentedTabs
+    label="Subdomain"
+    tabs={SUBDOMAINS}
+    value={subdomain.id}
+    on:change={(e) => setUrlParams({ type: e.detail })}
+  />
+
   <TitleResults
     kind="boardgame"
     query={{
@@ -114,6 +141,7 @@
       year_to: olderYears ? FIRST_YEAR - 1 : (year ?? undefined),
       players: players ?? undefined,
       max_playtime: playtime ?? undefined,
+      subdomain: subdomain.id || undefined,
       sort_by: sort
     }}
     ranked={sort === 'geek_rating' && !q}

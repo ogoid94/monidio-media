@@ -17,6 +17,7 @@
   } from '$lib/stores/preferences';
   import { ALL_KINDS, KINDS, type MediaKind } from '$lib/utils/media';
   import { DEFAULT_WATCH_REGION, WATCH_REGIONS } from '$lib/utils/regions';
+  import ConnectionsPanel from '$lib/components/settings/ConnectionsPanel.svelte';
   import DataPanel from '$lib/components/settings/DataPanel.svelte';
   import ImportPanel from '$lib/components/settings/ImportPanel.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
@@ -154,14 +155,18 @@
           <SegmentedTabs
             label="Theme preference"
             tabs={[
-              { id: 'system', label: 'System', icon: 'monitor' },
+              { id: 'system', label: 'Device', icon: 'monitor' },
               { id: 'light', label: 'Light', icon: 'sun' },
               { id: 'dark', label: 'Dark', icon: 'moon' }
             ]}
             value={$themePreference}
             on:change={(e) => setTheme(e.detail)}
           />
-          <span class="text-[11px] text-slate-500">Saved locally in this browser.</span>
+          <span class="text-[11px] text-slate-500">
+            {$themePreference === 'system'
+              ? "Follows this device's light or dark mode."
+              : 'Always this one, on this device only.'}
+          </span>
         </div>
       </div>
 
@@ -300,6 +305,8 @@
       </button>
     </fieldset>
   </form>
+
+  <ConnectionsPanel />
 
   <ImportPanel bind:this={importPanel} />
 

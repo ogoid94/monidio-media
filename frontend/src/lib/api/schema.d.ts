@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/anime/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Anime
+         * @description Load the anime catalogue from a file instead of downloading it from Kaggle.
+         */
+        post: operations["upload_anime_api_v1_admin_anime_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/api-keys": {
         parameters: {
             query?: never;
@@ -33,7 +53,7 @@ export interface paths {
         };
         /**
          * Get Api Key Status
-         * @description Report which external API keys are configured, without exposing them.
+         * @description Test the external API keys with one small request each, without exposing them.
          */
         get: operations["get_api_key_status_api_v1_admin_api_keys_get"];
         put?: never;
@@ -476,6 +496,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Connections
+         * @description Return the connected accounts with the state of their sync.
+         */
+        get: operations["get_connections_api_v1_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/nuvio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Nuvio
+         * @description Connect a Nuvio account. The password is used once and not stored.
+         */
+        post: operations["post_nuvio_api_v1_connections_nuvio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/stremio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Stremio
+         * @description Complete the connection. Ask again while the answer has no connection yet.
+         */
+        post: operations["post_stremio_api_v1_connections_stremio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/stremio/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Stremio Link
+         * @description Create a page on which the user allows the connection with their Stremio account.
+         */
+        post: operations["post_stremio_link_api_v1_connections_stremio_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Connection
+         * @description Disconnect an account. Everything that was synced is kept.
+         */
+        delete: operations["delete_connection_api_v1_connections__service__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Connection
+         * @description Choose the profile, or whether the app's changes are sent to the account.
+         */
+        patch: operations["patch_connection_api_v1_connections__service__patch"];
+        trace?: never;
+    };
+    "/api/v1/connections/{service}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sync
+         * @description Sync now instead of waiting for the next automatic sync.
+         */
+        post: operations["post_sync_api_v1_connections__service__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games": {
         parameters: {
             query?: never;
@@ -505,7 +649,7 @@ export interface paths {
         };
         /**
          * Get Filters
-         * @description Return the genres and platforms offered in Discover.
+         * @description Return the values offered in the Discover filter.
          */
         get: operations["get_filters_api_v1_games_filters_get"];
         put?: never;
@@ -1848,16 +1992,26 @@ export interface components {
             tmdb_shows?: components["schemas"]["TmdbShowComparisonItem"][];
         };
         /**
-         * ApiKeyStatus
-         * @description Whether each external API key is configured; never contains the key itself.
+         * ApiKeyItem
+         * @description Whether the key of an external API is set and accepted; never contains the key itself.
          */
-        ApiKeyStatus: {
-            /** Igdb */
-            igdb: boolean;
-            /** Mdblist */
-            mdblist: boolean;
-            /** Tmdb */
-            tmdb: boolean;
+        ApiKeyItem: {
+            /**
+             * Api
+             * @enum {string}
+             */
+            api: "tmdb" | "mdblist" | "igdb";
+            /** Missing */
+            missing?: string[];
+            status: components["schemas"]["KeyStatus"];
+        };
+        /**
+         * ApiKeysResponse
+         * @description Result of testing every API key.
+         */
+        ApiKeysResponse: {
+            /** Items */
+            items: components["schemas"]["ApiKeyItem"][];
         };
         /**
          * BackupHistoryResponse
@@ -1999,6 +2153,8 @@ export interface components {
             short_description?: string | null;
             /** Source Url */
             source_url: string;
+            /** Subdomains */
+            subdomains?: components["schemas"]["SubdomainRank"][];
             /** Title */
             title: string;
             /**
@@ -2013,28 +2169,15 @@ export interface components {
             /** Year Rank */
             year_rank?: number | null;
         };
-        /**
-         * BoardGameUploadResponse
-         * @description An accepted CSV upload; the job writes its report to the run history.
-         */
-        BoardGameUploadResponse: {
-            /** File Name */
-            file_name: string;
-            /**
-             * Job Id
-             * Format: uuid
-             */
-            job_id: string;
+        /** Body_upload_anime_api_v1_admin_anime_upload_post */
+        Body_upload_anime_api_v1_admin_anime_upload_post: {
+            /** File */
+            file: string;
         };
         /** Body_upload_board_games_api_v1_admin_boardgames_upload_post */
         Body_upload_board_games_api_v1_admin_boardgames_upload_post: {
             /** File */
             file: string;
-            /**
-             * Per Year
-             * @default 50
-             */
-            per_year: number;
         };
         /** Body_upload_import_file_api_v1_imports__source__post */
         Body_upload_import_file_api_v1_imports__source__post: {
@@ -2468,6 +2611,62 @@ export interface components {
             unmapped_ranges?: components["schemas"]["EpisodeRangeSpan"][];
         };
         /**
+         * ConnectionResponse
+         * @description A connected account. The saved sign-in is never part of it.
+         */
+        ConnectionResponse: {
+            /** Account Name */
+            account_name: string;
+            /** Error */
+            error?: string | null;
+            last_result?: components["schemas"]["SyncResult"] | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+            /** Next Sync At */
+            next_sync_at?: string | null;
+            /**
+             * Problem Count
+             * @default 0
+             */
+            problem_count: number;
+            /** Problems */
+            problems?: components["schemas"]["SyncProblem"][];
+            /** Profile Id */
+            profile_id?: number | null;
+            /** Profiles */
+            profiles?: components["schemas"]["SyncProfile"][];
+            progress?: components["schemas"]["SyncProgress"] | null;
+            /** Send Changes */
+            send_changes: boolean;
+            /**
+             * Service
+             * @enum {string}
+             */
+            service: "stremio" | "nuvio";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "running" | "ok" | "error" | "signed_out" | "choose_profile";
+            /**
+             * Title Count
+             * @default 0
+             */
+            title_count: number;
+        };
+        /** ConnectionUpdateRequest */
+        ConnectionUpdateRequest: {
+            /** Profile Id */
+            profile_id?: number | null;
+            /** Send Changes */
+            send_changes?: boolean | null;
+        };
+        /** ConnectionsResponse */
+        ConnectionsResponse: {
+            /** Items */
+            items: components["schemas"]["ConnectionResponse"][];
+        };
+        /**
          * CrewMemberItem
          * @description Director or key crew member summary.
          */
@@ -2636,10 +2835,20 @@ export interface components {
          * @description Detail page of a video game.
          */
         GameDetailResponse: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Critic Count */
+            critic_count?: number | null;
+            /** Critic Score */
+            critic_score?: number | null;
             /** Developers */
             developers?: string[];
             /** External Id */
             external_id: string;
+            /** Game Modes */
+            game_modes?: string[];
+            /** Game Type */
+            game_type?: string | null;
             /** Genres */
             genres?: string[];
             /**
@@ -2652,10 +2861,18 @@ export interface components {
              * Format: uuid
              */
             media_id: string;
+            /** Perspectives */
+            perspectives?: string[];
             /** Platforms */
             platforms?: string[];
+            /** Player Count */
+            player_count?: number | null;
+            /** Player Score */
+            player_score?: number | null;
             /** Poster Path */
             poster_path?: string | null;
+            /** Publishers */
+            publishers?: string[];
             /** Rating Count */
             rating_count?: number | null;
             /** Release Date */
@@ -2664,16 +2881,24 @@ export interface components {
             release_year?: number | null;
             /** Score */
             score?: number | null;
+            /** Screenshots */
+            screenshots?: components["schemas"]["GameScreenshot"][];
+            /** Series */
+            series?: string[];
             /** Source Url */
             source_url?: string | null;
             /** Summary */
             summary?: string | null;
+            /** Themes */
+            themes?: string[];
             /** Title */
             title: string;
+            /** Trailer Url */
+            trailer_url?: string | null;
         };
         /**
          * GameFilterOption
-         * @description One genre or platform of the Discover filter.
+         * @description One value of the Discover filter.
          */
         GameFilterOption: {
             /** Id */
@@ -2683,14 +2908,30 @@ export interface components {
         };
         /**
          * GameFiltersResponse
-         * @description Genres and platforms offered in Discover.
+         * @description Values offered in Discover.
          */
         GameFiltersResponse: {
+            /** Game Modes */
+            game_modes?: components["schemas"]["GameFilterOption"][];
             /** Genres */
             genres?: components["schemas"]["GameFilterOption"][];
             /** Platforms */
             platforms?: components["schemas"]["GameFilterOption"][];
+            /** Themes */
+            themes?: components["schemas"]["GameFilterOption"][];
         };
+        /**
+         * GameScreenshot
+         * @description A picture of the game on IGDB.
+         */
+        GameScreenshot: {
+            /** Thumbnail Url */
+            thumbnail_url: string;
+            /** Url */
+            url: string;
+        };
+        /** @enum {string} */
+        GameSort: "relevance" | "popularity" | "rating" | "release_date" | "title" | "anticipated";
         /**
          * GameTimeToBeatResponse
          * @description Average completion times from IGDB users, in minutes.
@@ -2959,6 +3200,8 @@ export interface components {
             /** Lost Leases Count */
             lost_leases_count: number;
         };
+        /** @enum {string} */
+        KeyStatus: "missing" | "ok" | "rejected" | "limited" | "unreachable";
         /**
          * LaneJobItem
          * @description Operational item representation for an active job in a lane.
@@ -3514,6 +3757,16 @@ export interface components {
             /** Tmdb Ranges */
             tmdb_ranges?: components["schemas"]["EpisodeRangeSpan"][];
         };
+        /** NuvioConnectRequest */
+        NuvioConnectRequest: {
+            /** Email */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
         /**
          * OtherRelatedAnimeEntry
          * @description Related anime entry not already represented in main_seasons or specials_season.
@@ -3780,7 +4033,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "app" | "trakt" | "mal" | "hltb";
+            source: "app" | "trakt" | "mal" | "hltb" | "stremio" | "nuvio";
             /**
              * Updated At
              * Format: date-time
@@ -4380,6 +4633,8 @@ export interface components {
             /** Type */
             type?: string | null;
         };
+        /** @enum {string} */
+        SortDirection: "asc" | "desc";
         /**
          * StatsBreakdowns
          * @description Categorical breakdowns across watched and tracked media (PRD §9).
@@ -4442,6 +4697,85 @@ export interface components {
              * @default 0
              */
             total_active_days: number;
+        };
+        /** StremioConnectRequest */
+        StremioConnectRequest: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * StremioConnectResponse
+         * @description `connection` is empty until the user has signed in on Stremio's page.
+         */
+        StremioConnectResponse: {
+            connection?: components["schemas"]["ConnectionResponse"] | null;
+        };
+        /**
+         * StremioLinkResponse
+         * @description Open `link` and sign in there; `code` then completes the connection.
+         */
+        StremioLinkResponse: {
+            /** Code */
+            code: string;
+            /** Link */
+            link: string;
+        };
+        /** @enum {string} */
+        Subdomain: "abstract" | "childrens" | "customizable" | "family" | "party" | "strategy" | "thematic" | "wargames";
+        /**
+         * SubdomainRank
+         * @description A BGG subdomain of a game, with its rank there if the file had one.
+         */
+        SubdomainRank: {
+            id: components["schemas"]["Subdomain"];
+            /** Name */
+            name: string;
+            /** Rank */
+            rank?: number | null;
+        };
+        /** SyncProblem */
+        SyncProblem: {
+            /** External Id */
+            external_id: string;
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+        };
+        /** SyncProfile */
+        SyncProfile: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** SyncProgress */
+        SyncProgress: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * SyncResult
+         * @description What the last sync added.
+         */
+        SyncResult: {
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Titles
+             * @default 0
+             */
+            titles: number;
+            /**
+             * Watches
+             * @default 0
+             */
+            watches: number;
         };
         /**
          * TimeLeftItem
@@ -4522,6 +4856,8 @@ export interface components {
          * @description Card of a book, board game or video game in search and browse results.
          */
         TitleCardItem: {
+            /** Details */
+            details?: string | null;
             /** External Id */
             external_id: string;
             /**
@@ -4534,14 +4870,20 @@ export interface components {
             library_status?: string | null;
             /** Poster Path */
             poster_path?: string | null;
+            /** Release Date */
+            release_date?: string | null;
             /** Release Year */
             release_year?: number | null;
             /** Score */
             score?: number | null;
             /** Subtitle */
             subtitle?: string | null;
+            /** Tags */
+            tags?: string[];
             /** Title */
             title: string;
+            /** Votes */
+            votes?: number | null;
         };
         /** @enum {string} */
         TitleKind: "book" | "boardgame" | "game";
@@ -4742,6 +5084,19 @@ export interface components {
             tmdb_url: string;
         };
         /**
+         * UploadJobResponse
+         * @description The job that loads the uploaded file.
+         */
+        UploadJobResponse: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /**
          * UserResponse
          * @description Serialized representation of current authenticated user profile.
          */
@@ -4918,7 +5273,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "app" | "trakt" | "mal" | "hltb";
+            source: "app" | "trakt" | "mal" | "hltb" | "stremio" | "nuvio";
             /** Title */
             title: string;
             /** Tmdb Id */
@@ -5166,6 +5521,39 @@ export interface operations {
             };
         };
     };
+    upload_anime_api_v1_admin_anime_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_anime_api_v1_admin_anime_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_api_key_status_api_v1_admin_api_keys_get: {
         parameters: {
             query?: never;
@@ -5181,7 +5569,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiKeyStatus"];
+                    "application/json": components["schemas"]["ApiKeysResponse"];
                 };
             };
         };
@@ -5236,7 +5624,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BoardGameUploadResponse"];
+                    "application/json": components["schemas"]["UploadJobResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5746,7 +6134,8 @@ export interface operations {
                 year_to?: number | null;
                 players?: number | null;
                 max_playtime?: number | null;
-                sort_by?: "geek_rating" | "rank" | "year" | "title";
+                subdomain?: components["schemas"]["Subdomain"] | null;
+                sort_by?: "geek_rating" | "rank" | "votes" | "year" | "title";
                 cursor?: string | null;
             };
             header?: never;
@@ -5937,19 +6326,226 @@ export interface operations {
             };
         };
     };
+    get_connections_api_v1_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsResponse"];
+                };
+            };
+        };
+    };
+    post_nuvio_api_v1_connections_nuvio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuvioConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_stremio_api_v1_connections_stremio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StremioConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StremioConnectResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_stremio_link_api_v1_connections_stremio_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StremioLinkResponse"];
+                };
+            };
+        };
+    };
+    delete_connection_api_v1_connections__service__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: "stremio" | "nuvio";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_connection_api_v1_connections__service__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: "stremio" | "nuvio";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sync_api_v1_connections__service__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: "stremio" | "nuvio";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_games_api_v1_games_get: {
         parameters: {
             query?: {
                 mode?: "discover" | "trending" | "search";
                 q?: string | null;
                 genre?: number[];
+                excluded_genre?: number[];
+                theme?: number[];
+                excluded_theme?: number[];
+                game_mode?: number[];
                 platform?: number[];
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
+                min_votes?: number | null;
                 hide_unreleased?: boolean;
                 exclude_status?: string[];
-                sort_by?: "popularity" | "rating" | "newest" | "anticipated";
+                sort_by?: components["schemas"]["GameSort"] | null;
+                sort_dir?: components["schemas"]["SortDirection"] | null;
                 cursor?: string | null;
             };
             header?: never;

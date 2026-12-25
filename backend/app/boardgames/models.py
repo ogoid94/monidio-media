@@ -7,7 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, Numeric, String, Text, func, text
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -25,6 +25,8 @@ class BoardGame(Base):
     __tablename__ = "boardgames"
     __table_args__ = (
         Index("ix_boardgames_geek_rating", text("geek_rating DESC NULLS LAST"), "bgg_id"),
+        Index("ix_boardgames_users_rated", text("users_rated DESC NULLS LAST"), "bgg_id"),
+        Index("ix_boardgames_subdomains", "subdomains", postgresql_using="gin"),
         Index("ix_boardgames_year", "release_year", text("geek_rating DESC NULLS LAST")),
         Index(
             "ix_boardgames_title_trgm",
@@ -59,6 +61,12 @@ class BoardGame(Base):
     geek_rating: Mapped[Decimal | None] = mapped_column(Numeric(5, 3), nullable=True)
     users_rated: Mapped[int | None] = mapped_column(Integer, nullable=True)
     overall_rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Keys of app.boardgames.subdomains
+    subdomains: Mapped[list[str]] = _names()
+    #: Subdomain -> rank within it
+    subdomain_ranks: Mapped[dict[str, int] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
     designers: Mapped[list[str]] = _names()
     categories: Mapped[list[str]] = _names()
     mechanics: Mapped[list[str]] = _names()

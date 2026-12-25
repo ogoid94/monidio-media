@@ -29,6 +29,7 @@ from app.users.models import List, User
 pytestmark = pytest.mark.docker
 
 WALLS, RUNNING, DOUBLE, HALF, CLASH = 5001, 5002, 5003, 5004, 5005
+FILM, TWO_FILMS = 6001, 6002
 #: AniList ID -> (episodes, status)
 ENTRIES: dict[int, tuple[int | None, str]] = {
     101: (25, "FINISHED"),
@@ -41,6 +42,7 @@ ENTRIES: dict[int, tuple[int | None, str]] = {
     130: (2, "FINISHED"),
     140: (3, "FINISHED"),
     141: (3, "FINISHED"),
+    150: (1, "FINISHED"),
 }
 MAPPINGS = [
     (f"tmdb_show:{WALLS}:s1", "1-25", "anilist:101", "1-25"),
@@ -54,6 +56,12 @@ MAPPINGS = [
     (f"tmdb_show:{HALF}:s1", "1-4", "anilist:130", "1-2|2"),
     (f"tmdb_show:{CLASH}:s1", "1-3", "anilist:140", "1-3"),
     (f"tmdb_show:{CLASH}:s1", "1-3", "anilist:141", "1-3"),
+    ("anilist:150", "1", f"tmdb_movie:{FILM}", "1"),
+    (f"tmdb_movie:{FILM}", "1", "anilist:150", "1"),
+    (f"tmdb_movie:{TWO_FILMS}", "1", "anilist:140", "1"),
+    (f"tmdb_movie:{TWO_FILMS}", "1", "anilist:141", "1"),
+    # Other providers of the same entry must not be mistaken for TMDB shows
+    ("anilist:101", "1-25", f"tvdb_show:{CLASH}:s1", "1-25"),
 ]
 
 
@@ -276,13 +284,37 @@ async def test_what_has_no_exact_match_is_reported(
         ("Show 5001", "season 3 rating", "Split into 2 entries on AniList"),
         ("Show 5005", "S1E1", "Matches several AniList episodes"),
         ("Show 777", "S1E1", "No matching AniList episode"),
-        ("Film", "watched", "Anime movies can't be matched with AniList automatically"),
+        ("Film", "watched", "No matching AniList entry"),
     }
     assert counts.anime_skipped == report.anime_skipped_count == 7
     assert len(report.warnings) == 1 and "7 anime item(s)" in report.warnings[0]
     async with importer.factory() as session:
         assert (await session.scalars(select(WatchEvent.media_id))).all() == [tv.id]
         assert (await session.scalars(select(Rating.id))).all() == []
+
+
+async def test_anime_movies_are_saved_on_their_entry(
+    importer: Importer, anime: dict[int, uuid.UUID]
+) -> None:
+    def film(tmdb_id: int, **extra: Any) -> dict[str, Any]:
+        return {"movie": {"title": f"Film {tmdb_id}", "ids": {"tmdb": tmdb_id}}, **extra}
+
+    counts, report = await importer.trakt(
+        history=[
+            film(FILM, watched_at="2024-03-01T20:00:00Z"),
+            film(TWO_FILMS, watched_at="2024-03-02T20:00:00Z"),
+        ],
+        ratings=[film(FILM, rating=9, rated_at="2024-03-01T20:00:00Z")],
+    )
+    assert await importer.watches() == [(150, 1, "03-01 20:00", "trakt")]
+    assert await importer.statuses() == {150: "completed"}
+    async with importer.factory() as session:
+        rating = (await session.scalars(select(Rating))).one()
+        assert (rating.media_id, rating.episode_number, rating.rating) == (anime[150], None, 9)
+    assert [(e.title, e.reason) for e in report.anime_skipped] == [
+        ("Film 6002", "No matching AniList entry")
+    ]
+    assert counts.anime_skipped == 1
 
 
 async def test_ratings_of_single_entries(
@@ -417,7 +449,7 @@ async def test_title_missing_on_tmdb_is_reported(
     async def not_found(*_: object, **__: object) -> None:
         raise TmdbNotFoundError("TMDB resource not found: /movie/42")
 
-    monkeypatch.setattr("app.imports.trakt_reconciler.ensure_stored", not_found)
+    monkeypatch.setattr("app.imports.titles.ensure_stored", not_found)
     movie = {"title": "Lost Film", "ids": {"tmdb": 42}}
     counts, report = await importer.trakt(
         history=[{"watched_at": "2024-05-01T19:00:00.000Z", "type": "movie", "movie": movie}]

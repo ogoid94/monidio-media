@@ -6,6 +6,7 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import SortControl from '$lib/components/ui/SortControl.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import LibraryBulkBar from './LibraryBulkBar.svelte';
   import LibraryTable from './LibraryTable.svelte';
@@ -22,6 +23,12 @@
   const dispatch = createEventDispatcher<{ statusChange: void; emptyAction: void }>();
 
   type SortBy = 'updated_at' | 'rating' | 'title' | 'release_year';
+  const SORTS: { id: SortBy; label: string }[] = [
+    { id: 'updated_at', label: 'Recently Updated' },
+    { id: 'rating', label: 'Your Rating' },
+    { id: 'release_year', label: 'Release Year' },
+    { id: 'title', label: 'Title' }
+  ];
 
   let statusTabs: { id: LibraryStatus | ''; label: string }[];
   $: statusTabs = [{ id: '', label: 'All' }, ...statusOptions(kind)];
@@ -100,16 +107,6 @@
     searchTimer = setTimeout(reload, 250);
   }
 
-  function handleSortChange() {
-    sortDir = sortBy === 'title' ? 'asc' : 'desc';
-    reload();
-  }
-
-  function toggleSortDir() {
-    sortDir = sortDir === 'desc' ? 'asc' : 'desc';
-    reload();
-  }
-
   function clearFilters() {
     search = '';
     followedOnly = false;
@@ -175,28 +172,16 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
-      <div class="flex items-center gap-1.5">
-        <select
-          aria-label="Sort library by"
-          bind:value={sortBy}
-          on:change={handleSortChange}
-          class="glass-input !py-1.5"
-        >
-          <option value="updated_at">Recently Updated</option>
-          <option value="rating">Your Rating</option>
-          <option value="release_year">Release Year</option>
-          <option value="title">Title</option>
-        </select>
-        <button
-          type="button"
-          on:click={toggleSortDir}
-          aria-label="Sort direction: {sortDir === 'desc' ? 'descending' : 'ascending'}"
-          title={sortDir === 'desc' ? 'Descending' : 'Ascending'}
-          class="glass-control !px-3 font-mono"
-        >
-          {sortDir === 'desc' ? '↓' : '↑'}
-        </button>
-      </div>
+      <SortControl
+        label="Sort library by"
+        options={SORTS}
+        value={sortBy}
+        dir={sortDir}
+        on:change={(e) => {
+          ({ value: sortBy, dir: sortDir } = e.detail);
+          reload();
+        }}
+      />
 
       <SegmentedTabs
         label="Layout"

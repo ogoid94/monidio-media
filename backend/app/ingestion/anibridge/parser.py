@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app.catalog.anibridge import (
+    OTHER_PROVIDERS,
     ParsedRangeSegment,
     parse_single_range,
 )
@@ -22,7 +23,7 @@ _DESCRIPTOR_RE = re.compile(
 )
 _SEASON_SCOPE_RE = re.compile(r"^s(?P<season>\d+)$", re.IGNORECASE)
 
-SUPPORTED_PROVIDERS = frozenset({"anilist", "tmdb_show"})
+SUPPORTED_PROVIDERS = frozenset({"anilist", *OTHER_PROVIDERS})
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +45,7 @@ class ParsedDescriptor:
 
 @dataclass(frozen=True, slots=True)
 class ParsedMappingEdge:
-    """Validated directional mapping edge between anilist and tmdb_show."""
+    """Validated directional mapping edge between AniList and a TMDB or TVDB title."""
 
     source_provider: str
     source_id: int
@@ -97,10 +98,10 @@ def parse_descriptor(raw: str) -> ParsedDescriptor | None:
         if scope is not None:
             return None
         canonical = f"anilist:{entry_id}"
-    elif provider == "tmdb_show":
+    elif provider in ("tmdb_show", "tvdb_show"):
         if scope is None or not _SEASON_SCOPE_RE.match(scope):
             return None
-        canonical = f"tmdb_show:{entry_id}:{scope}"
+        canonical = f"{provider}:{entry_id}:{scope}"
     else:
         canonical = f"{provider}:{entry_id}" + (f":{scope}" if scope else "")
 
@@ -152,7 +153,7 @@ def parse_anibridge_json(
     *,
     release_fallback_version: str = "latest",
 ) -> ParsedAniBridgeDataset:
-    """Validate and extract directional `anilist` <-> `tmdb_show` edges from parsed JSON."""
+    """Validate and extract the edges between AniList and TMDB or TVDB titles."""
     if not isinstance(data, dict):
         raise ValueError("AniBridge dataset root must be a JSON object.")
 
@@ -210,6 +211,10 @@ def parse_anibridge_json(
 
             if src_desc.provider == tgt_desc.provider:
                 result.malformed_count += 1
+                continue
+
+            if "anilist" not in (src_desc.provider, tgt_desc.provider):
+                result.ignored_provider_count += 1
                 continue
 
             if not isinstance(range_map, dict) or not range_map:

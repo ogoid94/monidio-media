@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatYear, todayIso } from '$lib/utils/dates';
+  import { formatCompact, formatShortDate, formatYear, todayIso } from '$lib/utils/dates';
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -23,8 +23,12 @@
   export let mediaId: string | null = null;
   export let kind: MediaKind;
   export let title: string;
-  /** Author of a book. */
+  /** Author of a book, developer of a video game, players and play time of a board game. */
   export let subtitle: string | null = null;
+  /** Genres or subdomains, shown after the year. */
+  export let tags: string[] = [];
+  /** One more line: platforms of a video game, ranks of a board game. */
+  export let details: string | null = null;
   export let releaseYear: number | null = null;
   export let posterPath: string | null = null;
   export let tmdbId: number | null = null;
@@ -40,6 +44,7 @@
   export let anilistScore: number | null = null;
   /** BGG or IGDB rating on a 0-10 scale. */
   export let score: number | null = null;
+  export let votes: number | null = null;
   export let isAdult = false;
   export let rank: number | null = null;
   export let episodesWatched = 0;
@@ -95,6 +100,13 @@
           airingStatus === 'not_yet_released' ||
           (releaseDate != null && releaseDate !== '' && releaseDate > today) ||
           (releaseDate == null && releaseYear != null && releaseYear > currentYear));
+
+  $: released =
+    kind === 'game' && isUnreleased && releaseDate
+      ? formatShortDate(releaseDate)
+      : releaseYear == null && isTitleKind(kind) && kind !== 'game'
+        ? 'Year unknown'
+        : formatYear(releaseYear);
 
   $: href = mediaHref({
     kind,
@@ -295,11 +307,12 @@
         {#if subtitle}
           <p class="text-[11px] text-slate-300 mt-0.5 truncate" title={subtitle}>{subtitle}</p>
         {/if}
-        <p class="text-[11px] text-slate-400 mt-0.5">
-          {releaseYear == null && isTitleKind(kind) && kind !== 'game'
-            ? 'Year unknown'
-            : formatYear(releaseYear)}
+        <p class="text-[11px] text-slate-400 mt-0.5 truncate" title={tags.join(', ') || undefined}>
+          {released}{tags.length > 0 ? ` · ${tags.slice(0, 2).join(', ')}` : ''}
         </p>
+        {#if details}
+          <p class="text-[11px] text-slate-400 mt-0.5 truncate" title={details}>{details}</p>
+        {/if}
         {#if reason}
           <p
             class="text-[10px] leading-snug text-indigo-300/90 mt-1 truncate"
@@ -359,6 +372,12 @@
           <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
         {/if}
 
+        {#if votes && rating == null && !isUnreleased}
+          <span
+            class="text-slate-400 text-[10px] font-medium"
+            title="{votes.toLocaleString('en-US')} votes">{formatCompact(votes)} votes</span
+          >
+        {/if}
         {#if progressText}
           <span class="text-slate-400 text-[10px] font-medium">{progressText}</span>
         {:else if nextEpisode && status !== 'dropped'}

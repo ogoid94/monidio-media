@@ -4,7 +4,10 @@ import { writable, get } from 'svelte/store';
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
-const STORAGE_KEY = 'monidio_theme';
+/** Same key in app.html, which sets the theme before the first paint. */
+const STORAGE_KEY = 'monidio_appearance';
+/** Used until December 2026: one tap on the header button pinned the theme for good. */
+const OLD_STORAGE_KEY = 'monidio_theme';
 const LIGHT_THEME_COLOR = '#f5f6fa';
 const DARK_THEME_COLOR = '#06070b';
 
@@ -57,6 +60,7 @@ if (browser) {
   themePreference.subscribe((pref) => {
     try {
       localStorage.setItem(STORAGE_KEY, pref);
+      localStorage.removeItem(OLD_STORAGE_KEY);
     } catch {
       // ignore storage errors
     }
@@ -75,6 +79,10 @@ if (browser) {
       }
     };
     mq.addEventListener('change', handleMediaChange);
+    // An installed app on a phone can miss the change while it is in the background
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') handleMediaChange();
+    });
   }
 }
 
@@ -82,7 +90,8 @@ export function setTheme(pref: ThemePreference): void {
   themePreference.set(pref);
 }
 
-export function cycleTheme(): void {
-  const current = get(resolvedTheme);
-  setTheme(current === 'dark' ? 'light' : 'dark');
+/** Switch to the other theme; choosing the device's own theme follows the device again. */
+export function toggleTheme(): void {
+  const next: ResolvedTheme = get(resolvedTheme) === 'dark' ? 'light' : 'dark';
+  setTheme(next === getSystemTheme() ? 'system' : next);
 }

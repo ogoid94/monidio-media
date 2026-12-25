@@ -33,17 +33,37 @@ PORTAL = raw_game(
     name="Portal 2",
     summary="Puzzles",
     genres=[{"id": 9, "name": "Puzzle"}],
-    platforms=[{"id": 6, "name": "PC (Microsoft Windows)"}],
+    platforms=[
+        {"id": 999, "name": "Old Console"},
+        {"id": 9, "name": "PlayStation 3", "abbreviation": "PS3"},
+        {"id": 12, "name": "Xbox 360", "abbreviation": "X360"},
+        {"id": 6, "name": "PC (Microsoft Windows)", "abbreviation": "PC"},
+    ],
+    themes=[{"id": 18, "name": "Science fiction"}],
     cover={"id": 1, "image_id": "co1rs4"},
     involved_companies=[
         {"developer": True, "company": {"name": "Valve"}},
-        {"developer": False, "company": {"name": "EA"}},
+        {"developer": False, "publisher": True, "company": {"name": "EA"}},
+    ],
+    game_type=0,
+    collections=[{"id": 1, "name": "Portal"}],
+    game_modes=[{"id": 1, "name": "Single player"}, {"id": 3, "name": "Co-operative"}],
+    player_perspectives=[{"id": 1, "name": "First person"}],
+    aggregated_rating=95.2,
+    aggregated_rating_count=20,
+    rating=90.04,
+    rating_count=2980,
+    screenshots=[{"id": 1, "image_id": "sc1"}, {"id": 2}, {"id": 3, "image_id": "sc3"}],
+    videos=[
+        {"id": 1, "name": "Gameplay", "video_id": "aaaaaaaaaaa"},
+        {"id": 2, "name": "Launch Trailer", "video_id": "bbbbbbbbbbb"},
+        {"id": 3, "name": "Trailer", "video_id": "bad id&x=1"},
     ],
     total_rating=91.64,
     total_rating_count=3000,
     url="https://www.igdb.com/games/portal-2",
 )
-EROTIC = raw_game(500, themes=[42])
+EROTIC = raw_game(500, themes=[{"id": 42, "name": "Erotic"}])
 
 
 class Igdb:
@@ -78,7 +98,11 @@ class Igdb:
             return httpx.Response(200, json=[{"game_id": i, "value": 1} for i in self.popular])
         if request.url.path.endswith("/game_time_to_beats"):
             return httpx.Response(200, json=self.times)
-        if request.url.path.endswith(("/genres", "/platforms")):
+        if request.url.path.endswith("/themes"):
+            return httpx.Response(
+                200, json=[{"id": 42, "name": "Erotic"}, {"id": 1, "name": "Action"}]
+            )
+        if request.url.path.endswith(("/genres", "/platforms", "/game_modes")):
             return httpx.Response(200, json=[{"id": 6, "name": "PC"}, {"id": 167, "name": "PS5"}])
         found = self.games
         if match := re.search(r"id = \(([\d,]+)\)", body):
@@ -122,13 +146,16 @@ async def test_discover_filters_are_sent_to_igdb(
 ) -> None:
     page = await get(
         async_client, user_headers, genre=[9, 12], platform=[6], year_from=2010, year_to=2012,
-        min_rating=7.5, hide_unreleased=True, sort_by="rating",
+        min_rating=7.5, hide_unreleased=True, sort_by="rating", theme=[1], excluded_theme=[19],
+        excluded_genre=[14], game_mode=[3],
     )
     card = page["items"][0]
     assert (card["title"], card["subtitle"], card["score"]) == ("Portal 2", "Valve", 9.2)
     body = igdb.bodies[0]
     for part in (
-        "version_parent = null", "themes != (42)", "genres = (9,12)", "platforms = (6)",
+        "version_parent = null", "themes != (42)", "genres = [9,12]", "platforms = (6)",
+        "themes = [1]", "(themes = null | themes != (19))", "game_modes = [3]",
+        "(genres = null | genres != (14))", "total_rating_count >= 20",
         "first_release_date >= 1262304000", "first_release_date < 1356998400",
         "total_rating >= 75", "sort total_rating desc;",
     ):
@@ -137,6 +164,70 @@ async def test_discover_filters_are_sent_to_igdb(
         "/api/v1/games", headers=user_headers, params={"genre": "1); fields *"}
     )
     assert invalid.status_code == 422
+
+
+async def test_sorting_and_minimum_votes(
+    async_client: httpx.AsyncClient, user_headers: dict[str, str], igdb: Igdb
+) -> None:
+    expected = {
+        "popularity": "total_rating_count desc",
+        "rating": "total_rating desc",
+        "release_date": "first_release_date desc",
+        "title": "name asc",
+        "anticipated": "hypes desc",
+    }
+    for sort_by, sort in expected.items():
+        await get(async_client, user_headers, sort_by=sort_by)
+        assert f" sort {sort};" in igdb.bodies[-1], sort_by
+    assert "first_release_date >= " in igdb.bodies[-1]
+    await get(async_client, user_headers, sort_by="release_date", sort_dir="asc")
+    assert " sort first_release_date asc;" in igdb.bodies[-1]
+    # A chosen minimum replaces the one that keeps unknown games off the top
+    await get(async_client, user_headers, sort_by="rating", min_votes=5)
+    assert "total_rating_count >= 5" in igdb.bodies[-1]
+    assert "total_rating_count >= 20" not in igdb.bodies[-1]
+    for bad in ({"sort_by": "hypes"}, {"sort_dir": "up"}, {"min_votes": 0}, {"theme": "x"}):
+        response = await async_client.get("/api/v1/games", headers=user_headers, params=bad)
+        assert response.status_code == 422, bad
+
+
+async def test_search_can_be_filtered_and_sorted(
+    async_client: httpx.AsyncClient, user_headers: dict[str, str], igdb: Igdb
+) -> None:
+    await get(async_client, user_headers, mode="search", q="portal two", platform=[6])
+    assert 'search "portal two";' in igdb.bodies[-1]
+    assert "platforms = (6)" in igdb.bodies[-1]
+    assert "sort " not in igdb.bodies[-1]
+    # IGDB refuses "search" together with "sort"
+    await get(
+        async_client, user_headers, mode="search", q='portal "two', sort_by="release_date"
+    )
+    body = igdb.bodies[-1]
+    assert 'name ~ *"portal"* & name ~ *"two"*' in body
+    assert "sort first_release_date desc;" in body
+    assert "search" not in body
+
+
+async def test_cards_show_genres_platforms_and_votes(
+    async_client: httpx.AsyncClient, user_headers: dict[str, str], igdb: Igdb
+) -> None:
+    igdb.games = [
+        PORTAL,
+        raw_game(
+            2,
+            first_release_date=4_000_000_000,
+            genres=[{"id": 12, "name": "Role-playing (RPG)"}, {"id": 33, "name": "Arcade"}],
+            platforms=[{"id": 167, "name": "PlayStation 5"}],
+        ),
+        raw_game(3, first_release_date=None),
+    ]
+    cards = (await get(async_client, user_headers))["items"]
+    assert (cards[0]["details"], cards[0]["votes"]) == ("PC, PS3, X360 +1", 3000)
+    assert (cards[1]["tags"], cards[1]["details"]) == (["RPG", "Arcade"], "PlayStation 5")
+    assert (cards[1]["release_date"], cards[1]["is_unreleased"]) == ("2096-10-02", True)
+    assert (cards[2]["details"], cards[2]["tags"], cards[2]["release_date"]) == (None, [], None)
+    # The large fields are only loaded for the page of one game
+    assert "screenshots" not in igdb.bodies[-1]
 
 
 async def test_search_text_cannot_change_the_query(
@@ -241,6 +332,15 @@ async def test_detail_and_filters(
     assert (detail["release_date"], detail["developers"]) == ("2011-04-18", ["Valve"])
     assert (detail["score"], detail["is_unreleased"]) == (9.2, False)
     assert detail["poster_path"].endswith("/t_cover_big/co1rs4.jpg")
+    assert (detail["publishers"], detail["series"]) == (["EA"], ["Portal"])
+    assert detail["game_modes"] == ["Single player", "Co-operative"]
+    assert (detail["themes"], detail["perspectives"]) == (["Science fiction"], ["First person"])
+    assert (detail["critic_score"], detail["critic_count"]) == (9.5, 20)
+    assert (detail["player_score"], detail["player_count"]) == (9.0, 2980)
+    assert detail["game_type"] is None
+    assert detail["trailer_url"] == "https://www.youtube.com/watch?v=bbbbbbbbbbb"
+    assert detail["backdrop_path"].endswith("/t_1080p/sc1.jpg")
+    assert [s["url"][-7:] for s in detail["screenshots"]] == ["sc1.jpg", "sc3.jpg"]
     async with session_factory() as session:
         assert (await session.scalars(select(Game))).all() == []
     missing = await async_client.get("/api/v1/games/73", headers=user_headers)
@@ -248,6 +348,41 @@ async def test_detail_and_filters(
     assert (await async_client.get("/api/v1/games/abc", headers=user_headers)).status_code == 422
     options = await get(async_client, user_headers, "/filters")
     assert options["platforms"][0] == {"id": 6, "name": "PC"}
+    assert options["themes"] == [{"id": 1, "name": "Action"}]
+
+
+async def test_stored_game_is_completed_when_its_page_is_opened(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    igdb: Igdb,
+    session_factory: SessionMaker,
+    sample_titles: dict[str, Media],
+) -> None:
+    """Games stored by an older version or an import have no details yet."""
+
+    async def stored() -> Game:
+        async with session_factory() as session:
+            return (await session.scalars(select(Game).where(Game.igdb_id == 72))).one()
+
+    igdb.failures = [503, 503, 503]
+    offline = await get(async_client, user_headers, "/72")
+    assert (offline["title"], offline["publishers"]) == ("Portal 2", [])
+    assert (await stored()).details is None
+
+    assert (await get(async_client, user_headers, "/72"))["publishers"] == ["EA"]
+    assert ((await stored()).details or {})["series"] == ["Portal"]
+    asked = len(igdb.bodies)
+    assert (await get(async_client, user_headers, "/72"))["publishers"] == ["EA"]
+    assert len(igdb.bodies) == asked
+
+    # An import knows a game only from a list, which must not remove the details
+    async with session_factory() as session:
+        found = parse_game(PORTAL)
+        assert found is not None
+        assert found.details is None
+        await games.store_game(session, found)
+        await session.commit()
+    assert ((await stored()).details or {})["series"] == ["Portal"]
 
 
 async def test_time_to_beat(
@@ -318,7 +453,7 @@ async def test_backoff_then_502(
     igdb.failures = [429, 500]
     assert ids(await get(async_client, user_headers)) == ["72"]
     igdb.failures = [503, 503, 503]
-    response = await async_client.get("/api/v1/games?sort_by=newest", headers=user_headers)
+    response = await async_client.get("/api/v1/games?sort_by=release_date", headers=user_headers)
     assert response.status_code == 502
 
 
@@ -350,6 +485,7 @@ async def test_refresh_updates_due_games_and_restores_missing_ones(
                     user_id=user.id, media_id=sample_titles[name].id, status="plan_to_watch"
                 )
             )
+        await session.execute(update(Game).values(details={}))
         await session.commit()
 
     # Only the unreleased game is due
@@ -384,3 +520,7 @@ def test_parse_game_handles_missing_and_old_values() -> None:
     assert old is not None
     assert old.first_release_date == date(1958, 10, 21)
     assert (old.rating, old.genres, old.is_adult) == (None, (), False)
+    bare = parse_game({"id": 1, "name": "Bare", "game_type": 8}, with_details=True)
+    assert bare is not None
+    assert bare.details is not None
+    assert (bare.details.game_type, bare.details.trailer_url) == ("Remake", None)

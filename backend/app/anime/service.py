@@ -25,13 +25,16 @@ from app.anime.schemas import (
     RelatedAnimeItem,
     SortDirection,
 )
-from app.anime.tmdb_lookup import (
+from app.anime.show_lookup import (
     AnimeMatch,
+    AnimeShowLookup,
     NoAnimeMatchError,
-    TmdbAnimeLookup,
-    load_tmdb_anime_lookup,
+    find_tmdb_titles,
+    find_tvdb_shows,
+    load_anime_movie_lookup,
+    load_anime_show_lookup,
 )
-from app.catalog.anibridge import AniBridgeMapping
+from app.catalog.anibridge import edges_with_anilist
 from app.core.datetime_utils import current_anime_season
 from app.core.pagination import (
     decode_cursor as decode_shared_cursor,
@@ -49,13 +52,16 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "AnimeMatch",
+    "AnimeShowLookup",
     "NoAnimeMatchError",
-    "TmdbAnimeLookup",
+    "find_tmdb_titles",
+    "find_tvdb_shows",
     "get_anime_detail",
     "get_anime_summaries_by_media_ids",
     "list_anime",
     "list_trending_anime",
-    "load_tmdb_anime_lookup",
+    "load_anime_movie_lookup",
+    "load_anime_show_lookup",
     "resolve_anime_by_mal_ids",
 ]
 
@@ -198,18 +204,7 @@ def _resolve_hide_unmapped(
 
 def _anibridge_mapped_exists_clause() -> sa.ColumnElement[bool]:
     return exists(
-        select(1).where(
-            or_(
-                and_(
-                    AniBridgeMapping.source_provider == "anilist",
-                    AniBridgeMapping.source_id == anime_view.c.anilist_id,
-                ),
-                and_(
-                    AniBridgeMapping.target_provider == "anilist",
-                    AniBridgeMapping.target_id == anime_view.c.anilist_id,
-                ),
-            )
-        )
+        select(1).where(edges_with_anilist("tmdb_show", [anime_view.c.anilist_id]))
     )
 
 

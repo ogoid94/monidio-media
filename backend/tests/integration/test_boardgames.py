@@ -16,7 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.boardgames import job as boardgame_job
 from app.boardgames.job import run_boardgame_import
 from app.boardgames.models import BoardGame
-from app.boardgames.parser import InvalidBoardGameCsvError, parse_boardgame_csv
+from app.boardgames.parser import CsvReport, InvalidBoardGameCsvError, read_boardgame_csv
+from app.boardgames.subdomains import NAMES, parse_subdomain
 from app.catalog.models import Media
 from app.core.config import get_settings
 from app.core.jobs import Job
@@ -64,20 +65,20 @@ FULL = own_row(
     designers="Ann A; Bob B",
     categories="Animals",
     mechanics="Drafting; Hand Management",
+    subdomains="Strategy Games; Children's Games; Something New",
+    sub_ranks="Strategy Game Rank: 7; Children's Game Rank: Not Ranked",
     description="Long text",
     image_url="https://example.com/1.jpg",
 )
 
 
-async def load(
-    maker: SessionMaker, tmp_path: Path, text: str | bytes, per_year: int = 50
-) -> dict[str, int]:
+async def load(maker: SessionMaker, tmp_path: Path, text: str | bytes) -> dict[str, int]:
     path = tmp_path / f"{uuid.uuid4()}.csv"
     path.write_bytes(text.encode() if isinstance(text, str) else text)
     try:
         return await run_boardgame_import(
             uuid.uuid4(),
-            {"stored_path": str(path), "per_year": per_year},
+            {"stored_path": str(path)},
             session_factory=maker,
         )
     finally:
@@ -100,15 +101,15 @@ async def last_run(maker: SessionMaker) -> IngestionRun:
 
 async def test_import_stores_all_fields(session_factory: SessionMaker, tmp_path: Path) -> None:
     counts = await load(session_factory, tmp_path, "\ufeff" + make_csv([FULL]))
-    assert counts == {
-        "added": 1, "updated": 0, "left_out": 0, "expansions_skipped": 0, "rejected": 0
-    }
+    assert counts == {"added": 1, "updated": 0, "expansions_skipped": 0, "rejected": 0}
     game = (await games(session_factory))[1]
     assert (game.title, game.release_year, game.overall_rank) == ("Full Game", 2024, 12)
     assert (float(game.average_rating or 0), float(game.weight or 0)) == (8.12, 2.51)
     assert (game.min_players, game.max_players, game.best_players) == (1, 4, "3")
     assert game.designers == ["Ann A", "Bob B"]
     assert game.mechanics == ["Drafting", "Hand Management"]
+    assert game.subdomains == ["childrens", "strategy"]
+    assert game.subdomain_ranks == {"strategy": 7}
     async with session_factory() as session:
         media = await session.get(Media, game.media_id)
     assert media is not None
@@ -119,10 +120,10 @@ async def test_same_file_twice_changes_nothing(
     session_factory: SessionMaker, tmp_path: Path
 ) -> None:
     text = make_csv([own_row(i, geek=i / 10) for i in range(1, 8)])
-    assert (await load(session_factory, tmp_path, text, per_year=5))["added"] == 5
+    assert (await load(session_factory, tmp_path, text))["added"] == 7
     before = await games(session_factory)
-    second = await load(session_factory, tmp_path, text, per_year=5)
-    assert (second["added"], second["updated"], second["left_out"]) == (0, 5, 2)
+    second = await load(session_factory, tmp_path, text)
+    assert (second["added"], second["updated"]) == (0, 7)
     after = await games(session_factory)
     assert {k: v.media_id for k, v in after.items()} == {k: v.media_id for k, v in before.items()}
 
@@ -136,6 +137,7 @@ async def test_empty_cells_never_erase(session_factory: SessionMaker, tmp_path: 
     assert game.designers == ["Ann A", "Bob B"]
     assert game.description == "Long text"
     assert game.image_url == "https://example.com/1.jpg"
+    assert (game.subdomains, game.subdomain_ranks) == (["childrens", "strategy"], {"strategy": 7})
 
 
 async def test_file_saved_by_excel(session_factory: SessionMaker, tmp_path: Path) -> None:
@@ -157,7 +159,8 @@ async def test_bgg_rankings_file_updates_the_rank(
     await load(session_factory, tmp_path, make_csv([FULL]))
     rankings = [
         {"id": 1, "name": "Full Game", "yearpublished": 2024, "rank": 3, "bayesaverage": "8.4",
-         "average": "8.6", "usersrated": 5000, "is_expansion": 0},
+         "average": "8.6", "usersrated": 5000, "is_expansion": 0, "strategygames_rank": 2,
+         "wargames_rank": 9, "cgs_rank": "", "abstracts_rank": 0},
         {"id": 2, "name": "An Expansion", "yearpublished": 2024, "rank": 0, "bayesaverage": "8",
          "average": "8", "usersrated": 900, "is_expansion": 1},
         {"id": 3, "name": "Go", "yearpublished": -2200, "rank": 200, "bayesaverage": "7.4",
@@ -168,28 +171,31 @@ async def test_bgg_rankings_file_updates_the_rank(
     stored = await games(session_factory)
     assert (stored[1].overall_rank, stored[1].users_rated) == (3, 5000)
     assert stored[1].max_players == 4
+    assert stored[1].subdomains == ["strategy", "wargames"]
+    assert stored[1].subdomain_ranks == {"strategy": 2, "wargames": 9}
+    assert (stored[3].subdomains, stored[3].subdomain_ranks) == ([], None)
     assert stored[3].release_year == -2200
 
 
-async def test_best_games_per_year(session_factory: SessionMaker, tmp_path: Path) -> None:
-    rows = [
-        own_row(1, 2020, 6.0), own_row(2, 2020, 8.0), own_row(3, 2020, 7.0),
-        # No geek rating: the number of ratings decides
-        own_row(4, 2021, "", users_rated=10), own_row(5, 2021, "", users_rated=500),
-        own_row(6, 2021, "", users_rated=90),
-        # Everything before 1990 is one group
-        own_row(7, 1960, 7.0), own_row(8, 1989, 7.5), own_row(9, -3000, 6.0),
-    ]
-    counts = await load(session_factory, tmp_path, make_csv(rows), per_year=2)
-    assert set(await games(session_factory)) == {2, 3, 5, 6, 7, 8}
-    assert (counts["added"], counts["left_out"]) == (6, 3)
+async def test_every_game_of_the_file_is_imported(
+    session_factory: SessionMaker, tmp_path: Path
+) -> None:
+    """More games of one year than a batch holds, with and without a rating."""
+    count = boardgame_job.BATCH_SIZE + 20
+    rows = [own_row(i, 2020, "" if i % 2 else 6) for i in range(1, count + 1)]
+    counts = await load(session_factory, tmp_path, make_csv(rows))
+    assert (counts["added"], counts["rejected"]) == (count, 0)
+    assert len(await games(session_factory)) == count
 
-    # A known game is still updated when better ones push it out of the best N
-    newer = [own_row(3, 2020, 5.0, overall_rank=900), own_row(10, 2020, 9), own_row(11, 2020, 9.5)]
-    await load(session_factory, tmp_path, make_csv(newer), per_year=2)
-    stored = await games(session_factory)
-    assert {2, 3, 10, 11} <= set(stored)
-    assert stored[3].overall_rank == 900
+
+async def test_file_that_breaks_in_the_middle_changes_nothing(
+    session_factory: SessionMaker, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(boardgame_job, "BATCH_SIZE", 10)
+    good = make_csv([own_row(i) for i in range(1, 2001)]).encode()
+    with pytest.raises(InvalidBoardGameCsvError, match="UTF-8"):
+        await load(session_factory, tmp_path, good + b"9999,boardgame,\xff\xfe,2020,7,100\r\n")
+    assert await games(session_factory) == {}
 
 
 async def test_rejected_rows_are_reported(session_factory: SessionMaker, tmp_path: Path) -> None:
@@ -238,9 +244,11 @@ async def test_failure_while_writing_changes_nothing_and_rerun_works(
 ) -> None:
     async def write_then_fail(session: AsyncSession, rows: Any) -> None:
         await original(session, rows)
-        raise ConnectionError("database went away")
+        if len(rows) == 1:  # the last batch
+            raise ConnectionError("database went away")
 
     original = boardgame_job._write_games
+    monkeypatch.setattr(boardgame_job, "BATCH_SIZE", 2)
     text = make_csv([own_row(i) for i in range(1, 6)])
     monkeypatch.setattr(boardgame_job, "_write_games", write_then_fail)
     with pytest.raises(ConnectionError):
@@ -251,15 +259,14 @@ async def test_failure_while_writing_changes_nothing_and_rerun_works(
     assert (await load(session_factory, tmp_path, text))["added"] == 5
 
 
-def test_large_file_keeps_only_the_best(tmp_path: Path) -> None:
+def test_large_file_is_read_in_batches(tmp_path: Path) -> None:
     path = tmp_path / "large.csv"
     with path.open("w") as file:
         file.write("id,name,yearpublished,rank,bayesaverage,average,usersrated,is_expansion\n")
-        for i in range(1, 160_001):
+        for i in range(1, 60_001):
             file.write(f"{i},Game {i},{1980 + i % 45},{i},{5 + i % 400 / 100},7,{i},0\n")
-    parsed = parse_boardgame_csv(path, set(), 50)
-    assert len(parsed.games) == 50 * 36  # 1990-2024 and everything before
-    assert parsed.left_out == 160_000 - len(parsed.games)
+    sizes = [len(batch) for batch in read_boardgame_csv(path, CsvReport(), 500)]
+    assert (sum(sizes), max(sizes)) == (60_000, 500)
 
 
 async def _upload(
@@ -290,7 +297,6 @@ async def test_upload_is_admin_only_and_queued_once(
     async with session_factory() as session:
         job = (await session.scalars(select(Job))).one()
     assert (job.type, job.lane) == ("boardgame_import", "other")
-    assert job.payload["per_year"] == 50
     assert Path(job.payload["stored_path"]).exists()
 
     # A second upload is refused and leaves no file behind
@@ -334,9 +340,9 @@ async def test_browse_filters_sorts_and_pages(
                         max_players=2, max_playtime=30))
     rows.append(own_row(101, 2019, 8.9, name="Party", min_players=3, max_players=8,
                         max_playtime=120))
-    await load(session_factory, tmp_path, make_csv(rows), per_year=100)
+    await load(session_factory, tmp_path, make_csv(rows))
 
-    for sort_by in ("geek_rating", "rank", "year", "title"):
+    for sort_by in ("geek_rating", "rank", "votes", "year", "title"):
         seen: list[str] = []
         cursor = None
         for _ in range(4):
@@ -378,6 +384,76 @@ async def test_browse_filters_sorts_and_pages(
             params={"sort_by": "title", "cursor": encode_cursor({"v": value, "id": 1})},
         )
         assert response.status_code == 400
+
+
+async def test_subdomains_ranks_and_votes(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    session_factory: SessionMaker,
+    tmp_path: Path,
+) -> None:
+    both, strategy = "Strategy Games; Family Games", "Strategy Games"
+    rows = [
+        own_row(1, geek=8, overall_rank=3, users_rated=50, subdomains=both, min_players=2,
+                max_players=4, min_playtime=60, max_playtime=90,
+                sub_ranks="Strategy Game Rank: 2; Family Game Rank: 1"),
+        own_row(2, geek=9, overall_rank=1, users_rated=900, subdomains=strategy,
+                sub_ranks="Strategy Game Rank: 1"),
+        own_row(3, geek=7, overall_rank=9, users_rated=10, subdomains="Family Games",
+                sub_ranks="Family Game Rank: 5", min_players=1, max_players=1),
+        # Without ranks in the file the rating decides, after all ranked games
+        own_row(4, geek=5, users_rated="", subdomains=both),
+        own_row(5, geek=9.5, users_rated=70, subdomains=strategy),
+        own_row(6, geek="", users_rated=60),
+    ]
+    await load(session_factory, tmp_path, make_csv(rows))
+
+    async def found(**params: Any) -> list[str]:
+        page = await _browse(async_client, user_headers, **params)
+        return [i["external_id"] for i in page["items"]]
+
+    assert await found(sort_by="rank") == ["2", "1", "3", "5", "4", "6"]
+    assert await found(sort_by="rank", subdomain="strategy") == ["2", "1", "5", "4"]
+    assert await found(sort_by="rank", subdomain="family") == ["1", "3", "4"]
+    assert await found(sort_by="votes") == ["2", "5", "6", "1", "3", "4"]
+    assert await found(subdomain="party") == []
+    wrong = await async_client.get(
+        "/api/v1/boardgames", headers=user_headers, params={"subdomain": "chess"}
+    )
+    assert wrong.status_code == 422
+
+    async def card(**params: Any) -> dict[str, Any]:
+        page = await _browse(async_client, user_headers, **params)
+        return next(i for i in page["items"] if i["external_id"] == "1")
+
+    first = await card()
+    assert (first["subtitle"], first["tags"]) == (
+        "2–4 players · 60–90 min", ["Family", "Strategy"]  # noqa: RUF001
+    )
+    assert (first["score"], first["votes"]) == (8.0, 50)
+    assert first["details"] == "#3 overall · #1 Family"
+    assert (await card(subdomain="strategy"))["details"] == "#2 Strategy · #3 overall"
+    single = (await _browse(async_client, user_headers, players=1))["items"][0]
+    assert (single["external_id"], single["subtitle"]) == ("3", "1 player")
+
+    detail = (await async_client.get("/api/v1/boardgames/1", headers=user_headers)).json()
+    assert detail["subdomains"] == [
+        {"id": "family", "name": "Family", "rank": 1},
+        {"id": "strategy", "name": "Strategy", "rank": 2},
+    ]
+
+
+def test_subdomain_names_of_both_layouts() -> None:
+    names = {
+        "Abstract Games": "abstract", "abstracts_rank": "abstract", "Children's Games": "childrens",
+        "childrensgames_rank": "childrens", "Customizable Games": "customizable",
+        "cgs_rank": "customizable", "Family Game Rank": "family", "partygames_rank": "party",
+        "Strategy Games": "strategy", "thematic_rank": "thematic", "Thematic Rank": "thematic",
+        "Wargames": "wargames", "War Game Rank": "wargames", "wargames_rank": "wargames",
+    }
+    assert {name: parse_subdomain(name) for name in names} == names
+    assert set(names.values()) == set(NAMES)
+    assert [parse_subdomain(text) for text in ("", "Board Game Rank", "overall_rank")] == [None] * 3
 
 
 async def test_detail_shows_the_year_rank_and_status(

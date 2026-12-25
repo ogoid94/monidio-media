@@ -9,12 +9,15 @@ import httpx
 
 from app.core.cache import mdblist_ratings_cache
 from app.core.config import get_settings
+from app.core.upstream import KeyStatus, check_key
 from app.screen.schemas import ExternalRatingItem
 
 logger = logging.getLogger(__name__)
 
 MDBLIST_BASE_URL = "https://api.mdblist.com"
 MDBLIST_TIMEOUT_SECONDS = 4.0
+#: A film MDBList certainly knows (The Matrix)
+KEY_CHECK_TMDB_ID = 603
 
 SOURCE_ALIASES: dict[str, str] = {
     "tomatoes": "rottentomatoes",
@@ -108,6 +111,22 @@ def parse_mdblist_ratings(payload: Any) -> list[ExternalRatingItem]:
     return [by_source[src] for src in SOURCE_META if src in by_source]
 
 
+def _json_or_none(response: httpx.Response) -> Any:
+    try:
+        return response.json()
+    except ValueError:
+        return None
+
+
+def _is_error_payload(payload: Any) -> bool:
+    """MDBList can refuse a request with HTTP 200 and an error in the body."""
+    return (
+        not isinstance(payload, dict)
+        or payload.get("response") is False
+        or ("ratings" not in payload and "error" in payload)
+    )
+
+
 class MdblistClient:
     """Thin async client for MDBList movie/show lookups with bounded TTL caching."""
 
@@ -125,6 +144,18 @@ class MdblistClient:
     @property
     def is_configured(self) -> bool:
         return bool(self._api_key and self._api_key.strip())
+
+    async def check_key(self) -> KeyStatus:
+        """Ask MDBList if the API key works, with the request used for ratings (Admin page)."""
+        if not self.is_configured:
+            return "missing"
+        url = f"{MDBLIST_BASE_URL}/tmdb/movie/{KEY_CHECK_TMDB_ID}"
+        async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+            return await check_key(
+                lambda: client.get(url, params={"apikey": self._api_key.strip()}),
+                name="MDBList",
+                is_refusal=lambda response: _is_error_payload(_json_or_none(response)),
+            )
 
     async def fetch_ratings(
         self,
@@ -171,22 +202,8 @@ class MdblistClient:
             )
             return []
 
-        try:
-            payload = resp.json()
-        except ValueError as exc:
-            logger.warning(
-                "MDBList returned invalid JSON for %s tmdb_id=%s: %s",
-                kind,
-                tmdb_id,
-                exc,
-            )
-            return []
-
-        if (
-            not isinstance(payload, dict)
-            or payload.get("response") is False
-            or ("ratings" not in payload and "error" in payload)
-        ):
+        payload = _json_or_none(resp)
+        if _is_error_payload(payload):
             logger.warning(
                 "MDBList returned API error for %s tmdb_id=%s: %s",
                 kind,

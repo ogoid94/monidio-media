@@ -106,7 +106,7 @@ class WatchEvent(Base):
     __tablename__ = "watch_events"
     __table_args__ = (
         CheckConstraint(
-            "source IN ('app', 'trakt', 'mal', 'hltb')",
+            "source IN ('app', 'trakt', 'mal', 'hltb', 'stremio', 'nuvio')",
             name="ck_watch_events_source",
         ),
         UniqueConstraint(
@@ -174,7 +174,7 @@ class Rating(Base):
     __table_args__ = (
         CheckConstraint("rating BETWEEN 1 AND 10", name="ck_ratings_rating_range"),
         CheckConstraint(
-            "source IN ('app', 'trakt', 'mal', 'hltb')",
+            "source IN ('app', 'trakt', 'mal', 'hltb', 'stremio', 'nuvio')",
             name="ck_ratings_source",
         ),
         UniqueConstraint(

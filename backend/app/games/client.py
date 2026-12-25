@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
 from fastapi import status
+from pydantic import BaseModel, Field
 
 from app.core.cache import (
     BoundedTTLCache,
@@ -21,6 +23,8 @@ from app.core.cache import (
 from app.core.config import get_settings
 from app.core.errors import DomainError
 from app.core.upstream import (
+    KEY_CHECK_TIMEOUT_SECONDS,
+    KeyStatus,
     RequestSpacer,
     UpstreamError,
     UpstreamNotFoundError,
@@ -29,7 +33,8 @@ from app.core.upstream import (
 
 API_URL = "https://api.igdb.com/v4"
 TOKEN_URL = "https://id.twitch.tv/oauth2/token"  # noqa: S105
-COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg"
+IMAGE_URL = "https://images.igdb.com/igdb/image/upload/t_{size}/{image_id}.jpg"
+YOUTUBE_URL = "https://www.youtube.com/watch?v={video_id}"
 
 EROTIC_THEME_ID = 42
 POPULARITY_TYPE_VISITS = 1
@@ -43,10 +48,28 @@ TRENDING_SIZE = 200
 #: Mac, Linux, iOS, Android. Names come from IGDB.
 PLATFORM_IDS = (6, 167, 48, 9, 8, 169, 49, 12, 130, 508, 5, 41, 37, 20, 14, 3, 39, 34)
 
+#: What sets a game apart from the original, by game_type
+GAME_TYPE_NAMES = {
+    2: "Expansion",
+    3: "Bundle",
+    4: "Standalone expansion",
+    8: "Remake",
+    9: "Remaster",
+    10: "Expanded game",
+    11: "Port",
+}
+MAX_SCREENSHOTS = 10
+
 _GAME_FIELDS = (
-    "fields name,summary,first_release_date,genres.name,platforms.name,cover.image_id,"
-    "involved_companies.developer,involved_companies.company.name,total_rating,"
-    "total_rating_count,themes,url,version_parent;"
+    "fields name,summary,first_release_date,genres.name,platforms.name,platforms.abbreviation,"
+    "cover.image_id,involved_companies.developer,involved_companies.company.name,total_rating,"
+    "total_rating_count,themes.name,url,version_parent"
+)
+#: Only for single games, because these make the answer several times larger
+_DETAIL_FIELDS = (
+    ",involved_companies.publisher,game_type,collections.name,game_modes.name,"
+    "player_perspectives.name,aggregated_rating,aggregated_rating_count,rating,rating_count,"
+    "screenshots.image_id,videos.name,videos.video_id"
 )
 
 
@@ -55,6 +78,25 @@ class IgdbNotConfiguredError(DomainError):
 
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     code = "igdb_not_configured"
+
+
+class GameDetails(BaseModel):
+    """What only the page of a game shows. Stored as JSON."""
+
+    game_type: str | None = None
+    publishers: list[str] = Field(default_factory=list)
+    series: list[str] = Field(default_factory=list)
+    themes: list[str] = Field(default_factory=list)
+    game_modes: list[str] = Field(default_factory=list)
+    perspectives: list[str] = Field(default_factory=list)
+    #: 0-10; the rating shown elsewhere combines critics and players
+    critic_score: float | None = None
+    critic_count: int | None = None
+    player_score: float | None = None
+    player_count: int | None = None
+    #: IDs of images on IGDB
+    screenshots: list[str] = Field(default_factory=list)
+    trailer_url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +109,8 @@ class GameData:
     first_release_date: date | None = None
     genres: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ()
+    #: Short names such as "PS5", the best known platforms first
+    platform_labels: tuple[str, ...] = ()
     developers: tuple[str, ...] = ()
     cover_image_id: str | None = None
     #: 0-100
@@ -76,6 +120,8 @@ class GameData:
     url: str | None = None
     #: The main game, if this is an edition of it
     version_parent: int | None = None
+    #: Only loaded for single games
+    details: GameDetails | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,15 +138,64 @@ class TimeToBeat:
     count: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class GameFilters:
+    """(ID, name) pairs of the Discover filter."""
+
+    genres: list[tuple[int, str]]
+    themes: list[tuple[int, str]]
+    game_modes: list[tuple[int, str]]
+    platforms: list[tuple[int, str]]
+
+
 def cover_url(image_id: str | None) -> str | None:
-    return COVER_URL.format(image_id=image_id) if image_id else None
+    return IMAGE_URL.format(size="cover_big", image_id=image_id) if image_id else None
 
 
 def _names(items: Any) -> tuple[str, ...]:
     return tuple(i["name"] for i in items or [] if isinstance(i, dict) and i.get("name"))
 
 
-def parse_game(raw: dict[str, Any]) -> GameData | None:
+def _companies(raw: dict[str, Any], role: Literal["developer", "publisher"]) -> tuple[str, ...]:
+    return _names(c.get("company") for c in raw.get("involved_companies") or [] if c.get(role))
+
+
+def _platform_labels(raw: dict[str, Any]) -> tuple[str, ...]:
+    order = {platform_id: i for i, platform_id in enumerate(PLATFORM_IDS)}
+    platforms = [p for p in raw.get("platforms") or [] if isinstance(p, dict) and p.get("name")]
+    platforms.sort(key=lambda p: order.get(p.get("id") or 0, len(order)))
+    return tuple(p.get("abbreviation") or p["name"] for p in platforms)
+
+
+def _trailer_url(videos: Any) -> str | None:
+    """Return the first video called a trailer, else the first one."""
+    found = [v for v in videos or [] if re.fullmatch(r"[\w-]{6,20}", v.get("video_id") or "")]
+    found.sort(key=lambda v: "trailer" not in (v.get("name") or "").lower())
+    return YOUTUBE_URL.format(video_id=found[0]["video_id"]) if found else None
+
+
+def _parse_details(raw: dict[str, Any]) -> GameDetails:
+    def score(field: str) -> float | None:
+        return round(raw[field] / 10, 1) if raw.get(field) else None
+
+    images = [s.get("image_id") for s in raw.get("screenshots") or [] if isinstance(s, dict)]
+    return GameDetails(
+        game_type=GAME_TYPE_NAMES.get(raw.get("game_type") or 0),
+        publishers=list(_companies(raw, "publisher")),
+        series=list(_names(raw.get("collections"))),
+        themes=list(_names(raw.get("themes"))),
+        game_modes=list(_names(raw.get("game_modes"))),
+        perspectives=list(_names(raw.get("player_perspectives"))),
+        critic_score=score("aggregated_rating"),
+        critic_count=raw.get("aggregated_rating_count"),
+        player_score=score("rating"),
+        player_count=raw.get("rating_count"),
+        screenshots=[image for image in images if image][:MAX_SCREENSHOTS],
+        trailer_url=_trailer_url(raw.get("videos")),
+    )
+
+
+def parse_game(raw: dict[str, Any], *, with_details: bool = False) -> GameData | None:
     """Parse one game; None when it has no usable ID or name."""
     igdb_id, title = raw.get("id"), str(raw.get("name") or "").strip()
     if not isinstance(igdb_id, int) or not title:
@@ -118,20 +213,26 @@ def parse_game(raw: dict[str, Any]) -> GameData | None:
         first_release_date=release_date,
         genres=_names(raw.get("genres")),
         platforms=_names(raw.get("platforms")),
-        developers=_names(
-            c.get("company") for c in raw.get("involved_companies") or [] if c.get("developer")
-        ),
+        platform_labels=_platform_labels(raw),
+        developers=_companies(raw, "developer"),
         cover_image_id=(raw.get("cover") or {}).get("image_id"),
         rating=round(float(rating), 1) if rating else None,
         rating_count=raw.get("total_rating_count"),
-        is_adult=EROTIC_THEME_ID in (raw.get("themes") or []),
+        is_adult=any(theme.get("id") == EROTIC_THEME_ID for theme in raw.get("themes") or []),
         url=raw.get("url"),
         version_parent=raw.get("version_parent"),
+        details=_parse_details(raw) if with_details else None,
     )
 
 
 def id_list(ids: Sequence[int]) -> str:
+    """Matches games with any of the IDs."""
     return f"({','.join(str(int(i)) for i in ids)})"
+
+
+def all_ids(ids: Sequence[int]) -> str:
+    """Matches games with every one of the IDs."""
+    return f"[{','.join(str(int(i)) for i in ids)}]"
 
 
 def clean_search(text: str) -> str:
@@ -203,6 +304,19 @@ class IgdbClient:
             self._token_expires = time.monotonic() + max(0, int(data["expires_in"]) - 300)
             return self._token
 
+    async def check_key(self) -> KeyStatus:
+        """Log in and ask IGDB for one game to find out if the keys work (Admin page)."""
+        if not self._client_id or not self._client_secret:
+            return "missing"
+        try:
+            async with asyncio.timeout(KEY_CHECK_TIMEOUT_SECONDS):
+                await self._query("games", "fields id; limit 1;")
+        except IgdbNotConfiguredError:
+            return "rejected"
+        except (UpstreamError, TimeoutError):
+            return "unreachable"
+        return "ok"
+
     async def _query(self, endpoint: str, body: str) -> list[dict[str, Any]]:
         if not self._client_id or not self._client_secret:
             raise IgdbNotConfiguredError(
@@ -238,9 +352,10 @@ class IgdbClient:
         limit: int,
         offset: int = 0,
         cache: BoundedTTLCache | None = igdb_lists_cache,
+        with_details: bool = False,
     ) -> list[GameData]:
         """Run a query on /games."""
-        body = _GAME_FIELDS
+        body = f"{_GAME_FIELDS}{_DETAIL_FIELDS if with_details else ''};"
         if search is not None:
             body += f' search "{clean_search(search)}";'
         body += f" where {' & '.join(conditions)};"
@@ -249,17 +364,21 @@ class IgdbClient:
         body += f" limit {limit}; offset {offset};"
         if cache is not None and (cached := cache.get(body)) is not None:
             return cast(list[GameData], cached)
-        games = [game for raw in await self._query("games", body) if (game := parse_game(raw))]
+        games = [
+            game
+            for raw in await self._query("games", body)
+            if (game := parse_game(raw, with_details=with_details))
+        ]
         if cache is not None:
             cache.set(body, games)
         return games
 
     async def fetch_games_by_id(self, igdb_ids: Sequence[int]) -> dict[int, GameData]:
-        """Return up to 500 games by ID, uncached."""
+        """Return up to 500 games by ID with all details, uncached."""
         if not igdb_ids:
             return {}
         games = await self.fetch_games(
-            [f"id = {id_list(igdb_ids)}"], limit=len(igdb_ids), cache=None
+            [f"id = {id_list(igdb_ids)}"], limit=len(igdb_ids), cache=None, with_details=True
         )
         return {game.igdb_id: game for game in games}
 
@@ -322,20 +441,27 @@ class IgdbClient:
         igdb_trending_cache.set("games", games)
         return games
 
-    async def fetch_filters(self) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
-        """Return (genres, platforms) as (id, name) pairs for the Discover filter."""
+    async def fetch_filters(self) -> GameFilters:
+        """Return the values offered in the Discover filter."""
         cached = igdb_details_cache.get("filters")
         if cached is not None:
-            return cast(tuple[list[tuple[int, str]], list[tuple[int, str]]], cached)
-        genres = await self._query("genres", "fields name; sort name asc; limit 100;")
-        platforms = await self._query(
-            "platforms", f"fields name; where id = {id_list(PLATFORM_IDS)}; limit 100;"
-        )
+            return cast(GameFilters, cached)
+
+        async def options(endpoint: str, where: str = "") -> list[tuple[int, str]]:
+            rows = await self._query(endpoint, f"fields name; {where}sort name asc; limit 100;")
+            return [(row["id"], row["name"]) for row in rows]
+
         order = {platform_id: i for i, platform_id in enumerate(PLATFORM_IDS)}
-        platforms.sort(key=lambda p: order.get(p["id"], len(order)))
-        result = ([(g["id"], g["name"]) for g in genres], [(p["id"], p["name"]) for p in platforms])
-        igdb_details_cache.set("filters", result)
-        return result
+        platforms = await options("platforms", f"where id = {id_list(PLATFORM_IDS)}; ")
+        filters = GameFilters(
+            genres=await options("genres"),
+            # 18+ games are a setting, not a filter (S-12)
+            themes=[t for t in await options("themes") if t[0] != EROTIC_THEME_ID],
+            game_modes=await options("game_modes"),
+            platforms=sorted(platforms, key=lambda p: order.get(p[0], len(order))),
+        )
+        igdb_details_cache.set("filters", filters)
+        return filters
 
 
 _client: IgdbClient | None = None

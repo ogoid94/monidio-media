@@ -6,14 +6,14 @@ import logging
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.schemas import (
     AdminUserItem,
     AdminUsersResponse,
     AdminUserUpdate,
-    ApiKeyStatus,
+    ApiKeysResponse,
     BackupHistoryResponse,
     EnqueueJobRequest,
     EnqueueJobResponse,
@@ -22,6 +22,7 @@ from app.admin.schemas import (
     LanesStatusResponse,
 )
 from app.admin.service import (
+    check_admin_api_keys,
     delete_admin_tmdb_override,
     delete_admin_user,
     get_admin_backup_history,
@@ -38,7 +39,8 @@ from app.admin.service import (
 from app.core.cache import CacheMetrics
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
-from app.core.jobs import InvalidJobTypeError, JobAlreadyActiveError
+from app.core.jobs import InvalidJobTypeError, JobAlreadyActiveError, JobType
+from app.core.upload_jobs import UploadJobResponse, store_and_enqueue
 from app.screen.schemas import (
     TmdbOverrideCreate,
     TmdbOverrideItem,
@@ -87,6 +89,25 @@ async def trigger_job(
         ) from exc
 
 
+@router.post(
+    "/anime/upload", status_code=status.HTTP_201_CREATED, response_model=UploadJobResponse
+)
+async def upload_anime(
+    file: UploadFile = File(...),
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> UploadJobResponse:
+    """Load the anime catalogue from a file instead of downloading it from Kaggle."""
+    return await store_and_enqueue(
+        session,
+        file,
+        source="anilist",
+        job_type=JobType.ANILIST_INGEST,
+        admin_id=current_admin.id,
+        busy_message="The anime catalogue is being updated right now. Try again when it is done.",
+    )
+
+
 @router.get("/jobs/lanes", response_model=LanesStatusResponse)
 async def get_job_lanes_status(
     current_admin: User = Depends(require_admin),
@@ -104,17 +125,13 @@ async def get_cache_metrics(
     return get_admin_cache_metrics()
 
 
-@router.get("/api-keys", response_model=ApiKeyStatus)
+@router.get("/api-keys", response_model=ApiKeysResponse)
 async def get_api_key_status(
     current_admin: User = Depends(require_admin),
     settings: Settings = Depends(get_settings),
-) -> ApiKeyStatus:
-    """Report which external API keys are configured, without exposing them."""
-    return ApiKeyStatus(
-        tmdb=bool(settings.tmdb_api_key.strip()),
-        mdblist=bool(settings.mdblist_api_key.strip()),
-        igdb=bool(settings.igdb_client_id.strip() and settings.igdb_client_secret.strip()),
-    )
+) -> ApiKeysResponse:
+    """Test the external API keys with one small request each, without exposing them."""
+    return await check_admin_api_keys(settings)
 
 
 @router.get("/backups", response_model=BackupHistoryResponse)

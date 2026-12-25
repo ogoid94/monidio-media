@@ -28,6 +28,7 @@ class JobType(StrEnum):
     BOARDGAME_IMPORT = "boardgame_import"
     BOOK_REFRESH = "book_refresh"
     GAME_REFRESH = "game_refresh"
+    REMOTE_SYNC = "remote_sync"
 
 
 class Lane(StrEnum):
@@ -55,4 +56,5 @@ JOB_TYPE_TO_LANE: dict[JobType, Lane] = {
     JobType.BOARDGAME_IMPORT: Lane.OTHER,
     JobType.BOOK_REFRESH: Lane.OTHER,
     JobType.GAME_REFRESH: Lane.OTHER,
+    JobType.REMOTE_SYNC: Lane.OTHER,
 }

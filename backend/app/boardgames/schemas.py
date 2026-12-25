@@ -10,7 +10,9 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
-type BoardGameSort = Literal["geek_rating", "rank", "year", "title"]
+from app.boardgames.subdomains import Subdomain
+
+type BoardGameSort = Literal["geek_rating", "rank", "votes", "year", "title"]
 
 _BGG_PATH = re.compile(r"/boardgame/(\d{1,9})(?:/|$)")
 _MAX_YEAR = 2100
@@ -72,6 +74,14 @@ class BoardGameCreateResponse(BaseModel):
     created: bool
 
 
+class SubdomainRank(BaseModel):
+    """A BGG subdomain of a game, with its rank there if the file had one."""
+
+    id: Subdomain
+    name: str
+    rank: int | None = None
+
+
 class BoardGameDetailResponse(BaseModel):
     """Detail page of a board game."""
 
@@ -82,6 +92,7 @@ class BoardGameDetailResponse(BaseModel):
     #: Position among the stored games of the same year, by geek rating
     year_rank: int | None = None
     overall_rank: int | None = None
+    subdomains: list[SubdomainRank] = Field(default_factory=list)
     geek_rating: float | None = None
     average_rating: float | None = None
     users_rated: int | None = None
@@ -100,10 +111,3 @@ class BoardGameDetailResponse(BaseModel):
     poster_path: str | None = None
     source_url: str
     updated_at: datetime
-
-
-class BoardGameUploadResponse(BaseModel):
-    """An accepted CSV upload; the job writes its report to the run history."""
-
-    job_id: uuid.UUID
-    file_name: str

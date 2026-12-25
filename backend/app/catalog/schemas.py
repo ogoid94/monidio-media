@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.catalog.kinds import TitleKind
@@ -37,10 +39,16 @@ class TitleCardItem(BaseModel):
     external_id: str
     title: str
     subtitle: str | None = None
+    #: Genres or subdomains
+    tags: list[str] = Field(default_factory=list)
+    #: One more line: platforms of a video game, ranks of a board game
+    details: str | None = None
     release_year: int | None = None
+    release_date: date | None = None
     poster_path: str | None = None
-    #: Community score on a 0-10 scale
+    #: Community score on a 0-10 scale, and how many people voted
     score: float | None = None
+    votes: int | None = None
     is_unreleased: bool = False
     library_status: str | None = None
 

@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -57,6 +58,7 @@ from app.ingestion.imdb.job import run_imdb_refresh
 from app.ingestion.mal.job import run_mal_sync
 from app.screen.client import TmdbApiClient
 from app.screen.service import run_tmdb_refresh_library
+from app.sync.service import enqueue_due_sync, run_remote_sync
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +93,11 @@ register_handler(JobType.IMPORT_FILE, run_import_file_job)
 register_handler(JobType.BOARDGAME_IMPORT, run_boardgame_import)
 register_handler(JobType.BOOK_REFRESH, run_book_refresh)
 register_handler(JobType.GAME_REFRESH, run_game_refresh)
+register_handler(JobType.REMOTE_SYNC, run_remote_sync)
 
 
+#: How often to look for connected accounts that are due (each one every 30 minutes)
+SYNC_CHECK_MINUTES = 5
 SCHEDULER_TIMEZONE = ZoneInfo("Europe/Zurich")
 
 SCHEDULED_JOBS_SPEC: dict[JobType, tuple[int, int]] = {
@@ -175,6 +180,7 @@ def setup_scheduler(
     - anibridge_sync: Daily 04:45 Europe/Zurich
     - book_refresh: Daily 05:00 Europe/Zurich
     - game_refresh: Daily 05:15 Europe/Zurich
+    - remote_sync: every 5 minutes, if a connected account is due
     """
     if scheduler.running:
         scheduler.remove_all_jobs()
@@ -190,6 +196,14 @@ def setup_scheduler(
             name=f"Daily {job_type.value} enqueue",
             replace_existing=True,
         )
+    scheduler.add_job(
+        enqueue_due_sync,
+        trigger=IntervalTrigger(minutes=SYNC_CHECK_MINUTES, timezone=SCHEDULER_TIMEZONE),
+        args=[session_factory],
+        id="job_remote_sync",
+        name="Enqueue the sync of connected accounts",
+        replace_existing=True,
+    )
 
     return scheduler
 
@@ -592,6 +606,8 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    # At INFO httpx logs every address, and those of TMDB contain the API key
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     asyncio.run(run_worker())
 
 

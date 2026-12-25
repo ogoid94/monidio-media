@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -21,18 +22,22 @@ from app.imports.schemas import (
     ImportReport,
     ImportSourceLiteral,
 )
-from app.tracking.episodes import is_media_unreleased, is_series_still_airing
+from app.screen.service import get_stored_aired_episode_positions
+from app.tracking.episodes import is_anime_complete, is_media_unreleased, is_series_still_airing
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 
 logger = logging.getLogger(__name__)
+
+type EventsCache = dict[tuple[uuid.UUID, int | None, int | None], list[WatchEvent]]
 
 # Process-local fallback lock for non-PostgreSQL test environments
 _LOCAL_IMPORT_LOCKS: dict[uuid.UUID, asyncio.Lock] = {}
 
 MAX_REPORT_ENTRIES = 200
 
-#: MAL dates are stored as 12:00, so this covers the whole day and the night after it
-MAL_DATE_TOLERANCE = timedelta(hours=24)
+#: Their dates are often missing, or only as exact as a day
+INEXACT_SOURCES = ("mal", "stremio", "nuvio")
+DAY_TOLERANCE = timedelta(hours=24)
 
 
 def append_report_decision(
@@ -42,6 +47,20 @@ def append_report_decision(
     """Append a decision entry if under the MAX_REPORT_ENTRIES limit to prevent JSON bloat."""
     if len(report_list) < MAX_REPORT_ENTRIES:
         report_list.append(entry)
+
+
+async def load_watch_events(
+    session: AsyncSession, user_id: uuid.UUID, media_ids: Collection[uuid.UUID] | None = None
+) -> EventsCache:
+    """Return the user's watches by title and position, as `reconcile_watch_event` expects."""
+    stmt = select(WatchEvent).where(WatchEvent.user_id == user_id)
+    if media_ids is not None:
+        stmt = stmt.where(WatchEvent.media_id.in_(media_ids))
+    cache: EventsCache = {}
+    for event in (await session.execute(stmt)).scalars().all():
+        position = (event.media_id, event.season_number, event.episode_number)
+        cache.setdefault(position, []).append(event)
+    return cache
 
 
 async def acquire_user_import_lock(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -100,22 +119,23 @@ def _find_event_to_date(
 ) -> WatchEvent | None:
     """Return the stored watch that a dated import describes more exactly.
 
-    That is the same source's watch without a date or, for Trakt, one from MAL: MAL has no
-    time of day, and often no date at all.
+    That is the same source's watch without a date or, for Trakt, one from a source that often
+    has no date, or only a day.
     """
     for ev in existing_events:
         if ev.source == source and ev.watched_at is None and ev.play_index == play_index:
             return ev
     if source != "trakt":
         return None
-    from_mal = sorted(
-        (ev for ev in existing_events if ev.source == "mal"), key=lambda ev: ev.play_index
+    inexact = sorted(
+        (ev for ev in existing_events if ev.source in INEXACT_SOURCES),
+        key=lambda ev: ev.play_index,
     )
-    for ev in from_mal:
+    for ev in inexact:
         ev_dt = _ensure_utc(ev.watched_at)
-        if ev_dt is not None and abs(ev_dt - watched_at) <= MAL_DATE_TOLERANCE:
+        if ev_dt is not None and abs(ev_dt - watched_at) <= DAY_TOLERANCE:
             return ev
-    return next((ev for ev in from_mal if ev.watched_at is None), None)
+    return next((ev for ev in inexact if ev.watched_at is None), None)
 
 
 async def reconcile_watch_event(
@@ -128,12 +148,11 @@ async def reconcile_watch_event(
     episode_number: int | None,
     watched_at: datetime | None,
     play_index: int,
-    source: ImportSourceLiteral,
+    source: str,
     counts: ImportCounts,
     report: ImportReport,
     now: datetime,
-    events_cache: dict[tuple[uuid.UUID, int | None, int | None], list[WatchEvent]]
-    | None = None,
+    events_cache: EventsCache | None = None,
 ) -> bool:
     """Reconcile a single imported watch event according to DATA_MODEL §8.
 
@@ -239,6 +258,31 @@ async def reconcile_watch_event(
         ),
     )
     return True
+
+
+async def derive_series_status(
+    session: AsyncSession, user_id: uuid.UUID, media_id: uuid.UUID
+) -> str:
+    """Return "completed" when every aired episode of an ended show or anime was watched."""
+    media = await get_media_by_id(session, media_id)
+    if media is None:
+        return "watching"
+    rows = await session.execute(
+        select(WatchEvent.season_number, WatchEvent.episode_number).where(
+            WatchEvent.user_id == user_id, WatchEvent.media_id == media_id
+        )
+    )
+    watched = {(season, episode) for season, episode in rows.all()}
+    if media.kind == "anime":
+        complete = await is_anime_complete(session, media, {episode for _, episode in watched})
+    else:
+        aired = await get_stored_aired_episode_positions(session, media_id)
+        complete = (
+            bool(aired)
+            and aired <= watched
+            and not await is_series_still_airing(session, media)
+        )
+    return "completed" if complete else "watching"
 
 
 async def reconcile_library_entry(

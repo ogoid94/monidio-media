@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.upstream import KeyStatus
 
 
 class EnqueueJobRequest(BaseModel):
@@ -109,12 +111,19 @@ class IngestionRunsResponse(BaseModel):
     items: list[IngestionRunItem]
 
 
-class ApiKeyStatus(BaseModel):
-    """Whether each external API key is configured; never contains the key itself."""
+class ApiKeyItem(BaseModel):
+    """Whether the key of an external API is set and accepted; never contains the key itself."""
 
-    tmdb: bool
-    mdblist: bool
-    igdb: bool
+    api: Literal["tmdb", "mdblist", "igdb"]
+    status: KeyStatus
+    #: Names of the variables that are empty
+    missing: list[str] = Field(default_factory=list)
+
+
+class ApiKeysResponse(BaseModel):
+    """Result of testing every API key."""
+
+    items: list[ApiKeyItem]
 
 
 class AdminUserItem(BaseModel):

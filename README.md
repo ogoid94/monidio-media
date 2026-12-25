@@ -38,8 +38,8 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 - **Three Dedicated Sections**: **Anime**, **Movies**, and **TV**, each with **Discover**, **Trending**, **For You**, and **Library** views, plus global **Watching**, **Library**, **Lists**, **History**, **Calendar**, **Stats**, **Settings**, **Admin**, and **About** pages.
 - **Books, Board Games and Video Games**, tracked per title with the same ratings, notes, lists and history:
   - **Books**: search on Open Library; finished reads per year.
-  - **Board Games**: browse and search a catalogue you upload as a CSV file; every play is logged.
-  - **Video Games**: Discover and Trending from IGDB, release dates in the Calendar, optional hours played and platform.
+  - **Board Games**: browse and search a catalogue you upload as a CSV file, by subdomain, rank, votes, players and play time; every play is logged.
+  - **Video Games**: Discover and Trending from IGDB with filters for genres, themes, modes, platforms, rating and votes, release dates in the Calendar, optional hours played and platform.
   - Sections you don't use can be hidden in **Settings**.
 - **Episode-Level Tracking & Ratings**:
   - Statuses: `Watching`, `Completed`, `Plan to watch`, `Dropped`.
@@ -53,11 +53,12 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
   - **Anime**: One-time AniList Kaggle dataset seed + daily AniList GraphQL sync, on-demand MAL seasonal stats, and AniBridge mappings for TV/episode air dates.
   - **Strict Anime Segregation**: TMDB anime titles are filtered out server-side from Movies/TV search, discover, trending, and imports.
 - **Imports**: Idempotent **Trakt** (ZIP/JSON), **MyAnimeList** (XML / `.xml.gz`) and **HowLongToBeat** (CSV, video games) imports with most-recent-change-wins conflict resolution and detailed import reports. Anime in a Trakt export is saved on the matching AniList entries.
+- **Connected Apps**: connect your **Stremio** or **Nuvio** account in **Settings**; what you watch or save there is added every 30 minutes, anime included. Optionally your changes are sent back. Nothing is ever deleted, and Settings shows the status and every title that could not be matched.
 - **Multi-User & Security**:
   - Single-tenant, multi-user instance authenticated exclusively via **Cloudflare Access** JWT (`Cf-Access-Jwt-Assertion` header).
   - Local development bypass via `DEV_AUTH_EMAIL` (refused when `ENV=production`).
   - Admin panel for user management, job queue monitoring, cache stats, and backup status.
-- **Automated Backups & PWA**: Nightly `pg_dump` sidecar retaining 14 days of user data backups, plus an installable online-only PWA UI with light/dark/system themes.
+- **Automated Backups & PWA**: Nightly `pg_dump` sidecar retaining 14 days of user data backups, plus an installable online-only PWA UI that follows the light or dark mode of your device.
 
 ---
 
@@ -80,7 +81,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
    cp .env.example .env
    ```
 
-2. **Configure `.env`** (never commit `.env`):
+2. **Configure `.env`** (never commit `.env`). Lines that start with `#` are ignored. After any later change, run `docker compose up -d`; the **Admin** page then tests every API key:
    - `TMDB_API_KEY` — required for Movies & TV metadata/discovery.
    - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — required when `ENV=production` (the default); the app refuses to start without them. To try it on your own computer without Cloudflare, set `ENV=development` and `DEV_AUTH_EMAIL=you@example.com`. Never use `development` on a shared network: it disables login.
    - `ADMIN_EMAILS` — comma-separated list of admin email addresses.
@@ -99,9 +100,9 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
    - Copy the team name into `CF_ACCESS_TEAM_DOMAIN` and the application's AUD tag into `CF_ACCESS_AUD`, then run `docker compose up -d` again.
    - Open the hostname, not `http://<server-ip>:8000`: without Cloudflare the app refuses every request for data.
 
-5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`).
+5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`). If you already have the [AniList dataset](https://www.kaggle.com/datasets/calebmwelsh/anilist-anime-dataset), upload the CSV or ZIP under **Anime** on the same page instead of running `anilist_ingest`.
 
-6. **Add board games** (optional): on the **Admin** page, upload a CSV with at least the columns `id`, `name` and `year_published`, or the rankings CSV that BoardGameGeek offers to logged-in users. Upload a newer file at any time to update the catalogue. All columns are listed in [Ingestion](docs/INGESTION.md).
+6. **Add board games** (optional): on the **Admin** page, upload a CSV with at least the columns `id`, `name` and `year_published`, or the rankings CSV that BoardGameGeek offers to logged-in users. Every game in the file is imported. Upload a newer file at any time to update the catalogue. All columns are listed in [Ingestion](docs/INGESTION.md).
 
 ---
 

@@ -4,9 +4,26 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 | # | Question | Suggested default |
 |---|---|---|
-| Q3 | **Anime movies in Trakt imports** stay in the report (I-10). Match them too? | Yes, if the AniBridge file contains TMDB movies: extend the sync to store them. Not confirmed yet; the app currently ignores every provider except AniList and TMDB shows. |
+| Q5 | **Anime from Stremio add-ons with Kitsu IDs** (e.g. "Anime Kitsu") are listed as not matched. Support them? | Only if you use such an add-on: AniBridge has no Kitsu IDs, so another mapping file would be needed. |
 
 ## Decisions log
+
+### 2026-12-25 — Stremio and Nuvio, anime file, device theme
+
+| ID | Topic | Decision |
+|---|---|---|
+| R101 | Anime catalogue from a file | Adds an upload to PRD §10. The Admin page takes the AniList dataset as CSV or ZIP, so nothing has to be downloaded from Kaggle. It uses the job `anilist_ingest`; limit 1 GB, because the dataset is over 400 MB. |
+| R100 | AniBridge: TVDB shows and movies | Answers Q3, amends I-10. The sync now also stores the mappings to TVDB shows and TMDB movies. Anime movies in Trakt exports land on their AniList entry, and IMDb IDs of Stremio and Nuvio, which count episodes like TVDB, are matched correctly. |
+| R99 | Stremio and Nuvio | Adds PRD §14, amends I-5 and §12. Both directions, additions only: a wrong guess can never delete a history. Sending is off until the user switches it on. No webhooks, scrobbling or add-ons: polling every 30 minutes needs no setup and no public address. |
+| R98 | Theme follows the device | Amends R69. "Device" (formerly System) is the default and reacts at once when the device changes. The header button only switches between light and dark; choosing the device's own mode follows the device again. A choice made before this version is forgotten once. |
+
+### 2026-12-25 — First use on a real computer
+
+| ID | Topic | Decision |
+|---|---|---|
+| R97 | Video game filters and display | Amends S-11. IGDB calls "Action", "Horror" or "Open world" themes, not genres, so both can be filtered, included or excluded; several of them must all apply, as for Movies and TV. Platforms match any. Filters now also apply to a search, and its results can be sorted. The sort order sits next to the filters and applies at once. |
+| R96 | Board games: whole file, subdomains, ranks | Amends S-8, S-9 and R85. The limit of games per year is gone: every game in the CSV is imported, except expansions. BGG's subdomains and the rank within each are read from both file layouts. A file without ranks still works: the order is then the geek rating. |
+| R95 | API key test | Amends R72. "Configured" said nothing about a wrong key, and MDBList problems were invisible because its ratings are simply left out. The Admin page now tests each key and says what is wrong. `.env.example` no longer has `#` in front of the optional keys: values typed after it were ignored. The worker's log no longer contains TMDB addresses, which include the key. |
 
 ### 2026-12-24 — Anime in Trakt imports, HowLongToBeat
 

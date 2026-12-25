@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
+  export let title = 'Filters & Sorting';
   export let activeCount = 0;
   export let isOpen = false;
   export let chips: { id: string; label: string }[] = [];
@@ -28,7 +29,7 @@
           className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-transform duration-200 {isOpen ? 'rotate-90' : ''}"
         />
       </span>
-      <span>Filters &amp; Sorting</span>
+      <span>{title}</span>
       {#if activeCount > 0}
         <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/20 border border-indigo-400/35 text-indigo-200">
           {activeCount} active
@@ -41,7 +42,8 @@
       {/if}
     </button>
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <slot name="actions" />
       {#if activeCount > 0}
         <button
           type="button"

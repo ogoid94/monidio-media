@@ -143,6 +143,10 @@
     @apply text-white;
     background: rgba(6, 7, 11, 0.75);
   }
+  html.light input::file-selector-button {
+    color: #4338ca;
+  }
+
   html.light .back-pill {
     color: #334155;
     background: rgba(255, 255, 255, 0.8);

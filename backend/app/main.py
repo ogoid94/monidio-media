@@ -33,6 +33,7 @@ from app.imports.router import router as imports_router
 from app.screen.client import TmdbApiClient
 from app.screen.router import router as screen_router
 from app.stats.router import router as stats_router
+from app.sync.router import router as sync_router
 from app.tracking.router import router as tracking_router
 from app.users.router import router as users_router
 
@@ -151,6 +152,7 @@ app.include_router(calendar_router, prefix="/api/v1")
 app.include_router(stats_router, prefix="/api/v1")
 app.include_router(tracking_router, prefix="/api/v1")
 app.include_router(imports_router, prefix="/api/v1")
+app.include_router(sync_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 
 

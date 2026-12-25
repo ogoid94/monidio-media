@@ -496,17 +496,30 @@ async def test_admin_job_lanes_inspection(
 async def test_admin_api_key_status_never_exposes_keys(
     api_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Admin sees which keys are configured but never the key values (PRD §10)."""
+    """Admin sees which keys are empty and which work, but never a value (PRD §10)."""
     app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(
         email="admin@example.com", sub="admin-sub"
     )
     base = app.dependency_overrides.get(get_settings, get_settings)()
-    settings = base.model_copy(update={"tmdb_api_key": "secret-value", "mdblist_api_key": " "})
+    values = {
+        "tmdb_api_key": "secret-value",
+        "mdblist_api_key": " ",
+        "igdb_client_id": "secret-id",
+        "igdb_client_secret": "",
+    }
+    settings = base.model_copy(update=values)
     monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
+    client = MagicMock(check_key=AsyncMock(return_value="rejected"))
+    monkeypatch.setattr("app.admin.service.get_tmdb_client", lambda: client)
 
     res = await api_client.get("/api/v1/admin/api-keys")
     assert res.status_code == status.HTTP_200_OK
-    assert res.json() == {"tmdb": True, "mdblist": False, "igdb": False}
+    assert res.json()["items"] == [
+        {"api": "tmdb", "status": "rejected", "missing": []},
+        {"api": "mdblist", "status": "missing", "missing": ["MDBLIST_API_KEY"]},
+        {"api": "igdb", "status": "missing", "missing": ["IGDB_CLIENT_SECRET"]},
+    ]
+    assert "secret-" not in res.text
 
 
 @pytest.mark.asyncio

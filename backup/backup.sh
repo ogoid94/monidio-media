@@ -108,6 +108,8 @@ SQL
         --exclude-table-data="imdb_*" \
         --exclude-table-data="tmdb_external" \
         --exclude-table-data=games \
+        --exclude-table-data=sync_connections \
+        --exclude-table-data=sync_items \
         -f "${dump_filepath}" 2>"${stderr_file}"
     pg_dump_exit=$?
 

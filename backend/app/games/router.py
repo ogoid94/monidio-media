@@ -14,8 +14,15 @@ from app.games.schemas import (
     GameFiltersResponse,
     GameSort,
     GameTimeToBeatResponse,
+    SortDirection,
 )
-from app.games.service import get_game_detail, get_game_filters, get_time_to_beat, list_games
+from app.games.service import (
+    GameFilter,
+    get_game_detail,
+    get_game_filters,
+    get_time_to_beat,
+    list_games,
+)
 from app.users.dependencies import get_current_user
 from app.users.models import User
 
@@ -27,13 +34,19 @@ async def get_games(
     mode: Literal["discover", "trending", "search"] = Query(default="discover"),
     q: str | None = Query(default=None, max_length=200),
     genre: list[int] = Query(default=[], max_length=50),
+    excluded_genre: list[int] = Query(default=[], max_length=50),
+    theme: list[int] = Query(default=[], max_length=50),
+    excluded_theme: list[int] = Query(default=[], max_length=50),
+    game_mode: list[int] = Query(default=[], max_length=50),
     platform: list[int] = Query(default=[], max_length=50),
     year_from: int | None = Query(default=None, ge=1950, le=2100),
     year_to: int | None = Query(default=None, ge=1950, le=2100),
     min_rating: float | None = Query(default=None, ge=0, le=10),
+    min_votes: int | None = Query(default=None, ge=1, le=1_000_000),
     hide_unreleased: bool = Query(default=False),
     exclude_status: list[str] = Query(default=[], max_length=10),
-    sort_by: GameSort = Query(default="popularity"),
+    sort_by: GameSort | None = Query(default=None),
+    sort_dir: SortDirection | None = Query(default=None),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
@@ -45,21 +58,29 @@ async def get_games(
         mode=mode,
         q=q,
         show_adult=bool(current_user.settings and current_user.settings.show_adult),
-        genres=genre,
-        platforms=platform,
-        year_from=year_from,
-        year_to=year_to,
-        min_rating=min_rating,
-        hide_unreleased=hide_unreleased,
+        filters=GameFilter(
+            genres=genre,
+            excluded_genres=excluded_genre,
+            themes=theme,
+            excluded_themes=excluded_theme,
+            game_modes=game_mode,
+            platforms=platform,
+            year_from=year_from,
+            year_to=year_to,
+            min_rating=min_rating,
+            min_votes=min_votes,
+            hide_unreleased=hide_unreleased,
+        ),
         exclude_statuses=exclude_status,
         sort_by=sort_by,
+        sort_dir=sort_dir,
         cursor=cursor,
     )
 
 
 @router.get("/filters", response_model=GameFiltersResponse)
 async def get_filters(current_user: User = Depends(get_current_user)) -> GameFiltersResponse:
-    """Return the genres and platforms offered in Discover."""
+    """Return the values offered in the Discover filter."""
     return await get_game_filters()
 
 

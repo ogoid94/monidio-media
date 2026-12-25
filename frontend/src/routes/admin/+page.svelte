@@ -9,7 +9,8 @@
     type LanesStatusResponse
   } from '$lib/api';
   import AnimeOverrides from '$lib/components/admin/AnimeOverrides.svelte';
-  import BoardGameUpload from '$lib/components/admin/BoardGameUpload.svelte';
+  import ApiKeys from '$lib/components/admin/ApiKeys.svelte';
+  import CatalogUpload from '$lib/components/admin/CatalogUpload.svelte';
   import RunRow from '$lib/components/admin/RunRow.svelte';
   import UserManagement from '$lib/components/admin/UserManagement.svelte';
   import {
@@ -22,7 +23,7 @@
 
   let lanes: LanesStatusResponse | null = null;
   let caches: Record<string, CacheMetrics> = {};
-  let apiKeys: { tmdb: boolean; mdblist: boolean; igdb: boolean } | null = null;
+  let apiKeys: ApiKeys | undefined;
   let backups: BackupHistoryResponse | null = null;
   let ingestionRuns: IngestionRunsResponse | null = null;
   let jobFailures: JobFailuresResponse | null = null;
@@ -53,21 +54,18 @@
       const [
         lanesRes,
         cacheRes,
-        apiKeysRes,
         backupsRes,
         ingestionRes,
         failuresRes
       ] = await Promise.all([
         api.GET('/api/v1/admin/jobs/lanes'),
         api.GET('/api/v1/admin/cache'),
-        api.GET('/api/v1/admin/api-keys'),
         api.GET('/api/v1/admin/backups', { params: { query: { limit: 20 } } }),
         api.GET('/api/v1/admin/ingestion-runs', { params: { query: { limit: 5 } } }),
         api.GET('/api/v1/admin/jobs/failures', { params: { query: { limit: 15 } } })
       ]);
       if (lanesRes.data) lanes = lanesRes.data;
       if (cacheRes.data) caches = cacheRes.data;
-      if (apiKeysRes.data) apiKeys = apiKeysRes.data;
       if (backupsRes.data) backups = backupsRes.data;
       if (ingestionRes.data) ingestionRuns = ingestionRes.data;
       if (failuresRes.data) jobFailures = failuresRes.data;
@@ -81,6 +79,7 @@
     void loadAdminStatus();
     void userManagement?.refresh();
     void animeOverrides?.refresh();
+    void apiKeys?.refresh();
   }
 
   async function triggerJob(type: string) {
@@ -123,6 +122,10 @@
     }
     return map;
   })();
+
+  $: boardGameRun = ingestionRuns?.items.find((run) => run.source === 'boardgames') ?? null;
+  $: animeFileRun =
+    ingestionRuns?.items.find((run) => run.source === 'anilist' && run.counts?.from_upload) ?? null;
 
   $: hasActiveJobs = Boolean(
     lanes &&
@@ -231,11 +234,47 @@
       {/if}
     </div>
 
-    <BoardGameUpload
-      runs={ingestionRuns?.items ?? []}
+    <CatalogUpload
+      title="Anime"
+      url="/api/v1/admin/anime/upload"
+      accept=".csv,.zip"
+      maxSize="1 GB"
+      counts={[
+        ['upserted', 'anime loaded'],
+        ['rejected', 'rejected']
+      ]}
+      lastRun={animeFileRun}
+      busy={Boolean(activeJobMap['anilist_ingest'])}
+      on:uploaded={() => loadAdminStatus(true)}
+    >
+      Already have the AniList dataset? Upload it and the app doesn't download it. It takes the CSV
+      or the ZIP from Kaggle (calebmwelsh/anilist-anime-dataset), or any CSV with the same column
+      names. Known anime are updated, empty cells never erase anything. Newer titles are then
+      added from AniList.
+      <svelte:fragment slot="note">
+        {#if animeFileRun?.log_tail?.startsWith('AniList could not')}{animeFileRun.log_tail}{/if}
+      </svelte:fragment>
+    </CatalogUpload>
+
+    <CatalogUpload
+      title="Board Games"
+      url="/api/v1/admin/boardgames/upload"
+      accept=".csv"
+      maxSize="50 MB"
+      counts={[
+        ['added', 'added'],
+        ['updated', 'updated'],
+        ['expansions_skipped', 'expansions skipped'],
+        ['rejected', 'rejected']
+      ]}
+      lastRun={boardGameRun}
       busy={Boolean(activeJobMap['boardgame_import'])}
       on:uploaded={() => loadAdminStatus(true)}
-    />
+    >
+      Upload a CSV with your own columns or BoardGameGeek's rankings file. Every game in it is
+      imported, expansions are skipped. Known games are updated, empty cells never erase anything,
+      and no game is ever deleted.
+    </CatalogUpload>
 
     <!-- Job Lanes -->
     {#if lanes}
@@ -303,38 +342,7 @@
       </div>
     {/if}
 
-    <!-- API Keys -->
-    {#if apiKeys}
-      <div class="glass-card p-6 space-y-3.5">
-        <h3 class="text-base font-bold text-white">API Keys</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {#each [
-            { name: 'TMDB', env: 'TMDB_API_KEY', ok: apiKeys.tmdb },
-            { name: 'MDBList (optional)', env: 'MDBLIST_API_KEY', ok: apiKeys.mdblist },
-            {
-              name: 'IGDB (video games)',
-              env: 'IGDB_CLIENT_ID, IGDB_CLIENT_SECRET',
-              ok: apiKeys.igdb
-            }
-          ] as key (key.env)}
-            <div class="glass-inset p-3.5 text-xs flex items-center justify-between gap-2">
-              <div class="space-y-1">
-                <div class="font-bold text-white">{key.name}</div>
-                <div class="text-slate-400 font-mono">{key.env}</div>
-              </div>
-              <span
-                class="px-2.5 py-1 rounded-full font-medium border {key.ok
-                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
-                  : 'bg-amber-500/15 text-amber-300 border-amber-400/35'}"
-              >
-                {key.ok ? 'Configured' : 'Missing'}
-              </span>
-            </div>
-          {/each}
-        </div>
-        <p class="text-xs text-slate-400">Keys are set in the server's .env file.</p>
-      </div>
-    {/if}
+    <ApiKeys bind:this={apiKeys} />
 
     <!-- Cache Stats -->
     <div class="glass-card p-6 space-y-3.5">

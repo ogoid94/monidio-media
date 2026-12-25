@@ -64,6 +64,7 @@ async def test_restore_keeps_titles_that_cannot_be_downloaded_again(
     with_data = {line.split()[6] for line in listing.splitlines() if " TABLE DATA " in line}
     assert {"media", "books", "boardgames"} <= with_data
     assert "games" not in with_data
+    assert not {"sync_connections", "sync_items"} & with_data  # sign-ins stay out of the files
     assert "TABLE public games" in listing
 
 

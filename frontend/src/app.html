@@ -8,7 +8,7 @@
     <script>
       (function () {
         try {
-          var pref = localStorage.getItem('monidio_theme') || 'system';
+          var pref = localStorage.getItem('monidio_appearance') || 'system';
           var sysDark =
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var resolved = pref === 'light' || pref === 'dark' ? pref : sysDark ? 'dark' : 'light';

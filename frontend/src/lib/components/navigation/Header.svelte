@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
-  import { resolvedTheme, cycleTheme } from '$lib/stores/theme';
+  import { resolvedTheme, toggleTheme } from '$lib/stores/theme';
   import Icon from './Icons.svelte';
   import SpotlightSearch from './SpotlightSearch.svelte';
 
@@ -117,7 +117,7 @@
 
     <button
       type="button"
-      on:click={cycleTheme}
+      on:click={toggleTheme}
       class="glass-control !w-9 !px-0"
       title={$resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-label={$resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}

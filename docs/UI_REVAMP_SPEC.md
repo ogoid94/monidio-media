@@ -11,7 +11,7 @@ Status: approved 2026-10-22 (R64). Implemented phase by phase on `feat/ui-revamp
 
 Decisions taken when adopting this spec (R64, updated by R69):
 
-- **Light / Dark / System mode (R69).** Originally dark-only under R64/R65; updated to support **System** (default via `prefers-color-scheme`), **Light**, and **Dark** themes persisted in browser `localStorage` (`monidio_theme`) without restoring `user_settings.theme` in Postgres.
+- **Light / Dark / System mode (R69).** Originally dark-only under R64/R65; updated to support **Device** (default, follows `prefers-color-scheme` live, R98), **Light**, and **Dark** themes persisted in browser `localStorage` (`monidio_appearance`) without restoring `user_settings.theme` in Postgres.
 - **System fonts only.** No web-font downloads or bundled font files. The `Inter` /
   `JetBrains Mono` names stay first in the font stacks so a locally installed copy is used.
 - **Accessibility.** The tilt action is disabled under `prefers-reduced-motion: reduce`; the
@@ -44,7 +44,7 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 
 ### 2.1 Aesthetic Direction
 
-- **Theme**: Clean dark (`#06070b`) and light (`#f5f6fa`) modes via `html.dark` / `html.light` class tokens (`System | Light | Dark`, R69), reserving backdrop blur for floating chrome (dock, header, popovers, modals).
+- **Theme**: Clean dark (`#06070b`) and light (`#f5f6fa`) modes via `html.dark` / `html.light` class tokens (`Device | Light | Dark`, R69, R98), reserving backdrop blur for floating chrome (dock, header, popovers, modals).
 - **Typography**: System sans stack (`Inter`, `-apple-system`, `BlinkMacSystemFont`, …) for UI
   and a monospace stack (`JetBrains Mono`, `ui-monospace`, …) for numeric metrics,
   timestamps, episode codes (`S1E1`) and scores. No font downloads.

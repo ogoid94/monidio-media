@@ -154,14 +154,18 @@
           <SegmentedTabs
             label="Theme preference"
             tabs={[
-              { id: 'system', label: 'System', icon: 'monitor' },
+              { id: 'system', label: 'Device', icon: 'monitor' },
               { id: 'light', label: 'Light', icon: 'sun' },
               { id: 'dark', label: 'Dark', icon: 'moon' }
             ]}
             value={$themePreference}
             on:change={(e) => setTheme(e.detail)}
           />
-          <span class="text-[11px] text-slate-500">Saved locally in this browser.</span>
+          <span class="text-[11px] text-slate-500">
+            {$themePreference === 'system'
+              ? "Follows this device's light or dark mode."
+              : 'Always this one, on this device only.'}
+          </span>
         </div>
       </div>
 

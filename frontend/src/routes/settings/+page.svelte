@@ -17,6 +17,7 @@
   } from '$lib/stores/preferences';
   import { ALL_KINDS, KINDS, type MediaKind } from '$lib/utils/media';
   import { DEFAULT_WATCH_REGION, WATCH_REGIONS } from '$lib/utils/regions';
+  import ConnectionsPanel from '$lib/components/settings/ConnectionsPanel.svelte';
   import DataPanel from '$lib/components/settings/DataPanel.svelte';
   import ImportPanel from '$lib/components/settings/ImportPanel.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
@@ -304,6 +305,8 @@
       </button>
     </fieldset>
   </form>
+
+  <ConnectionsPanel />
 
   <ImportPanel bind:this={importPanel} />
 

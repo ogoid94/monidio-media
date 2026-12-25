@@ -73,6 +73,7 @@ export type WatchEventResponse = components['schemas']['WatchEventResponse'];
 export type ListSummaryResponse = components['schemas']['ListSummaryResponse'];
 export type ListItemResponse = components['schemas']['ListItemResponse'];
 export type MediaTrackingStateResponse = components['schemas']['MediaTrackingStateResponse'];
+export type ConnectionResponse = components['schemas']['ConnectionResponse'];
 export type ImportRunResponse = components['schemas']['ImportRunResponse'];
 export type AnimeTmdbComparisonResponse = components['schemas']['AnimeTmdbComparisonResponse'];
 export type EpisodeRangeSpan = components['schemas']['EpisodeRangeSpan'];

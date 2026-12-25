@@ -198,7 +198,7 @@ async def run_anibridge_sync(
 
         if not parsed.edges:
             raise ValueError(
-                "AniBridge dataset contained zero valid anilist <-> tmdb_show mappings; "
+                "AniBridge dataset contained zero valid AniList mappings; "
                 "aborting import to preserve existing dataset."
             )
 

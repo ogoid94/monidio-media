@@ -70,9 +70,11 @@ from app.screen.similar import (
 )
 from app.screen.storage import (
     ensure_stored,
+    fetch_imdb_ids,
     find_tmdb_by_external_id,
     get_screen_summaries_by_media_ids,
     get_stored_aired_episode_positions,
+    get_stored_episode_positions,
     is_screen_media_stored,
 )
 
@@ -88,6 +90,7 @@ __all__ = [
     "ensure_stored",
     "extract_credit_stingers",
     "extract_youtube_trailer_url",
+    "fetch_imdb_ids",
     "fetch_tmdb_episode_dates",
     "filter_anime",
     "find_tmdb_by_external_id",
@@ -103,6 +106,7 @@ __all__ = [
     "get_season_detail",
     "get_show_detail",
     "get_stored_aired_episode_positions",
+    "get_stored_episode_positions",
     "get_tmdb_client",
     "get_tmdb_show_seasons_for_comparison",
     "is_raw_item_unreleased",

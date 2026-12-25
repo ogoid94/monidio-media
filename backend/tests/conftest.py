@@ -336,13 +336,14 @@ async def sample_titles(db_session: AsyncSession) -> dict[str, Media]:
 
 @pytest.fixture
 def clean_provider_caches() -> Generator[None, None, None]:
-    """Empty the Open Library and IGDB caches before and after a test."""
+    """Empty the caches of Open Library, IGDB and Cinemeta before and after a test."""
     caches = (
         cache.openlibrary_search_cache,
         cache.openlibrary_details_cache,
         cache.igdb_lists_cache,
         cache.igdb_trending_cache,
         cache.igdb_details_cache,
+        cache.cinemeta_videos_cache,
     )
     for item in caches:
         item.clear()

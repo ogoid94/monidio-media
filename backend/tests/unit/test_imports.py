@@ -187,6 +187,9 @@ class InMemoryImportsSession:
 
         return _Nested()
 
+    async def scalars(self, stmt: Any) -> list[Any]:
+        return []  # no AniBridge mappings
+
     def add(self, obj: Any) -> None:
         self._pending_add.append(obj)
 
@@ -1394,7 +1397,7 @@ async def test_trakt_import_dedupe_1h_anime_warning_and_concurrent_imports(
         ).scalar_one()
         assert r1_db.report["anime_skipped_count"] == 1
         assert "Spirited Away" in r1_db.report["anime_skipped_titles"]
-        assert any("MyAnimeList" in w for w in r1_db.report["warnings"])
+        assert any("AniBridge sync" in w for w in r1_db.report["warnings"])
         assert any(
             "Skipped undated watchlist status" in str(s.get("reason"))
             for s in r1_db.report.get("skipped", [])

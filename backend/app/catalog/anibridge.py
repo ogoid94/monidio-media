@@ -31,6 +31,10 @@ from app.core.db import Base
 
 logger = logging.getLogger(__name__)
 
+#: Every stored edge has AniList on exactly one side and one of these on the other
+OTHER_PROVIDERS = ("tmdb_show", "tmdb_movie", "tvdb_show")
+_PROVIDER_LIST = ", ".join(f"'{provider}'" for provider in ("anilist", *OTHER_PROVIDERS))
+
 _SEASON_SCOPE_RE = re.compile(r"^s(?P<season>\d+)$", re.IGNORECASE)
 _RANGE_SEGMENT_RE = re.compile(
     r"^\s*e?(?P<start>\d+)(?:\s*-\s*e?(?P<end>\d+)?)?\s*$",
@@ -69,16 +73,16 @@ class AniBridgeDatasetMeta(Base):
 
 
 class AniBridgeMapping(Base):
-    """Directional AniBridge mapping edge between anilist and tmdb_show."""
+    """Directional AniBridge mapping edge between AniList and a TMDB or TVDB title."""
 
     __tablename__ = "anibridge_mappings"
     __table_args__ = (
         CheckConstraint(
-            "source_provider IN ('anilist', 'tmdb_show')",
+            f"source_provider IN ({_PROVIDER_LIST})",
             name="ck_anibridge_mappings_source_provider",
         ),
         CheckConstraint(
-            "target_provider IN ('anilist', 'tmdb_show')",
+            f"target_provider IN ({_PROVIDER_LIST})",
             name="ck_anibridge_mappings_target_provider",
         ),
         CheckConstraint(
@@ -133,6 +137,36 @@ class AniBridgeMapping(Base):
     source_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
     target_segments: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
     ratio: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+def edges_with_anilist(provider: str, anilist_ids: Any) -> sa.ColumnElement[bool]:
+    """Edges between AniList entries (IDs or a column) and titles of `provider`."""
+    return sa.or_(
+        sa.and_(
+            AniBridgeMapping.source_provider == "anilist",
+            AniBridgeMapping.source_id.in_(anilist_ids),
+            AniBridgeMapping.target_provider == provider,
+        ),
+        sa.and_(
+            AniBridgeMapping.target_provider == "anilist",
+            AniBridgeMapping.target_id.in_(anilist_ids),
+            AniBridgeMapping.source_provider == provider,
+        ),
+    )
+
+
+def edges_with_titles(provider: str, title_ids: Any) -> sa.ColumnElement[bool]:
+    """Edges between titles of `provider` and AniList entries."""
+    return sa.or_(
+        sa.and_(
+            AniBridgeMapping.source_provider == provider,
+            AniBridgeMapping.source_id.in_(title_ids),
+        ),
+        sa.and_(
+            AniBridgeMapping.target_provider == provider,
+            AniBridgeMapping.target_id.in_(title_ids),
+        ),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,18 +387,7 @@ async def get_anibridge_mapped_show_ids(
                     else_=AniBridgeMapping.target_id,
                 )
             )
-            .where(
-                sa.or_(
-                    sa.and_(
-                        AniBridgeMapping.source_provider == "tmdb_show",
-                        AniBridgeMapping.source_id.in_(tids_list),
-                    ),
-                    sa.and_(
-                        AniBridgeMapping.target_provider == "tmdb_show",
-                        AniBridgeMapping.target_id.in_(tids_list),
-                    ),
-                )
-            )
+            .where(edges_with_titles("tmdb_show", tids_list))
             .distinct()
         )
         res = await session.execute(stmt)
@@ -406,18 +429,7 @@ async def get_anibridge_anilist_id_for_tmdb(
                     ),
                 )
             )
-            .where(
-                sa.or_(
-                    sa.and_(
-                        AniBridgeMapping.source_provider == "tmdb_show",
-                        AniBridgeMapping.source_id == tmdb_id,
-                    ),
-                    sa.and_(
-                        AniBridgeMapping.target_provider == "tmdb_show",
-                        AniBridgeMapping.target_id == tmdb_id,
-                    ),
-                )
-            )
+            .where(edges_with_titles("tmdb_show", [tmdb_id]))
             .order_by(
                 sa.case(
                     (scope_col == "s1", 0),

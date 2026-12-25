@@ -200,8 +200,10 @@ async def _load_edges(session: AsyncSession, anilist_ids: list[int]) -> list[dic
                     target_segments,
                     ratio
                 FROM anibridge_mappings
-                WHERE (source_provider = 'anilist' AND source_id = ANY(:aids))
-                   OR (target_provider = 'anilist' AND target_id = ANY(:aids))
+                WHERE (source_provider = 'anilist' AND source_id = ANY(:aids)
+                       AND target_provider = 'tmdb_show')
+                   OR (target_provider = 'anilist' AND target_id = ANY(:aids)
+                       AND source_provider = 'tmdb_show')
                 """
             ),
             {"aids": anilist_ids},

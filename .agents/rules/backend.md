@@ -60,7 +60,8 @@ description: Backend conventions for FastAPI/SQLAlchemy code
 
 - Long work (ingestion, imports, TMDB refresh) goes into the jobs table, never inside a request.
 - Lanes in core/jobs.py: `bulk` (anilist_ingest, mal_sync, imdb_refresh, anibridge_sync) concurrency 1;
-  `other` (tmdb_refresh_library, import_file, boardgame_import, book_refresh, game_refresh) concurrency 2.
+  `other` (tmdb_refresh_library, import_file, boardgame_import, book_refresh, game_refresh,
+  remote_sync) concurrency 2.
 - Claim sets a new `lease_token`. Heartbeat (every 30 s, own task/thread) and finish use
   `WHERE id = :id AND lease_token = :token`; 0 rows → stop, roll back, log `lease_lost`.
 - CPU-heavy parsing runs in `asyncio.to_thread`.

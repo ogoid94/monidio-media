@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import sqlalchemy as sa
-from sqlalchemy import or_, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.franchise import (
@@ -37,6 +37,8 @@ from app.anime.schemas import (
 from app.catalog.anibridge import (
     AniBridgeDatasetMeta,
     AniBridgeMapping,
+    edges_with_anilist,
+    edges_with_titles,
     map_episode_across_ranges,
     parse_scope,
 )
@@ -415,12 +417,7 @@ async def build_anime_tmdb_comparison(
             (
                 await session.execute(
                     select(AniBridgeMapping).where(
-                        or_(
-                            (AniBridgeMapping.source_provider == "anilist")
-                            & (AniBridgeMapping.source_id == focal_anilist_id),
-                            (AniBridgeMapping.target_provider == "anilist")
-                            & (AniBridgeMapping.target_id == focal_anilist_id),
-                        )
+                        edges_with_anilist("tmdb_show", [focal_anilist_id])
                     )
                 )
             )
@@ -448,14 +445,7 @@ async def build_anime_tmdb_comparison(
         rel_edges = list(
             (
                 await session.execute(
-                    select(AniBridgeMapping).where(
-                        or_(
-                            (AniBridgeMapping.source_provider == "anilist")
-                            & (AniBridgeMapping.source_id.in_(rel_ids)),
-                            (AniBridgeMapping.target_provider == "anilist")
-                            & (AniBridgeMapping.target_id.in_(rel_ids)),
-                        )
-                    )
+                    select(AniBridgeMapping).where(edges_with_anilist("tmdb_show", rel_ids))
                 )
             )
             .scalars()
@@ -493,12 +483,7 @@ async def build_anime_tmdb_comparison(
             (
                 await session.execute(
                     select(AniBridgeMapping).where(
-                        or_(
-                            (AniBridgeMapping.source_provider == "tmdb_show")
-                            & (AniBridgeMapping.source_id.in_(active_tmdb_ids)),
-                            (AniBridgeMapping.target_provider == "tmdb_show")
-                            & (AniBridgeMapping.target_id.in_(active_tmdb_ids)),
-                        )
+                        edges_with_titles("tmdb_show", active_tmdb_ids)
                     )
                 )
             )

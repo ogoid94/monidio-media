@@ -17,25 +17,14 @@ from app.core.uploads import (
     iter_zip_json_members,
     read_bounded_stream,
 )
-
-
-@dataclass(slots=True)
-class TraktMediaRef:
-    """External identifiers extracted from a Trakt movie or show object."""
-
-    kind: Literal["movie", "tv"]
-    title: str
-    year: int | None = None
-    tmdb_id: int | None = None
-    imdb_id: str | None = None
-    tvdb_id: int | None = None
+from app.imports.titles import TitleRef
 
 
 @dataclass(slots=True)
 class TraktWatchItem:
     """Single play event from Trakt history or watched export."""
 
-    media: TraktMediaRef
+    media: TitleRef
     season_number: int | None
     episode_number: int | None
     watched_at: datetime | None
@@ -45,7 +34,7 @@ class TraktWatchItem:
 class TraktRatingItem:
     """Single rating from Trakt ratings export."""
 
-    media: TraktMediaRef
+    media: TitleRef
     season_number: int | None
     episode_number: int | None
     rating: int
@@ -56,7 +45,7 @@ class TraktRatingItem:
 class TraktWatchlistItem:
     """Single Plan-to-Watch item from Trakt watchlist export."""
 
-    media: TraktMediaRef
+    media: TitleRef
     listed_at: datetime | None
 
 
@@ -64,7 +53,7 @@ class TraktWatchlistItem:
 class TraktCustomListItem:
     """Single item inside a Trakt custom list."""
 
-    media: TraktMediaRef
+    media: TitleRef
     rank: int | None = None
     listed_at: datetime | None = None
 
@@ -82,7 +71,7 @@ class TraktCustomList:
 class TraktWatchedSummary:
     """Summary entry from Trakt `watched-*.json` used when history is incomplete."""
 
-    media: TraktMediaRef
+    media: TitleRef
     last_watched_at: datetime | None = None
     episodes: list[tuple[int, int, datetime | None]] = field(default_factory=list)
 
@@ -136,12 +125,12 @@ def _parse_non_neg_int(val: Any) -> int | None:
         return None
 
 
-def _extract_media_ref(entry: dict[str, Any]) -> TraktMediaRef | None:
+def _extract_media_ref(entry: dict[str, Any]) -> TitleRef | None:
     """Extract movie or show reference from a Trakt export item."""
     if isinstance(entry.get("movie"), dict):
         m_obj = entry["movie"]
         ids = m_obj.get("ids") if isinstance(m_obj.get("ids"), dict) else {}
-        return TraktMediaRef(
+        return TitleRef(
             kind="movie",
             title=str(m_obj.get("title") or "Untitled Movie"),
             year=_parse_pos_int(m_obj.get("year")),
@@ -153,7 +142,7 @@ def _extract_media_ref(entry: dict[str, Any]) -> TraktMediaRef | None:
     if isinstance(entry.get("show"), dict):
         s_obj = entry["show"]
         ids = s_obj.get("ids") if isinstance(s_obj.get("ids"), dict) else {}
-        return TraktMediaRef(
+        return TitleRef(
             kind="tv",
             title=str(s_obj.get("title") or "Untitled Show"),
             year=_parse_pos_int(s_obj.get("year")),

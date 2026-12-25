@@ -254,12 +254,16 @@ igdb_trending_cache = register_cache(
 igdb_details_cache = register_cache(
     BoundedTTLCache(name="igdb_details", maxsize=1000, ttl=86400)
 )
+cinemeta_videos_cache = register_cache(
+    BoundedTTLCache(name="cinemeta_videos", maxsize=500, ttl=21600)
+)
 
 __all__ = [
     "BoundedTTLCache",
     "CacheMetrics",
     "cf_access_keys_cache",
     "cf_unknown_kids_cache",
+    "cinemeta_videos_cache",
     "clear_all_caches",
     "for_you_recs_cache",
     "get_cache",

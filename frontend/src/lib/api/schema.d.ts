@@ -476,6 +476,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Connections
+         * @description Return the connected accounts with the state of their sync.
+         */
+        get: operations["get_connections_api_v1_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/nuvio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Nuvio
+         * @description Connect a Nuvio account. The password is used once and not stored.
+         */
+        post: operations["post_nuvio_api_v1_connections_nuvio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/stremio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Stremio
+         * @description Complete the connection. Ask again while the answer has no connection yet.
+         */
+        post: operations["post_stremio_api_v1_connections_stremio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/stremio/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Stremio Link
+         * @description Create a page on which the user allows the connection with their Stremio account.
+         */
+        post: operations["post_stremio_link_api_v1_connections_stremio_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Connection
+         * @description Disconnect an account. Everything that was synced is kept.
+         */
+        delete: operations["delete_connection_api_v1_connections__service__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Connection
+         * @description Choose the profile, or whether the app's changes are sent to the account.
+         */
+        patch: operations["patch_connection_api_v1_connections__service__patch"];
+        trace?: never;
+    };
+    "/api/v1/connections/{service}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sync
+         * @description Sync now instead of waiting for the next automatic sync.
+         */
+        post: operations["post_sync_api_v1_connections__service__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games": {
         parameters: {
             query?: never;
@@ -2475,6 +2599,62 @@ export interface components {
             unmapped_ranges?: components["schemas"]["EpisodeRangeSpan"][];
         };
         /**
+         * ConnectionResponse
+         * @description A connected account. The saved sign-in is never part of it.
+         */
+        ConnectionResponse: {
+            /** Account Name */
+            account_name: string;
+            /** Error */
+            error?: string | null;
+            last_result?: components["schemas"]["SyncResult"] | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+            /** Next Sync At */
+            next_sync_at?: string | null;
+            /**
+             * Problem Count
+             * @default 0
+             */
+            problem_count: number;
+            /** Problems */
+            problems?: components["schemas"]["SyncProblem"][];
+            /** Profile Id */
+            profile_id?: number | null;
+            /** Profiles */
+            profiles?: components["schemas"]["SyncProfile"][];
+            progress?: components["schemas"]["SyncProgress"] | null;
+            /** Send Changes */
+            send_changes: boolean;
+            /**
+             * Service
+             * @enum {string}
+             */
+            service: "stremio" | "nuvio";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "running" | "ok" | "error" | "signed_out" | "choose_profile";
+            /**
+             * Title Count
+             * @default 0
+             */
+            title_count: number;
+        };
+        /** ConnectionUpdateRequest */
+        ConnectionUpdateRequest: {
+            /** Profile Id */
+            profile_id?: number | null;
+            /** Send Changes */
+            send_changes?: boolean | null;
+        };
+        /** ConnectionsResponse */
+        ConnectionsResponse: {
+            /** Items */
+            items: components["schemas"]["ConnectionResponse"][];
+        };
+        /**
          * CrewMemberItem
          * @description Director or key crew member summary.
          */
@@ -3565,6 +3745,16 @@ export interface components {
             /** Tmdb Ranges */
             tmdb_ranges?: components["schemas"]["EpisodeRangeSpan"][];
         };
+        /** NuvioConnectRequest */
+        NuvioConnectRequest: {
+            /** Email */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
         /**
          * OtherRelatedAnimeEntry
          * @description Related anime entry not already represented in main_seasons or specials_season.
@@ -3831,7 +4021,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "app" | "trakt" | "mal" | "hltb";
+            source: "app" | "trakt" | "mal" | "hltb" | "stremio" | "nuvio";
             /**
              * Updated At
              * Format: date-time
@@ -4496,6 +4686,28 @@ export interface components {
              */
             total_active_days: number;
         };
+        /** StremioConnectRequest */
+        StremioConnectRequest: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * StremioConnectResponse
+         * @description `connection` is empty until the user has signed in on Stremio's page.
+         */
+        StremioConnectResponse: {
+            connection?: components["schemas"]["ConnectionResponse"] | null;
+        };
+        /**
+         * StremioLinkResponse
+         * @description Open `link` and sign in there; `code` then completes the connection.
+         */
+        StremioLinkResponse: {
+            /** Code */
+            code: string;
+            /** Link */
+            link: string;
+        };
         /** @enum {string} */
         Subdomain: "abstract" | "childrens" | "customizable" | "family" | "party" | "strategy" | "thematic" | "wargames";
         /**
@@ -4508,6 +4720,50 @@ export interface components {
             name: string;
             /** Rank */
             rank?: number | null;
+        };
+        /** SyncProblem */
+        SyncProblem: {
+            /** External Id */
+            external_id: string;
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+        };
+        /** SyncProfile */
+        SyncProfile: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** SyncProgress */
+        SyncProgress: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * SyncResult
+         * @description What the last sync added.
+         */
+        SyncResult: {
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Titles
+             * @default 0
+             */
+            titles: number;
+            /**
+             * Watches
+             * @default 0
+             */
+            watches: number;
         };
         /**
          * TimeLeftItem
@@ -4992,7 +5248,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "app" | "trakt" | "mal" | "hltb";
+            source: "app" | "trakt" | "mal" | "hltb" | "stremio" | "nuvio";
             /** Title */
             title: string;
             /** Tmdb Id */
@@ -5999,6 +6255,207 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_connections_api_v1_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsResponse"];
+                };
+            };
+        };
+    };
+    post_nuvio_api_v1_connections_nuvio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuvioConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_stremio_api_v1_connections_stremio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StremioConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StremioConnectResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_stremio_link_api_v1_connections_stremio_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StremioLinkResponse"];
+                };
+            };
+        };
+    };
+    delete_connection_api_v1_connections__service__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: "stremio" | "nuvio";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_connection_api_v1_connections__service__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: "stremio" | "nuvio";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sync_api_v1_connections__service__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: "stremio" | "nuvio";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
                 };
             };
             /** @description Validation Error */

@@ -3431,6 +3431,183 @@
         "title": "ComparisonSpecialsSeason",
         "type": "object"
       },
+      "ConnectionResponse": {
+        "description": "A connected account. The saved sign-in is never part of it.",
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "last_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "next_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Sync At"
+          },
+          "problem_count": {
+            "default": 0,
+            "title": "Problem Count",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/SyncProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/SyncProfile"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "send_changes": {
+            "title": "Send Changes",
+            "type": "boolean"
+          },
+          "service": {
+            "enum": [
+              "stremio",
+              "nuvio"
+            ],
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "running",
+              "ok",
+              "error",
+              "signed_out",
+              "choose_profile"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title_count": {
+            "default": 0,
+            "title": "Title Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service",
+          "account_name",
+          "status",
+          "send_changes"
+        ],
+        "title": "ConnectionResponse",
+        "type": "object"
+      },
+      "ConnectionUpdateRequest": {
+        "properties": {
+          "profile_id": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "send_changes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Changes"
+          }
+        },
+        "title": "ConnectionUpdateRequest",
+        "type": "object"
+      },
+      "ConnectionsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ConnectionsResponse",
+        "type": "object"
+      },
       "CrewMemberItem": {
         "description": "Director or key crew member summary.",
         "properties": {
@@ -6367,6 +6544,30 @@
         "title": "NormalizedMappingRule",
         "type": "object"
       },
+      "NuvioConnectRequest": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "NuvioConnectRequest",
+        "type": "object"
+      },
       "OtherRelatedAnimeEntry": {
         "description": "Related anime entry not already represented in main_seasons or specials_season.",
         "properties": {
@@ -6971,7 +7172,9 @@
               "app",
               "trakt",
               "mal",
-              "hltb"
+              "hltb",
+              "stremio",
+              "nuvio"
             ],
             "title": "Source",
             "type": "string"
@@ -8697,6 +8900,56 @@
         "title": "StreakAndHeatmapStats",
         "type": "object"
       },
+      "StremioConnectRequest": {
+        "properties": {
+          "code": {
+            "pattern": "^[A-Za-z0-9]{2,32}$",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "StremioConnectRequest",
+        "type": "object"
+      },
+      "StremioConnectResponse": {
+        "description": "`connection` is empty until the user has signed in on Stremio's page.",
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "StremioConnectResponse",
+        "type": "object"
+      },
+      "StremioLinkResponse": {
+        "description": "Open `link` and sign in there; `code` then completes the connection.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "link"
+        ],
+        "title": "StremioLinkResponse",
+        "type": "object"
+      },
       "Subdomain": {
         "enum": [
           "abstract",
@@ -8737,6 +8990,87 @@
           "name"
         ],
         "title": "SubdomainRank",
+        "type": "object"
+      },
+      "SyncProblem": {
+        "properties": {
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "external_id",
+          "reason"
+        ],
+        "title": "SyncProblem",
+        "type": "object"
+      },
+      "SyncProfile": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SyncProfile",
+        "type": "object"
+      },
+      "SyncProgress": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "SyncProgress",
+        "type": "object"
+      },
+      "SyncResult": {
+        "description": "What the last sync added.",
+        "properties": {
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          },
+          "titles": {
+            "default": 0,
+            "title": "Titles",
+            "type": "integer"
+          },
+          "watches": {
+            "default": 0,
+            "title": "Watches",
+            "type": "integer"
+          }
+        },
+        "title": "SyncResult",
         "type": "object"
       },
       "TimeLeftItem": {
@@ -9858,7 +10192,9 @@
               "app",
               "trakt",
               "mal",
-              "hltb"
+              "hltb",
+              "stremio",
+              "nuvio"
             ],
             "title": "Source",
             "type": "string"
@@ -12018,6 +12354,276 @@
         "summary": "Get Calendar",
         "tags": [
           "calendar"
+        ]
+      }
+    },
+    "/api/v1/connections": {
+      "get": {
+        "description": "Return the connected accounts with the state of their sync.",
+        "operationId": "get_connections_api_v1_connections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Connections",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/v1/connections/nuvio": {
+      "post": {
+        "description": "Connect a Nuvio account. The password is used once and not stored.",
+        "operationId": "post_nuvio_api_v1_connections_nuvio_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuvioConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Nuvio",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/v1/connections/stremio": {
+      "post": {
+        "description": "Complete the connection. Ask again while the answer has no connection yet.",
+        "operationId": "post_stremio_api_v1_connections_stremio_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StremioConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StremioConnectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Stremio",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/v1/connections/stremio/link": {
+      "post": {
+        "description": "Create a page on which the user allows the connection with their Stremio account.",
+        "operationId": "post_stremio_link_api_v1_connections_stremio_link_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StremioLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Post Stremio Link",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/v1/connections/{service}": {
+      "delete": {
+        "description": "Disconnect an account. Everything that was synced is kept.",
+        "operationId": "delete_connection_api_v1_connections__service__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stremio",
+                "nuvio"
+              ],
+              "title": "Service",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Connection",
+        "tags": [
+          "connections"
+        ]
+      },
+      "patch": {
+        "description": "Choose the profile, or whether the app's changes are sent to the account.",
+        "operationId": "patch_connection_api_v1_connections__service__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stremio",
+                "nuvio"
+              ],
+              "title": "Service",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Connection",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/api/v1/connections/{service}/sync": {
+      "post": {
+        "description": "Sync now instead of waiting for the next automatic sync.",
+        "operationId": "post_sync_api_v1_connections__service__sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stremio",
+                "nuvio"
+              ],
+              "title": "Service",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sync",
+        "tags": [
+          "connections"
         ]
       }
     },

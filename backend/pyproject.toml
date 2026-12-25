@@ -88,7 +88,7 @@ source_modules = ["app.core"]
 forbidden_modules = [
     "app.users", "app.catalog", "app.ingestion", "app.screen", "app.anime",
     "app.books", "app.boardgames", "app.games",
-    "app.tracking", "app.imports", "app.calendar", "app.stats",
+    "app.tracking", "app.imports", "app.sync", "app.calendar", "app.stats",
     "app.admin", "app.main", "app.worker",
 ]
 
@@ -99,7 +99,7 @@ source_modules = ["app.catalog"]
 forbidden_modules = [
     "app.users", "app.ingestion", "app.screen", "app.anime", "app.tracking",
     "app.books", "app.boardgames", "app.games",
-    "app.imports", "app.calendar", "app.stats", "app.admin",
+    "app.imports", "app.sync", "app.calendar", "app.stats", "app.admin",
 ]
 
 [[tool.importlinter.contracts]]
@@ -107,7 +107,7 @@ name = "ingestion imports only core and catalog"
 type = "forbidden"
 source_modules = ["app.ingestion"]
 forbidden_modules = [
-    "app.users", "app.screen", "app.anime", "app.tracking", "app.imports",
+    "app.users", "app.screen", "app.anime", "app.tracking", "app.imports", "app.sync",
     "app.books", "app.boardgames", "app.games",
     "app.calendar", "app.stats", "app.admin",
     "app.catalog.models", "app.catalog.schemas",
@@ -120,7 +120,7 @@ type = "forbidden"
 source_modules = ["app.tracking.queries"]
 forbidden_modules = [
     "app.screen", "app.anime", "app.calendar", "app.stats",
-    "app.imports", "app.admin", "app.ingestion", "app.tracking.service",
+    "app.imports", "app.sync", "app.admin", "app.ingestion", "app.tracking.service",
     "app.tracking.router",
 ]
 
@@ -130,7 +130,7 @@ type = "forbidden"
 source_modules = ["app.screen"]
 forbidden_modules = [
     "app.anime", "app.tracking.service", "app.tracking.router",
-    "app.imports", "app.calendar", "app.stats", "app.admin",
+    "app.imports", "app.sync", "app.calendar", "app.stats", "app.admin",
 ]
 
 [[tool.importlinter.contracts]]
@@ -140,7 +140,7 @@ source_modules = ["app.anime"]
 forbidden_modules = [
     "app.screen.router", "app.screen.models", "app.screen.client",
     "app.tracking.service", "app.tracking.router",
-    "app.imports", "app.calendar", "app.stats", "app.admin",
+    "app.imports", "app.sync", "app.calendar", "app.stats", "app.admin",
 ]
 allow_indirect_imports = true
 
@@ -151,7 +151,7 @@ source_modules = ["app.books"]
 forbidden_modules = [
     "app.boardgames", "app.games", "app.screen", "app.anime",
     "app.tracking.service", "app.tracking.router",
-    "app.imports", "app.calendar", "app.stats", "app.admin",
+    "app.imports", "app.sync", "app.calendar", "app.stats", "app.admin",
 ]
 
 [[tool.importlinter.contracts]]
@@ -161,7 +161,7 @@ source_modules = ["app.boardgames"]
 forbidden_modules = [
     "app.books", "app.games", "app.screen", "app.anime",
     "app.tracking.service", "app.tracking.router",
-    "app.imports", "app.calendar", "app.stats", "app.admin",
+    "app.imports", "app.sync", "app.calendar", "app.stats", "app.admin",
 ]
 
 [[tool.importlinter.contracts]]
@@ -171,24 +171,36 @@ source_modules = ["app.games"]
 forbidden_modules = [
     "app.books", "app.boardgames", "app.screen", "app.anime",
     "app.tracking.service", "app.tracking.router",
-    "app.imports", "app.calendar", "app.stats", "app.admin",
+    "app.imports", "app.sync", "app.calendar", "app.stats", "app.admin",
 ]
 
 [[tool.importlinter.contracts]]
 name = "users never imports tracking or admin"
 type = "forbidden"
 source_modules = ["app.users"]
-forbidden_modules = ["app.tracking", "app.admin"]
+forbidden_modules = ["app.tracking", "app.sync", "app.admin"]
 
 
 
 [[tool.importlinter.contracts]]
 name = "books, boardgames and games are only used via service"
 type = "forbidden"
-source_modules = ["app.tracking", "app.calendar", "app.stats", "app.admin", "app.imports"]
+source_modules = ["app.tracking", "app.calendar", "app.stats", "app.admin", "app.imports", "app.sync"]
 forbidden_modules = [
     "app.books.client", "app.books.models", "app.books.router",
     "app.boardgames.models", "app.boardgames.parser", "app.boardgames.router",
     "app.games.client", "app.games.models", "app.games.router",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "sync uses the other modules only via service and is used by none of them"
+type = "forbidden"
+source_modules = ["app.sync"]
+forbidden_modules = [
+    "app.screen.client", "app.screen.models", "app.screen.storage", "app.screen.router",
+    "app.anime.models", "app.anime.show_lookup", "app.anime.router",
+    "app.imports.titles", "app.imports.trakt", "app.imports.reconcile_common",
+    "app.imports.router", "app.stats", "app.calendar", "app.admin",
 ]
 allow_indirect_imports = true

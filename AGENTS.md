@@ -4,7 +4,7 @@ Self-hosted Trakt replacement for Movies, TV and Anime, plus books, board games 
 Docker Compose on a home mini PC behind Cloudflare Tunnel + Access.
 Data: TMDB API, IMDb datasets, AniList (one-time Kaggle dataset seed + daily GraphQL
 API sync), MAL seasonal HTML scraper, Open Library API (books), IGDB API (video games), an
-uploaded CSV (board games; the app never contacts BoardGameGeek).
+uploaded CSV (board games; the app never contacts BoardGameGeek), users' Stremio and Nuvio accounts.
 
 ## Source of truth
 

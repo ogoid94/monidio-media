@@ -42,8 +42,17 @@ Module: `backend/app/ingestion/anilist/`. Scheduled daily at 04:30 Europe/Zurich
      - **Long-running / followed airing entries**: any `anime_entries` still marked `RELEASING` or followed `NOT_YET_RELEASED` not already in the seasonal pass, fetched in `id_in` batches of 50.
    - Upserts all entries directly into `anime_entries` (including live `status`, `episodes`, `next_airing_episode`, `next_airing_at`).
    - Updates watermark in `ingestion_runs.counts`.
-3. Respects rate-limit headers; exponential backoff on 429/5xx.
-4. No cache clearing needed: catalog changes don't change user data.
+3. **Uploaded file** (Admin page, PRD §10): the job gets a file instead of downloading one.
+   - CSV (commas, semicolons or tabs) or a ZIP, of which the largest CSV is read without unpacking
+     it to disk. Column names as in the Kaggle dataset; only `id` and one title column are required.
+     A file without `type` counts as anime only. "Hentai" entries are 18+ even without `isAdult`.
+   - Known anime are updated; empty cells and missing columns never erase anything.
+   - Then the GraphQL sync runs as after the first run. If AniList can't be reached, the loaded data
+     stays, the run is `done` with a note, and the next sync starts where the file ends.
+   - The number of loaded rows is written to `ingestion_runs.counts` after every batch.
+     22 000 anime (500 MB) take about 80 seconds and 160 MB of memory.
+4. Respects rate-limit headers; exponential backoff on 429/5xx.
+5. No cache clearing needed: catalog changes don't change user data.
 
 ## 2. `mal_sync` (MAL seasonal HTML scraper)
 
@@ -109,7 +118,7 @@ anime (anime filter), the add is refused with a message.
 ## 4. `anibridge_sync` (AniBridge Cross-Provider Episode Mappings)
 
 Module: `backend/app/ingestion/anibridge/`. Scheduled daily at 04:45 Europe/Zurich and triggerable from Admin.
-Downloads `mappings.json` from the AniBridge repository release. Parses and validates `$meta`, descriptors (`anilist:{id}`, `tmdb_show:{id}:s{n}`), ranges (`e1`, `1-12`, `13-`, `1-6,8-13|2`, `1-12|-2`), and ratios.
+Downloads `mappings.json` from the AniBridge repository release. Parses and validates `$meta`, descriptors (`anilist:{id}`, `tmdb_show:{id}:s{n}`, `tvdb_show:{id}:s{n}`, `tmdb_movie:{id}`), ranges (`e1`, `1-12`, `13-`, `1-6,8-13|2`, `1-12|-2`), and ratios.
 `anibridge_mappings` also resolves TMDB episode air dates and titles for followed anime entries on the Calendar (PRD C-3, R62).
 Atomic replacement in a single database transaction:
 - Replaces all rows in `anibridge_mappings` and upserts `anibridge_dataset_meta`.
@@ -141,14 +150,14 @@ Imports ignore the `show_adult` setting (ARCHITECTURE §6, Adult content).
 
 - Matching by TMDB ID (fallback IMDb/TVDB via TMDB `find`).
 - **Anime** (PRD I-10): titles that AN-SEG-1/2/3 or AniBridge identify as anime are not stored as
-  TMDB titles. `app/anime/tmdb_lookup.py` turns each TMDB episode into its AniList episode with
+  TMDB titles. `app/anime/show_lookup.py` turns each TMDB episode into its AniList episode with
   `anibridge_mappings`, in both directions of the mapping:
   - One TMDB episode that AniList splits logs all its parts. An AniList episode that TMDB splits
     is logged with its last part.
   - A TMDB episode that several AniList entries claim is not guessed.
   - Mappings without an end are followed up to the last episode in the export.
   - Left out and reported per title, with the episodes and the reason: no exact match, season or
-    show ratings of several entries, anime movies (the mappings only cover shows). If no mappings
+    show ratings of several entries, movies that several entries claim. If no mappings
     are loaded at all, the report says to run the AniBridge sync first.
 - Status: all aired episodes watched → Completed; some → Watching (anime: per AniList entry).
 
@@ -235,3 +244,32 @@ ARCHITECTURE §11); the job runs in lane `other` and writes an `ingestion_runs` 
   stored. Opening the page of an outdated game refreshes it as well; if IGDB doesn't answer within
   4 seconds, the stored data is shown.
 - Failed batches keep the stored data and are retried the next night.
+
+## 8. `remote_sync` (Stremio and Nuvio)
+
+Module: `backend/app/sync/`. Lane `other`. Reads what changed in each connected account, applies it,
+then sends the app's changes if the user allowed that (PRD §14).
+
+**Reading**
+
+| | Stremio | Nuvio |
+|---|---|---|
+| Changed titles | `datastoreMeta` (ID and time of change), then `datastoreGet` for the new ones, 100 at a time | Two event numbers; the library and history are only downloaded when one has changed |
+| Watched movie | `timesWatched` or `flaggedWatched`, date `lastWatched` | One row with its date |
+| Watched episodes | `state.watched`: a list of bits in the order of Cinemeta's episodes. The last watched one tells by how much the list has shifted since. If it is gone, the title is reported instead of guessed | One row per episode with its date |
+| Dates | Only of the episode played last. Those that became watched since the last sync get the same date, all others none | Exact; a later date is another play |
+
+- **Full pass** (every title without a match is tried again): the first sync, **Sync now**, once a
+  day, and after new AniBridge data. Connecting starts `anibridge_sync` if TVDB numbers are missing.
+- IDs: `tt…` is looked up on TMDB, `tmdb:…` is used directly, others are reported.
+- Each title is saved in its own transaction (locks: import, then tracking) together with its
+  `sync_items` row, so a killed job goes on where it stopped. Duplicates: DATA_MODEL §8.
+- If TMDB or Cinemeta doesn't answer, the title stays untouched for the next sync.
+
+**Sending** (only additions)
+
+- Everything of the app that `sync_items` doesn't have; after a full pass all titles, otherwise those
+  changed since the last upload. IDs: the known one, else IMDb, for Nuvio also TMDB.
+- Stremio: items are read again right before writing, unknown fields are kept, `lastWatched` only
+  moves forward, and an item whose list of watched episodes can't be read is never written.
+- Anime: AniList episodes become the show's episodes (TVDB numbers), as far as Cinemeta has them.

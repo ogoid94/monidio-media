@@ -118,6 +118,9 @@ anibridge_mappings(id uuid PK, source_provider, source_id, source_scope NULL,
 
 **Ownership:** `anime_entries` is written directly by `anilist_ingest` (baseline Kaggle dataset + incremental GraphQL API sync). Readers use the view `anime_view`, which reads directly from `anime_entries` and joins `mal_stats` on `mal_id`. `anibridge_dataset_meta` and `anibridge_mappings` are written atomically by `anibridge_sync`.
 
+`anibridge_mappings` links AniList with `tmdb_show`, `tmdb_movie` and `tvdb_show`; one side is always
+`anilist`. The calendar and the season pages only use `tmdb_show`.
+
 MAL data is joined on `mal_id` in `anime_view`, so AniList and MAL runs are independent. Display title = `title_english` → `title_romaji` → `title_native`.
 `mal_id` is not unique: if several entries share one, MAL imports treat it as ambiguous.
 
@@ -199,7 +202,7 @@ library_entries(id, user_id, media_id, status[watching|completed|plan_to_watch|d
                 INDEX(user_id) WHERE is_followed)
 watch_events(id, user_id, media_id, season_number NULL, episode_number NULL,
              watched_at NULL, play_index smallint not null default 1,
-             source[app|trakt|mal|hltb], created_at,
+             source[app|trakt|mal|hltb|stremio|nuvio], created_at,
              UNIQUE NULLS NOT DISTINCT (user_id, media_id, season_number,
                                         episode_number, watched_at, play_index, source),
              INDEX(user_id, watched_at DESC))
@@ -235,6 +238,27 @@ user_source_sync(user_id, source, last_import_at, PK(user_id, source))
 - Validation in the service layer: season ratings only for TV; anime events/ratings never set
   season_number; movies never set either.
 
+## 6a. Connected accounts
+
+```
+sync_connections(id, user_id, service[stremio|nuvio], account_id, account_name,
+                 credentials jsonb, profiles jsonb NULL, profile_id int NULL,
+                 send_changes bool default false,
+                 status[waiting|running|ok|error|signed_out|choose_profile], error text NULL,
+                 progress jsonb NULL, last_result jsonb NULL, cursor jsonb NULL,
+                 last_synced_at, last_full_sync_at, next_sync_at, created_at,
+                 UNIQUE(user_id, service))
+sync_items(connection_id → sync_connections ON DELETE CASCADE, kind[movie|tv], external_id, title,
+           media_id NULL → media, remote_version bigint, in_library bool, plays int,
+           watched jsonb, problem text NULL, PK(connection_id, kind, external_id), INDEX(media_id))
+```
+
+- `sync_items` is what the sync has seen in the account or sent to it. Positions never leave
+  `watched`, so what is removed on one side isn't added again (SY-3). `media_id` stays NULL for anime.
+- `next_sync_at` is NULL while a sync runs. If it is set by then, the user asked again and the
+  account is synced once more.
+- Connecting another account or choosing another profile starts with an empty ledger.
+
 ## 7. Watch time
 
 Movies: runtime. TV: episode runtime (fallback show average). Anime: duration_min per episode
@@ -253,12 +277,12 @@ Applies to status, rating, notes.
   - A dated imported event is **skipped** if the user already has an event (any source) at the
     same media + position with `watched_at` within ±1 h.
   - An undated imported event with `play_index` n is skipped if the position already has n
-    events (any source). The same goes for every MAL and HowLongToBeat event: they only tell how
-    often something was finished, and a day at most.
+    events (any source). The same goes for every MAL, HowLongToBeat, Stremio and Nuvio
+    event: only Trakt lists every single play.
   - If an import now has a date for an event that the same source previously imported
     undated (same position and play_index), the existing event's `watched_at` is filled in.
-  - A dated Trakt event takes over a MAL event at the same position that is undated or within
-    24 h (MAL dates are stored as 12:00): `watched_at`, `source` and `play_index` become Trakt's.
+  - A dated Trakt event takes over a MAL, Stremio or Nuvio event at the same position that is
+    undated or within 24 h (MAL dates are stored as 12:00): `watched_at`, `source` and `play_index` become Trakt's.
 - **Concurrency:** each import's reconciliation runs in transactions that first take
   `pg_advisory_xact_lock(hashtext('import'), user_id)`, so two imports for the same user are
   reconciled one after the other (imports for different users still run in parallel). App

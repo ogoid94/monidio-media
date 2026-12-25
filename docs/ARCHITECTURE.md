@@ -44,6 +44,8 @@ flowchart LR
   WK --> ANI[AniList GraphQL API]
   WK --> MAL[MAL Seasonal HTML]
   WK --> IMDB[datasets.imdbws.com]
+  APP --> SYNC[Stremio, Nuvio]
+  WK --> SYNC
 ```
 
 | Service | Mem limit | Volumes |
@@ -76,7 +78,8 @@ clients get 3 instead of 1 request per second).
 Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
 `--exclude-table-data` for rebuildable catalog and transient tables (`movies`, `shows`, `seasons`, `episodes`, `anime_entries`, `anime_tags`,
 `anime_relations`, `anime_recommendations`, `mal_stats`, `imdb_*`,
-`tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `games`, `jobs`).
+`tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `games`, `jobs`) and for
+`sync_connections` and `sync_items`: they hold sign-ins, and reconnecting after a restore adds nothing twice.
 `boardgames` and `books` **are** in the dump: board games come from an uploaded file the app
 can't download again, and Open Library asks not to be used for many single-book requests. Files older than 14 days are deleted. Restore =
 `pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, AniBridge (`anibridge_sync`), TMDB library refresh (`tmdb_refresh_library`) and `game_refresh`.
@@ -114,6 +117,7 @@ mediatracker/
       games/             # IGDB client, ensure_stored(), Discover, Trending
       tracking/          # library, watch events, ratings, lists (incl. Favourites), follow
       imports/           # trakt, mal, hltb parsers + reconciler
+      sync/              # Stremio and Nuvio: clients, pull, push, ledger, job
       calendar/
       stats/
       admin/
@@ -128,6 +132,7 @@ Boundary rules:
 - `books`, `boardgames` and `games` never import each other, `screen` or `anime`; they may import
   `tracking.queries` (read-only). Other modules use them only via `service.py`.
 - `catalog` imports only `core`. `ingestion` imports only `core` and `catalog.service`.
+- `sync` uses other modules only via `service.py`; no other module imports it.
 - `core` imports no feature module.
 - `catalog` creates **identity rows only**. Storing TMDB details is
   `screen.service.ensure_stored(kind, tmdb_id)`, which calls `catalog.service.get_or_create()`
@@ -150,13 +155,14 @@ Boundary rules:
 
 | Job | Lane | Trigger | Notes |
 |---|---|---|---|
-| `anilist_ingest` | bulk | Daily 04:30 (enqueued) + admin button | INGESTION §1 (one-time Kaggle seed + incremental GraphQL sync) |
+| `anilist_ingest` | bulk | Daily 04:30 (enqueued) + admin button + admin upload | INGESTION §1 (one-time Kaggle seed + incremental GraphQL sync) |
 | `mal_sync` | bulk | Admin button | INGESTION §2 (MAL seasonal HTML scraper) |
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
 | `anibridge_sync` | bulk | Daily 04:45 (enqueued) + admin button | INGESTION §4 (AniBridge mappings.json) |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
 | `import_file` | other | User upload | Trakt/MAL/HowLongToBeat |
 | `boardgame_import` | other | Admin upload | INGESTION §6 (CSV) |
+| `remote_sync` | other | Every 5 minutes if an account is due (each one every 30 minutes), connecting, **Sync now** | INGESTION §8. One job for all users, one account after the other; its finished rows are deleted after a day |
 | `book_refresh` | other | Daily 05:00 (enqueued) | Stored books older than 30 days, in batches |
 | `game_refresh` | other | Daily 05:15 (enqueued) | Followed and unreleased games daily, others when older than 7 days, missing ones after a restore; in batches |
 
@@ -266,6 +272,18 @@ Since nothing is ever removed after rendering, a card that appears is final.
 - Both: retry with backoff on 429/5xx/network errors, then `502`; IGDB without keys → `503`.
 - Covers are loaded by the browser from the provider, never stored.
 
+### Stremio and Nuvio
+
+- **Stremio** (`sync/stremio.py`): the API of its apps (`api.strem.io`), sign-in through
+  `link.stremio.com`. **Cinemeta** (`v3-cinemeta.strem.io`, public) has the episode lists that
+  Stremio's list of watched episodes refers to.
+- **Nuvio** (`sync/nuvio.py`): `api.nuvio.tv` with its published app key. Access tokens last an
+  hour; each refresh token works once, so a new one is saved before anything else happens.
+- At most 10 requests/s each; retry with backoff on 429/5xx/network errors.
+- The sign-ins are stored in `sync_connections.credentials`. They are not encrypted: whoever can
+  read the database could read a key next to it as well. No endpoint returns them.
+- Disconnecting ends the sign-in at the service, only the app's own one.
+
 ### In-memory caches
 
 All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxsize`
@@ -283,6 +301,7 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | Open Library details (non-stored) | 1 day | 1 000 |
 | IGDB lists | 1 h (trending 6 h) | 500 / 10 |
 | IGDB details (non-stored), completion times | 1 day | 1 000 |
+| Cinemeta episode lists | 6 h | 500 |
 | CF Access keys | 1 h | 1 |
 
 The admin page shows entry count, maxsize and hit rate per cache.
@@ -330,15 +349,18 @@ service (§2).
 
 | Limit | Value |
 |---|---|
-| Max upload size | 50 MB (checked while streaming; reject with 413) |
-| Max decompressed size (ZIP / .gz) | 500 MB total |
+| Max upload size | 50 MB, anime catalogue 1 GB (checked while streaming; reject with 413) |
+| Max decompressed size (ZIP / .gz) | 500 MB total, anime catalogue 2 GB |
 | Max files in a ZIP | 1 000 |
-| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz`; HowLongToBeat: `.csv`; board games (admin): `.csv` |
+| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz`; HowLongToBeat: `.csv`; board games (admin): `.csv`; anime catalogue (admin): `.csv`, `.zip` |
 
 - ZIP entries with absolute paths, `..` segments, symlinks or drive letters → reject the upload.
   Never extract to disk by entry name; read entries in memory-bounded streams.
 - Stored as `uploads/<user_id>/<uuid>` (random name); the original filename is kept only in
   `import_runs.file_name` and never used as a path. Users can see only their own runs.
-- The input file is deleted when the `import_file` or `boardgame_import` job reaches `done` or `failed`.
+- The input file is deleted when its job (`import_file`, `boardgame_import`, `anilist_ingest`) reaches
+  `done` or `failed`.
+- Cloudflare refuses uploads over 100 MB (free plan): upload a larger anime file as a ZIP, or at
+  `http://<server>:8000` while the app runs in development mode.
 - Once a day the worker's reaper deletes files in `uploads/` older than 24 h that no
   queued/running job references.

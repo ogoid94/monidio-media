@@ -1,6 +1,6 @@
 # PRD — Self-hosted Media Tracker (Trakt replacement)
 
-Status: v10 · Owner: Diogo · Updated 2026-12-25
+Status: v11 · Owner: Diogo · Updated 2026-12-25
 
 ## 1. Purpose
 
@@ -33,12 +33,13 @@ Library. Further sections: **Books** (Search, Library), **Board Games** (Browse,
 |---|---|---|
 | Movies, TV | TMDB API | Only titles in someone's library, lists, ratings or history are stored; search, discover, trending are live (cached briefly). |
 | IMDb ratings (movies, shows, **episodes**) + IMDb catalog for Discover | IMDb Non-Commercial Datasets: title.ratings, title.basics, title.episode | Only titles with ≥ 100 votes kept. Downloaded on demand by admin. Personal, non-commercial use only. |
-| Anime (all formats incl. anime movies & airing schedule) | **AniList Kaggle dataset (initial seed) + AniList GraphQL API (daily sync)** | Initial baseline from Kaggle CSV; seasons, non-seasonal formats, and airing entries synced daily via GraphQL. |
+| Anime (all formats incl. anime movies & airing schedule) | **AniList Kaggle dataset (initial seed) + AniList GraphQL API (daily sync)** | Initial baseline from Kaggle CSV, downloaded or uploaded by an admin (§10); seasons, non-seasonal formats, and airing entries synced daily via GraphQL. |
 | Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
 | Where to watch | **TMDB API** (data by JustWatch) | Detail-page only, never stored; JustWatch is credited next to the offers and on the About page. |
 | Extra Movie/TV/Anime ratings | **MDBList API** (optional, `MDBLIST_API_KEY`) | Detail-page only (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert). Cached in-process; toggleable per user via `show_mdblist_ratings`. |
 | Books | **Open Library API** (no key) | Live search; only tracked books are stored. |
 | Board games | **CSV file uploaded by an admin** | BoardGameGeek data. The app never contacts BGG. |
+| Stremio and Nuvio accounts | **Their own APIs** (no key; each user signs in) | Optional, §14. Episode lists for Stremio come from its public catalogue (Cinemeta). |
 | Video games | **IGDB API** (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`, free Twitch developer app) | Live lists; only tracked games are stored. |
 
 All data is written directly to Postgres (INGESTION.md).
@@ -52,8 +53,8 @@ All data is written directly to Postgres (INGESTION.md).
 - AN-SEG-2 Fallback, applied immediately on every list: hide TMDB items with genre
   _Animation_ **and** Japanese original language / origin country.
 - AN-SEG-3 Admin override table to force-show or force-hide TMDB IDs.
-- AN-SEG-4 Anime in a Trakt export is imported onto the AniList entries (I-10), never as a TMDB
-  title. Anime without an exact match is left out and listed in the import report with a
+- AN-SEG-4 Anime in a Trakt export (I-10) or a connected account (SY-6) is saved on the AniList
+  entries, never as a TMDB title. Anime without an exact match is left out and listed in the import report with a
   prominent warning and count.
 
 ### 4.2 Adult content
@@ -96,12 +97,12 @@ All data is written directly to Postgres (INGESTION.md).
 | I-2 | Re-sync = re-upload; imports are idempotent. |
 | I-3 | Conflict rule: **most recent change wins** (DATA_MODEL §8). |
 | I-4 | Import report: imported, updated, skipped, unmatched, ambiguous (with reasons). |
-| I-5 | No push back. |
+| I-5 | Imports send nothing back. Only the sync of §14 can, if the user allows it. |
 | I-6 | MAL statuses map directly; **On-Hold → Watching**. |
 | I-7 | An imported watch is skipped if the same title/position already has a watch within ±1 h (any source). An imported watch without a date, and any watch from MAL or HowLongToBeat (which only know how often something was finished, and a day at most), is skipped if there are already that many watches. |
 | I-8 | Upload limits: 50 MB per file, 500 MB / 1 000 files after decompression; unsafe ZIP paths rejected; files deleted after the import finishes; abandoned files removed after 24 h (ARCHITECTURE §11). |
 | I-9 | Two imports for the same user are reconciled one after the other, so they can't create duplicate watches. |
-| I-10 | **Anime in Trakt exports:** each watched or rated episode is saved on its AniList entry, using the AniBridge mapping (S3E13 → "Season 3 Part 2", episode 1). Season and show ratings are imported only if the season or show is a single AniList entry. A show on the watchlist or a list stands for its first entry; a season that was already watched is not set back to Plan to watch. A Trakt watch replaces the MAL watch of the same episode that has no date or one within a day, so using both imports counts every episode once, in either order. Anime movies and everything without an exact match stay in the report. |
+| I-10 | **Anime in Trakt exports:** each watched or rated episode is saved on its AniList entry, using the AniBridge mapping (S3E13 → "Season 3 Part 2", episode 1). Season and show ratings are imported only if the season or show is a single AniList entry. A show on the watchlist or a list stands for its first entry; a season that was already watched is not set back to Plan to watch. A Trakt watch replaces the MAL watch of the same episode that has no date or one within a day, so using both imports counts every episode once, in either order. Anime movies are saved on their entry when AniBridge knows them. Everything without an exact match stays in the report. |
 | I-11 | **HowLongToBeat:** Playing → Watching, Completed → Completed with a playthrough on the completion date, Retired → Dropped, Backlog → Plan to watch; the first of these lists a game is on counts. Also hours played (the longest time entered), platform, rating and notes. Games are found on IGDB by their exact title, with the platform deciding between games of the same name, then a clear difference in the number of IGDB ratings (at least ten times as many, noted in the report); an edition is saved as its main game; unclear and unknown titles are reported. The app never contacts HowLongToBeat. A file without the expected columns is refused and changes nothing. |
 
 ## 7. Discovery
@@ -145,6 +146,9 @@ Stats count every stored watch event (no de-duplication in stats).
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
 - In-memory cache stats (entries, max size, hit rate).
 - Board game CSV upload (§13, S-8).
+- **Anime catalogue upload**: the AniList dataset as a file (CSV, or the ZIP from Kaggle), so the
+  app doesn't have to download it. Known anime are updated, empty cells never erase data, and
+  newer titles are then added from AniList. A file with other columns is refused with a reason.
 - API key status (TMDB, MDBList, IGDB): every key is tested with one small request and shown as working, missing, rejected, over its limit or without an answer. Keys stay in `.env` and are never shown.
 - Backups: last attempts with status, file name, size, age; warning if the last success is
   older than 36 h or the last attempt failed.
@@ -166,7 +170,7 @@ Stats count every stored watch event (no de-duplication in stats).
 ## 12. Out of scope (v1)
 
 Social, notifications, LLMs/embeddings, offline, native apps,
-push-back sync, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
+push-back to Trakt or MAL, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,
 HTML scraping, TMDB `/changes`-based refresh, adult TMDB results. For books, board games and
@@ -197,3 +201,22 @@ These sections track whole titles: no seasons, episodes or "next" item.
 | S-15 | Each user can hide sections from the navigation and search in Settings; their data is kept. |
 | S-16 | Books and board games credit Open Library and BoardGameGeek, video games IGDB (About page and detail pages). |
 | S-17 | If Open Library or IGDB is unavailable or not configured, tracked titles keep working; only search and lists show an error. |
+
+## 14. Connected apps: Stremio and Nuvio
+
+Each user can connect their own Stremio and Nuvio account in Settings.
+
+| ID | Requirement |
+|---|---|
+| SY-1 | **Connect** Stremio by signing in on Stremio's own page, Nuvio with email and password. The password is used once and never stored. Several Nuvio profiles: the user picks one. No API keys and no server setup. |
+| SY-2 | **From the app to here:** watched movies and episodes become watches, titles saved in the library become Plan to watch. Checked every 30 minutes and with **Sync now**. |
+| SY-3 | **Nothing is ever deleted**, on either side. What is removed in one place stays in the other and doesn't come back. |
+| SY-4 | A play counts once, whatever it came from (Trakt, MAL, the other account, the app itself). Watching a movie again adds a play; for episodes only Nuvio tells that. |
+| SY-5 | Status follows T-14: a new play moves Plan to watch, Dropped and Completed titles on; a play from before the last status change doesn't. |
+| SY-6 | Anime is saved on its AniList entry with the AniBridge mapping, by TVDB numbers for IMDb IDs and by TMDB numbers for TMDB IDs. A saved anime show stands for its first entry. |
+| SY-7 | **From here to the app** (off by default): watched movies and episodes, and titles that are Watching or Plan to watch. Rewatches, ratings, notes, lists and playback positions are not sent. |
+| SY-8 | **Status** in Settings: progress, time and result of the last sync, errors in plain words, and every title that could not be matched, with the reason. Unmatched titles are tried again once a day and with every manual sync. |
+| SY-9 | A service that is down or has signed the app out never loses data: the next sync goes on from there. Sign-ins are never shown, logged or part of the backup. |
+
+Stremio stores one date per title, so older episodes arrive with an unknown date (T-6).
+Not supported: titles of add-ons with their own IDs (e.g. Kitsu), specials by IMDb ID.

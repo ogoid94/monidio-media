@@ -11,7 +11,7 @@ from fastapi import status
 
 from app.core.cache import get_or_create_cache
 from app.core.config import get_settings
-from app.core.upstream import UpstreamError
+from app.core.upstream import KeyStatus, UpstreamError, check_key
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +179,16 @@ class TmdbApiClient:
             data: dict[str, Any] = resp.json(object_hook=_unrated_as_none)
             return data
         raise TmdbApiError(f"Exhausted retries on {path}")
+
+    async def check_key(self) -> KeyStatus:
+        """Ask TMDB if the API key works (Admin page)."""
+        if not self.api_key.strip():
+            return "missing"
+        client = self._external_client or self.get_shared_client()
+        url = f"{TMDB_BASE_URL}/configuration"
+        return await check_key(
+            lambda: client.get(url, params={"api_key": self.api_key}), name="TMDB"
+        )
 
     async def fetch_upstream_list_page(
         self,

@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2026-12-25 — First use on a real computer
+
+| ID | Topic | Decision |
+|---|---|---|
+| R95 | API key test | Amends R72. "Configured" said nothing about a wrong key, and MDBList problems were invisible because its ratings are simply left out. The Admin page now tests each key and says what is wrong. `.env.example` no longer has `#` in front of the optional keys: values typed after it were ignored. The worker's log no longer contains TMDB addresses, which include the key. |
+
 ### 2026-12-24 — Anime in Trakt imports, HowLongToBeat
 
 | ID | Topic | Decision |

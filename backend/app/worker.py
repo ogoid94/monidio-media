@@ -592,6 +592,8 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    # At INFO httpx logs every address, and those of TMDB contain the API key
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     asyncio.run(run_worker())
 
 

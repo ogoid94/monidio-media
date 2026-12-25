@@ -1,4 +1,4 @@
-"""Shared pieces for rate-limited JSON APIs (Open Library, IGDB)."""
+"""Shared pieces for external JSON APIs."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from typing import Literal
 
 import httpx
 from fastapi import status
@@ -15,6 +16,10 @@ from app.core.errors import DomainError
 logger = logging.getLogger(__name__)
 
 MAX_RETRY_AFTER_SECONDS = 10.0
+KEY_CHECK_TIMEOUT_SECONDS = 8.0
+
+#: What an API says about a key: not set, works, refused, daily limit reached, no usable answer
+type KeyStatus = Literal["missing", "ok", "rejected", "limited", "unreachable"]
 
 
 class UpstreamError(DomainError):
@@ -73,3 +78,27 @@ async def request_with_retry(
         if attempt < max_retries:
             await asyncio.sleep(delay)
     raise UpstreamError(f"{name} is not available right now. Try again later.")
+
+
+async def check_key(
+    send: Callable[[], Awaitable[httpx.Response]],
+    *,
+    name: str,
+    is_refusal: Callable[[httpx.Response], bool] = lambda _: False,
+) -> KeyStatus:
+    """Send one small request, without retries, to find out if an API accepts the key.
+
+    `is_refusal` recognises APIs that refuse a key with HTTP 200 and an error in the body.
+    """
+    try:
+        async with asyncio.timeout(KEY_CHECK_TIMEOUT_SECONDS):
+            response = await send()
+    except (httpx.HTTPError, TimeoutError) as exc:
+        logger.warning("%s key check failed (%s)", name, type(exc).__name__)
+        return "unreachable"
+    if response.is_success:
+        return "rejected" if is_refusal(response) else "ok"
+    logger.warning("%s key check answered HTTP %d", name, response.status_code)
+    if response.status_code == 429:
+        return "limited"
+    return "rejected" if response.status_code in (400, 401, 403) else "unreachable"

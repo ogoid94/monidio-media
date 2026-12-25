@@ -21,6 +21,8 @@ from app.core.cache import (
 from app.core.config import get_settings
 from app.core.errors import DomainError
 from app.core.upstream import (
+    KEY_CHECK_TIMEOUT_SECONDS,
+    KeyStatus,
     RequestSpacer,
     UpstreamError,
     UpstreamNotFoundError,
@@ -202,6 +204,19 @@ class IgdbClient:
             self._token = str(data["access_token"])
             self._token_expires = time.monotonic() + max(0, int(data["expires_in"]) - 300)
             return self._token
+
+    async def check_key(self) -> KeyStatus:
+        """Log in and ask IGDB for one game to find out if the keys work (Admin page)."""
+        if not self._client_id or not self._client_secret:
+            return "missing"
+        try:
+            async with asyncio.timeout(KEY_CHECK_TIMEOUT_SECONDS):
+                await self._query("games", "fields id; limit 1;")
+        except IgdbNotConfiguredError:
+            return "rejected"
+        except (UpstreamError, TimeoutError):
+            return "unreachable"
+        return "ok"
 
     async def _query(self, endpoint: str, body: str) -> list[dict[str, Any]]:
         if not self._client_id or not self._client_secret:

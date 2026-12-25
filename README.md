@@ -80,7 +80,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
    cp .env.example .env
    ```
 
-2. **Configure `.env`** (never commit `.env`):
+2. **Configure `.env`** (never commit `.env`). Lines that start with `#` are ignored. After any later change, run `docker compose up -d`; the **Admin** page then tests every API key:
    - `TMDB_API_KEY` — required for Movies & TV metadata/discovery.
    - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — required when `ENV=production` (the default); the app refuses to start without them. To try it on your own computer without Cloudflare, set `ENV=development` and `DEV_AUTH_EMAIL=you@example.com`. Never use `development` on a shared network: it disables login.
    - `ADMIN_EMAILS` — comma-separated list of admin email addresses.

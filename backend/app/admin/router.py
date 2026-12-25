@@ -13,7 +13,7 @@ from app.admin.schemas import (
     AdminUserItem,
     AdminUsersResponse,
     AdminUserUpdate,
-    ApiKeyStatus,
+    ApiKeysResponse,
     BackupHistoryResponse,
     EnqueueJobRequest,
     EnqueueJobResponse,
@@ -22,6 +22,7 @@ from app.admin.schemas import (
     LanesStatusResponse,
 )
 from app.admin.service import (
+    check_admin_api_keys,
     delete_admin_tmdb_override,
     delete_admin_user,
     get_admin_backup_history,
@@ -104,17 +105,13 @@ async def get_cache_metrics(
     return get_admin_cache_metrics()
 
 
-@router.get("/api-keys", response_model=ApiKeyStatus)
+@router.get("/api-keys", response_model=ApiKeysResponse)
 async def get_api_key_status(
     current_admin: User = Depends(require_admin),
     settings: Settings = Depends(get_settings),
-) -> ApiKeyStatus:
-    """Report which external API keys are configured, without exposing them."""
-    return ApiKeyStatus(
-        tmdb=bool(settings.tmdb_api_key.strip()),
-        mdblist=bool(settings.mdblist_api_key.strip()),
-        igdb=bool(settings.igdb_client_id.strip() and settings.igdb_client_secret.strip()),
-    )
+) -> ApiKeysResponse:
+    """Test the external API keys with one small request each, without exposing them."""
+    return await check_admin_api_keys(settings)
 
 
 @router.get("/backups", response_model=BackupHistoryResponse)

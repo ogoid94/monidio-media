@@ -145,7 +145,7 @@ Stats count every stored watch event (no de-duplication in stats).
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
 - In-memory cache stats (entries, max size, hit rate).
 - Board game CSV upload (§13, S-8).
-- API key status (TMDB, MDBList, IGDB: configured or missing). Keys stay in `.env` and are never shown.
+- API key status (TMDB, MDBList, IGDB): every key is tested with one small request and shown as working, missing, rejected, over its limit or without an answer. Keys stay in `.env` and are never shown.
 - Backups: last attempts with status, file name, size, age; warning if the last success is
   older than 36 h or the last attempt failed.
 

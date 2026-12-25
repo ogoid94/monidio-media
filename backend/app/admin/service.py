@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -14,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.admin.schemas import (
     AdminUserItem,
     AdminUsersResponse,
+    ApiKeyItem,
+    ApiKeysResponse,
     BackupHistoryResponse,
     BackupRunItem,
     BackupSummary,
@@ -35,6 +39,8 @@ from app.core.jobs import (
     enqueue_job,
     get_lane_status,
 )
+from app.core.upstream import KeyStatus
+from app.games.service import check_igdb_keys
 from app.ingestion.runs import list_ingestion_runs
 from app.screen.models import TmdbOverride
 from app.screen.schemas import (
@@ -42,9 +48,43 @@ from app.screen.schemas import (
     TmdbOverrideItem,
     TmdbOverridesResponse,
 )
+from app.screen.service import get_mdblist_client, get_tmdb_client
 from app.users.models import User
 
 logger = logging.getLogger(__name__)
+
+
+async def check_admin_api_keys(settings: Settings) -> ApiKeysResponse:
+    """Test every API key that is set. Which variables are empty is reported, never a value."""
+
+    async def check(
+        api: Literal["tmdb", "mdblist", "igdb"],
+        values: dict[str, str],
+        ask: Callable[[], Awaitable[KeyStatus]],
+    ) -> ApiKeyItem:
+        missing = [name for name, value in values.items() if not value.strip()]
+        return ApiKeyItem(api=api, status="missing" if missing else await ask(), missing=missing)
+
+    return ApiKeysResponse(
+        items=await asyncio.gather(
+            check(
+                "tmdb", {"TMDB_API_KEY": settings.tmdb_api_key}, get_tmdb_client().check_key
+            ),
+            check(
+                "mdblist",
+                {"MDBLIST_API_KEY": settings.mdblist_api_key},
+                get_mdblist_client().check_key,
+            ),
+            check(
+                "igdb",
+                {
+                    "IGDB_CLIENT_ID": settings.igdb_client_id,
+                    "IGDB_CLIENT_SECRET": settings.igdb_client_secret,
+                },
+                check_igdb_keys,
+            ),
+        )
+    )
 
 
 async def trigger_admin_job(

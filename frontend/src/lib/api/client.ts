@@ -39,6 +39,7 @@ export type { paths, components } from './schema';
 export type UserResponse = components['schemas']['UserResponse'];
 export type LanesStatusResponse = components['schemas']['LanesStatusResponse'];
 export type BackupHistoryResponse = components['schemas']['BackupHistoryResponse'];
+export type ApiKeyItem = components['schemas']['ApiKeyItem'];
 export type AdminUserItem = components['schemas']['AdminUserItem'];
 export type JobFailuresResponse = components['schemas']['JobFailuresResponse'];
 export type CacheMetrics = components['schemas']['CacheMetrics'];

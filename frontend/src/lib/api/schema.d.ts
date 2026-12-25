@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Get Api Key Status
-         * @description Report which external API keys are configured, without exposing them.
+         * @description Test the external API keys with one small request each, without exposing them.
          */
         get: operations["get_api_key_status_api_v1_admin_api_keys_get"];
         put?: never;
@@ -1848,16 +1848,26 @@ export interface components {
             tmdb_shows?: components["schemas"]["TmdbShowComparisonItem"][];
         };
         /**
-         * ApiKeyStatus
-         * @description Whether each external API key is configured; never contains the key itself.
+         * ApiKeyItem
+         * @description Whether the key of an external API is set and accepted; never contains the key itself.
          */
-        ApiKeyStatus: {
-            /** Igdb */
-            igdb: boolean;
-            /** Mdblist */
-            mdblist: boolean;
-            /** Tmdb */
-            tmdb: boolean;
+        ApiKeyItem: {
+            /**
+             * Api
+             * @enum {string}
+             */
+            api: "tmdb" | "mdblist" | "igdb";
+            /** Missing */
+            missing?: string[];
+            status: components["schemas"]["KeyStatus"];
+        };
+        /**
+         * ApiKeysResponse
+         * @description Result of testing every API key.
+         */
+        ApiKeysResponse: {
+            /** Items */
+            items: components["schemas"]["ApiKeyItem"][];
         };
         /**
          * BackupHistoryResponse
@@ -2959,6 +2969,8 @@ export interface components {
             /** Lost Leases Count */
             lost_leases_count: number;
         };
+        /** @enum {string} */
+        KeyStatus: "missing" | "ok" | "rejected" | "limited" | "unreachable";
         /**
          * LaneJobItem
          * @description Operational item representation for an active job in a lane.
@@ -5181,7 +5193,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiKeyStatus"];
+                    "application/json": components["schemas"]["ApiKeysResponse"];
                 };
             };
         };

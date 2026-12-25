@@ -16,6 +16,7 @@ from app.catalog.schemas import TitleCardItem, TitlePageResponse
 from app.catalog.service import Media, get_or_create_title, parse_external_id
 from app.core.db import async_session_maker
 from app.core.pagination import decode_position, encode_cursor
+from app.core.upstream import KeyStatus
 from app.games.client import (
     SEARCH_GAME_TYPES,
     STANDALONE_GAME_TYPES,
@@ -51,6 +52,7 @@ __all__ = [
     "GameData",
     "IgdbClient",
     "NoGameMatchError",
+    "check_igdb_keys",
     "close_igdb_client",
     "cover_url",
     "ensure_stored",
@@ -206,6 +208,11 @@ async def list_games(
         ],
         next_cursor=encode_cursor({"offset": offset + PAGE_SIZE}) if has_more else None,
     )
+
+
+async def check_igdb_keys() -> KeyStatus:
+    """Ask IGDB if the keys work (Admin page)."""
+    return await get_igdb_client().check_key()
 
 
 async def get_game_filters(client: IgdbClient | None = None) -> GameFiltersResponse:

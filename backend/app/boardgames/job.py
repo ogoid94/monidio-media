@@ -11,11 +11,12 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import case, func, select
+from sqlalchemy.dialects.postgresql import Insert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.boardgames.models import BoardGame
-from app.boardgames.parser import COLUMNS, GameRow, ParsedCsv, parse_boardgame_csv
+from app.boardgames.parser import COLUMNS, CsvReport, GameRow, read_boardgame_csv
 from app.catalog.schemas import BoardGameUpsertItem
 from app.catalog.service import bulk_upsert_boardgames
 from app.core.db import async_session_maker
@@ -24,13 +25,27 @@ from app.ingestion.runs import complete_ingestion_run, fail_ingestion_run, start
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PER_YEAR = 50
-CHUNK_SIZE = 500
-_NAME_LISTS = ("designers", "categories", "mechanics")
+BATCH_SIZE = 500
+STORED_COLUMNS = (*COLUMNS, "subdomains", "subdomain_ranks")
+_NAME_LISTS = ("designers", "categories", "mechanics", "subdomains")
+
+
+def _upsert_statement() -> Insert:
+    """Upsert one game; empty cells keep the stored value."""
+    stmt = pg_insert(BoardGame)
+    update: dict[str, Any] = {"updated_at": stmt.excluded.updated_at}
+    for column in STORED_COLUMNS:
+        if column == "bgg_id":
+            continue
+        new, old = stmt.excluded[column], getattr(BoardGame, column)
+        if column in _NAME_LISTS:
+            update[column] = case((func.cardinality(new) > 0, new), else_=old)
+        else:
+            update[column] = func.coalesce(new, old)
+    return stmt.on_conflict_do_update(index_elements=[BoardGame.media_id], set_=update)
 
 
 async def _write_games(session: AsyncSession, games: Sequence[GameRow]) -> None:
-    """Upsert games; empty cells keep the stored value."""
     media_ids = await bulk_upsert_boardgames(
         session,
         [
@@ -41,40 +56,26 @@ async def _write_games(session: AsyncSession, games: Sequence[GameRow]) -> None:
         ],
     )
     now = datetime.now(UTC)
-    for start in range(0, len(games), CHUNK_SIZE):
-        rows: list[dict[str, Any]] = []
-        for game in games[start : start + CHUNK_SIZE]:
-            row = {column: game.get(column) for column in COLUMNS}
-            for column in _NAME_LISTS:
-                row[column] = row[column] or []
-            rows.append({**row, "media_id": media_ids[game["bgg_id"]], "updated_at": now})
-        stmt = pg_insert(BoardGame).values(rows)
-        update: dict[str, Any] = {"updated_at": now}
-        for column in COLUMNS:
-            if column == "bgg_id":
-                continue
-            new, old = stmt.excluded[column], getattr(BoardGame, column)
-            if column in _NAME_LISTS:
-                update[column] = case((func.cardinality(new) > 0, new), else_=old)
-            else:
-                update[column] = func.coalesce(new, old)
-        await session.execute(
-            stmt.on_conflict_do_update(index_elements=[BoardGame.media_id], set_=update)
-        )
+    rows: list[dict[str, Any]] = []
+    for game in games:
+        row = {column: game.get(column) for column in STORED_COLUMNS}
+        for column in _NAME_LISTS:
+            row[column] = row[column] or []
+        rows.append({**row, "media_id": media_ids[game["bgg_id"]], "updated_at": now})
+    await session.execute(_upsert_statement(), rows)
 
 
-def _report(parsed: ParsedCsv, added: int, updated: int) -> tuple[dict[str, int], str]:
+def _report(report: CsvReport, added: int, updated: int) -> tuple[dict[str, int], str]:
     counts = {
         "added": added,
         "updated": updated,
-        "left_out": parsed.left_out,
-        "expansions_skipped": parsed.expansions,
-        "rejected": parsed.rejected,
+        "expansions_skipped": report.expansions,
+        "rejected": report.rejected,
     }
-    lines = [f"{added} added, {updated} updated, {parsed.left_out} left out."]
-    if parsed.rejected:
-        lines.append(f"{parsed.rejected} rows rejected:")
-        lines += parsed.rejections
+    lines = [f"{added} added, {updated} updated."]
+    if report.rejected:
+        lines.append(f"{report.rejected} rows rejected:")
+        lines += report.rejections
     return counts, "\n".join(lines)
 
 
@@ -91,7 +92,6 @@ async def run_boardgame_import(
     """
     maker = session_factory or async_session_maker
     path = Path(str(payload["stored_path"]))
-    per_year = int(payload.get("per_year") or DEFAULT_PER_YEAR)
 
     async with maker() as session:
         run = await start_ingestion_run(session, "boardgames", started_by=started_by)
@@ -101,10 +101,15 @@ async def run_boardgame_import(
     try:
         async with maker() as session:
             known_ids = set(await session.scalars(select(BoardGame.bgg_id)))
-            parsed = await asyncio.to_thread(parse_boardgame_csv, path, known_ids, per_year)
-            await _write_games(session, parsed.games)
-            updated = sum(game["bgg_id"] in known_ids for game in parsed.games)
-            counts, log = _report(parsed, len(parsed.games) - updated, updated)
+            report = CsvReport()
+            batches = read_boardgame_csv(path, report, BATCH_SIZE)
+            added = updated = 0
+            while batch := await asyncio.to_thread(next, batches, None):
+                await _write_games(session, batch)
+                known = sum(game["bgg_id"] in known_ids for game in batch)
+                updated += known
+                added += len(batch) - known
+            counts, log = _report(report, added, updated)
             await complete_ingestion_run(session, run_id, counts, log)
             await session.commit()
     except asyncio.CancelledError:

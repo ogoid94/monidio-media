@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, type MediaTrackingStateResponse } from '$lib/api';
+  import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -12,6 +13,7 @@
   import MediaDetailHero from './MediaDetailHero.svelte';
   import NotesEditor from './NotesEditor.svelte';
   import RatingInput from './RatingInput.svelte';
+  import ScreenshotStrip from './ScreenshotStrip.svelte';
   import TrackingBar from './TrackingBar.svelte';
 
   /** The page of a book, board game or video game. */
@@ -59,6 +61,10 @@
 
   $: events = tracking?.watch_events ?? [];
   $: groups = (detail?.groups ?? []).filter((g) => g.items.length > 0);
+  $: factCards = [
+    { label: 'Details', facts: detail?.facts ?? [] },
+    { label: 'Rankings', facts: detail?.rankings ?? [] }
+  ].filter((card) => card.facts.length > 0);
 
   async function saveDate(eventId: string, iso: string | null) {
     const saved = await runAction(
@@ -106,6 +112,8 @@
       title={detail.title}
       posterPath={detail.posterPath}
       posterFallback="No Cover"
+      backdropPath={detail.backdropPath}
+      type={detail.type}
       containPoster={kind === 'boardgame'}
       overview={detail.description}
       genres={detail.tags}
@@ -142,31 +150,43 @@
             on:change={loadTracking}
           />
         {/if}
-        {#if detail.score}
+        {#each detail.scores as score, i (score.source)}
+          {@const url = i === 0 ? detail.sourceUrl : null}
           <svelte:element
-            this={detail.sourceUrl ? 'a' : 'span'}
-            href={detail.sourceUrl || undefined}
-            target={detail.sourceUrl ? '_blank' : undefined}
-            rel={detail.sourceUrl ? 'noopener noreferrer' : undefined}
+            this={url ? 'a' : 'span'}
+            href={url || undefined}
+            target={url ? '_blank' : undefined}
+            rel={url ? 'noopener noreferrer' : undefined}
             class="glass-control"
           >
-            <span class="text-slate-400">{detail.score.source}</span>
-            <span class="font-bold text-white">★ {detail.score.value.toFixed(1)}</span>
-            {#if detail.score.votes}
-              <span class="text-slate-400 text-[11px]">({detail.score.votes.toLocaleString()})</span>
+            <span class="text-slate-400">{score.source}</span>
+            <span class="font-bold text-white">★ {score.value.toFixed(1)}</span>
+            {#if score.votes}
+              <span class="text-slate-400 text-[11px]">({score.votes.toLocaleString()})</span>
             {/if}
           </svelte:element>
+        {/each}
+        {#if detail.trailerUrl}
+          <a
+            href={detail.trailerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="glass-control hover:!border-rose-400/50"
+          >
+            <Icon name="play" className="w-4 h-4 text-rose-400" />
+            <span>Watch Trailer</span>
+          </a>
         {/if}
       </div>
     </MediaDetailHero>
 
-    {#if detail.facts.length > 0 || groups.length > 0}
+    {#if factCards.length > 0 || groups.length > 0}
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {#if detail.facts.length > 0}
+        {#each factCards as card (card.label)}
           <div class="glass-card p-6">
-            <h2 class="bento-label mb-3.5">Details</h2>
+            <h2 class="bento-label mb-3.5">{card.label}</h2>
             <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-xs">
-              {#each detail.facts as fact (fact.label)}
+              {#each card.facts as fact (fact.label)}
                 <div>
                   <dt class="text-slate-400">{fact.label}</dt>
                   <dd class="font-semibold text-slate-200 mt-0.5">{fact.value}</dd>
@@ -174,7 +194,7 @@
               {/each}
             </dl>
           </div>
-        {/if}
+        {/each}
         {#if kind === 'game' && !detail.isUnreleased}
           <CompletionTimes {externalId} />
         {/if}
@@ -189,6 +209,10 @@
           </div>
         {/each}
       </div>
+    {/if}
+
+    {#if detail.screenshots.length > 0}
+      <ScreenshotStrip title={detail.title} screenshots={detail.screenshots} />
     {/if}
 
     {#if kind === 'game' && tracking?.library_entry && !detail.isUnreleased}

@@ -38,8 +38,8 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 - **Three Dedicated Sections**: **Anime**, **Movies**, and **TV**, each with **Discover**, **Trending**, **For You**, and **Library** views, plus global **Watching**, **Library**, **Lists**, **History**, **Calendar**, **Stats**, **Settings**, **Admin**, and **About** pages.
 - **Books, Board Games and Video Games**, tracked per title with the same ratings, notes, lists and history:
   - **Books**: search on Open Library; finished reads per year.
-  - **Board Games**: browse and search a catalogue you upload as a CSV file; every play is logged.
-  - **Video Games**: Discover and Trending from IGDB, release dates in the Calendar, optional hours played and platform.
+  - **Board Games**: browse and search a catalogue you upload as a CSV file, by subdomain, rank, votes, players and play time; every play is logged.
+  - **Video Games**: Discover and Trending from IGDB with filters for genres, themes, modes, platforms, rating and votes, release dates in the Calendar, optional hours played and platform.
   - Sections you don't use can be hidden in **Settings**.
 - **Episode-Level Tracking & Ratings**:
   - Statuses: `Watching`, `Completed`, `Plan to watch`, `Dropped`.
@@ -101,7 +101,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 
 5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`).
 
-6. **Add board games** (optional): on the **Admin** page, upload a CSV with at least the columns `id`, `name` and `year_published`, or the rankings CSV that BoardGameGeek offers to logged-in users. Upload a newer file at any time to update the catalogue. All columns are listed in [Ingestion](docs/INGESTION.md).
+6. **Add board games** (optional): on the **Admin** page, upload a CSV with at least the columns `id`, `name` and `year_published`, or the rankings CSV that BoardGameGeek offers to logged-in users. Every game in the file is imported. Upload a newer file at any time to update the catalogue. All columns are listed in [Ingestion](docs/INGESTION.md).
 
 ---
 

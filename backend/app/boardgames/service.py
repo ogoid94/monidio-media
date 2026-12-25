@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select
+from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,8 +20,11 @@ from app.boardgames.schemas import (
     BoardGameCreateResponse,
     BoardGameDetailResponse,
     BoardGameSort,
+    SubdomainRank,
     parse_bgg_link,
 )
+from app.boardgames.subdomains import NAMES as SUBDOMAIN_NAMES
+from app.boardgames.subdomains import Subdomain
 from app.catalog.schemas import TitleCardItem, TitlePageResponse
 from app.catalog.service import get_or_create_title, parse_external_id
 from app.core.errors import ValidationError
@@ -38,25 +41,77 @@ __all__ = [
 ]
 
 PAGE_SIZE = 24
+#: Higher than any rank
+_AFTER_ALL_RANKS = 1_000_000_000
 
 
 def _float(value: Decimal | None) -> float | None:
     return None if value is None else float(value)
 
 
-def _players_label(game: BoardGame) -> str | None:
-    low, high = game.min_players, game.max_players
-    if low is None and high is None:
-        return None
-    if low == high or low is None or high is None:
-        count = low if low is not None else high
-        return f"{count} player{'' if count == 1 else 's'}"
-    return f"{low}–{high} players"  # noqa: RUF001
+def _range(low: int | None, high: int | None) -> str | None:
+    if low is None or high is None or low == high:
+        return None if low is None and high is None else str(low if low is not None else high)
+    return f"{low}–{high}"  # noqa: RUF001
+
+
+def _facts_label(game: BoardGame) -> str | None:
+    """Return a short line such as "2–4 players · 60–90 min"."""  # noqa: RUF002
+    players = _range(game.min_players, game.max_players)
+    minutes = _range(game.min_playtime, game.max_playtime)
+    facts = [
+        f"{players} player{'' if players == '1' else 's'}" if players else None,
+        f"{minutes} min" if minutes else None,
+    ]
+    return " · ".join(fact for fact in facts if fact) or None
+
+
+def _subdomains(game: BoardGame) -> list[SubdomainRank]:
+    ranks = game.subdomain_ranks or {}
+    return [
+        SubdomainRank(id=key, name=name, rank=ranks.get(key))
+        for key, name in SUBDOMAIN_NAMES.items()
+        if key in game.subdomains
+    ]
+
+
+def _ranks_label(game: BoardGame, subdomain: Subdomain | None) -> str | None:
+    """Return the overall rank and the one in the chosen, or else the best, subdomain.
+
+    For example "#4 overall · #2 Strategy"; the chosen subdomain comes first.
+    """
+    ranked = [s for s in _subdomains(game) if s.rank]
+    best = min(ranked, key=lambda s: (s.id != subdomain, s.rank), default=None)
+    labels = [
+        f"#{game.overall_rank} overall" if game.overall_rank else None,
+        f"#{best.rank} {best.name}" if best else None,
+    ]
+    if subdomain:
+        labels.reverse()
+    return " · ".join(label for label in labels if label) or None
 
 
 def _contains(column: Any, text: str) -> ColumnElement[bool]:
     result: ColumnElement[bool] = column.icontains(text, autoescape=True)
     return result
+
+
+def _sort_column(sort_by: BoardGameSort, subdomain: Subdomain | None) -> tuple[Any, bool]:
+    """Return what to sort by and whether the highest value comes first."""
+    if sort_by == "rank":
+        # Within a subdomain its own ranking counts. Games without a rank follow, best rating first
+        rank: Any = BoardGame.overall_rank
+        if subdomain:
+            rank = cast(BoardGame.subdomain_ranks[subdomain].astext, Integer)
+        unranked = _AFTER_ALL_RANKS - func.coalesce(BoardGame.geek_rating, 0) * 1000
+        return func.coalesce(rank, unranked), False
+    columns: dict[str, tuple[Any, bool]] = {
+        "geek_rating": (BoardGame.geek_rating, True),
+        "votes": (BoardGame.users_rated, True),
+        "year": (BoardGame.release_year, True),
+        "title": (BoardGame.title, False),
+    }
+    return columns[sort_by]
 
 
 def _cursor_value(column: Any, value: Any) -> str | Decimal | None:
@@ -69,9 +124,7 @@ def _cursor_value(column: Any, value: Any) -> str | Decimal | None:
     raise ValidationError("Malformed pagination cursor.", status_code=400)
 
 
-def _after(
-    stmt: Select[BoardGame], column: Any, descending: bool, cursor: str
-) -> Select[BoardGame]:
+def _after(stmt: Select[Any], column: Any, descending: bool, cursor: str) -> Select[Any]:
     """Continue after the cursor row; NULLs are last in both directions."""
     last_id = decode_position(cursor, "id")
     value = _cursor_value(column, decode_cursor(cursor, required_keys=("v",))["v"])
@@ -95,11 +148,13 @@ async def browse_board_games(
     year_to: int | None = None,
     players: int | None = None,
     max_playtime: int | None = None,
+    subdomain: Subdomain | None = None,
     sort_by: BoardGameSort = "geek_rating",
     cursor: str | None = None,
 ) -> TitlePageResponse:
     """Return a page of the uploaded catalogue."""
-    stmt = select(BoardGame)
+    column, descending = _sort_column(sort_by, subdomain)
+    stmt = select(BoardGame, column.label("sort_value"))
     if q and (text := q.strip()):
         stmt = stmt.where(
             or_(_contains(BoardGame.title, text), _contains(BoardGame.alternate_names, text))
@@ -117,36 +172,36 @@ async def browse_board_games(
         stmt = stmt.where(
             func.coalesce(BoardGame.max_playtime, BoardGame.min_playtime) <= max_playtime
         )
+    if subdomain is not None:
+        stmt = stmt.where(BoardGame.subdomains.contains([subdomain]))
 
-    column, descending = {
-        "geek_rating": (BoardGame.geek_rating, True),
-        "rank": (BoardGame.overall_rank, False),
-        "year": (BoardGame.release_year, True),
-        "title": (BoardGame.title, False),
-    }[sort_by]
     if cursor:
         stmt = _after(stmt, column, descending, cursor)
     order = column.desc() if descending else column.asc()
     stmt = stmt.order_by(order.nulls_last(), BoardGame.bgg_id).limit(PAGE_SIZE + 1)
 
-    rows = list((await session.execute(stmt)).scalars())
-    games = rows[:PAGE_SIZE]
+    rows = (await session.execute(stmt)).all()
+    games = [game for game, _ in rows[:PAGE_SIZE]]
     statuses = await fetch_statuses_by_external_id(
         session, user_id, "boardgame", [str(g.bgg_id) for g in games]
     )
     next_cursor = None
     if len(rows) > PAGE_SIZE:
-        next_cursor = encode_cursor({"v": getattr(games[-1], column.key), "id": games[-1].bgg_id})
+        last, sort_value = rows[PAGE_SIZE - 1]
+        next_cursor = encode_cursor({"v": sort_value, "id": last.bgg_id})
     return TitlePageResponse(
         items=[
             TitleCardItem(
                 kind="boardgame",
                 external_id=str(g.bgg_id),
                 title=g.title,
-                subtitle=_players_label(g),
+                subtitle=_facts_label(g),
+                tags=[s.name for s in _subdomains(g)],
+                details=_ranks_label(g, subdomain),
                 release_year=g.release_year,
                 poster_path=g.image_url,
                 score=_float(g.geek_rating),
+                votes=g.users_rated,
                 library_status=statuses.get(str(g.bgg_id)),
             )
             for g in games
@@ -180,6 +235,7 @@ async def get_board_game_detail(session: AsyncSession, external_id: str) -> Boar
         release_year=game.release_year,
         year_rank=year_rank,
         overall_rank=game.overall_rank,
+        subdomains=_subdomains(game),
         geek_rating=_float(game.geek_rating),
         average_rating=_float(game.average_rating),
         users_rated=game.users_rated,

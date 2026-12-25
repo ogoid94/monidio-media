@@ -58,10 +58,14 @@ export function titleCard(item: TitleCardItem) {
     externalId: item.external_id,
     title: item.title,
     subtitle: item.subtitle ?? null,
+    tags: item.tags ?? [],
+    details: item.details ?? null,
     releaseYear: item.release_year ?? null,
+    releaseDate: item.release_date ?? null,
     isUnreleasedOverride: item.is_unreleased ?? false,
     posterPath: item.poster_path ?? null,
     score: item.score ?? null,
+    votes: item.votes ?? null,
     status: item.library_status ?? null
   };
 }

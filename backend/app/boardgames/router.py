@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.boardgames.job import DEFAULT_PER_YEAR
 from app.boardgames.schemas import (
     BoardGameCreate,
     BoardGameCreateResponse,
@@ -14,6 +13,7 @@ from app.boardgames.schemas import (
     BoardGameUploadResponse,
 )
 from app.boardgames.service import add_board_game, browse_board_games, get_board_game_detail
+from app.boardgames.subdomains import Subdomain
 from app.catalog.schemas import TitlePageResponse
 from app.core.db import get_db_session
 from app.core.jobs import JobAlreadyActiveError, JobType, enqueue_job
@@ -36,6 +36,7 @@ async def get_board_games(
     year_to: int | None = Query(default=None, ge=-5000, le=2100),
     players: int | None = Query(default=None, ge=1, le=999),
     max_playtime: int | None = Query(default=None, ge=1, le=100_000),
+    subdomain: Subdomain | None = Query(default=None),
     sort_by: BoardGameSort = Query(default="geek_rating"),
     cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
@@ -50,6 +51,7 @@ async def get_board_games(
         year_to=year_to,
         players=players,
         max_playtime=max_playtime,
+        subdomain=subdomain,
         sort_by=sort_by,
         cursor=cursor,
     )
@@ -87,7 +89,6 @@ async def get_board_game(
 )
 async def upload_board_games(
     file: UploadFile = File(...),
-    per_year: int = Form(default=DEFAULT_PER_YEAR, ge=1, le=500),
     current_admin: User = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
 ) -> BoardGameUploadResponse:
@@ -104,7 +105,7 @@ async def upload_board_games(
         job = await enqueue_job(
             session,
             JobType.BOARDGAME_IMPORT,
-            payload={"stored_path": str(path), "file_name": file_name, "per_year": per_year},
+            payload={"stored_path": str(path), "file_name": file_name},
             created_by=admin_id,
         )
         await session.commit()

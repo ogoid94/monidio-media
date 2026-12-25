@@ -2245,6 +2245,13 @@
             "title": "Source Url",
             "type": "string"
           },
+          "subdomains": {
+            "items": {
+              "$ref": "#/components/schemas/SubdomainRank"
+            },
+            "title": "Subdomains",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -2324,13 +2331,6 @@
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
-          },
-          "per_year": {
-            "default": 50,
-            "maximum": 500.0,
-            "minimum": 1.0,
-            "title": "Per Year",
-            "type": "integer"
           }
         },
         "required": [
@@ -3898,6 +3898,39 @@
       "GameDetailResponse": {
         "description": "Detail page of a video game.",
         "properties": {
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
+          "critic_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critic Count"
+          },
+          "critic_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critic Score"
+          },
           "developers": {
             "items": {
               "type": "string"
@@ -3908,6 +3941,24 @@
           "external_id": {
             "title": "External Id",
             "type": "string"
+          },
+          "game_modes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Game Modes",
+            "type": "array"
+          },
+          "game_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Type"
           },
           "genres": {
             "items": {
@@ -3926,12 +3977,41 @@
             "title": "Media Id",
             "type": "string"
           },
+          "perspectives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Perspectives",
+            "type": "array"
+          },
           "platforms": {
             "items": {
               "type": "string"
             },
             "title": "Platforms",
             "type": "array"
+          },
+          "player_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Count"
+          },
+          "player_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Score"
           },
           "poster_path": {
             "anyOf": [
@@ -3943,6 +4023,13 @@
               }
             ],
             "title": "Poster Path"
+          },
+          "publishers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Publishers",
+            "type": "array"
           },
           "rating_count": {
             "anyOf": [
@@ -3989,6 +4076,20 @@
             ],
             "title": "Score"
           },
+          "screenshots": {
+            "items": {
+              "$ref": "#/components/schemas/GameScreenshot"
+            },
+            "title": "Screenshots",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Series",
+            "type": "array"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -4011,9 +4112,27 @@
             ],
             "title": "Summary"
           },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Themes",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "trailer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailer Url"
           }
         },
         "required": [
@@ -4025,7 +4144,7 @@
         "type": "object"
       },
       "GameFilterOption": {
-        "description": "One genre or platform of the Discover filter.",
+        "description": "One value of the Discover filter.",
         "properties": {
           "id": {
             "title": "Id",
@@ -4044,8 +4163,15 @@
         "type": "object"
       },
       "GameFiltersResponse": {
-        "description": "Genres and platforms offered in Discover.",
+        "description": "Values offered in Discover.",
         "properties": {
+          "game_modes": {
+            "items": {
+              "$ref": "#/components/schemas/GameFilterOption"
+            },
+            "title": "Game Modes",
+            "type": "array"
+          },
           "genres": {
             "items": {
               "$ref": "#/components/schemas/GameFilterOption"
@@ -4059,10 +4185,47 @@
             },
             "title": "Platforms",
             "type": "array"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/GameFilterOption"
+            },
+            "title": "Themes",
+            "type": "array"
           }
         },
         "title": "GameFiltersResponse",
         "type": "object"
+      },
+      "GameScreenshot": {
+        "description": "A picture of the game on IGDB.",
+        "properties": {
+          "thumbnail_url": {
+            "title": "Thumbnail Url",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thumbnail_url",
+          "url"
+        ],
+        "title": "GameScreenshot",
+        "type": "object"
+      },
+      "GameSort": {
+        "enum": [
+          "relevance",
+          "popularity",
+          "rating",
+          "release_date",
+          "title",
+          "anticipated"
+        ],
+        "type": "string"
       },
       "GameTimeToBeatResponse": {
         "description": "Average completion times from IGDB users, in minutes.",
@@ -8372,6 +8535,13 @@
         "title": "ShowDetailResponse",
         "type": "object"
       },
+      "SortDirection": {
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "type": "string"
+      },
       "StatsBreakdowns": {
         "description": "Categorical breakdowns across watched and tracked media (PRD \u00a79).",
         "properties": {
@@ -8527,6 +8697,48 @@
         "title": "StreakAndHeatmapStats",
         "type": "object"
       },
+      "Subdomain": {
+        "enum": [
+          "abstract",
+          "childrens",
+          "customizable",
+          "family",
+          "party",
+          "strategy",
+          "thematic",
+          "wargames"
+        ],
+        "type": "string"
+      },
+      "SubdomainRank": {
+        "description": "A BGG subdomain of a game, with its rank there if the file had one.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Subdomain"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SubdomainRank",
+        "type": "object"
+      },
       "TimeLeftItem": {
         "description": "Released, unwatched episodes and minutes left on a Watching title.",
         "properties": {
@@ -8622,6 +8834,17 @@
       "TitleCardItem": {
         "description": "Card of a book, board game or video game in search and browse results.",
         "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
           "external_id": {
             "title": "External Id",
             "type": "string"
@@ -8656,6 +8879,18 @@
             ],
             "title": "Poster Path"
           },
+          "release_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
           "release_year": {
             "anyOf": [
               {
@@ -8689,9 +8924,27 @@
             ],
             "title": "Subtitle"
           },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "votes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Votes"
           }
         },
         "required": [
@@ -11403,6 +11656,22 @@
           },
           {
             "in": "query",
+            "name": "subdomain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Subdomain"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subdomain"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort_by",
             "required": false,
             "schema": {
@@ -11410,6 +11679,7 @@
               "enum": [
                 "geek_rating",
                 "rank",
+                "votes",
                 "year",
                 "title"
               ],
@@ -11804,6 +12074,62 @@
           },
           {
             "in": "query",
+            "name": "excluded_genre",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "title": "Excluded Genre",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "title": "Theme",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excluded_theme",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "title": "Excluded Theme",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "game_mode",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "title": "Game Mode",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "platform",
             "required": false,
             "schema": {
@@ -11872,6 +12198,24 @@
           },
           {
             "in": "query",
+            "name": "min_votes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Votes"
+            }
+          },
+          {
+            "in": "query",
             "name": "hide_unreleased",
             "required": false,
             "schema": {
@@ -11899,15 +12243,31 @@
             "name": "sort_by",
             "required": false,
             "schema": {
-              "default": "popularity",
-              "enum": [
-                "popularity",
-                "rating",
-                "newest",
-                "anticipated"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/GameSort"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Sort By",
-              "type": "string"
+              "title": "Sort By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_dir",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SortDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort Dir"
             }
           },
           {
@@ -11957,7 +12317,7 @@
     },
     "/api/v1/games/filters": {
       "get": {
-        "description": "Return the genres and platforms offered in Discover.",
+        "description": "Return the values offered in the Discover filter.",
         "operationId": "get_filters_api_v1_games_filters_get",
         "responses": {
           "200": {

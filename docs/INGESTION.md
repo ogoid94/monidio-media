@@ -211,22 +211,27 @@ ARCHITECTURE §11); the job runs in lane `other` and writes an `ingestion_runs` 
 |---|---|---|
 | BGG ID, title, year | `id`, `name`, `year_published` | `id`, `name`, `yearpublished` |
 | Geek rating, average, ratings, rank | `geek_rating`, `average_rating`, `users_rated`, `overall_rank` | `bayesaverage`, `average`, `usersrated`, `rank` |
+| Subdomains | `subdomains` (`; `-separated names such as `Strategy Games`) | taken from the ranks |
+| Ranks per subdomain | `sub_ranks`, e.g. `Strategy Game Rank: 12; Family Game Rank: 40` | `strategygames_rank`, `familygames_rank`, `thematic_rank`, `partygames_rank`, `abstracts_rank`, `wargames_rank`, `childrensgames_rank`, `cgs_rank` |
 | Expansion marker | `subtype` other than `boardgame` | `is_expansion` = 1 |
 | Everything else | `alternate_names`, `min_players`, `max_players`, `best_players`, `min_playtime`, `max_playtime`, `min_age`, `weight`, `designers`, `categories`, `mechanics` (`; `-separated), `short_description`, `description`, `image_url` | — |
 
 - Empty, `None` and `N/A` cells, and 0 where it means "unknown", count as empty and never
   replace stored values.
-- Selection (PRD S-8): per release year the best N new games by geek rating (then number of
-  ratings). The file is streamed and only the best N per year are kept in memory. Known games
-  are always updated and count towards the N of their year.
+- Every game in the file is imported (PRD S-8), expansions are skipped. The file is read and
+  written in batches of 500, so its length doesn't matter for the memory: 175 000 games, more than
+  BGG's whole rankings file, take about 30 seconds.
+- Only BGG's eight subdomains are known; other names in `subdomains` are ignored.
 - Rejected rows (no ID, title or valid year) are counted and the first 20 listed in the run log.
-  A file without the required columns, or where every row is rejected, fails without changing
-  anything. All writes are one transaction.
+  A file without the required columns, where every row is rejected, or that turns out to be
+  unreadable halfway, fails without changing anything. All writes are one transaction.
 
 ## 7. `book_refresh` and `game_refresh`
 
 - `book_refresh`: books older than 30 days, 50 per `search.json` request (authors, year, pages,
   cover). The description is only fetched when a book is stored.
-- `game_refresh`: 200 per IGDB request; also stores tracked games without details (after a
-  restore). Games that were only viewed are never stored.
+- `game_refresh`: 200 per IGDB request; also stores tracked games that are missing after a restore,
+  and completes those without `details` (added by an import). Games that were only viewed are never
+  stored. Opening the page of an outdated game refreshes it as well; if IGDB doesn't answer within
+  4 seconds, the stored data is shown.
 - Failed batches keep the stored data and are retried the next night.

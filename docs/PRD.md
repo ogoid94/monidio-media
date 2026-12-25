@@ -1,6 +1,6 @@
 # PRD — Self-hosted Media Tracker (Trakt replacement)
 
-Status: v9 · Owner: Diogo · Updated 2026-12-24
+Status: v10 · Owner: Diogo · Updated 2026-12-25
 
 ## 1. Purpose
 
@@ -187,10 +187,10 @@ These sections track whole titles: no seasons, episodes or "next" item.
 | S-5 | Logging a finish sets a book or video game to Read/Completed. Logging a play sets a board game to Played, unless it is Playing. Removing history never removes the title from the library or changes its status. |
 | S-6 | Video games have two optional fields: hours played and platform. |
 | S-7 | Books: search by title or author; detail page with cover, authors, year, pages, description. |
-| S-8 | Board games: an admin uploads a CSV (own file or BGG's rankings CSV). Games are matched by BGG ID, empty cells never erase data, missing games are never deleted, expansions are skipped. New games are limited to the best N per release year (default 50, all years before 1990 count as one), by geek rating; games already in the catalogue are always updated. Report: added, updated, left out, rejected rows with reasons. |
-| S-9 | Board games: browse by year, player count and play time; sort by geek rating, BGG rank, year or title; search by title incl. alternate names. "#n of year" is calculated from the geek rating. |
+| S-8 | Board games: an admin uploads a CSV (own file or BGG's rankings CSV). Every game in the file is imported; only expansions are skipped. Games are matched by BGG ID, empty cells never erase data, missing games are never deleted. Report: added, updated, rejected rows with reasons. |
+| S-9 | Board games: browse by BGG subdomain (Strategy, Family, Thematic, Party, Abstract, Wargames, Children's, Customizable), year, player count and play time; sort by geek rating, BGG rank, number of votes, year or title; search by title incl. alternate names. Cards and pages show the overall rank and the rank within the subdomain; with a subdomain chosen, "rank" sorts by its own ranking. Games without a rank follow, best geek rating first. "#n of year" is calculated from the geek rating. |
 | S-10 | Board games: any user can add a missing game with its BGG link and title. If it already exists, only empty fields are filled in. |
-| S-11 | Video games: Discover (genre, platform, year, minimum rating, hide unreleased), Trending (IGDB popularity), search, detail page with average completion times (main story, main + extras, completionist) from IGDB users. |
+| S-11 | Video games: Discover, Trending (IGDB popularity), search, detail page. Filters: genres and themes (include or exclude), game modes, platforms, year, minimum rating and votes, hide unreleased; they also apply to a search. Sorts, in both directions: popularity (number of ratings), rating, release date, title; also most anticipated, and best match for a search. Cards show developer, genres, platforms, rating and votes. The page adds publisher, series, modes, critics' and players' scores, screenshots, a trailer link and average completion times (main story, main + extras, completionist) from IGDB users. |
 | S-12 | Video games with IGDB's erotic theme are hidden from Discover, Trending and search unless 18+ is on; tracked ones always stay visible (AD-4). |
 | S-13 | Video games can be followed; followed ones with a release date appear in the Calendar. Planned unreleased games are followed automatically. Unreleased games can only be Want to Play. Books and board games can't be followed. |
 | S-14 | Stats: books read, plays and games finished per year, hours played, average rating. Watch time, Screen Time, streaks and the recap stay limited to movies, TV and anime. |

@@ -505,7 +505,7 @@ export interface paths {
         };
         /**
          * Get Filters
-         * @description Return the genres and platforms offered in Discover.
+         * @description Return the values offered in the Discover filter.
          */
         get: operations["get_filters_api_v1_games_filters_get"];
         put?: never;
@@ -2009,6 +2009,8 @@ export interface components {
             short_description?: string | null;
             /** Source Url */
             source_url: string;
+            /** Subdomains */
+            subdomains?: components["schemas"]["SubdomainRank"][];
             /** Title */
             title: string;
             /**
@@ -2040,11 +2042,6 @@ export interface components {
         Body_upload_board_games_api_v1_admin_boardgames_upload_post: {
             /** File */
             file: string;
-            /**
-             * Per Year
-             * @default 50
-             */
-            per_year: number;
         };
         /** Body_upload_import_file_api_v1_imports__source__post */
         Body_upload_import_file_api_v1_imports__source__post: {
@@ -2646,10 +2643,20 @@ export interface components {
          * @description Detail page of a video game.
          */
         GameDetailResponse: {
+            /** Backdrop Path */
+            backdrop_path?: string | null;
+            /** Critic Count */
+            critic_count?: number | null;
+            /** Critic Score */
+            critic_score?: number | null;
             /** Developers */
             developers?: string[];
             /** External Id */
             external_id: string;
+            /** Game Modes */
+            game_modes?: string[];
+            /** Game Type */
+            game_type?: string | null;
             /** Genres */
             genres?: string[];
             /**
@@ -2662,10 +2669,18 @@ export interface components {
              * Format: uuid
              */
             media_id: string;
+            /** Perspectives */
+            perspectives?: string[];
             /** Platforms */
             platforms?: string[];
+            /** Player Count */
+            player_count?: number | null;
+            /** Player Score */
+            player_score?: number | null;
             /** Poster Path */
             poster_path?: string | null;
+            /** Publishers */
+            publishers?: string[];
             /** Rating Count */
             rating_count?: number | null;
             /** Release Date */
@@ -2674,16 +2689,24 @@ export interface components {
             release_year?: number | null;
             /** Score */
             score?: number | null;
+            /** Screenshots */
+            screenshots?: components["schemas"]["GameScreenshot"][];
+            /** Series */
+            series?: string[];
             /** Source Url */
             source_url?: string | null;
             /** Summary */
             summary?: string | null;
+            /** Themes */
+            themes?: string[];
             /** Title */
             title: string;
+            /** Trailer Url */
+            trailer_url?: string | null;
         };
         /**
          * GameFilterOption
-         * @description One genre or platform of the Discover filter.
+         * @description One value of the Discover filter.
          */
         GameFilterOption: {
             /** Id */
@@ -2693,14 +2716,30 @@ export interface components {
         };
         /**
          * GameFiltersResponse
-         * @description Genres and platforms offered in Discover.
+         * @description Values offered in Discover.
          */
         GameFiltersResponse: {
+            /** Game Modes */
+            game_modes?: components["schemas"]["GameFilterOption"][];
             /** Genres */
             genres?: components["schemas"]["GameFilterOption"][];
             /** Platforms */
             platforms?: components["schemas"]["GameFilterOption"][];
+            /** Themes */
+            themes?: components["schemas"]["GameFilterOption"][];
         };
+        /**
+         * GameScreenshot
+         * @description A picture of the game on IGDB.
+         */
+        GameScreenshot: {
+            /** Thumbnail Url */
+            thumbnail_url: string;
+            /** Url */
+            url: string;
+        };
+        /** @enum {string} */
+        GameSort: "relevance" | "popularity" | "rating" | "release_date" | "title" | "anticipated";
         /**
          * GameTimeToBeatResponse
          * @description Average completion times from IGDB users, in minutes.
@@ -4392,6 +4431,8 @@ export interface components {
             /** Type */
             type?: string | null;
         };
+        /** @enum {string} */
+        SortDirection: "asc" | "desc";
         /**
          * StatsBreakdowns
          * @description Categorical breakdowns across watched and tracked media (PRD §9).
@@ -4454,6 +4495,19 @@ export interface components {
              * @default 0
              */
             total_active_days: number;
+        };
+        /** @enum {string} */
+        Subdomain: "abstract" | "childrens" | "customizable" | "family" | "party" | "strategy" | "thematic" | "wargames";
+        /**
+         * SubdomainRank
+         * @description A BGG subdomain of a game, with its rank there if the file had one.
+         */
+        SubdomainRank: {
+            id: components["schemas"]["Subdomain"];
+            /** Name */
+            name: string;
+            /** Rank */
+            rank?: number | null;
         };
         /**
          * TimeLeftItem
@@ -4534,6 +4588,8 @@ export interface components {
          * @description Card of a book, board game or video game in search and browse results.
          */
         TitleCardItem: {
+            /** Details */
+            details?: string | null;
             /** External Id */
             external_id: string;
             /**
@@ -4546,14 +4602,20 @@ export interface components {
             library_status?: string | null;
             /** Poster Path */
             poster_path?: string | null;
+            /** Release Date */
+            release_date?: string | null;
             /** Release Year */
             release_year?: number | null;
             /** Score */
             score?: number | null;
             /** Subtitle */
             subtitle?: string | null;
+            /** Tags */
+            tags?: string[];
             /** Title */
             title: string;
+            /** Votes */
+            votes?: number | null;
         };
         /** @enum {string} */
         TitleKind: "book" | "boardgame" | "game";
@@ -5758,7 +5820,8 @@ export interface operations {
                 year_to?: number | null;
                 players?: number | null;
                 max_playtime?: number | null;
-                sort_by?: "geek_rating" | "rank" | "year" | "title";
+                subdomain?: components["schemas"]["Subdomain"] | null;
+                sort_by?: "geek_rating" | "rank" | "votes" | "year" | "title";
                 cursor?: string | null;
             };
             header?: never;
@@ -5955,13 +6018,19 @@ export interface operations {
                 mode?: "discover" | "trending" | "search";
                 q?: string | null;
                 genre?: number[];
+                excluded_genre?: number[];
+                theme?: number[];
+                excluded_theme?: number[];
+                game_mode?: number[];
                 platform?: number[];
                 year_from?: number | null;
                 year_to?: number | null;
                 min_rating?: number | null;
+                min_votes?: number | null;
                 hide_unreleased?: boolean;
                 exclude_status?: string[];
-                sort_by?: "popularity" | "rating" | "newest" | "anticipated";
+                sort_by?: components["schemas"]["GameSort"] | null;
+                sort_dir?: components["schemas"]["SortDirection"] | null;
                 cursor?: string | null;
             };
             header?: never;

@@ -139,6 +139,11 @@ export function formatMinutes(minutes: number): string {
   return hours >= 10 || rest === 0 ? `${Math.round(minutes / 60)} h` : `${hours} h ${rest} min`;
 }
 
+/** Short number for cards, e.g. "980" or "12.3K". */
+export function formatCompact(value: number): string {
+  return value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+}
+
 export const MONTH_NAMES = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 
 /** Label for a statistics period, e.g. "2026-09" → "Sep 2026" and "2026-W42" → "W42 2026". */

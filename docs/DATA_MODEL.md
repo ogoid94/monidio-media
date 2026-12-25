@@ -128,18 +128,23 @@ books(media_id PK → media, openlibrary_id UNIQUE, title, authors text[], first
       pages int, description, cover_id int, fetched_at)
 games(media_id PK → media, igdb_id UNIQUE, title, summary, first_release_date date, genres text[],
       platforms text[], developers text[], cover_image_id, rating numeric(4,1), rating_count int,
-      is_adult bool, url, fetched_at)
+      is_adult bool, url, details jsonb NULL, fetched_at)
 boardgames(media_id PK → media, bgg_id UNIQUE, title, alternate_names text, release_year,
       min_players, max_players, best_players text, min_playtime, max_playtime, min_age,
       weight numeric(3,2), average_rating numeric(4,2), geek_rating numeric(5,3), users_rated int,
-      overall_rank int, designers text[], categories text[], mechanics text[],
+      overall_rank int, subdomains text[], subdomain_ranks jsonb NULL, designers text[], categories text[], mechanics text[],
       short_description, description, image_url, updated_at,
-      INDEX(geek_rating DESC NULLS LAST, bgg_id), INDEX(release_year, geek_rating DESC NULLS LAST),
+      INDEX(geek_rating DESC NULLS LAST, bgg_id), INDEX(users_rated DESC NULLS LAST, bgg_id),
+      INDEX(release_year, geek_rating DESC NULLS LAST), GIN(subdomains),
       trigram INDEX(title), trigram INDEX(alternate_names))
 ```
 
 - `books` and `games` hold only titles a user tracks (`ensure_stored()` of each module);
   `boardgames` is the whole uploaded catalogue.
+- `games.details` holds what only the game's page shows: type, publishers, series, themes, modes,
+  perspectives, critics' and players' scores, screenshot IDs, trailer link. NULL = not fetched yet.
+- `boardgames.subdomains` holds the keys `abstract`, `childrens`, `customizable`, `family`, `party`,
+  `strategy`, `thematic`, `wargames`; `subdomain_ranks` maps such a key to the rank within it.
 - `boardgames.updated_at` is the date of the last upload or manual change and is shown next to
   the BGG rank, which goes out of date.
 

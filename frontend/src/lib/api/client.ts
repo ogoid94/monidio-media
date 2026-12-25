@@ -65,6 +65,7 @@ export type TitleCardItem = components['schemas']['TitleCardItem'];
 export type BookDetailResponse = components['schemas']['BookDetailResponse'];
 export type BoardGameCreate = components['schemas']['BoardGameCreate'];
 export type BoardGameDetailResponse = components['schemas']['BoardGameDetailResponse'];
+export type BoardGameSubdomain = components['schemas']['Subdomain'];
 export type GameDetailResponse = components['schemas']['GameDetailResponse'];
 export type GameFiltersResponse = components['schemas']['GameFiltersResponse'];
 export type TitleSectionStats = components['schemas']['TitleSectionStats'];

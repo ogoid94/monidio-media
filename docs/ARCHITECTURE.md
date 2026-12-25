@@ -254,6 +254,9 @@ Since nothing is ever removed after rendering, a card that appears is final.
   expires or once after a 401. Spaced to 4 requests/s per process. Every list query excludes
   editions (`version_parent`) and add-ons, and themes `42` (erotic) unless `show_adult`; the
   result is checked again on the server. Only imports look for editions and collections (I-11).
+- **Search on IGDB** can't be sorted by the API. "Best match" uses its search; with any other order
+  the query asks for titles that contain every word instead. Screenshots, videos and the other
+  fields of a game's page are only requested for single games, not for lists.
 - **API key test** (`GET /admin/api-keys`): one request per key, 8 s at most, without retries. Only
   the result and the names of empty variables are returned.
 - **Completion times** (`game_time_to_beats`, `GET /games/{id}/time-to-beat`) are loaded separately

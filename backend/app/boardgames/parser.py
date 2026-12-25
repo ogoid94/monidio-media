@@ -1,19 +1,17 @@
-"""Board game CSV parsing and selection (INGESTION §6)."""
+"""Board game CSV parsing (INGESTION §6)."""
 
 from __future__ import annotations
 
 import csv
-import heapq
-from collections import defaultdict
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
+from app.boardgames.subdomains import Subdomain, parse_subdomain
 from app.core.csv_files import open_csv_reader
 
-FIRST_SINGLE_YEAR = 1990
 MAX_LISTED_REJECTIONS = 20
 MAX_INT32 = 2**31 - 1
 _EMPTY = frozenset({"", "none", "null", "n/a", "nan"})
@@ -26,11 +24,9 @@ class InvalidBoardGameCsvError(ValueError):
 
 
 @dataclass(slots=True)
-class ParsedCsv:
-    """Games to write, plus the numbers for the report."""
+class CsvReport:
+    """What was skipped while reading a file."""
 
-    games: list[GameRow] = field(default_factory=list)
-    left_out: int = 0
     expansions: int = 0
     rejected: int = 0
     rejections: list[str] = field(default_factory=list)
@@ -138,55 +134,68 @@ def _resolve_headers(headers: Collection[str]) -> dict[str, str]:
     return resolved
 
 
-def parse_boardgame_csv(path: Path, known_ids: Collection[int], per_year: int) -> ParsedCsv:
-    """Read a CSV and return the best `per_year` games of each year plus all known ones.
+def _subdomain_ranks(row: dict[str, str]) -> dict[Subdomain, int]:
+    """Read the ranks per subdomain: one column each on BGG, one text in the own layout."""
+    ranks: dict[Subdomain, int] = {}
+    # "Strategy Game Rank: 12; Family Game Rank: 40"
+    for part in (row.get("sub_ranks") or "").split(";"):
+        name, _, value = part.rpartition(":")
+        if (subdomain := parse_subdomain(name)) and (rank := _integer(value.strip(" #"))):
+            ranks[subdomain] = rank
+    for header, value in row.items():
+        # Cells beyond the header line are stored under None
+        if not header or not header.endswith("_rank"):
+            continue
+        if (subdomain := parse_subdomain(header)) and (rank := _integer(value or "")):
+            ranks[subdomain] = rank
+    return ranks
 
-    Known games count towards `per_year`, so loading the same file again adds nothing. Only
-    the selected rows are kept in memory, so BGG's full rankings file is fine.
+
+def _read_game(row: dict[str, str], headers: dict[str, str]) -> GameRow:
+    game: GameRow = {
+        column: COLUMNS[column][1](row.get(header) or "") for column, header in headers.items()
+    }
+    ranks = _subdomain_ranks(row)
+    named = {parse_subdomain(name) for name in (row.get("subdomains") or "").split(";")}
+    # A game is ranked in every subdomain it belongs to
+    game["subdomains"] = sorted((named - {None}) | set(ranks)) or None
+    game["subdomain_ranks"] = ranks or None
+    return game
+
+
+def read_boardgame_csv(path: Path, report: CsvReport, batch_size: int) -> Iterator[list[GameRow]]:
+    """Yield the games of a CSV in batches, so that a file of any length needs little memory.
+
+    Raises InvalidBoardGameCsvError when the file can't be used, also after the first batches.
     """
-    result = ParsedCsv()
-    known: dict[int, GameRow] = {}
+    batch: list[GameRow] = []
     seen: set[int] = set()
-    # Year group -> heap with the weakest selected game first
-    best: dict[int, list[tuple[Decimal, int, int, GameRow]]] = defaultdict(list)
-
     try:
         with path.open(encoding="utf-8-sig", newline="") as file:
             reader = open_csv_reader(file)
             reader.fieldnames = [(name or "").strip().lower() for name in reader.fieldnames or []]
             headers = _resolve_headers(reader.fieldnames)
-            for raw in reader:
-                line = reader.line_num
-                if _is_expansion(raw):
-                    result.expansions += 1
+            for row in reader:
+                if _is_expansion(row):
+                    report.expansions += 1
                     continue
-                game = {
-                    column: COLUMNS[column][1](raw.get(header) or "")
-                    for column, header in headers.items()
-                }
+                game = _read_game(row, headers)
+                bgg_id = game["bgg_id"]
                 problem = next((COLUMNS[c][0][0] for c in REQUIRED if game[c] is None), None)
                 if problem:
-                    result.reject(line, f"{game['title'] or 'no title'}: no valid {problem}")
-                    continue
-                bgg_id = game["bgg_id"]
-                if bgg_id in seen:
-                    result.reject(line, f"{game['title']}: ID {bgg_id} appears twice")
-                    continue
-                seen.add(bgg_id)
-                if bgg_id in known_ids:
-                    known[bgg_id] = game
-                group = max(game["release_year"], FIRST_SINGLE_YEAR - 1)
-                rank = (
-                    game.get("geek_rating") or Decimal(0),
-                    game.get("users_rated") or 0,
-                    -bgg_id,
-                    game,
-                )
-                if len(best[group]) < per_year:
-                    heapq.heappush(best[group], rank)
+                    report.reject(
+                        reader.line_num, f"{game['title'] or 'no title'}: no valid {problem}"
+                    )
+                elif bgg_id in seen:
+                    report.reject(
+                        reader.line_num, f"{game['title']}: ID {bgg_id} appears twice"
+                    )
                 else:
-                    dropped = heapq.heappushpop(best[group], rank)
-                    result.left_out += dropped[3]["bgg_id"] not in known_ids
+                    seen.add(bgg_id)
+                    batch.append(game)
+                    if len(batch) == batch_size:
+                        yield batch
+                        batch = []
     except UnicodeDecodeError as exc:
         raise InvalidBoardGameCsvError(
             "Not a UTF-8 file. In Excel, save it as \"CSV UTF-8\"."
@@ -194,10 +203,9 @@ def parse_boardgame_csv(path: Path, known_ids: Collection[int], per_year: int) -
     except csv.Error as exc:
         raise InvalidBoardGameCsvError(f"Not a readable CSV file: {exc}.") from exc
 
-    selected = {entry[3]["bgg_id"]: entry[3] for heap in best.values() for entry in heap}
-    result.games = list((known | selected).values())
-    if not result.games:
+    if not seen:
         raise InvalidBoardGameCsvError(
-            "No usable games in the file. " + " ".join(result.rejections[:3])
+            "No usable games in the file. " + " ".join(report.rejections[:3])
         )
-    return result
+    if batch:
+        yield batch

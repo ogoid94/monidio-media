@@ -6,7 +6,7 @@ import logging
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.schemas import (
@@ -39,7 +39,8 @@ from app.admin.service import (
 from app.core.cache import CacheMetrics
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
-from app.core.jobs import InvalidJobTypeError, JobAlreadyActiveError
+from app.core.jobs import InvalidJobTypeError, JobAlreadyActiveError, JobType
+from app.core.upload_jobs import UploadJobResponse, store_and_enqueue
 from app.screen.schemas import (
     TmdbOverrideCreate,
     TmdbOverrideItem,
@@ -86,6 +87,25 @@ async def trigger_job(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+@router.post(
+    "/anime/upload", status_code=status.HTTP_201_CREATED, response_model=UploadJobResponse
+)
+async def upload_anime(
+    file: UploadFile = File(...),
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> UploadJobResponse:
+    """Load the anime catalogue from a file instead of downloading it from Kaggle."""
+    return await store_and_enqueue(
+        session,
+        file,
+        source="anilist",
+        job_type=JobType.ANILIST_INGEST,
+        admin_id=current_admin.id,
+        busy_message="The anime catalogue is being updated right now. Try again when it is done.",
+    )
 
 
 @router.get("/jobs/lanes", response_model=LanesStatusResponse)

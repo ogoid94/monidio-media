@@ -4,20 +4,32 @@ from __future__ import annotations
 
 import csv
 import html
+import io
 import json
 import re
 import sys
+import zipfile
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 # Raise CSV field size limit for large JSON columns before streaming
 try:
     csv.field_size_limit(sys.maxsize)
 except OverflowError:
     csv.field_size_limit(2**31 - 1)
+
+MAX_HEADER_CHARS = 100_000
+TITLE_COLUMNS = {
+    f"title{separator}{language}"
+    for separator in "_."
+    for language in ("english", "romaji", "native")
+}
+#: AniList marks nothing else as adult; tells it when a file has no `isAdult` column
+ADULT_GENRE = "Hentai"
 
 _BR_RE = re.compile(r"<br\s*/?>\s*\r?\n?", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -357,6 +369,7 @@ def clean_csv_row(row: dict[str, Any]) -> tuple[str, CleanedAnimeRow | None]:
     airing_parsed, w = _parse_json_cell(row.get("nextAiringEpisode"))
     warnings_count += int(w)
 
+    genres = _extract_string_list(genres_parsed)
     next_ep, next_at = _extract_next_airing(airing_parsed)
 
     start_date = clean_str(row.get("start_date")) or format_iso_date(
@@ -404,13 +417,13 @@ def clean_csv_row(row: dict[str, Any]) -> tuple[str, CleanedAnimeRow | None]:
         end_date=end_date,
         episodes=parse_int_from_float_str(row.get("episodes")),
         duration_min=parse_int_from_float_str(row.get("duration")),
-        genres=_extract_string_list(genres_parsed),
+        genres=genres,
         studios=_extract_studios(studios_parsed),
         synopsis=clean_description(row.get("description")),
         cover_image=cover_image,
         banner_image=banner_image,
         cover_color=cover_color,
-        is_adult=parse_bool_field(row.get("isAdult")),
+        is_adult=parse_bool_field(row.get("isAdult")) or ADULT_GENRE in genres,
         anilist_average_score=parse_int_from_float_str(row.get("averageScore")),
         anilist_popularity=parse_int_from_float_str(row.get("popularity")),
         next_airing_episode=next_ep,
@@ -504,11 +517,46 @@ def clean_graphql_media(node: dict[str, Any]) -> CleanedAnimeRow | None:
     )
 
 
+class CatalogFileError(ValueError):
+    """The file can't be an anime catalogue. The message is shown to the admin."""
+
+
+@contextmanager
+def _open_csv(path: Path) -> Iterator[TextIO]:
+    """Open a CSV, or the largest one inside a ZIP, without unpacking it to disk."""
+    if not zipfile.is_zipfile(path):
+        with open(path, encoding="utf-8-sig", errors="replace", newline="") as file:
+            yield file
+        return
+    with zipfile.ZipFile(path) as archive:
+        members = [i for i in archive.infolist() if i.filename.lower().endswith(".csv")]
+        if not members:
+            raise CatalogFileError("The ZIP file contains no CSV file.")
+        with (
+            archive.open(max(members, key=lambda info: info.file_size)) as raw,
+            io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="") as file,
+        ):
+            yield file
+
+
+def _create_reader(file: TextIO) -> csv.DictReader[str]:
+    """Read the header; commas, semicolons and tabs are understood as separators."""
+    header = file.readline(MAX_HEADER_CHARS)
+    delimiter = max(",;\t", key=header.count)
+    names = [name.strip() for name in next(csv.reader([header], delimiter=delimiter), [])]
+    if "id" not in names or not TITLE_COLUMNS & set(names):
+        raise CatalogFileError(
+            "This doesn't look like an AniList anime file: the columns id and title_english, "
+            "title_romaji or title_native are missing."
+        )
+    return csv.DictReader(file, names, delimiter=delimiter)
+
+
 def iter_csv_batches(
     csv_path: Path,
     batch_size: int = 1000,
 ) -> Iterator[tuple[list[CleanedAnimeRow], int, int, int]]:
-    """Stream CSV file and yield (cleaned_batch, batch_total_anime,
+    """Stream a CSV or zipped CSV and yield (cleaned_batch, batch_total_anime,
     batch_rejected, batch_warnings).
     """
     batch: dict[int, CleanedAnimeRow] = {}
@@ -516,9 +564,12 @@ def iter_csv_batches(
     batch_rejected = 0
     batch_warnings = 0
 
-    with open(csv_path, encoding="utf-8", errors="replace", newline="") as f:
-        reader = csv.DictReader(f)
+    with _open_csv(csv_path) as f:
+        reader = _create_reader(f)
+        has_type = "type" in (reader.fieldnames or ())
         for raw_row in reader:
+            if not has_type:
+                raw_row["type"] = "ANIME"
             status, cleaned = clean_csv_row(raw_row)
             if status == "non_anime":
                 continue

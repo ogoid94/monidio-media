@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/anime/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Anime
+         * @description Load the anime catalogue from a file instead of downloading it from Kaggle.
+         */
+        post: operations["upload_anime_api_v1_admin_anime_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/api-keys": {
         parameters: {
             query?: never;
@@ -2149,18 +2169,10 @@ export interface components {
             /** Year Rank */
             year_rank?: number | null;
         };
-        /**
-         * BoardGameUploadResponse
-         * @description An accepted CSV upload; the job writes its report to the run history.
-         */
-        BoardGameUploadResponse: {
-            /** File Name */
-            file_name: string;
-            /**
-             * Job Id
-             * Format: uuid
-             */
-            job_id: string;
+        /** Body_upload_anime_api_v1_admin_anime_upload_post */
+        Body_upload_anime_api_v1_admin_anime_upload_post: {
+            /** File */
+            file: string;
         };
         /** Body_upload_board_games_api_v1_admin_boardgames_upload_post */
         Body_upload_board_games_api_v1_admin_boardgames_upload_post: {
@@ -5072,6 +5084,19 @@ export interface components {
             tmdb_url: string;
         };
         /**
+         * UploadJobResponse
+         * @description The job that loads the uploaded file.
+         */
+        UploadJobResponse: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /**
          * UserResponse
          * @description Serialized representation of current authenticated user profile.
          */
@@ -5496,6 +5521,39 @@ export interface operations {
             };
         };
     };
+    upload_anime_api_v1_admin_anime_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_anime_api_v1_admin_anime_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_api_key_status_api_v1_admin_api_keys_get: {
         parameters: {
             query?: never;
@@ -5566,7 +5624,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BoardGameUploadResponse"];
+                    "application/json": components["schemas"]["UploadJobResponse"];
                 };
             };
             /** @description Validation Error */

@@ -39,13 +39,18 @@ ABANDONED_UPLOAD_MAX_AGE_HOURS = 24
 
 _DOCTYPE_ENTITY_RE = re.compile(rb"<!ENTITY\b", re.IGNORECASE)
 
-type UploadSource = Literal["trakt", "mal", "hltb", "boardgames"]
+type UploadSource = Literal["trakt", "mal", "hltb", "boardgames", "anilist"]
+
+#: The whole anime catalogue is about 430 MB
+MAX_UPLOAD_BYTES_BY_SOURCE: dict[str, int] = {"anilist": 1024 * 1024 * 1024}
+MAX_DECOMPRESSED_BYTES_BY_SOURCE: dict[str, int] = {"anilist": 2 * 1024 * 1024 * 1024}
 
 ALLOWED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "trakt": (".zip", ".json"),
     "mal": (".xml", ".xml.gz"),
     "hltb": (".csv",),
     "boardgames": (".csv",),
+    "anilist": (".csv", ".zip"),
 }
 
 
@@ -54,7 +59,7 @@ class UploadError(Exception):
 
 
 class UploadTooLargeError(UploadError):
-    """Raised when the uploaded file exceeds 50 MB (maps to HTTP 413)."""
+    """Raised when the uploaded file exceeds its limit (maps to HTTP 413)."""
 
 
 class InvalidUploadArchiveError(UploadError):
@@ -213,7 +218,7 @@ def validate_archive_on_disk(
     limit_files = max_zip_files if max_zip_files is not None else MAX_ZIP_FILES
     lower_name = original_filename.lower()
 
-    if source == "trakt" and lower_name.endswith(".zip"):
+    if source in ("trakt", "anilist") and lower_name.endswith(".zip"):
         if not zipfile.is_zipfile(path):
             raise InvalidUploadArchiveError("Uploaded .zip file is not a valid ZIP archive.")
         try:
@@ -257,8 +262,9 @@ def validate_archive_on_disk(
                                 )
         except InvalidUploadArchiveError:
             raise
-        except (zipfile.BadZipFile, zlib.error, EOFError, OSError) as exc:
-            raise InvalidUploadArchiveError(f"Corrupted ZIP archive: {exc}") from exc
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError) as exc:
+            # RuntimeError: encrypted, or compressed in a way that Python can't read
+            raise InvalidUploadArchiveError(f"Unreadable ZIP archive: {exc}") from exc
         return
 
     if source == "mal" and lower_name.endswith(".xml.gz"):
@@ -338,11 +344,15 @@ async def save_streamed_upload(
     Returns (stored_path, clean_original_filename).
     Deletes the temporary file immediately if any limit or safety check fails.
     """
-    limit_upload = max_upload_bytes if max_upload_bytes is not None else MAX_UPLOAD_BYTES
+    limit_upload = (
+        max_upload_bytes
+        if max_upload_bytes is not None
+        else MAX_UPLOAD_BYTES_BY_SOURCE.get(source, MAX_UPLOAD_BYTES)
+    )
     limit_decomp = (
         max_decompressed_bytes
         if max_decompressed_bytes is not None
-        else MAX_DECOMPRESSED_BYTES
+        else MAX_DECOMPRESSED_BYTES_BY_SOURCE.get(source, MAX_DECOMPRESSED_BYTES)
     )
     limit_files = max_zip_files if max_zip_files is not None else MAX_ZIP_FILES
     original_filename = validate_upload_filename(source, upload.filename or "")
@@ -443,7 +453,13 @@ async def sweep_abandoned_uploads(
     cutoff_ts = (current_time - timedelta(hours=max_age_hours)).timestamp()
 
     stmt = select(Job.payload).where(
-        Job.type.in_([JobType.IMPORT_FILE.value, JobType.BOARDGAME_IMPORT.value]),
+        Job.type.in_(
+            [
+                JobType.IMPORT_FILE.value,
+                JobType.BOARDGAME_IMPORT.value,
+                JobType.ANILIST_INGEST.value,
+            ]
+        ),
         Job.status.in_([JobStatus.QUEUED.value, JobStatus.RUNNING.value]),
     )
     rows = (await session.execute(stmt)).scalars().all()

@@ -10,7 +10,7 @@
   } from '$lib/api';
   import AnimeOverrides from '$lib/components/admin/AnimeOverrides.svelte';
   import ApiKeys from '$lib/components/admin/ApiKeys.svelte';
-  import BoardGameUpload from '$lib/components/admin/BoardGameUpload.svelte';
+  import CatalogUpload from '$lib/components/admin/CatalogUpload.svelte';
   import RunRow from '$lib/components/admin/RunRow.svelte';
   import UserManagement from '$lib/components/admin/UserManagement.svelte';
   import {
@@ -123,6 +123,10 @@
     return map;
   })();
 
+  $: boardGameRun = ingestionRuns?.items.find((run) => run.source === 'boardgames') ?? null;
+  $: animeFileRun =
+    ingestionRuns?.items.find((run) => run.source === 'anilist' && run.counts?.from_upload) ?? null;
+
   $: hasActiveJobs = Boolean(
     lanes &&
       lanes.bulk.running + lanes.bulk.queued + lanes.other.running + lanes.other.queued > 0
@@ -230,11 +234,47 @@
       {/if}
     </div>
 
-    <BoardGameUpload
-      runs={ingestionRuns?.items ?? []}
+    <CatalogUpload
+      title="Anime"
+      url="/api/v1/admin/anime/upload"
+      accept=".csv,.zip"
+      maxSize="1 GB"
+      counts={[
+        ['upserted', 'anime loaded'],
+        ['rejected', 'rejected']
+      ]}
+      lastRun={animeFileRun}
+      busy={Boolean(activeJobMap['anilist_ingest'])}
+      on:uploaded={() => loadAdminStatus(true)}
+    >
+      Already have the AniList dataset? Upload it and the app doesn't download it. It takes the CSV
+      or the ZIP from Kaggle (calebmwelsh/anilist-anime-dataset), or any CSV with the same column
+      names. Known anime are updated, empty cells never erase anything. Newer titles are then
+      added from AniList.
+      <svelte:fragment slot="note">
+        {#if animeFileRun?.log_tail?.startsWith('AniList could not')}{animeFileRun.log_tail}{/if}
+      </svelte:fragment>
+    </CatalogUpload>
+
+    <CatalogUpload
+      title="Board Games"
+      url="/api/v1/admin/boardgames/upload"
+      accept=".csv"
+      maxSize="50 MB"
+      counts={[
+        ['added', 'added'],
+        ['updated', 'updated'],
+        ['expansions_skipped', 'expansions skipped'],
+        ['rejected', 'rejected']
+      ]}
+      lastRun={boardGameRun}
       busy={Boolean(activeJobMap['boardgame_import'])}
       on:uploaded={() => loadAdminStatus(true)}
-    />
+    >
+      Upload a CSV with your own columns or BoardGameGeek's rankings file. Every game in it is
+      imported, expansions are skipped. Known games are updated, empty cells never erase anything,
+      and no game is ever deleted.
+    </CatalogUpload>
 
     <!-- Job Lanes -->
     {#if lanes}

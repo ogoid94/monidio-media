@@ -11,13 +11,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog.service import AnimeUpsertItem, bulk_upsert_anime
 from app.core.config import get_settings
 from app.core.db import async_session_maker
+from app.core.uploads import delete_upload_file
 from app.ingestion.anilist.cleaner import (
     CleanedAnimeRow,
     clean_graphql_media,
@@ -48,6 +49,7 @@ from app.ingestion.runs import (
     complete_ingestion_run,
     fail_ingestion_run,
     start_ingestion_run,
+    update_ingestion_counts,
 )
 
 logger = logging.getLogger(__name__)
@@ -83,11 +85,30 @@ def _cleanup_anilist_downloads(downloads_dir: Path) -> None:
                     child.unlink(missing_ok=True)
 
 
+def _keep_known_values(columns: dict[str, Any]) -> dict[str, Any]:
+    """Let empty cells of an uploaded file keep what is stored."""
+    stored = anime_entries_table.c
+    kept: dict[str, Any] = {}
+    for name, new in columns.items():
+        if name in ("synonyms", "genres", "studios"):
+            kept[name] = case((func.cardinality(new) > 0, new), else_=stored[name])
+        elif name == "is_adult":
+            kept[name] = or_(new, stored[name])
+        else:
+            kept[name] = func.coalesce(new, stored[name])
+    return kept
+
+
 async def _upsert_anime_batch(
     session: AsyncSession,
     batch: list[CleanedAnimeRow],
+    *,
+    keep_known: bool = False,
 ) -> int:
-    """Upsert a batch of CleanedAnimeRow items into media, anime_entries, and child tables."""
+    """Upsert a batch of CleanedAnimeRow items into media, anime_entries, and child tables.
+
+    With `keep_known`, empty values never replace stored ones.
+    """
     if not batch:
         return 0
 
@@ -149,26 +170,21 @@ async def _upsert_anime_batch(
             for col in anime_entries_table.columns
             if col.name not in ("media_id", "anilist_id")
         }
+        if keep_known:
+            update_cols = _keep_known_values(update_cols)
         upsert_stmt = insert_stmt.on_conflict_do_update(
             index_elements=[anime_entries_table.c.anilist_id],
             set_=update_cols,
         )
         await session.execute(upsert_stmt)
 
-    batch_ids = [row.anilist_id for row in batch]
-    await session.execute(
-        delete(anime_tags_table).where(anime_tags_table.c.anilist_id.in_(batch_ids))
-    )
-    await session.execute(
-        delete(anime_relations_table).where(
-            anime_relations_table.c.anilist_id.in_(batch_ids)
-        )
-    )
-    await session.execute(
-        delete(anime_recommendations_table).where(
-            anime_recommendations_table.c.anilist_id.in_(batch_ids)
-        )
-    )
+    for table, name in (
+        (anime_tags_table, "tags"),
+        (anime_relations_table, "relations"),
+        (anime_recommendations_table, "recommendations"),
+    ):
+        replaced = [row.anilist_id for row in batch if getattr(row, name) or not keep_known]
+        await session.execute(delete(table).where(table.c.anilist_id.in_(replaced)))
 
     all_tags = [tag for row in batch for tag in row.tags]
     for i in range(0, len(all_tags), 2000):
@@ -251,8 +267,10 @@ async def _run_kaggle_seed(
     csv_path: Path | None,
     downloads_dir: Path,
     batch_size: int,
+    run_id: uuid.UUID,
+    keep_known: bool,
 ) -> dict[str, int]:
-    """Stream and load the Kaggle dataset CSV into anime_entries."""
+    """Stream and load the Kaggle dataset, or a file like it, into anime_entries."""
     owns_download = csv_path is None
     await asyncio.to_thread(_cleanup_anilist_downloads, downloads_dir)
     if owns_download:
@@ -282,9 +300,15 @@ async def _run_kaggle_seed(
 
             if cleaned_batch:
                 async with maker() as batch_session:
-                    written = await _upsert_anime_batch(batch_session, cleaned_batch)
+                    upserted_rows += await _upsert_anime_batch(
+                        batch_session, cleaned_batch, keep_known=keep_known
+                    )
+                    await update_ingestion_counts(
+                        batch_session,
+                        run_id,
+                        {"from_upload": keep_known, "upserted": upserted_rows},
+                    )
                     await batch_session.commit()
-                    upserted_rows += written
 
         if total_anime == 0 or upserted_rows == 0:
             raise ValueError("AniList CSV contained 0 valid anime rows")
@@ -395,11 +419,16 @@ async def run_anilist_ingest(
       one-time Kaggle CSV seed first.
     - When `csv_path` is not explicitly overriding the run, syncs missing/recent seasons
       from the last watermark through `next_season` via AniList's public GraphQL API.
+    - A file uploaded by an admin (`stored_path`) takes the place of the Kaggle download. What
+      it holds stays loaded when AniList can't be reached afterwards.
     """
     maker = session_factory or async_session_maker
     settings = get_settings()
 
+    uploaded: Path | None = None
     if payload:
+        if payload.get("stored_path"):
+            uploaded = Path(str(payload["stored_path"]))
         if not csv_path and payload.get("csv_path"):
             csv_path = Path(str(payload["csv_path"]))
         if not downloads_dir and payload.get("downloads_dir"):
@@ -418,6 +447,7 @@ async def run_anilist_ingest(
 
     counts: dict[str, Any] = {
         "seeded_from_kaggle": False,
+        "from_upload": uploaded is not None,
         "total_anime": 0,
         "upserted": 0,
         "rejected": 0,
@@ -427,28 +457,42 @@ async def run_anilist_ingest(
     }
 
     try:
-        need_kaggle_seed = (not is_populated) or (csv_path is not None)
+        need_kaggle_seed = not is_populated or csv_path is not None or uploaded is not None
         if need_kaggle_seed:
             seed_counts = await _run_kaggle_seed(
                 maker,
-                csv_path=csv_path,
+                csv_path=uploaded or csv_path,
                 downloads_dir=dl_dir,
                 batch_size=batch_size,
+                run_id=run_id,
+                keep_known=uploaded is not None,
             )
             counts.update(seed_counts)
-            counts["seeded_from_kaggle"] = True
+            counts["seeded_from_kaggle"] = uploaded is None
             watermark = DEFAULT_WATERMARK
 
         # Run GraphQL incremental sync unless this is an isolated CSV fixture unit test
+        problem: str | None = None
         if csv_path is None or graphql_client is not None:
             client = graphql_client or AniListGraphQLClient()
-            gql_counts = await _run_graphql_incremental(
-                maker,
-                graphql_client=client,
-                watermark=watermark,
-                now=now,
-                batch_size=batch_size,
-            )
+            try:
+                gql_counts = await _run_graphql_incremental(
+                    maker,
+                    graphql_client=client,
+                    watermark=watermark,
+                    now=now,
+                    batch_size=batch_size,
+                )
+            except Exception as exc:
+                if uploaded is None:
+                    raise
+                logger.warning("AniList sync after the upload failed: %s", exc)
+                problem = "AniList could not be reached for the newest titles; the next sync will."
+                gql_counts = {
+                    "graphql_upserted": 0,
+                    "watermark_year": watermark[0],
+                    "watermark_season": watermark[1],
+                }
             counts.update(gql_counts)
             counts["upserted"] = int(counts.get("upserted", 0)) + int(
                 gql_counts["graphql_upserted"]
@@ -459,13 +503,15 @@ async def run_anilist_ingest(
                 session,
                 run_id,
                 counts=counts,
-                log_tail=(
+                log_tail=problem
+                or (
                     f"Completed AniList sync (kaggle_seed={counts['seeded_from_kaggle']}, "
                     f"upserted={counts['upserted']}, seasons={counts['seasons_synced']})"
                 ),
             )
             await session.commit()
-
+        if uploaded:
+            await asyncio.to_thread(delete_upload_file, uploaded)
         return counts
 
     except Exception as exc:
@@ -478,4 +524,6 @@ async def run_anilist_ingest(
                 error_log=str(exc),
             )
             await session.commit()
+        if uploaded:
+            await asyncio.to_thread(delete_upload_file, uploaded)
         raise

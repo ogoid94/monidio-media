@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.boardgames.schemas import (
@@ -10,19 +10,13 @@ from app.boardgames.schemas import (
     BoardGameCreateResponse,
     BoardGameDetailResponse,
     BoardGameSort,
-    BoardGameUploadResponse,
 )
 from app.boardgames.service import add_board_game, browse_board_games, get_board_game_detail
 from app.boardgames.subdomains import Subdomain
 from app.catalog.schemas import TitlePageResponse
 from app.core.db import get_db_session
-from app.core.jobs import JobAlreadyActiveError, JobType, enqueue_job
-from app.core.uploads import (
-    InvalidUploadArchiveError,
-    UploadTooLargeError,
-    delete_upload_file,
-    save_streamed_upload,
-)
+from app.core.jobs import JobType
+from app.core.upload_jobs import UploadJobResponse, store_and_enqueue
 from app.users.dependencies import get_current_admin, get_current_user
 from app.users.models import User
 
@@ -83,7 +77,7 @@ async def get_board_game(
 
 @router.post(
     "/admin/boardgames/upload",
-    response_model=BoardGameUploadResponse,
+    response_model=UploadJobResponse,
     status_code=status.HTTP_201_CREATED,
     tags=["admin"],
 )
@@ -91,30 +85,13 @@ async def upload_board_games(
     file: UploadFile = File(...),
     current_admin: User = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
-) -> BoardGameUploadResponse:
+) -> UploadJobResponse:
     """Store an uploaded CSV and enqueue the import job."""
-    admin_id = current_admin.id
-    try:
-        path, file_name = await save_streamed_upload(file, user_id=admin_id, source="boardgames")
-    except UploadTooLargeError as exc:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail=str(exc)) from exc
-    except InvalidUploadArchiveError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-
-    try:
-        job = await enqueue_job(
-            session,
-            JobType.BOARDGAME_IMPORT,
-            payload={"stored_path": str(path), "file_name": file_name},
-            created_by=admin_id,
-        )
-        await session.commit()
-    except JobAlreadyActiveError as exc:
-        delete_upload_file(path)
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="Another board game file is still being loaded."
-        ) from exc
-    except Exception:
-        delete_upload_file(path)
-        raise
-    return BoardGameUploadResponse(job_id=job.id, file_name=file_name)
+    return await store_and_enqueue(
+        session,
+        file,
+        source="boardgames",
+        job_type=JobType.BOARDGAME_IMPORT,
+        admin_id=current_admin.id,
+        busy_message="Another board game file is still being loaded.",
+    )

@@ -46,6 +46,15 @@ async def start_ingestion_run(
     return run
 
 
+async def update_ingestion_counts(
+    session: AsyncSession, run_id: uuid.UUID, counts: dict[str, Any]
+) -> None:
+    """Show how far a run is."""
+    await session.execute(
+        update(IngestionRun).where(IngestionRun.id == run_id).values(counts=counts)
+    )
+
+
 async def complete_ingestion_run(
     session: AsyncSession,
     run_id: uuid.UUID,

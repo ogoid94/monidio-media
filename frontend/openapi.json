@@ -2305,24 +2305,18 @@
         "title": "BoardGameDetailResponse",
         "type": "object"
       },
-      "BoardGameUploadResponse": {
-        "description": "An accepted CSV upload; the job writes its report to the run history.",
+      "Body_upload_anime_api_v1_admin_anime_upload_post": {
         "properties": {
-          "file_name": {
-            "title": "File Name",
-            "type": "string"
-          },
-          "job_id": {
-            "format": "uuid",
-            "title": "Job Id",
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
             "type": "string"
           }
         },
         "required": [
-          "job_id",
-          "file_name"
+          "file"
         ],
-        "title": "BoardGameUploadResponse",
+        "title": "Body_upload_anime_api_v1_admin_anime_upload_post",
         "type": "object"
       },
       "Body_upload_board_games_api_v1_admin_boardgames_upload_post": {
@@ -9791,6 +9785,26 @@
         "title": "TmdbShowComparisonItem",
         "type": "object"
       },
+      "UploadJobResponse": {
+        "description": "The job that loads the uploaded file.",
+        "properties": {
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "file_name"
+        ],
+        "title": "UploadJobResponse",
+        "type": "object"
+      },
       "UserResponse": {
         "description": "Serialized representation of current authenticated user profile.",
         "properties": {
@@ -10697,6 +10711,48 @@
         ]
       }
     },
+    "/api/v1/admin/anime/upload": {
+      "post": {
+        "description": "Load the anime catalogue from a file instead of downloading it from Kaggle.",
+        "operationId": "upload_anime_api_v1_admin_anime_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_anime_api_v1_admin_anime_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Anime",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/api-keys": {
       "get": {
         "description": "Test the external API keys with one small request each, without exposing them.",
@@ -10784,7 +10840,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BoardGameUploadResponse"
+                  "$ref": "#/components/schemas/UploadJobResponse"
                 }
               }
             },

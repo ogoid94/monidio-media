@@ -111,10 +111,3 @@ class BoardGameDetailResponse(BaseModel):
     poster_path: str | None = None
     source_url: str
     updated_at: datetime
-
-
-class BoardGameUploadResponse(BaseModel):
-    """An accepted CSV upload; the job writes its report to the run history."""
-
-    job_id: uuid.UUID
-    file_name: str

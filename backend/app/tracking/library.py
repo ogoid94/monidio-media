@@ -39,6 +39,7 @@ from app.tracking.schemas import (
     LibraryQuickUpsertRequest,
     LibrarySortBy,
     ListItemAddRequest,
+    Ownership,
     SortDir,
 )
 from app.tracking.time_left import get_library_time_left
@@ -325,6 +326,7 @@ async def hydrate_library_entries(
                     float(entry.hours_played) if entry.hours_played is not None else None
                 ),
                 platform=entry.platform,
+                ownership=entry.ownership,
                 status_updated_at=entry.status_updated_at,
                 notes_updated_at=entry.notes_updated_at,
                 created_at=entry.created_at,
@@ -374,6 +376,8 @@ async def upsert_library_entry(
         return (await hydrate_library_entries(session, user_id, [title_entry]))[0]
     if req.hours_played is not None or req.platform is not None:
         raise InvalidPositionError("Only video games have hours played and a platform.")
+    if req.ownership is not None:
+        raise InvalidPositionError("Only books, board games and video games can be owned.")
 
     stmt = select(LibraryEntry).where(
         LibraryEntry.user_id == user_id,
@@ -531,6 +535,7 @@ async def list_library_entries(
     is_followed: bool | None = None,
     forgotten: bool = False,
     unrated: bool = False,
+    ownership: Ownership | None = None,
     q: str | None = None,
     sort_by: LibrarySortBy = "updated_at",
     sort_dir: SortDir = "desc",
@@ -566,6 +571,9 @@ async def list_library_entries(
             )
             .exists()
         )
+    if ownership is not None:
+        # "Not owned" says nothing about movies, TV and anime
+        stmt = stmt.where(LibraryEntry.ownership == ownership, Media.kind.in_(TITLE_KINDS))
     if q and q.strip():
         stmt = stmt.where(title_matches(q))
 

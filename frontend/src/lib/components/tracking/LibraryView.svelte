@@ -2,7 +2,15 @@
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import { api, type LibraryEntryResponse, type ListSummaryResponse } from '$lib/api';
   import { titleProgress } from '$lib/utils/cards';
-  import { mediaHref, statusOptions, type LibraryStatus, type MediaKind } from '$lib/utils/media';
+  import {
+    OWNERSHIP_LABELS,
+    isTitleKind,
+    mediaHref,
+    statusOptions,
+    type LibraryStatus,
+    type MediaKind,
+    type Ownership
+  } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
@@ -34,12 +42,15 @@
   $: statusTabs = [{ id: '', label: 'All' }, ...statusOptions(kind)];
   // Books and board games can't be followed
   $: canFollow = kind !== 'book' && kind !== 'boardgame';
+  // Only books, board games and video games can be owned
+  $: canOwn = kind === '' || isTitleKind(kind);
 
   let sortBy: SortBy = 'updated_at';
   let sortDir: 'asc' | 'desc' = 'desc';
   let search = '';
   let followedOnly = false;
   let unratedOnly = false;
+  let ownership: Ownership | '' = '';
   let viewMode: 'grid' | 'table' = 'grid';
 
   let items: LibraryEntryResponse[] = [];
@@ -57,7 +68,9 @@
   let randomTarget: RandomPickTarget | null = null;
 
   $: selectedIds = items.filter((it) => selected[it.media_id]).map((it) => it.media_id);
-  $: isFiltered = Boolean(search.trim() || followedOnly || unratedOnly);
+  $: isFiltered = Boolean(
+    search.trim() || followedOnly || unratedOnly || (canOwn && ownership)
+  );
 
   async function load(reset: boolean) {
     const reqId = ++activeRequestId;
@@ -71,6 +84,7 @@
           status: status || undefined,
           is_followed: (canFollow && followedOnly) || undefined,
           unrated: unratedOnly || undefined,
+          ownership: (canOwn && ownership) || undefined,
           q: search.trim() || undefined,
           sort_by: sortBy,
           sort_dir: sortDir,
@@ -111,6 +125,7 @@
     search = '';
     followedOnly = false;
     unratedOnly = false;
+    ownership = '';
     reload();
   }
 
@@ -169,6 +184,19 @@
         <ToggleSwitch bind:checked={followedOnly} label="Following only" on:change={reload} />
       {/if}
       <ToggleSwitch bind:checked={unratedOnly} label="Unrated" on:change={reload} />
+      {#if canOwn}
+        <select
+          aria-label="Owned or wishlist"
+          bind:value={ownership}
+          on:change={reload}
+          class="glass-input !py-1.5"
+        >
+          <option value="">Owned or not</option>
+          {#each Object.entries(OWNERSHIP_LABELS).reverse() as [id, label] (id)}
+            <option value={id}>{label}</option>
+          {/each}
+        </select>
+      {/if}
     </div>
 
     <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -255,6 +283,7 @@
         anilistId={item.anilist_id ?? null}
         externalId={item.external_id ?? null}
         progressText={titleProgress(item)}
+        ownership={item.ownership}
         square={kind === 'boardgame'}
         status={item.status}
         rating={item.title_rating ?? null}

@@ -5,6 +5,7 @@
   import { formatYear } from '$lib/utils/dates';
   import {
     LIBRARY_STATUS_DOT,
+    OWNERSHIP_LABELS,
     formatLibraryStatus,
     hasEpisodes,
     kindLabel,
@@ -55,6 +56,9 @@
               <span class="font-semibold text-slate-100 group-hover:text-indigo-300 truncate max-w-[200px] sm:max-w-[300px]">
                 {item.title ?? 'Untitled'}
               </span>
+              {#if item.ownership !== 'none'}
+                <span class="meta-chip shrink-0">{OWNERSHIP_LABELS[item.ownership]}</span>
+              {/if}
             </a>
           </td>
           <td class="py-2.5 px-3 text-slate-400 hidden sm:table-cell">{kindLabel(item.kind)}</td>

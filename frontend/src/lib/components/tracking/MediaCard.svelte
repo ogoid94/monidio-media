@@ -8,6 +8,7 @@
   import {
     KINDS,
     LIBRARY_STATUS_DOT,
+    OWNERSHIP_LABELS,
     formatLibraryStatus,
     hasEpisodes,
     isTitleKind,
@@ -15,7 +16,8 @@
     statusOptions,
     tmdbImageUrl,
     type LibraryStatus,
-    type MediaKind
+    type MediaKind,
+    type Ownership
   } from '$lib/utils/media';
   import { errorDetail } from '$lib/utils/action';
   import { epCode } from '$lib/utils/episodes';
@@ -55,6 +57,8 @@
   /** Plays or hours played, shown instead of episodes. */
   export let progressText: string | null = null;
   export let reason: string | null = null;
+  /** Books, board games and video games of the user's library. */
+  export let ownership: Ownership = 'none';
   /** A square picture, for lists that only have board games. */
   export let square = false;
 
@@ -269,6 +273,19 @@
             : 'bottom-2'} h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
         >
           #{rank}
+        </span>
+      {/if}
+
+      <!-- Owned or on the wishlist (Bottom Left, where ranked lists show the rank) -->
+      {#if ownership !== 'none' && rank == null}
+        <span
+          data-on-dark
+          class="absolute left-2 bottom-2 h-6 px-2.5 rounded-full border inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
+          'owned'
+            ? 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200'
+            : 'bg-amber-950/90 border-amber-400/40 text-amber-200'}"
+        >
+          {OWNERSHIP_LABELS[ownership]}
         </span>
       {/if}
 

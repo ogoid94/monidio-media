@@ -186,6 +186,7 @@ async def export_user_library_csv(
             "play_count",
             "hours_played",
             "platform",
+            "ownership",
         ]
     )
     for row in hydrated:
@@ -207,6 +208,7 @@ async def export_user_library_csv(
                 row.play_count,
                 row.hours_played if row.hours_played is not None else "",
                 row.platform or "",
+                row.ownership,
             ]
         )
     return buf.getvalue()

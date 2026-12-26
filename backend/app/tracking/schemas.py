@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from app.catalog.kinds import MediaKind
 
 LibraryStatus = Literal["watching", "completed", "plan_to_watch", "dropped"]
+Ownership = Literal["none", "owned", "wishlist"]
 LibrarySortBy = Literal[
     "updated_at",
     "last_watched",
@@ -54,6 +55,8 @@ class LibraryEntryUpsertRequest(BaseModel):
         default=None, ge=0, le=99_999, max_digits=7, decimal_places=1
     )
     platform: str | None = Field(default=None, max_length=60)
+    # Books, board games and video games only (S-18)
+    ownership: Ownership | None = None
 
 
 class LibraryEntryResponse(BaseModel):
@@ -83,6 +86,7 @@ class LibraryEntryResponse(BaseModel):
     play_count: int = 0
     hours_played: float | None = None
     platform: str | None = None
+    ownership: Ownership = "none"
     status_updated_at: datetime
     notes_updated_at: datetime | None = None
     created_at: datetime

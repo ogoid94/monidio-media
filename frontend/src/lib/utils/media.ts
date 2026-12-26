@@ -2,6 +2,8 @@
 export type TitleKind = 'book' | 'boardgame' | 'game';
 export type MediaKind = 'movie' | 'tv' | 'anime' | TitleKind;
 export type LibraryStatus = 'watching' | 'completed' | 'plan_to_watch' | 'dropped';
+/** Of books, board games and video games; separate from the status. */
+export type Ownership = 'none' | 'owned' | 'wishlist';
 
 /** Words for the entries in a title's history. */
 export interface HistoryWords {
@@ -253,6 +255,12 @@ export const LIBRARY_STATUS_DOT: Record<string, string> = {
   watching: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
   completed: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
   dropped: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
+};
+
+export const OWNERSHIP_LABELS: Record<Ownership, string> = {
+  none: 'Not owned',
+  owned: 'Owned',
+  wishlist: 'Wishlist'
 };
 
 export function formatLibraryStatus(status: string, kind: string): string {

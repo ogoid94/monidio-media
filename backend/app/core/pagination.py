@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import json
+import secrets
 from collections.abc import Mapping
 from typing import Any
 
 from fastapi import status
+from sqlalchemy import ColumnElement, String, cast, func
 
 from app.core.errors import ValidationError
 
@@ -71,3 +74,18 @@ def decode_position(cursor: str | None, key: str, *, default: int = 0) -> int:
             "Malformed pagination cursor.", status_code=status.HTTP_400_BAD_REQUEST
         )
     return value
+
+
+def shuffle_seed(cursor: str | None) -> int:
+    """Return the seed of a list in random order: a new one, or that of the cursor."""
+    return decode_position(cursor, "seed") if cursor else secrets.randbelow(MAX_INT32)
+
+
+def shuffle_key(seed: int, item_id: int | str) -> str:
+    """Return the sort value that `shuffle_order` gives to an item."""
+    return hashlib.md5(f"{seed}:{item_id}".encode(), usedforsecurity=False).hexdigest()
+
+
+def shuffle_order(seed: int, id_column: Any) -> ColumnElement[str]:
+    """Return an SQL sort value that puts rows in an order that only depends on the seed."""
+    return func.md5(func.concat(f"{seed}:", cast(id_column, String)))

@@ -16,8 +16,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.anibridge import AniBridgeMapping
 from app.core.errors import ValidationError
-from app.core.pagination import decode_cursor, encode_cursor
+from app.core.pagination import (
+    decode_cursor,
+    encode_cursor,
+    shuffle_key,
+    shuffle_order,
+    shuffle_seed,
+)
 from app.screen.client import TmdbApiClient
+from app.screen.mix import MIX_POOL_SIZE, MIX_SORT
 from app.screen.models import (
     ImdbTitle,
     ImdbTmdbMap,
@@ -47,17 +54,15 @@ def encode_imdb_cursor(
     sort_dir: str,
     sort_val: Any,
     tconst: str,
+    *,
+    seed: int | None = None,
 ) -> str:
     """Encode keyset cursor on (sort_value, tconst)."""
     serialized_val: Any = str(sort_val) if isinstance(sort_val, Decimal) else sort_val
-    return encode_cursor(
-        {
-            "s": sort_field,
-            "d": sort_dir,
-            "v": serialized_val,
-            "id": tconst,
-        }
-    )
+    payload = {"s": sort_field, "d": sort_dir, "v": serialized_val, "id": tconst}
+    if seed is not None:
+        payload["seed"] = seed
+    return encode_cursor(payload)
 
 
 def decode_imdb_cursor(cursor: str) -> tuple[str, str, Any, str]:
@@ -334,7 +339,7 @@ async def execute_imdb_discovery(
         "title": ImdbTitle.primary_title,
         "runtime": ImdbTitle.runtime_min,
     }
-    sort_c = col_map.get(sort_fld, ImdbTitle.wr)
+    sort_c: Any = col_map.get(sort_fld, ImdbTitle.wr)
     attr_name = {
         "wr": "wr",
         "votes": "votes",
@@ -343,6 +348,23 @@ async def execute_imdb_discovery(
         "title": "primary_title",
         "runtime": "runtime_min",
     }.get(sort_fld, "wr")
+
+    seed: int | None = None
+    if sort_by == MIX_SORT and not (query and query.strip()):
+        # The filters decide what is good enough, so the pool is simply the best known matches
+        seed = shuffle_seed(cursor)
+        pool = (
+            stmt_imdb.with_only_columns(ImdbTitle.tconst)
+            .order_by(ImdbTitle.votes.desc(), ImdbTitle.tconst.asc())
+            .limit(MIX_POOL_SIZE)
+            .subquery()
+        )
+        stmt_imdb = select(ImdbTitle).where(ImdbTitle.tconst.in_(select(pool.c.tconst)))
+        sort_fld, sort_dir = MIX_SORT, "asc"
+        sort_c = shuffle_order(seed, ImdbTitle.tconst)
+
+    def sort_value(row: ImdbTitle) -> Any:
+        return shuffle_key(seed, row.tconst) if seed is not None else getattr(row, attr_name)
 
     has_cursor = False
     current_cursor_val: Any = None
@@ -430,7 +452,7 @@ async def execute_imdb_discovery(
 
         assert last_consumed_row is not None
         has_cursor = True
-        current_cursor_val = getattr(last_consumed_row, attr_name)
+        current_cursor_val = sort_value(last_consumed_row)
         current_cursor_tconst = last_consumed_row.tconst
 
         if deadline_seconds > 0 and (time.monotonic() - start_monotonic) >= deadline_seconds:
@@ -438,9 +460,12 @@ async def execute_imdb_discovery(
 
     next_cursor: str | None = None
     if not exhausted and last_consumed_row is not None:
-        last_val = getattr(last_consumed_row, attr_name)
         next_cursor = encode_imdb_cursor(
-            sort_fld, sort_dir, last_val, last_consumed_row.tconst
+            sort_fld,
+            sort_dir,
+            sort_value(last_consumed_row),
+            last_consumed_row.tconst,
+            seed=seed,
         )
 
     imdb_cards: list[ScreenCardItem] = []

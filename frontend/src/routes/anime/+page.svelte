@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
-  import { api, type AnimeCardItem } from '$lib/api';
+  import { api, type AnimeCardItem, type paths } from '$lib/api';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
@@ -14,13 +14,15 @@
   import PresetChips from '$lib/components/ui/PresetChips.svelte';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import ShuffleBar from '$lib/components/ui/ShuffleBar.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { clearOtherSections, getDiscoverState, saveDiscoverState } from '$lib/stores/discoverState';
   import { animeCard } from '$lib/utils/cards';
   import { parseLibraryStatus, titleCase } from '$lib/utils/media';
 
-  type AnimeSort = 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' | 'title';
+  type AnimeSort = 'mix' | 'popularity' | 'anilist_score' | 'mal_score' | 'mal_members' | 'season_year' | 'title';
   type ScoreSource = 'anilist' | 'mal';
+  type AnimeQuery = NonNullable<paths['/api/v1/anime']['get']['parameters']['query']>;
 
   const MIN_YEAR = 1985;
   const MAX_YEAR = new Date().getFullYear() + 1;
@@ -33,12 +35,13 @@
     label: value ? `${value}+` : 'Any'
   }));
 
-  // Provider-specific sort fields; season_year and title are always available.
+  // Provider-specific sort fields; mix, season_year and title are always available.
   const SOURCE_SORTS: Record<ScoreSource, AnimeSort[]> = {
     anilist: ['popularity', 'anilist_score'],
     mal: ['mal_members', 'mal_score']
   };
-  const DEFAULT_SORT: Record<ScoreSource, AnimeSort> = { anilist: 'popularity', mal: 'mal_members' };
+  /** The 400 most popular matches in random order. */
+  const DEFAULT_SORT = 'mix';
 
   let mode: SectionMode = 'trending';
   let libraryStatus = parseLibraryStatus($page.url.searchParams.get('status'));
@@ -56,7 +59,7 @@
   let studio = '';
   let minScore = '';
   let scoreSource: ScoreSource = 'anilist';
-  let sort: AnimeSort = 'popularity';
+  let sort: AnimeSort = DEFAULT_SORT;
   let sortDir: 'desc' | 'asc' = 'desc';
   let hideUnreleased = false;
 
@@ -67,20 +70,21 @@
   let loadingMore = false;
   let error: string | null = null;
   let activeRequestId = 0;
+  /** Filters of the shown results, so "Load More" ignores changes not applied yet. */
+  let appliedQuery: AnimeQuery | null = null;
 
   function isSortAllowed(source: ScoreSource, s: AnimeSort): boolean {
-    return s === 'season_year' || s === 'title' || SOURCE_SORTS[source].includes(s);
+    return s === 'mix' || s === 'season_year' || s === 'title' || SOURCE_SORTS[source].includes(s);
   }
 
   function switchScoreSource(newSource: ScoreSource) {
     scoreSource = newSource;
     // Thresholds are not comparable across providers, so reset like movies (tmdb/imdb).
     minScore = '';
-    if (!isSortAllowed(newSource, sort)) sort = DEFAULT_SORT[newSource];
+    if (!isSortAllowed(newSource, sort)) sort = DEFAULT_SORT;
   }
 
   $: isDefaultYears = yearFrom === MIN_YEAR && yearTo === MAX_YEAR;
-  $: isDefaultSort = sort === DEFAULT_SORT[scoreSource] && sortDir === 'desc';
 
   const clear = {
     season: () => (season = ''),
@@ -97,7 +101,7 @@
     studio: () => (studio = ''),
     minScore: () => (minScore = ''),
     sort: () => {
-      sort = DEFAULT_SORT[scoreSource];
+      sort = DEFAULT_SORT;
       sortDir = 'desc';
     }
   };
@@ -120,7 +124,7 @@
       label: `${scoreSource === 'mal' ? 'MAL' : 'AniList'} ≥ ${minScore}`,
       clear: clear.minScore
     },
-    !isDefaultSort && {
+    sort !== DEFAULT_SORT && {
       id: 'sort',
       label: `Sort: ${sort.replace('_', ' ')} (${sortDir})`,
       clear: clear.sort
@@ -136,6 +140,9 @@
     await tick(); // let filterSignature catch up with the latest changes
     appliedSignature = filterSignature;
   }
+  // A search for a title is never shuffled
+  $: shuffled = appliedQuery?.sort === DEFAULT_SORT && !appliedQuery.q;
+  $: isFiltered = chips.length > 0 || hiddenStatuses.length > 0 || hideUnreleased;
   $: hasPendingChanges = appliedSignature !== '' && filterSignature !== appliedSignature;
 
   function persistState() {
@@ -161,7 +168,8 @@
       sortDir,
       items,
       cursor: nextCursor,
-      hideUnreleased
+      hideUnreleased,
+      appliedQueryParams: appliedQuery
     });
   }
 
@@ -181,12 +189,13 @@
     scoreSource = saved.animeScoreSource ?? 'anilist';
     minScore = saved.minRating != null ? String(saved.minRating) : '';
     const savedSort = saved.sortBy as AnimeSort;
-    sort = isSortAllowed(scoreSource, savedSort) ? savedSort : DEFAULT_SORT[scoreSource];
+    sort = isSortAllowed(scoreSource, savedSort) ? savedSort : DEFAULT_SORT;
     sortDir = saved.sortDir;
     hideUnreleased = saved.hideUnreleased ?? false;
     if (saved.mode !== mode) return false;
     items = saved.items;
     nextCursor = saved.cursor;
+    appliedQuery = saved.appliedQueryParams ?? buildQuery();
     void markApplied();
     return items.length > 0;
   }
@@ -201,36 +210,29 @@
     }
   }
 
-  function request(cursor: string | null) {
+  function buildQuery(): AnimeQuery {
     const shared = {
       limit: 24,
-      cursor: cursor ?? undefined,
       exclude_status: hiddenStatuses.length > 0 ? hiddenStatuses : undefined
     };
-    if (mode === 'trending') {
-      return api.GET('/api/v1/anime/trending', { params: { query: shared } });
-    }
-    return api.GET('/api/v1/anime', {
-      params: {
-        query: {
-          ...shared,
-          q: q.trim() || undefined,
-          season: season || undefined,
-          year_from: yearFrom !== MIN_YEAR ? yearFrom : undefined,
-          year_to: yearTo !== MAX_YEAR ? yearTo : undefined,
-          format: format || undefined,
-          status: status || undefined,
-          genre: selectedGenres.length > 0 ? selectedGenres : undefined,
-          excluded_genre: excludedGenres.length > 0 ? excludedGenres : undefined,
-          hide_unreleased: hideUnreleased || undefined,
-          studio: studio.trim() || undefined,
-          min_score: minScore ? Number(minScore) : undefined,
-          score_source: scoreSource,
-          sort,
-          sort_dir: sortDir
-        }
-      }
-    });
+    if (mode === 'trending') return shared;
+    return {
+      ...shared,
+      q: q.trim() || undefined,
+      season: season || undefined,
+      year_from: yearFrom !== MIN_YEAR ? yearFrom : undefined,
+      year_to: yearTo !== MAX_YEAR ? yearTo : undefined,
+      format: format || undefined,
+      status: status || undefined,
+      genre: selectedGenres.length > 0 ? selectedGenres : undefined,
+      excluded_genre: excludedGenres.length > 0 ? excludedGenres : undefined,
+      hide_unreleased: hideUnreleased || undefined,
+      studio: studio.trim() || undefined,
+      min_score: minScore ? Number(minScore) : undefined,
+      score_source: scoreSource,
+      sort,
+      sort_dir: sortDir
+    };
   }
 
   async function load(reset: boolean) {
@@ -241,9 +243,13 @@
     if (reset) {
       items = [];
       nextCursor = null;
+      appliedQuery = buildQuery();
       void markApplied();
     }
-    const { data } = await request(nextCursor);
+    const query = { ...appliedQuery, cursor: nextCursor ?? undefined };
+    const { data } = await (mode === 'trending'
+      ? api.GET('/api/v1/anime/trending', { params: { query } })
+      : api.GET('/api/v1/anime', { params: { query } }));
     if (reqId !== activeRequestId) return;
     loading = false;
     loadingMore = false;
@@ -269,7 +275,6 @@
     hiddenStatuses = [];
     hideUnreleased = false;
     scoreSource = 'anilist';
-    sort = 'popularity';
     load(true);
   }
 
@@ -428,6 +433,7 @@
               bind:value={sort}
               class="glass-input w-full"
             >
+              <option value="mix">Random Mix</option>
               {#if scoreSource === 'anilist'}
                 <option value="popularity">Popularity (AniList)</option>
                 <option value="anilist_score">AniList Score</option>
@@ -445,7 +451,8 @@
             <select
               id="anime-sort-dir"
               bind:value={sortDir}
-              class="glass-input w-full"
+              disabled={sort === DEFAULT_SORT}
+              class="glass-input w-full disabled:opacity-50"
             >
               <option value="desc">Descending</option>
               <option value="asc">Ascending</option>
@@ -513,6 +520,13 @@
         </div>
       </div>
     </FilterPanel>
+    {#if shuffled && items.length > 0}
+      <ShuffleBar
+        text="A random mix of the 400 most popular {isFiltered ? 'matches' : 'anime'}."
+        {loading}
+        on:shuffle={() => load(true)}
+      />
+    {/if}
   {/if}
 
   <ResultsGrid

@@ -5,6 +5,7 @@
   import { api, type ScreenCardItem } from '$lib/api';
   import FilterChips from '$lib/components/ui/FilterChips.svelte';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
+  import ShuffleBar from '$lib/components/ui/ShuffleBar.svelte';
   import { clearOtherSections, getDiscoverState, saveDiscoverState } from '$lib/stores/discoverState';
   import { screenCard } from '$lib/utils/cards';
   import { parseLibraryStatus } from '$lib/utils/media';
@@ -48,6 +49,8 @@
   const MIN_YEAR = 1990;
   const MAX_YEAR = new Date().getFullYear() + 1;
   const MAX_RUNTIME = 300;
+  /** Popular, well-rated titles in random order. */
+  const DEFAULT_SORT = 'mix';
 
   let mode: SectionMode = 'discover';
   let libraryStatus = parseLibraryStatus($page.url.searchParams.get('status'));
@@ -66,7 +69,7 @@
   let ratingSource: 'imdb' | 'tmdb' = 'imdb';
   let minRating = '';
   let minVotes = '';
-  let sortBy = 'popularity';
+  let sortBy = DEFAULT_SORT;
   let sortDir: 'desc' | 'asc' = 'desc';
 
   // Results of the current mode (Discover or Trending)
@@ -83,7 +86,7 @@
     ratingSource = source;
     minRating = '';
     minVotes = '';
-    if (sortBy.startsWith('imdb_') || sortBy.startsWith('tmdb_')) sortBy = 'popularity';
+    if (sortBy.startsWith('imdb_') || sortBy.startsWith('tmdb_')) sortBy = DEFAULT_SORT;
   }
 
   function votesLabel(votes: string): string {
@@ -115,7 +118,7 @@
     rating: () => (minRating = ''),
     votes: () => (minVotes = ''),
     sort: () => {
-      sortBy = 'popularity';
+      sortBy = DEFAULT_SORT;
       sortDir = 'desc';
     }
   };
@@ -150,7 +153,7 @@
       label: `${sourceLabel} ${votesLabel(minVotes)} votes`,
       clear: clear.votes
     },
-    (sortBy !== 'popularity' || sortDir !== 'desc') && {
+    sortBy !== DEFAULT_SORT && {
       id: 'sort',
       label: `Sort: ${sortBy.replace('_', ' ')} (${sortDir})`,
       clear: clear.sort
@@ -241,7 +244,7 @@
       set('src', ratingSource, ratingSource === 'imdb');
       set('minr', minRating, !minRating);
       set('minv', minVotes, !minVotes);
-      set('sort', sortBy, sortBy === 'popularity');
+      set('sort', sortBy, sortBy === DEFAULT_SORT);
       set('dir', sortDir, sortDir === 'desc');
       set('unrel', '1', !hideUnreleased);
       set('hide', hiddenStatuses, hiddenStatuses.length === 0);
@@ -279,7 +282,7 @@
     ratingSource = sp.get('src') === 'tmdb' ? 'tmdb' : 'imdb';
     minRating = sp.get('minr') ?? '';
     minVotes = sp.get('minv') ?? '';
-    sortBy = sp.get('sort') || 'popularity';
+    sortBy = sp.get('sort') || DEFAULT_SORT;
     sortDir = sp.get('dir') === 'asc' ? 'asc' : 'desc';
     hideUnreleased = sp.get('unrel') === '1';
     hiddenStatuses = list('hide');
@@ -287,6 +290,7 @@
   }
 
   function sortParam(): string {
+    if (sortBy === DEFAULT_SORT) return sortBy; // has no direction
     const fields: Record<string, string> = {
       release_date: section === 'movie' ? 'primary_release_date' : 'first_air_date',
       tmdb_rating: 'vote_average',
@@ -500,6 +504,7 @@
               bind:value={sortBy}
               class="glass-input flex-1"
             >
+              <option value="mix">Random Mix</option>
               <option value="popularity">Popularity</option>
               {#if ratingSource === 'imdb'}
                 <option value="imdb_wr">IMDb Weighted Rating</option>
@@ -514,8 +519,9 @@
             <select
               id="discover-sort-dir"
               bind:value={sortDir}
+              disabled={sortBy === DEFAULT_SORT}
               aria-label="Sort direction"
-              class="glass-input w-28"
+              class="glass-input w-28 disabled:opacity-50"
             >
               <option value="desc">Desc ↓</option>
               <option value="asc">Asc ↑</option>
@@ -524,6 +530,13 @@
         </div>
       </div>
     </FilterPanel>
+    {#if appliedQuery?.sort_by === DEFAULT_SORT && items.length > 0}
+      <ShuffleBar
+        text="A random mix of popular, well-rated {section === 'movie' ? 'movies' : 'shows'}."
+        {loading}
+        on:shuffle={() => load(true)}
+      />
+    {/if}
   {/if}
 
   <ResultsGrid

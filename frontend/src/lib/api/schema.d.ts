@@ -5960,7 +5960,7 @@ export interface operations {
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 exclude_status?: string[] | null;
-                sort?: "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year" | "title";
+                sort?: "mix" | "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year" | "title";
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 cursor?: string | null;

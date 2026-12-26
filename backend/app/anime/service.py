@@ -42,6 +42,7 @@ from app.core.pagination import (
 from app.core.pagination import (
     encode_cursor as encode_shared_cursor,
 )
+from app.core.pagination import shuffle_key, shuffle_order, shuffle_seed
 from app.tracking.queries import (
     build_excluded_library_media_subquery,
     fetch_user_library_status_maps,
@@ -49,6 +50,9 @@ from app.tracking.queries import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: How many of the most popular matches the mixed order picks from (D-12)
+MIX_POOL_SIZE = 400
 
 __all__ = [
     "AnimeMatch",
@@ -108,10 +112,14 @@ def get_current_anime_season(now: datetime | None = None) -> tuple[str, int]:
     return current_anime_season(now)
 
 
-def encode_cursor(sort_val: Any, anilist_id: int, extra: Any = None) -> str:
+def encode_cursor(
+    sort_val: Any, anilist_id: int, extra: Any = None, *, seed: int | None = None
+) -> str:
     if isinstance(sort_val, Decimal):
         sort_val = str(sort_val)
     payload: dict[str, Any] = {"v": sort_val, "id": anilist_id}
+    if seed is not None:
+        payload["seed"] = seed
     if extra is not None:
         payload["e"] = str(extra) if isinstance(extra, Decimal) else extra
     return encode_shared_cursor(payload)
@@ -355,6 +363,11 @@ async def list_anime(
             )
         )
 
+    popularity_sort: AnimeSortField = "mal_members" if score_source == "mal" else "popularity"
+    if sort == "mix" and q and q.strip():
+        # A search for a title is no place for a random order
+        sort, sort_dir = popularity_sort, "desc"
+
     sort_col_map: dict[AnimeSortField, Any] = {
         "popularity": anime_view.c.anilist_popularity,
         "anilist_score": anime_view.c.anilist_average_score,
@@ -363,7 +376,21 @@ async def list_anime(
         "season_year": anime_view.c.season_year,
         "title": anime_view.c.display_title,
     }
-    sort_col = sort_col_map[sort]
+    seed: int | None = None
+    if sort == "mix":
+        seed = shuffle_seed(cursor)
+        pool = (
+            stmt.with_only_columns(anime_view.c.anilist_id)
+            .order_by(
+                sort_col_map[popularity_sort].desc().nulls_last(), anime_view.c.anilist_id.asc()
+            )
+            .limit(MIX_POOL_SIZE)
+            .subquery()
+        )
+        stmt = select(anime_view).where(anime_view.c.anilist_id.in_(select(pool.c.anilist_id)))
+        sort_col, sort_dir = shuffle_order(seed, anime_view.c.anilist_id), "asc"
+    else:
+        sort_col = sort_col_map[sort]
 
     if cursor:
         decoded = decode_cursor(cursor)
@@ -396,15 +423,11 @@ async def list_anime(
     next_cursor: str | None = None
     if has_more and kept:
         last_m = kept[-1]._mapping
-        col_key = {
-            "popularity": "anilist_popularity",
-            "anilist_score": "anilist_average_score",
-            "mal_score": "mal_score",
-            "mal_members": "mal_members",
-            "season_year": "season_year",
-            "title": "display_title",
-        }[sort]
-        next_cursor = encode_cursor(last_m[col_key], last_m["anilist_id"])
+        last_id = last_m["anilist_id"]
+        if seed is not None:
+            next_cursor = encode_cursor(shuffle_key(seed, last_id), last_id, seed=seed)
+        else:
+            next_cursor = encode_cursor(last_m[sort_col_map[sort].name], last_id)
 
     return AnimeCatalogResponse(items=items, next_cursor=next_cursor)
 

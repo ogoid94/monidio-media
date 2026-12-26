@@ -11538,6 +11538,7 @@
             "schema": {
               "default": "popularity",
               "enum": [
+                "mix",
                 "popularity",
                 "anilist_score",
                 "mal_score",

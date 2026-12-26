@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import TrailerLink from './TrailerLink.svelte';
 
   type Fact = { label: string; value: string | number | null | undefined; tone?: string };
   type Group = { label: string; items: string[] };
@@ -62,15 +63,7 @@
       <span class="bento-label block mb-2.5">Watch &amp; Discuss</span>
       <div class="flex flex-wrap items-center gap-2.5">
         {#if trailerUrl}
-          <a
-            href={trailerUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="glass-control hover:!border-rose-400/50"
-          >
-            <Icon name="play" className="w-4 h-4 text-rose-400" />
-            <span>Watch Trailer</span>
-          </a>
+          <TrailerLink url={trailerUrl} />
         {/if}
         <a
           href="https://www.google.com/search?q={encodeURIComponent(`${title} reddit`)}"

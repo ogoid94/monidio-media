@@ -231,6 +231,7 @@
   emptyActionLabel={isFiltered ? 'Clear Filters' : emptyActionLabel}
   hasMore={nextCursor !== null}
   plain={viewMode === 'table'}
+  square={kind === 'boardgame'}
   on:retry={reload}
   on:loadMore={() => load(false)}
   on:emptyAction={() => (isFiltered ? clearFilters() : dispatch('emptyAction'))}
@@ -254,6 +255,7 @@
         anilistId={item.anilist_id ?? null}
         externalId={item.external_id ?? null}
         progressText={titleProgress(item)}
+        square={kind === 'boardgame'}
         status={item.status}
         rating={item.title_rating ?? null}
         isAdult={item.is_adult ?? false}

@@ -92,11 +92,12 @@
   {emptySubMessage}
   {emptyActionLabel}
   hasMore={cursor !== null}
+  square={kind === 'boardgame'}
   on:retry={() => load(true)}
   on:loadMore={() => load(false)}
   on:emptyAction={() => dispatch('emptyAction')}
 >
   {#each items as item, i (item.external_id)}
-    <MediaCard {...titleCard(item)} rank={ranked ? i + 1 : null} />
+    <MediaCard {...titleCard(item)} rank={ranked ? i + 1 : null} square={kind === 'boardgame'} />
   {/each}
 </ResultsGrid>

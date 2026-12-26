@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tilt } from '$lib/actions/tilt';
   import { tmdbImageUrl } from '$lib/utils/media';
+  import BoxCover from './BoxCover.svelte';
 
   export let title: string;
   export let posterPath: string | null | undefined = null;
@@ -16,8 +17,8 @@
   export let directorsOrCreatorsLabel = 'Directed by:';
   export let compactPoster = false;
   export let posterFallback = 'No Poster';
-  /** Show the whole picture; covers of board games are often square. */
-  export let containPoster = false;
+  /** Show the whole picture in a square frame: the covers of board games have no common shape. */
+  export let boxCover = false;
   export let blurOverview = false;
 
   let overviewRevealed = false;
@@ -67,18 +68,20 @@
       ? 'gap-4 sm:gap-6'
       : 'gap-5 sm:gap-7'} {backdropUrl ? 'pt-12 sm:pt-32 md:pt-40' : 'pt-1'} pb-2"
   >
-    <!-- Interactive 3D Tilt Poster (2:3, no overlay buttons) -->
+    <!-- Interactive 3D Tilt Poster (2:3 or square, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : 'w-36 sm:w-44 md:w-[225px]'} aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-[0_24px_50px_rgba(0,0,0,0.45)] shrink-0 relative self-center md:self-start bg-[#080a12]"
+      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : boxCover ? 'w-48 sm:w-56 md:w-[270px]' : 'w-36 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[16px] overflow-hidden border border-white/15 shadow-[0_24px_50px_rgba(0,0,0,0.45)] shrink-0 relative self-center md:self-start bg-[#080a12]"
     >
-      {#if posterUrl && !posterFailed}
+      {#if posterUrl && !posterFailed && boxCover}
+        <BoxCover url={posterUrl} alt={title} on:error={() => (posterFailed = true)} />
+      {:else if posterUrl && !posterFailed}
         <img
           src={posterUrl}
           alt={title}
           referrerpolicy="no-referrer"
           on:error={() => (posterFailed = true)}
-          class="w-full h-full select-none {containPoster ? 'object-contain' : 'object-cover'}"
+          class="w-full h-full select-none object-cover"
         />
       {:else}
         <div class="w-full h-full flex items-center justify-center text-xs text-slate-500">

@@ -15,6 +15,13 @@
   const FIRST_YEAR = 1990;
   const NEXT_YEAR = new Date().getFullYear() + 1;
   const YEARS = Array.from({ length: NEXT_YEAR - FIRST_YEAR + 1 }, (_, i) => NEXT_YEAR - i);
+  // BGG rates the complexity from 1 to 5
+  const COMPLEXITIES = [
+    { id: 'light', label: 'Light (1-2)', from: 1, below: 2 },
+    { id: 'medium-light', label: 'Medium Light (2-3)', from: 2, below: 3 },
+    { id: 'medium-heavy', label: 'Medium Heavy (3-4)', from: 3, below: 4 },
+    { id: 'heavy', label: 'Heavy (4-5)', from: 4, below: undefined }
+  ];
   const SORTS = [
     { id: 'geek_rating', label: 'Geek Rating' },
     { id: 'rank', label: 'BGG Rank' },
@@ -47,12 +54,15 @@
   $: year = urlNumber(params.get('year'), FIRST_YEAR, NEXT_YEAR);
   $: players = urlNumber(params.get('players'), 1, 99);
   $: playtime = urlNumber(params.get('time'), 1, 9999);
+  $: complexity = COMPLEXITIES.find((c) => c.id === params.get('complexity'));
   $: sort = SORTS.find((s) => s.id === params.get('sort'))?.id ?? 'geek_rating';
   $: subdomain = SUBDOMAINS.find((s) => s.id === params.get('type')) ?? SUBDOMAINS[0];
-  $: isFiltered = Boolean(q || olderYears || year || players || playtime || subdomain.id);
+  $: isFiltered = Boolean(
+    q || olderYears || year || players || playtime || complexity || subdomain.id
+  );
 
   const clearFilters = () =>
-    setUrlParams({ q: null, year: null, players: null, time: null, type: null });
+    setUrlParams({ q: null, year: null, players: null, time: null, complexity: null, type: null });
 
   const pick = (name: string) => (e: Event) =>
     setUrlParams({ [name]: (e.currentTarget as HTMLSelectElement).value });
@@ -95,6 +105,17 @@
         <option value="">Any players</option>
         {#each [1, 2, 3, 4, 5, 6, 7, 8] as n (n)}
           <option value={n}>{n} {n === 1 ? 'player' : 'players'}</option>
+        {/each}
+      </select>
+      <select
+        aria-label="Complexity"
+        value={complexity?.id ?? ''}
+        on:change={pick('complexity')}
+        class="glass-input col-span-2"
+      >
+        <option value="">Any complexity</option>
+        {#each COMPLEXITIES as c (c.id)}
+          <option value={c.id}>{c.label}</option>
         {/each}
       </select>
       <select aria-label="Play time" value={playtime ?? ''} on:change={pick('time')} class="glass-input">
@@ -141,6 +162,8 @@
       year_to: olderYears ? FIRST_YEAR - 1 : (year ?? undefined),
       players: players ?? undefined,
       max_playtime: playtime ?? undefined,
+      min_weight: complexity?.from,
+      below_weight: complexity?.below,
       subdomain: subdomain.id || undefined,
       sort_by: sort
     }}

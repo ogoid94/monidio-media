@@ -6142,6 +6142,8 @@ export interface operations {
                 year_to?: number | null;
                 players?: number | null;
                 max_playtime?: number | null;
+                min_weight?: number | null;
+                below_weight?: number | null;
                 subdomain?: components["schemas"]["Subdomain"] | null;
                 sort_by?: "geek_rating" | "rank" | "votes" | "year" | "title";
                 cursor?: string | null;

@@ -12075,6 +12075,42 @@
           },
           {
             "in": "query",
+            "name": "min_weight",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Weight"
+            }
+          },
+          {
+            "in": "query",
+            "name": "below_weight",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Below Weight"
+            }
+          },
+          {
+            "in": "query",
             "name": "subdomain",
             "required": false,
             "schema": {

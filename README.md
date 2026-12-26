@@ -38,7 +38,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 - **Three Dedicated Sections**: **Anime**, **Movies**, and **TV**, each with **Discover**, **Trending**, **For You**, and **Library** views, plus global **Watching**, **Library**, **Lists**, **History**, **Calendar**, **Stats**, **Settings**, **Admin**, and **About** pages.
 - **Books, Board Games and Video Games**, tracked per title with the same ratings, notes, lists and history:
   - **Books**: search on Open Library; finished reads per year.
-  - **Board Games**: browse and search a catalogue you upload as a CSV file, by subdomain, rank, votes, players and play time; every play is logged.
+  - **Board Games**: browse and search a catalogue you upload as a CSV file, by subdomain, rank, votes, players, play time and complexity; every play is logged.
   - **Video Games**: Discover and Trending from IGDB with filters for genres, themes, modes, platforms, rating and votes, release dates in the Calendar, optional hours played and platform.
   - **Owned**: No, Yes or Wishlist for each title, with a filter in the library.
   - Sections you don't use can be hidden in **Settings**.

@@ -5260,6 +5260,16 @@
             ],
             "title": "Notes Updated At"
           },
+          "ownership": {
+            "default": "none",
+            "enum": [
+              "none",
+              "owned",
+              "wishlist"
+            ],
+            "title": "Ownership",
+            "type": "string"
+          },
           "platform": {
             "anyOf": [
               {
@@ -5423,6 +5433,22 @@
               }
             ],
             "title": "Notes"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "owned",
+                  "wishlist"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
           },
           "platform": {
             "anyOf": [
@@ -11538,6 +11564,7 @@
             "schema": {
               "default": "popularity",
               "enum": [
+                "mix",
                 "popularity",
                 "anilist_score",
                 "mal_score",
@@ -13375,6 +13402,27 @@
               "default": false,
               "title": "Unrated",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownership",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "owned",
+                    "wishlist"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ownership"
             }
           },
           {

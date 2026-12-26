@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.screen.service import ExternalRatingItem
 
 AnimeSortField = Literal[
+    "mix",
     "popularity",
     "anilist_score",
     "mal_score",

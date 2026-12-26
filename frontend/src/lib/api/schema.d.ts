@@ -3315,6 +3315,12 @@ export interface components {
             notes?: string | null;
             /** Notes Updated At */
             notes_updated_at?: string | null;
+            /**
+             * Ownership
+             * @default none
+             * @enum {string}
+             */
+            ownership: "none" | "owned" | "wishlist";
             /** Platform */
             platform?: string | null;
             /**
@@ -3371,6 +3377,8 @@ export interface components {
             media_id: string;
             /** Notes */
             notes?: string | null;
+            /** Ownership */
+            ownership?: ("none" | "owned" | "wishlist") | null;
             /** Platform */
             platform?: string | null;
             /** Status */
@@ -5960,7 +5968,7 @@ export interface operations {
                 runtime_min?: number | null;
                 runtime_max?: number | null;
                 exclude_status?: string[] | null;
-                sort?: "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year" | "title";
+                sort?: "mix" | "popularity" | "anilist_score" | "mal_score" | "mal_members" | "season_year" | "title";
                 sort_dir?: "asc" | "desc";
                 limit?: number;
                 cursor?: string | null;
@@ -6793,6 +6801,7 @@ export interface operations {
                 is_followed?: boolean | null;
                 forgotten?: boolean;
                 unrated?: boolean;
+                ownership?: ("none" | "owned" | "wishlist") | null;
                 q?: string | null;
                 sort_by?: "updated_at" | "last_watched" | "created_at" | "rating" | "title" | "release_year";
                 sort_dir?: "asc" | "desc";

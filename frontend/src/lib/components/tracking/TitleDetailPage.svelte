@@ -1,6 +1,5 @@
 <script lang="ts">
   import { api, type MediaTrackingStateResponse } from '$lib/api';
-  import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -15,6 +14,7 @@
   import RatingInput from './RatingInput.svelte';
   import ScreenshotStrip from './ScreenshotStrip.svelte';
   import TrackingBar from './TrackingBar.svelte';
+  import TrailerLink from './TrailerLink.svelte';
 
   /** The page of a book, board game or video game. */
   export let kind: TitleKind;
@@ -114,7 +114,7 @@
       posterFallback="No Cover"
       backdropPath={detail.backdropPath}
       type={detail.type}
-      containPoster={kind === 'boardgame'}
+      boxCover={kind === 'boardgame'}
       overview={detail.description}
       genres={detail.tags}
       directorsOrCreators={detail.people.map((name) => ({ name }))}
@@ -167,15 +167,7 @@
           </svelte:element>
         {/each}
         {#if detail.trailerUrl}
-          <a
-            href={detail.trailerUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="glass-control hover:!border-rose-400/50"
-          >
-            <Icon name="play" className="w-4 h-4 text-rose-400" />
-            <span>Watch Trailer</span>
-          </a>
+          <TrailerLink url={detail.trailerUrl} />
         {/if}
       </div>
     </MediaDetailHero>

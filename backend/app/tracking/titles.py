@@ -171,6 +171,8 @@ async def save_title_entry(
         entry.hours_played = req.hours_played
     if "platform" in req.model_fields_set:
         entry.platform = (req.platform or "").strip() or None
+    if req.ownership is not None:
+        entry.ownership = req.ownership
 
     # Being "Played" doesn't say when a board game was played, so nothing is logged for it
     if req.status == "completed" and media.kind != "boardgame":

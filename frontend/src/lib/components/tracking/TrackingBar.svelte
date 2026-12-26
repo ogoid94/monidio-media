@@ -4,9 +4,10 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { runAction } from '$lib/utils/action';
-  import { KINDS, historyCount, type MediaKind } from '$lib/utils/media';
+  import { KINDS, historyCount, isTitleKind, type MediaKind } from '$lib/utils/media';
   import FollowToggle from './FollowToggle.svelte';
   import ListPicker from './ListPicker.svelte';
+  import OwnershipPicker from './OwnershipPicker.svelte';
   import StatusPicker from './StatusPicker.svelte';
 
   /** Status, follow, lists and watch buttons at the top of a title's page. */
@@ -69,6 +70,13 @@
     {isUnreleased}
     on:change={() => dispatch('change')}
   />
+  {#if isTitleKind(kind)}
+    <OwnershipPicker
+      {mediaId}
+      ownership={tracking?.library_entry?.ownership ?? 'none'}
+      on:change={() => dispatch('change')}
+    />
+  {/if}
   {#if canFollow}
     <FollowToggle
       {mediaId}

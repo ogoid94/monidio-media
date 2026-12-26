@@ -27,6 +27,7 @@ from app.screen.live_params import (
     encode_live_cursor,
     is_raw_item_unreleased,
 )
+from app.screen.mix import MIX_SORT, MixedPool
 from app.screen.schemas import (
     ScreenCardItem,
     ScreenPageResponse,
@@ -200,17 +201,26 @@ async def assemble_live_page(
         else None
     )
 
+    mixed = (
+        MixedPool(client, kind, discover_params, cursor)
+        if discover_params is not None and sort_by == MIX_SORT and not (query and query.strip())
+        else None
+    )
+    cursor_at = mixed.cursor if mixed else encode_live_cursor
+
     today_iso = datetime.now(UTC).date().isoformat()
 
     while len(kept_raw) < LIVE_PAGE_SIZE and pages_fetched < MAX_UPSTREAM_PAGES_PER_REQUEST:
         rem = remaining_time()
         if rem <= 0:
-            next_cursor = encode_live_cursor(current_page, current_idx)
+            next_cursor = cursor_at(current_page, current_idx)
             break
 
         try:
             upstream_data = await asyncio.wait_for(
-                client.fetch_upstream_list_page(
+                mixed.fetch_block(current_page)
+                if mixed
+                else client.fetch_upstream_list_page(
                     kind,
                     query=query,
                     mode=mode,
@@ -220,7 +230,7 @@ async def assemble_live_page(
                 timeout=rem,
             )
         except TimeoutError:
-            next_cursor = encode_live_cursor(current_page, current_idx)
+            next_cursor = cursor_at(current_page, current_idx)
             break
 
         pages_fetched += 1
@@ -386,7 +396,7 @@ async def assemble_live_page(
                     rem = remaining_time()
                     if rem <= 0:
                         timed_out_in_page = True
-                        next_cursor = encode_live_cursor(current_page, idx_in_page)
+                        next_cursor = cursor_at(current_page, idx_in_page)
                         page_completed = False
                         break
                     task = http_tasks[tmdb_id]
@@ -396,7 +406,7 @@ async def assemble_live_page(
                         )
                     except TimeoutError:
                         timed_out_in_page = True
-                        next_cursor = encode_live_cursor(current_page, idx_in_page)
+                        next_cursor = cursor_at(current_page, idx_in_page)
                         page_completed = False
                         break
 
@@ -428,9 +438,9 @@ async def assemble_live_page(
                     kept_raw.append((item, imdb_id))
                     if len(kept_raw) >= LIVE_PAGE_SIZE:
                         if current_idx < len(results):
-                            next_cursor = encode_live_cursor(current_page, current_idx)
+                            next_cursor = cursor_at(current_page, current_idx)
                         elif current_page < total_pages:
-                            next_cursor = encode_live_cursor(current_page + 1, 0)
+                            next_cursor = cursor_at(current_page + 1, 0)
                         else:
                             next_cursor = None
                         page_completed = False
@@ -492,9 +502,9 @@ async def assemble_live_page(
                     if not timed_out_in_page:
                         next_idx = b_idx + 1
                         if next_idx < len(results):
-                            next_cursor = encode_live_cursor(current_page, next_idx)
+                            next_cursor = cursor_at(current_page, next_idx)
                         elif current_page < total_pages:
-                            next_cursor = encode_live_cursor(current_page + 1, 0)
+                            next_cursor = cursor_at(current_page + 1, 0)
                         else:
                             next_cursor = None
                         page_completed = False
@@ -510,7 +520,7 @@ async def assemble_live_page(
             current_page += 1
             current_idx = 0
             if pages_fetched >= MAX_UPSTREAM_PAGES_PER_REQUEST:
-                next_cursor = encode_live_cursor(current_page, 0)
+                next_cursor = cursor_at(current_page, 0)
                 break
 
     imdb_ids = [

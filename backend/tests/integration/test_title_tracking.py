@@ -226,6 +226,39 @@ async def test_hours_and_platform_only_for_video_games(
     assert (await api.save(sample_titles["boardgame"], platform="PC")).status_code == 422
 
 
+async def test_ownership_is_separate_from_the_status(
+    api: Api, sample_titles: Titles, sample_catalog_media: Titles
+) -> None:
+    boardgame, book, game = (sample_titles[name] for name in ("boardgame", "book", "game"))
+    # A new title is not owned; owning one doesn't say that it was played
+    owned = (await api.save(boardgame, ownership="owned")).json()
+    assert (owned["ownership"], owned["status"]) == ("owned", "plan_to_watch")
+    assert (await api.save(book, status="watching")).json()["ownership"] == "none"
+    await api.save(game, status="completed", ownership="wishlist")
+    await api.save(sample_catalog_media["movie"], status="completed")
+
+    # Other changes keep it
+    assert (await api.save(boardgame, status="completed")).json()["ownership"] == "owned"
+    await api.log(boardgame)
+    entry = (await api.state(boardgame))["library_entry"]
+    assert (entry["ownership"], entry["status"]) == ("owned", "completed")
+
+    for value, titles in {"owned": {"Catan"}, "wishlist": {"Portal 2"}, "none": {"Dune"}}.items():
+        found = (await api.call("GET", f"/library?ownership={value}")).json()["items"]
+        assert {i["title"] for i in found} == titles
+    assert (await api.call("GET", "/library?kind=book&ownership=owned")).json()["items"] == []
+
+    exported = await api.call("GET", "/me/export?format=csv")
+    rows = {row["title"]: row["ownership"] for row in csv.DictReader(io.StringIO(exported.text))}
+    assert (rows["Catan"], rows["Dune"]) == ("owned", "none")
+
+    assert (await api.save(boardgame, ownership="none")).json()["ownership"] == "none"
+    assert (await api.save(boardgame, ownership="lent")).status_code == 422
+    for name in ("movie", "tv", "anime"):
+        response = await api.save(sample_catalog_media[name], ownership="owned")
+        assert response.status_code == 422, name
+
+
 async def test_unreleased_game_is_planned_and_followed(
     api: Api, sample_titles: Titles
 ) -> None:
@@ -328,7 +361,7 @@ async def test_other_user_sees_nothing(
     sample_titles: Titles,
 ) -> None:
     game = sample_titles["game"]
-    await api.save(game, status="completed", hours_played=5, notes="mine")
+    await api.save(game, status="completed", hours_played=5, notes="mine", ownership="owned")
     event = (await api.state(game))["watch_events"][0]["id"]
 
     other = Api(async_client, second_user_headers)

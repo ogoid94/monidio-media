@@ -112,7 +112,7 @@ def _build_tmdb_discover_params(
     hide_unreleased: bool = False,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {}
-    if sort_by:
+    if sort_by and sort_by != "mix":  # the pool of mix.py keeps the order of TMDB
         if not sort_by.startswith("imdb_"):
             params["sort_by"] = sort_by
         else:

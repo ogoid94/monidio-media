@@ -89,7 +89,7 @@
 </script>
 
 <svelte:head>
-  <title>{detail?.title ?? info.label} — Monidio Media</title>
+  <title>{detail?.title ?? info.label} - Monidio Media</title>
 </svelte:head>
 
 <div class="mb-4">

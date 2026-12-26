@@ -222,7 +222,7 @@
 </script>
 
 <svelte:head>
-  <title>{season ? `${season.show_name} — ${season.name} — Monidio Media` : 'Season Details — Monidio Media'}</title>
+  <title>{season ? `${season.show_name} - ${season.name} - Monidio Media` : 'Season Details - Monidio Media'}</title>
 </svelte:head>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">

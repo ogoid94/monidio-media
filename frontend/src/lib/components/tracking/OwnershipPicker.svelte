@@ -9,11 +9,18 @@
   export let mediaId: string;
   export let ownership: Ownership = 'none';
 
-  const OPTIONS: { id: Ownership; label: string; button: string }[] = [
-    { id: 'none', label: 'No', button: 'Owned: No' },
-    { id: 'owned', label: 'Yes', button: 'Owned: Yes' },
-    { id: 'wishlist', label: 'Wishlist', button: 'On Wishlist' }
+  const BUTTON: Record<Ownership, string> = {
+    none: 'Owned?',
+    owned: 'Owned',
+    wishlist: 'On Wishlist'
+  };
+  const OPTIONS: { id: Ownership; label: string }[] = [
+    { id: 'owned', label: 'Yes' },
+    { id: 'wishlist', label: 'Wishlist' },
+    { id: 'none', label: 'No' }
   ];
+  // Nothing is preselected: "No" is only there to take an answer back
+  $: options = OPTIONS.filter((o) => o.id !== 'none' || ownership !== 'none');
   const MENU_WIDTH = 160;
 
   const dispatch = createEventDispatcher<{ change: void }>();
@@ -73,7 +80,7 @@
     aria-haspopup="listbox"
     aria-expanded={open}
   >
-    <span>{OPTIONS.find((o) => o.id === ownership)?.button}</span>
+    <span>{BUTTON[ownership]}</span>
     <Icon
       name="chevron-down"
       className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open
@@ -91,7 +98,7 @@
       aria-label="Owned"
     >
       <div class="px-2.5 py-1 bento-label !text-[10px]">Owned</div>
-      {#each OPTIONS as option (option.id)}
+      {#each options as option (option.id)}
         {@const isCurrent = ownership === option.id}
         <button
           type="button"

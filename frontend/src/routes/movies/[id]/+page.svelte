@@ -90,7 +90,7 @@
 </script>
 
 <svelte:head>
-  <title>{movie ? `${movie.title} — Monidio Media` : 'Movie Details — Monidio Media'}</title>
+  <title>{movie ? `${movie.title} - Monidio Media` : 'Movie Details - Monidio Media'}</title>
 </svelte:head>
 
 <div class="mb-4">

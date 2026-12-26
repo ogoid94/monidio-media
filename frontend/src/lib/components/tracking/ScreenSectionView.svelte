@@ -531,11 +531,7 @@
       </div>
     </FilterPanel>
     {#if appliedQuery?.sort_by === DEFAULT_SORT && items.length > 0}
-      <ShuffleBar
-        text="A random mix of popular, well-rated {section === 'movie' ? 'movies' : 'shows'}."
-        {loading}
-        on:shuffle={() => load(true)}
-      />
+      <ShuffleBar {loading} on:shuffle={() => load(true)} />
     {/if}
   {/if}
 

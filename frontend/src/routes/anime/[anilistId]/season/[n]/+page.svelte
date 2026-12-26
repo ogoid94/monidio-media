@@ -526,8 +526,8 @@
 <svelte:head>
   <title>
     {anime
-      ? `${anime.display_title} — ${seasonName} — Monidio Media`
-      : 'Anime Season — Monidio Media'}
+      ? `${anime.display_title} - ${seasonName} - Monidio Media`
+      : 'Anime Season - Monidio Media'}
   </title>
 </svelte:head>
 

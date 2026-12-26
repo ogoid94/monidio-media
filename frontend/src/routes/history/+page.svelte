@@ -265,7 +265,7 @@
 </script>
 
 <svelte:head>
-  <title>History — Monidio Media</title>
+  <title>History - Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-6">

@@ -142,7 +142,6 @@
   }
   // A search for a title is never shuffled
   $: shuffled = appliedQuery?.sort === DEFAULT_SORT && !appliedQuery.q;
-  $: isFiltered = chips.length > 0 || hiddenStatuses.length > 0 || hideUnreleased;
   $: hasPendingChanges = appliedSignature !== '' && filterSignature !== appliedSignature;
 
   function persistState() {
@@ -521,11 +520,7 @@
       </div>
     </FilterPanel>
     {#if shuffled && items.length > 0}
-      <ShuffleBar
-        text="A random mix of the 400 most popular {isFiltered ? 'matches' : 'anime'}."
-        {loading}
-        on:shuffle={() => load(true)}
-      />
+      <ShuffleBar {loading} on:shuffle={() => load(true)} />
     {/if}
   {/if}
 

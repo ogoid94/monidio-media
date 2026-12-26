@@ -202,7 +202,7 @@ These sections track whole titles: no seasons, episodes or "next" item.
 | S-15 | Each user can hide sections from the navigation and search in Settings; their data is kept. |
 | S-16 | Books and board games credit Open Library and BoardGameGeek, video games IGDB (About page and detail pages). |
 | S-17 | If Open Library or IGDB is unavailable or not configured, tracked titles keep working; only search and lists show an error. |
-| S-18 | **Owned:** No (default), Yes or Wishlist, for books, board games and video games. Independent of the status, history and rating; setting it for a title that isn't in the library adds it as Want to Read/Play. The library can be filtered by it, and cards, the table and the CSV export show it. |
+| S-18 | **Owned:** Yes or Wishlist, for books, board games and video games; No is the default and is not shown as an answer, the button then just asks "Owned?". Independent of the status, history and rating; setting it for a title that isn't in the library adds it as Want to Read/Play. The library can be filtered by it, and cards, the table and the CSV export show it. |
 
 ## 14. Connected apps: Stremio and Nuvio
 

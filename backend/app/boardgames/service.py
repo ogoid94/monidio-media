@@ -148,11 +148,13 @@ async def browse_board_games(
     year_to: int | None = None,
     players: int | None = None,
     max_playtime: int | None = None,
+    min_weight: float | None = None,
+    below_weight: float | None = None,
     subdomain: Subdomain | None = None,
     sort_by: BoardGameSort = "geek_rating",
     cursor: str | None = None,
 ) -> TitlePageResponse:
-    """Return a page of the uploaded catalogue."""
+    """Return a page of the uploaded catalogue; `weight` is what BGG calls the complexity."""
     column, descending = _sort_column(sort_by, subdomain)
     stmt = select(BoardGame, column.label("sort_value"))
     if q and (text := q.strip()):
@@ -172,6 +174,10 @@ async def browse_board_games(
         stmt = stmt.where(
             func.coalesce(BoardGame.max_playtime, BoardGame.min_playtime) <= max_playtime
         )
+    if min_weight is not None:
+        stmt = stmt.where(BoardGame.weight >= min_weight)
+    if below_weight is not None:
+        stmt = stmt.where(BoardGame.weight < below_weight)
     if subdomain is not None:
         stmt = stmt.where(BoardGame.subdomains.contains([subdomain]))
 

@@ -136,7 +136,7 @@
 </script>
 
 <svelte:head>
-  <title>Settings — Monidio Media</title>
+  <title>Settings - Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-8 max-w-4xl">

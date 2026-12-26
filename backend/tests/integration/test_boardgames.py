@@ -337,9 +337,9 @@ async def test_browse_filters_sorts_and_pages(
         for i in range(1, 61)
     ]
     rows.append(own_row(100, 2019, 9, name="Duo", alternate_names="Zwei 100%", min_players=2,
-                        max_players=2, max_playtime=30))
+                        max_players=2, max_playtime=30, weight=2))
     rows.append(own_row(101, 2019, 8.9, name="Party", min_players=3, max_players=8,
-                        max_playtime=120))
+                        max_playtime=120, weight=5))
     await load(session_factory, tmp_path, make_csv(rows))
 
     for sort_by in ("geek_rating", "rank", "votes", "year", "title"):
@@ -366,6 +366,11 @@ async def test_browse_filters_sorts_and_pages(
     assert await ids(players=2) == ["100"]
     assert await ids(players=5) == ["101"]
     assert await ids(max_playtime=60) == ["100"]
+    # Games without a weight are left out; a limit belongs to the higher level
+    assert await ids(min_weight=1) == ["100", "101"]
+    assert await ids(min_weight=2, below_weight=3) == ["100"]
+    assert await ids(min_weight=1, below_weight=2) == []
+    assert await ids(min_weight=4) == ["101"]
     assert await ids(year_from=2019, year_to=2019, sort_by="title") == ["100", "101"]
     assert await ids(q="zwei") == ["100"]
     assert await ids(q="100%") == ["100"]

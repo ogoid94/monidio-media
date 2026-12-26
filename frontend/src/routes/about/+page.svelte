@@ -1,5 +1,5 @@
 <svelte:head>
-  <title>About &amp; Attributions — Monidio Media</title>
+  <title>About &amp; Attributions - Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-6 max-w-3xl">

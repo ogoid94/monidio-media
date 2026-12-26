@@ -68,7 +68,7 @@
 </script>
 
 <svelte:head>
-  <title>Search — Monidio Media</title>
+  <title>Search - Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-6">

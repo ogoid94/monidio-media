@@ -89,7 +89,7 @@
 </script>
 
 <svelte:head>
-  <title>{detail?.title ?? info.label} — Monidio Media</title>
+  <title>{detail?.title ?? info.label} - Monidio Media</title>
 </svelte:head>
 
 <div class="mb-4">
@@ -133,7 +133,7 @@
         {externalId}
         {tracking}
         isUnreleased={detail.isUnreleased}
-        canFollow={kind === 'game'}
+        canFollow={kind === 'game' && detail.isUnreleased}
         single
         watchCount={events.length}
         on:change={loadTracking}

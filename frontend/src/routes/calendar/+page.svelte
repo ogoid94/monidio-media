@@ -196,7 +196,7 @@
 <svelte:window on:keydown={(e) => e.key === 'Escape' && (expandedDayDate = null)} />
 
 <svelte:head>
-  <title>Calendar — Monidio Media</title>
+  <title>Calendar - Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-6">

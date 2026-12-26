@@ -13,7 +13,7 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | ID | Topic | Decision |
 |---|---|---|
 | R104 | Logos, trailer and board game covers | Amends T-13 and S-9. MDBList ratings show the logo of their site instead of its name (the name is the tooltip), and trailer buttons the YouTube logo. The logos are drawn in the app from Simple Icons (CC0). RogerEbert.com has no free logo, so it gets a thumbs-up. Board game boxes have no common shape: every cover gets the same square frame, filled with a blurred copy of the picture, so nothing is cut off. |
-| R103 | Owned | Adds S-18 and removes ownership from PRD §12. One field with No, Yes and Wishlist, because a title that is owned isn't on the wishlist any more. It is no status: a game can be owned and unplayed, or played and not owned. |
+| R103 | Owned | Adds S-18 and removes ownership from PRD §12. One field with No, Yes and Wishlist, because a title that is owned isn't on the wishlist any more. It is no status: a game can be owned and unplayed, or played and not owned. A title without an answer shows "Owned?", because a preset "No" looked like the user had chosen it. |
 | R102 | Random mix in Discover | Adds D-12, amends D-6 and D-8. Discover always showed the same titles, which for Movies and TV were almost those of Trending. It now opens with a random mix; all other sort orders are still there. "Load More" on the Anime page now keeps the filters the list was made with, as Movies and TV do. |
 
 ### 2026-12-25 — Stremio and Nuvio, anime file, device theme

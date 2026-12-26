@@ -114,7 +114,7 @@
 </script>
 
 <svelte:head>
-  <title>{show ? `${show.name} — Monidio Media` : 'TV Show Details — Monidio Media'}</title>
+  <title>{show ? `${show.name} - Monidio Media` : 'TV Show Details - Monidio Media'}</title>
 </svelte:head>
 
 <div class="mb-4">

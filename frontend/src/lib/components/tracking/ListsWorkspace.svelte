@@ -283,7 +283,7 @@
 </script>
 
 <svelte:head>
-  <title>{selectedList ? `${selectedList.name} — Lists — Monidio Media` : 'Lists — Monidio Media'}</title>
+  <title>{selectedList ? `${selectedList.name} - Lists - Monidio Media` : 'Lists - Monidio Media'}</title>
 </svelte:head>
 
 <section class="space-y-6">

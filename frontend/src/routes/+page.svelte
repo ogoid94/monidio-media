@@ -142,7 +142,7 @@
 </script>
 
 <svelte:head>
-  <title>Home — Monidio Media</title>
+  <title>Home - Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-10">

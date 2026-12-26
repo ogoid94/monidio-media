@@ -49,7 +49,7 @@
 </script>
 
 <svelte:head>
-  <title>Statistics — Monidio Media</title>
+  <title>Statistics - Monidio Media</title>
 </svelte:head>
 
 <section class="space-y-8">

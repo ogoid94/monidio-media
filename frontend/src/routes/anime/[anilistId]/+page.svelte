@@ -128,7 +128,7 @@
 </script>
 
 <svelte:head>
-  <title>{anime ? `${anime.display_title} — Monidio Media` : 'Anime — Monidio Media'}</title>
+  <title>{anime ? `${anime.display_title} - Monidio Media` : 'Anime - Monidio Media'}</title>
 </svelte:head>
 
 <div class="mb-4 flex flex-wrap items-center gap-3">

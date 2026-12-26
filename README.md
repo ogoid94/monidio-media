@@ -12,7 +12,7 @@ Continue watching with next-episode quick-watch, trending carousels, and global 
 ![Home Dashboard](docs/screenshots/home.png)
 
 ### Movies, TV & Anime Discovery
-Discover, Trending, **For You** personalized recommendations, and Library views with dual TMDB + IMDb rating/vote filters, unreleased toggles, and strict server-side anime segregation.
+Discover, Trending, **For You** personalized recommendations, and Library views. Discover opens with a random mix of popular titles and has a **Shuffle** button, dual TMDB + IMDb rating/vote filters, unreleased toggles, and strict server-side anime segregation.
 
 ![Movies Discover](docs/screenshots/discover.png)
 
@@ -40,6 +40,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
   - **Books**: search on Open Library; finished reads per year.
   - **Board Games**: browse and search a catalogue you upload as a CSV file, by subdomain, rank, votes, players and play time; every play is logged.
   - **Video Games**: Discover and Trending from IGDB with filters for genres, themes, modes, platforms, rating and votes, release dates in the Calendar, optional hours played and platform.
+  - **Owned**: No, Yes or Wishlist for each title, with a filter in the library.
   - Sections you don't use can be hidden in **Settings**.
 - **Episode-Level Tracking & Ratings**:
   - Statuses: `Watching`, `Completed`, `Plan to watch`, `Dropped`.

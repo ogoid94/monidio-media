@@ -232,6 +232,11 @@ The server returns only final, fully filtered cards; the frontend never removes 
    item (never skip unresolved items).
 
 Since nothing is ever removed after rendering, a card that appears is final.
+- **Random mix** (`sort_by=mix`, PRD D-12): TMDB can't sort randomly, so `screen/mix.py` reads the
+  first 20 pages of its popularity list in random order. Four pages at a time are shuffled together
+  and go through the page assembly above as one upstream page. IMDb Discover and the anime
+  catalogue pick their 400 titles in SQL and sort them by `md5(seed:id)`. The cursor carries the
+  seed, so nothing is stored; a request without a cursor gets a new seed.
 - **IMDb Discover** (`execute_imdb_discovery`) queries `imdb_titles` locally (keyset-paginated,
   indexed), pre-excluding fresh negative/wrong-kind and known anime entries in `imdb_tmdb_map`,
   then resolves TMDB `/find` mappings server-side in bounded batches (≤ 5 batches / 4.5 s deadline)

@@ -1,6 +1,6 @@
 # PRD — Self-hosted Media Tracker (Trakt replacement)
 
-Status: v11 · Owner: Diogo · Updated 2026-12-25
+Status: v12 · Owner: Diogo · Updated 2026-12-26
 
 ## 1. Purpose
 
@@ -83,7 +83,7 @@ All data is written directly to Postgres (INGESTION.md).
 | T-10 | Anime titles in **English**, fallback romaji. |
 | T-11 | 18+ handled per §4.2 (default hidden). |
 | T-12 | Anime pages show MAL and AniList scores, plus links to both. Anime matched to a TMDB show also show its extra MDBList ratings (same conditions as T-13), labelled "Whole show". |
-| T-13 | Movies, shows and **episodes** show the IMDb rating and vote count next to TMDB when available. Movies and shows optionally show extra MDBList ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert) when `MDBLIST_API_KEY` is configured and enabled in user settings. |
+| T-13 | Movies, shows and **episodes** show the IMDb rating and vote count next to TMDB when available. Movies and shows optionally show extra MDBList ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert) when `MDBLIST_API_KEY` is configured and enabled in user settings, each with the logo of its site. |
 | T-14 | Logging a watch or a rating for a title not in the library adds it (Completed for movies, Watching otherwise). Setting a movie to Completed logs a watch dated now if it has none. Logging a watch for a Dropped title moves it back to Watching. |
 | T-15 | **Time left** on Watching titles: released, unwatched episodes and their total runtime (specials excluded), plus totals for Watching and Plan to watch. |
 | T-16 | **Forgotten shows**: TV and anime in Watching with released episodes left and no activity (watch or status change) for 60 days, shown as a filter on Continue Watching with a Drop button. |
@@ -115,6 +115,7 @@ All data is written directly to Postgres (INGESTION.md).
 | D-9 | Weighted rating: WR = (v/(v+m))·R + (m/(v+m))·C, with v = votes, R = rating, m = 1 000 (config), C = mean rating of the section. Precomputed at each IMDb refresh. |
 | D-10 | IMDb Discover resolves TMDB `/find` mappings server-side before returning a page (cached in `imdb_tmdb_map`), excluding confirmed anime (AN-SEG-1/2/3 + AniBridge) and titles without a matching TMDB entry of the same kind (movie/TV), while degrading gracefully without posters if TMDB `/find` transiently fails. "No match" entries are re-checked after 30 days. Adding an IMDb result maps it to TMDB; only a TMDB match of the same kind counts, and unmatched or anime titles can't be added (clear message). |
 | D-11 | **For You** — Per-section on-the-fly hybrid recommendations (**Anime**, **Movies**, **TV**) combining positive seeds (high ratings `>= 7`, Favourites, completed titles) and taste profile (genres, studios/tags) with negative penalties (dropped / ratings `<= 4`). Excludes all tracked titles, enforces anime segregation (AN-SEG-1/2/3 + AniBridge) and adult content rules (§4.2), hides anime sequels whose prequel is not tracked, attaches a short `"Because you liked X"` or `"Matches your taste: ..."` reason per card, and shows a prompt when `< 3` rated/completed/favourited titles exist in that section. Cached in-process (`for_you_recs`). |
+| D-12 | **Random mix** — the order Discover opens with for Movies, TV and Anime, and a normal choice under Sort By. **Movies/TV:** TMDB's 400 most popular titles that are also well rated (movies from 6.5 with 300 votes, TV from 7.0 with 100 votes, no talk shows or news); the user's own filters replace these limits, and they are dropped when fewer than 60 titles match. With IMDb filters: the 400 matches with the most IMDb votes. **Anime:** the 400 most popular matches (AniList popularity, or MAL members with the MAL source). Every visit and the **Shuffle** button give a new order; "Load More" continues the current one without repeats. All filters apply. A search by title is never shuffled. |
 
 ## 8. Calendar
 
@@ -174,7 +175,7 @@ push-back to Trakt or MAL, off-site backups, scheduled **bulk** ingestion jobs (
 IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,
 HTML scraping, TMDB `/changes`-based refresh, adult TMDB results. For books, board games and
-video games also: For You, reading progress by page, ownership, players and scores of a play,
+video games also: For You, reading progress by page, copies, prices or shops of owned titles, players and scores of a play,
 Steam/Goodreads/BGG imports, HowLongToBeat account access (only its export file, I-11), any automated access to BoardGameGeek, and linking manga
 to anime.
 
@@ -192,7 +193,7 @@ These sections track whole titles: no seasons, episodes or "next" item.
 | S-6 | Video games have two optional fields: hours played and platform. |
 | S-7 | Books: search by title or author; detail page with cover, authors, year, pages, description. |
 | S-8 | Board games: an admin uploads a CSV (own file or BGG's rankings CSV). Every game in the file is imported; only expansions are skipped. Games are matched by BGG ID, empty cells never erase data, missing games are never deleted. Report: added, updated, rejected rows with reasons. |
-| S-9 | Board games: browse by BGG subdomain (Strategy, Family, Thematic, Party, Abstract, Wargames, Children's, Customizable), year, player count and play time; sort by geek rating, BGG rank, number of votes, year or title; search by title incl. alternate names. Cards and pages show the overall rank and the rank within the subdomain; with a subdomain chosen, "rank" sorts by its own ranking. Games without a rank follow, best geek rating first. "#n of year" is calculated from the geek rating. |
+| S-9 | Board games: browse by BGG subdomain (Strategy, Family, Thematic, Party, Abstract, Wargames, Children's, Customizable), year, player count and play time; sort by geek rating, BGG rank, number of votes, year or title; search by title incl. alternate names. Cards and pages show the overall rank and the rank within the subdomain; with a subdomain chosen, "rank" sorts by its own ranking. Games without a rank follow, best geek rating first. "#n of year" is calculated from the geek rating. All covers have the same square frame: the whole picture, with a blurred copy of it behind. |
 | S-10 | Board games: any user can add a missing game with its BGG link and title. If it already exists, only empty fields are filled in. |
 | S-11 | Video games: Discover, Trending (IGDB popularity), search, detail page. Filters: genres and themes (include or exclude), game modes, platforms, year, minimum rating and votes, hide unreleased; they also apply to a search. Sorts, in both directions: popularity (number of ratings), rating, release date, title; also most anticipated, and best match for a search. Cards show developer, genres, platforms, rating and votes. The page adds publisher, series, modes, critics' and players' scores, screenshots, a trailer link and average completion times (main story, main + extras, completionist) from IGDB users. |
 | S-12 | Video games with IGDB's erotic theme are hidden from Discover, Trending and search unless 18+ is on; tracked ones always stay visible (AD-4). |
@@ -201,6 +202,7 @@ These sections track whole titles: no seasons, episodes or "next" item.
 | S-15 | Each user can hide sections from the navigation and search in Settings; their data is kept. |
 | S-16 | Books and board games credit Open Library and BoardGameGeek, video games IGDB (About page and detail pages). |
 | S-17 | If Open Library or IGDB is unavailable or not configured, tracked titles keep working; only search and lists show an error. |
+| S-18 | **Owned:** No (default), Yes or Wishlist, for books, board games and video games. Independent of the status, history and rating; setting it for a title that isn't in the library adds it as Want to Read/Play. The library can be filtered by it, and cards, the table and the CSV export show it. |
 
 ## 14. Connected apps: Stremio and Nuvio
 

@@ -196,6 +196,7 @@ A **position** inside a title is (season_number, episode_number), both nullable:
 ```
 library_entries(id, user_id, media_id, status[watching|completed|plan_to_watch|dropped],
                 is_followed, notes, hours_played numeric(7,1) NULL, platform text NULL,
+                ownership[none|owned|wishlist] default 'none',
                 status_updated_at, notes_updated_at,
                 created_at, updated_at, UNIQUE(user_id, media_id),
                 INDEX(user_id, status, updated_at DESC),
@@ -229,7 +230,8 @@ user_source_sync(user_id, source, last_import_at, PK(user_id, source))
 - **Date-only imported dates** (MAL) are stored as 12:00 in the user's timezone.
 - Favourites list is created with the user. Derived (not stored): progress, next episode,
   rewatch count, watch time.
-- `hours_played` and `platform` are only accepted for video games (PRD S-6).
+- `hours_played` and `platform` are only accepted for video games (PRD S-6), `ownership` only for
+  books, board games and video games (PRD S-18).
 - Books, board games and video games have title-level events and ratings only. A first event or
   rating creates the entry as Completed; removing events never changes or deletes it (PRD S-5).
 - **Concurrency:** every request that changes tracking data first takes

@@ -12,9 +12,10 @@ description: Frontend conventions for the SvelteKit SPA
 - Shared components: MediaCard, Cover (small covers with a fallback icon), RatingInput (1–10), StatusPicker,
   FollowToggle, ListPicker, NotesEditor, FilterPanel, RangeSlider,
   ProgressBar, EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
-  TrackingBar, TitleResults and TitleDetailPage (books, board games, video games); generic ones
-  in `components/ui/` (SegmentedTabs, ResultsGrid, FilterChips, SearchInput, ToggleSwitch,
-  ConfirmButton). Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
+  TrackingBar, ExternalRatingsRow (site logos), TrailerLink, BoxCover (board game covers),
+  OwnershipPicker, TitleResults and TitleDetailPage (books, board games, video games); generic ones
+  in `components/ui/` (SegmentedTabs, ResultsGrid, ShuffleBar, FilterChips, SearchInput,
+  ToggleSwitch, ConfirmButton). Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
   mediaId (+ optional season/episode), never section-specific IDs for user actions.
 - No login/sign-up pages; logout links to
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.
@@ -26,8 +27,8 @@ description: Frontend conventions for the SvelteKit SPA
   card. Load more with `next_cursor`; stop when it is `null`. A page may have fewer than 20
   items while the cursor is not null — keep "Load more" visible.
 - Discover (Movies/TV): unified Discover view with dual rating and vote filters (TMDB + IMDb),
-  unified sorting (TMDB + IMDb metrics), and a `Hide unreleased` toggle. Use the cursor from the
-  API; never page by offset.
+  unified sorting (TMDB + IMDb metrics), and a `Hide unreleased` toggle. The random mix is the
+  default order (D-12). Use the cursor from the API; never page by offset.
 - Settings: The 18+ toggle is described as affecting discovery only (tracked titles stay visible).
 - Imports: show the upload limits next to the file picker; show 413/rejection reasons clearly.
 - Import report: show the Trakt "anime skipped" warning prominently, and the ambiguous list.

@@ -8,6 +8,7 @@ import threading
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -2130,23 +2131,30 @@ def test_dockerfiles_specifications() -> None:
 # ---------------------------------------------------------------------------
 # Environment Template Configuration
 # ---------------------------------------------------------------------------
-def test_env_example_template_complete() -> None:
-    """Verifies .env.example contains all required PostgreSQL & runtime keys."""
-    env_example = os.path.join(REPO_ROOT, ".env.example")
-    assert os.path.exists(env_example)
-    with open(env_example, encoding="utf-8") as f:
-        env_content = f.read()
+def test_settings_template_is_the_only_place_for_settings() -> None:
+    """The template reaches every container that needs it; compose.yaml reads no .env (R105)."""
+    with open(os.path.join(REPO_ROOT, "compose.override.example.yaml"), encoding="utf-8") as f:
+        services = yaml.safe_load(f)["services"]
+    assert set(services) == {"migrate", "app", "worker"}
+    for service in services.values():
+        settings = service["environment"]
+        assert all(isinstance(value, str) for value in settings.values())
+        assert settings["ENV"] == "production"  # the login is never off by default
+        assert settings["DEV_AUTH_EMAIL"] == ""
+        assert {name.lower() for name in settings} - {"tz"} <= set(Settings.model_fields)
+        assert {"ADMIN_EMAILS", "TMDB_API_KEY", "IGDB_CLIENT_ID"} <= set(settings)
 
-    required_keys = [
-        "POSTGRES_USER",
-        "POSTGRES_PASSWORD",
-        "POSTGRES_DB",
-        "DATABASE_URL",
-        "TZ",
-        "KAGGLEHUB_CACHE",
-    ]
-    for key in required_keys:
-        assert f"{key}=" in env_content, f"Key {key} must be defined in .env.example"
+    with open(COMPOSE_PATH, encoding="utf-8") as f:
+        compose = f.read()
+    assert "env_file" not in compose
+    assert "${" not in compose
+
+
+def test_settings_ignore_env_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / ".env").write_text("TMDB_API_KEY=old\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("TMDB_API_KEY", raising=False)
+    assert Settings().tmdb_api_key == ""
 
 
 # ---------------------------------------------------------------------------

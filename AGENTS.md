@@ -50,7 +50,7 @@ change when a decision changes. Never add out-of-scope features (PRD §12).
 - One branch per milestone or task: feat/m0-scaffold, feat/m1-anime-data, fix/..., docs/...
 - Small commits in Conventional Commits format (feat:, fix:, docs:, test:, chore:, refactor:),
   referencing requirement IDs where relevant, e.g. "feat(auth): verify CF Access JWT (U-3)".
-- Never commit secrets, .env files, downloaded datasets or uploads.
+- Never commit secrets, `compose.override.yaml`, .env files, downloaded datasets or uploads.
 - Run all checks (ruff, mypy, pytest, lint-imports, svelte-check) before every commit that
   touches code.
 - Never force-push or rewrite history on main. Merge to main only after I approve.

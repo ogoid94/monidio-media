@@ -320,7 +320,7 @@ class IgdbClient:
     async def _query(self, endpoint: str, body: str) -> list[dict[str, Any]]:
         if not self._client_id or not self._client_secret:
             raise IgdbNotConfiguredError(
-                "Video games need IGDB keys. Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET in .env."
+                "Video games need IGDB keys. Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET."
             )
         token = await self._get_token()
         for attempt in range(2):

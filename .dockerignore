@@ -16,3 +16,4 @@ uploads
 __pycache__
 .env
 .env.*
+compose.override.yaml

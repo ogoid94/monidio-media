@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2026-12-29 — One settings file
+
+| ID | Topic | Decision |
+|---|---|---|
+| R105 | `compose.override.yaml` replaces `.env` | Amends R72 and R95. All keys and settings are in one Docker Compose file, copied from `compose.override.example.yaml`. Git ignores it, so keys never reach GitHub and `git pull` doesn't conflict. A `.env` file is no longer read. The database login is fixed in `compose.yaml`, because the database is only reachable inside Docker. |
+
 ### 2026-12-26 — Discover, owned titles, logos and covers
 
 | ID | Topic | Decision |

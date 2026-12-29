@@ -150,7 +150,7 @@ Stats count every stored watch event (no de-duplication in stats).
 - **Anime catalogue upload**: the AniList dataset as a file (CSV, or the ZIP from Kaggle), so the
   app doesn't have to download it. Known anime are updated, empty cells never erase data, and
   newer titles are then added from AniList. A file with other columns is refused with a reason.
-- API key status (TMDB, MDBList, IGDB): every key is tested with one small request and shown as working, missing, rejected, over its limit or without an answer. Keys stay in `.env` and are never shown.
+- API key status (TMDB, MDBList, IGDB): every key is tested with one small request and shown as working, missing, rejected, over its limit or without an answer. Keys stay in `compose.override.yaml` and are never shown.
 - Backups: last attempts with status, file name, size, age; warning if the last success is
   older than 36 h or the last attempt failed.
 

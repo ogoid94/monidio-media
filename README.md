@@ -77,18 +77,18 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 
 ## Quick Start (Docker Compose)
 
-1. **Clone the repository** and create your environment file:
+1. **Clone the repository** and create your settings file (on Windows `copy` instead of `cp`):
    ```bash
-   cp .env.example .env
+   cp compose.override.example.yaml compose.override.yaml
    ```
 
-2. **Configure `.env`** (never commit `.env`). Lines that start with `#` are ignored. After any later change, run `docker compose up -d`; the **Admin** page then tests every API key:
+2. **Fill in `compose.override.yaml`**. It is the only place for keys and settings, and Git ignores it. After any later change, run `docker compose up -d`; the **Admin** page then tests every API key:
    - `TMDB_API_KEY` — required for Movies & TV metadata/discovery.
-   - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — required when `ENV=production` (the default); the app refuses to start without them. To try it on your own computer without Cloudflare, set `ENV=development` and `DEV_AUTH_EMAIL=you@example.com`. Never use `development` on a shared network: it disables login.
+   - `CF_ACCESS_TEAM_DOMAIN` & `CF_ACCESS_AUD` — required when `ENV` is `production` (the default); the app refuses to start without them. To try it on your own computer without Cloudflare, set `ENV` to `development` and `DEV_AUTH_EMAIL` to your email. Never use `development` on a shared network: it disables login.
    - `ADMIN_EMAILS` — comma-separated list of admin email addresses.
    - `IGDB_CLIENT_ID` & `IGDB_CLIENT_SECRET` — required for the Video Games section only, free of charge. Register an application at [dev.twitch.tv/console](https://dev.twitch.tv/console) (needs a Twitch account with two-factor login; OAuth redirect URL `http://localhost`, client type *Confidential*), then copy its Client ID and create a Client Secret.
    - Optional: `OPENLIBRARY_CONTACT` — your email or website, sent to Open Library with every book request; it allows 3 requests per second instead of 1.
-   - Optional: `MDBLIST_API_KEY`, `KAGGLE_USERNAME` / `KAGGLE_KEY` (the AniList dataset is public and works without credentials).
+   - Optional: `MDBLIST_API_KEY` — extra ratings on detail pages.
 
 3. **Build and start the stack**:
    ```bash

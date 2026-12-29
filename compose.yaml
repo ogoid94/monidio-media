@@ -1,3 +1,5 @@
+# Your keys and settings go into compose.override.yaml (copy compose.override.example.yaml).
+# Docker Compose reads it automatically and Git ignores it. Never put keys in this file.
 services:
   # 1. PostgreSQL 16 Database
   db:
@@ -6,13 +8,13 @@ services:
     restart: unless-stopped
     mem_limit: 1024m
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-mediatracker}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: mediatracker
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-mediatracker}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mediatracker"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -26,12 +28,9 @@ services:
     command: uv run alembic upgrade head
     restart: "no"
     mem_limit: 256m
-    env_file:
-      - path: .env
-        required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/mediatracker}
-      ENV: ${ENV:-production}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/mediatracker
+      ENV: production
     depends_on:
       db:
         condition: service_healthy
@@ -44,12 +43,9 @@ services:
     command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
     restart: unless-stopped
     mem_limit: 512m
-    env_file:
-      - path: .env
-        required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/mediatracker}
-      ENV: ${ENV:-production}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/mediatracker
+      ENV: production
     ports:
       - "8000:8000"
     volumes:
@@ -68,14 +64,11 @@ services:
     command: uv run python -m app.worker
     restart: unless-stopped
     mem_limit: 1024m
-    env_file:
-      - path: .env
-        required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/mediatracker}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/mediatracker
       KAGGLEHUB_CACHE: /app/downloads
       TZ: Europe/Zurich
-      ENV: ${ENV:-production}
+      ENV: production
     volumes:
       - uploads:/app/uploads
       - downloads:/app/downloads
@@ -93,12 +86,12 @@ services:
     restart: unless-stopped
     mem_limit: 64m
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-mediatracker}
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/mediatracker
       PGHOST: db
       PGPORT: 5432
-      PGUSER: ${POSTGRES_USER:-postgres}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      PGDATABASE: ${POSTGRES_DB:-mediatracker}
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: mediatracker
       TZ: Europe/Zurich
       BACKUP_DIR: /backups
     volumes:

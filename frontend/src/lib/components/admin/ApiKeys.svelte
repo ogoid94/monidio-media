@@ -76,8 +76,7 @@
     </p>
   {/if}
   <p class="text-xs text-slate-400">
-    Keys are set in the server's <code>.env</code> file, on a line that does not start with
-    <code>#</code>. After a change, run <code>docker compose up -d</code>; a plain restart keeps the
-    old values.
+    Keys are set in <code>compose.override.yaml</code> on the server. After a change, run
+    <code>docker compose up -d</code>; a plain restart keeps the old values.
   </p>
 </div>

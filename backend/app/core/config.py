@@ -12,11 +12,9 @@ from pydantic_settings import (
 
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables and .env file."""
+    """Application settings loaded from environment variables."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
     )
@@ -41,12 +39,8 @@ class Settings(BaseSettings):
             env_settings.decode_complex_value = (  # type: ignore[method-assign]
                 _safe_decode_complex_value
             )
-        if hasattr(dotenv_settings, "decode_complex_value"):
-            dotenv_settings.decode_complex_value = (  # type: ignore[method-assign]
-                _safe_decode_complex_value
-            )
 
-        return (init_settings, env_settings, dotenv_settings, file_secret_settings)
+        return (init_settings, env_settings, file_secret_settings)
 
     # Environment
     env: Literal["development", "production", "test"] = "development"

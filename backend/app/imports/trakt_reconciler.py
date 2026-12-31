@@ -288,7 +288,7 @@ async def reconcile_trakt_export(
             List.user_id == user_id,
             List.kind == "custom",
             List.name == cl.name,
-        )
+        ).order_by(List.created_at, List.id).limit(1)  # names can be used twice
         lst = (await session.execute(lst_stmt)).scalar_one_or_none()
         if lst is None:
             lst = List(

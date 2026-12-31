@@ -110,7 +110,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 Portainer builds the app straight from GitHub. The keys go into the stack's settings, so you don't need `compose.override.yaml`.
 
 1. **Prepare Cloudflare first**, because the app doesn't start without it: create the Access application from step 4 above and note your team name and the application's AUD tag.
-2. In Portainer, open **Stacks → Add stack → Repository**. Name the stack `monidio-media` and keep that name: the database belongs to it. Set the reference to `refs/heads/main` and the compose path to `compose.yaml`. Under **Additional paths**, add `compose.portainer.yaml`.
+2. In Portainer, open **Stacks → Add stack → Repository**. Name the stack `monidio-media` and keep that name: the database belongs to it. Set the reference to `refs/heads/main` and the compose path to `docker-compose.yml`. Under **Additional paths**, add `compose.portainer.yaml`.
 3. Add these **Environment variables**, without quotes. The first two are required, or the stack does not deploy; without `ADMIN_EMAILS` there is no **Admin** page, and without `TMDB_API_KEY` no movies and TV:
    ```
    CF_ACCESS_TEAM_DOMAIN=

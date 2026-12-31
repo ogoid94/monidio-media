@@ -49,11 +49,11 @@ def test_ac1_docker_compose_orchestration(compose_file_content: str | None) -> N
     - app publishes host port 8000:8000 (R60); db/worker/backup publish no host ports
     """
     if compose_file_content is None:
-        pytest.skip("compose.yaml not found at root (milestone in progress)")
+        pytest.skip("docker-compose.yml not found at root (milestone in progress)")
 
     # 1. Services present
     for svc in ["db", "migrate", "app", "worker", "backup"]:
-        assert f"{svc}:" in compose_file_content, f"Service {svc} missing in compose.yaml"
+        assert f"{svc}:" in compose_file_content, f"Service {svc} missing in docker-compose.yml"
 
     # 2. Migration dependency ordering
     assert (

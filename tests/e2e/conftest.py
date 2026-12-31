@@ -542,9 +542,9 @@ async def async_http_client() -> AsyncGenerator[httpx.AsyncClient, None]:
 
 @pytest.fixture(scope="session")
 def compose_file_content() -> str | None:
-    """Reads compose.yaml from project root if it exists."""
+    """Reads docker-compose.yml from project root if it exists."""
     compose_path = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "compose.yaml"
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "docker-compose.yml"
     )
     if os.path.exists(compose_path):
         with open(compose_path, encoding="utf-8") as f:

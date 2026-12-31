@@ -83,6 +83,7 @@
   }
 
   async function loadAnimeSeason(aid: number, sNum: number, tmdbId: number | null) {
+    const key = loadKey;
     loading = true;
     error = null;
     try {
@@ -98,6 +99,7 @@
         })
       ]);
 
+      if (key !== loadKey) return; // another season was opened meanwhile
       if (animeRes.error || !animeRes.data) {
         error = 'Anime entry not found.';
         anime = null;
@@ -117,9 +119,10 @@
 
       await loadAllSeasonTracking();
     } catch (e: unknown) {
+      if (key !== loadKey) return;
       error = e instanceof Error ? e.message : 'Failed to load anime season details.';
     } finally {
-      loading = false;
+      if (key === loadKey) loading = false;
     }
   }
 

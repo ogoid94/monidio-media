@@ -48,6 +48,7 @@
     const { data, error: apiErr } = await api.GET('/api/v1/actors/{person_id}', {
       params: { path: { person_id: personId } }
     });
+    if (personId !== Number($page.params.id)) return; // another actor was opened meanwhile
     if (apiErr || !data) {
       error = errorDetail(apiErr) ?? 'Actor details not found.';
       person = null;

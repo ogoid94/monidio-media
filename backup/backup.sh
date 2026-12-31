@@ -214,6 +214,8 @@ while true; do
     wait $!
 
     log "Waking up for scheduled nightly backup execution..."
-    perform_backup || true
-    prune_backups
+    # Old dumps stay until a new one has succeeded: they may be the last good ones
+    if perform_backup; then
+        prune_backups
+    fi
 done

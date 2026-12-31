@@ -67,6 +67,7 @@
   let errorMessage: string | null = null;
 
   let importPanel: ImportPanel | undefined;
+  let connectionsPanel: ConnectionsPanel | undefined;
 
   // Fill the form once: later updates must not overwrite what the user is changing
   let loaded = false;
@@ -306,9 +307,14 @@
     </fieldset>
   </form>
 
-  <ConnectionsPanel />
+  <ConnectionsPanel bind:this={connectionsPanel} />
 
   <ImportPanel bind:this={importPanel} />
 
-  <DataPanel on:deleted={() => importPanel?.refresh()} />
+  <DataPanel
+    on:deleted={() => {
+      importPanel?.refresh();
+      connectionsPanel?.refresh();
+    }}
+  />
 </section>

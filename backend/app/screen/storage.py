@@ -15,7 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.exceptions import AnimeSegregationError
 from app.catalog.service import get_or_create as catalog_get_or_create
-from app.screen.client import TmdbApiClient, TmdbNotFoundError, get_tmdb_client
+from app.screen.client import (
+    TmdbApiClient,
+    TmdbApiError,
+    TmdbNotFoundError,
+    get_tmdb_client,
+)
 from app.screen.models import Episode, Movie, Season, Show, TmdbExternal
 from app.screen.segregation import (
     clean_imdb_id,
@@ -27,6 +32,8 @@ from app.screen.segregation import (
 )
 
 logger = logging.getLogger(__name__)
+
+MAX_LOOKUP_FAILURES_IN_A_ROW = 3
 
 
 def _parse_iso_date(val: str | None) -> date | None:
@@ -573,12 +580,20 @@ async def fetch_imdb_ids(
     tmdb_ids: Sequence[int],
     *,
     tmdb_client: TmdbApiClient | None = None,
-) -> dict[int, str]:
-    """Return the IMDb IDs of titles that aren't stored (anime), asking TMDB if necessary."""
+) -> tuple[dict[int, str], set[int]]:
+    """Return the IMDb IDs of titles that aren't stored (anime), asking TMDB if necessary.
+
+    The second value holds the titles that TMDB gave no answer for, to try again later.
+    """
     known = await get_cached_tmdb_externals_map(session, kind, list(tmdb_ids))
+    failed: set[int] = set()
+    failures = 0
     client = tmdb_client or get_tmdb_client()
     for tmdb_id in dict.fromkeys(tmdb_ids):
         if tmdb_id in known:
+            continue
+        if failures >= MAX_LOOKUP_FAILURES_IN_A_ROW:
+            failed.add(tmdb_id)
             continue
         try:
             details = await client.fetch_details(
@@ -586,6 +601,12 @@ async def fetch_imdb_ids(
             )
         except TmdbNotFoundError:
             continue
+        except TmdbApiError as exc:
+            logger.warning("No IMDb ID for %s %d: %s", kind, tmdb_id, exc)
+            failures += 1
+            failed.add(tmdb_id)
+            continue
+        failures = 0
         external_ids = details.get("external_ids") or {}
         imdb_id = clean_imdb_id(external_ids.get("imdb_id") or details.get("imdb_id"))
         _, is_anime = extract_keywords_from_details(details)
@@ -593,7 +614,7 @@ async def fetch_imdb_ids(
             session, kind=kind, tmdb_id=tmdb_id, imdb_id=imdb_id, has_anime_keyword=is_anime
         )
         known[tmdb_id] = (imdb_id, is_anime)
-    return {tmdb_id: imdb_id for tmdb_id, (imdb_id, _) in known.items() if imdb_id}
+    return {tmdb_id: imdb_id for tmdb_id, (imdb_id, _) in known.items() if imdb_id}, failed
 
 
 async def get_stored_episode_positions(

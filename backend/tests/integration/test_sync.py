@@ -17,9 +17,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.anime.models import AnimeEntry
 from app.catalog.anibridge import AniBridgeDatasetMeta, AniBridgeMapping
 from app.catalog.models import Media
+from app.core.cache import cinemeta_videos_cache
 from app.core.jobs import Job, JobType
 from app.imports.titles import TitleRef, _prewarm_details, resolve_titles
 from app.main import app
+from app.screen.client import TmdbApiError
 from app.sync import job as sync_job
 from app.sync.models import SyncConnection, SyncItem
 from app.sync.router import get_http
@@ -872,3 +874,85 @@ async def test_titles_are_looked_up_ahead_at_the_same_time(me: App) -> None:
         most = 0
         await _prewarm_details(session, refs, SlowTmdb())  # type: ignore[arg-type]
         assert most == 0
+
+
+@pytest.mark.parametrize("bad", [ANIME, SHOW])
+async def test_one_bad_show_does_not_stop_the_others(
+    me: App, monkeypatch: pytest.MonkeyPatch, bad: str
+) -> None:
+    """Shows the catalogue doesn't answer for are sent later, everything else now (SY-9)."""
+    me.services.watch_in_stremio(SHOW, "Show", [(1, 1)], NOW - timedelta(days=2))
+    me.services.add_item(MOVIE, "movie", "Movie", changed=NOW - timedelta(days=2))
+    await me.connect_stremio()
+    await me.finish()
+    await me.log(await me.media_id("Walls"), None, 1)
+    await me.log(await me.media_id("Show"), 1, 2)
+    await me.log(await me.media_id("Movie"))
+    cinemeta = me.services._cinemeta
+    monkeypatch.setattr(
+        me.services, "_cinemeta",
+        lambda imdb_id: httpx.Response(403) if imdb_id == bad else cinemeta(imdb_id),
+    )
+    cinemeta_videos_cache.clear()
+
+    def sent() -> dict[str, bool]:
+        library = me.services.library
+        episodes = read_watched(
+            library[SHOW]["state"]["watched"], me.services.series[SHOW][1]
+        )
+        return {
+            MOVIE: bool(library[MOVIE]["state"]["timesWatched"]),
+            ANIME: ANIME in library,
+            SHOW: episodes is not None and len(episodes) == 2,
+        }
+
+    await me.call("PATCH", "/stremio", send_changes=True)
+    connection = await me.finish()
+    assert sent() == {MOVIE: True, ANIME: True, SHOW: True, bad: False}
+    assert connection["status"] == "error" and "tries them again" in connection["error"]
+    assert connection["last_synced_at"] and connection["last_result"]["sent"] == 2
+
+    monkeypatch.setattr(me.services, "_cinemeta", cinemeta)
+    connection = await me.auto_sync()
+    assert (connection["status"], connection["last_result"]["sent"]) == ("ok", 1)
+    assert all(sent().values())
+
+
+async def test_delete_all_data_also_disconnects(me: App) -> None:
+    me.services.watch_in_stremio(SHOW, "Show", [(1, 1)], NOW - timedelta(days=1))
+    await me.connect_stremio()
+    await me.finish()
+    response = await me.client.delete("/api/v1/me/data", headers=me.headers)
+    assert response.status_code == 204
+    assert await me.call("GET") == {"items": []} and await me.watches() == []
+    await me.connect_stremio()  # brings the history back
+    await me.finish()
+    assert await me.positions() == [("Show", 1, 1)]
+
+
+@pytest.mark.parametrize("bad", [("movie", 6001), ("tv", 5001)])
+async def test_one_title_tmdb_does_not_answer_for(
+    me: App, monkeypatch: pytest.MonkeyPatch, bad: tuple[str, int]
+) -> None:
+    """TMDB knows the IMDb IDs of anime; without one the title is sent later (SY-9)."""
+    await me.connect_stremio()
+    await me.finish()
+    await me.log(await me.media_id("Walls"), None, 1)
+    await me.log(await me.media_id("Walls Film"), None, 1)
+    fetch = me.tmdb.fetch_details
+
+    async def fetch_others(kind: str, tmdb_id: int, **extra: Any) -> dict[str, Any]:
+        if (kind, tmdb_id) == bad:
+            raise TmdbApiError("HTTP 500")
+        return await fetch(kind, tmdb_id, **extra)
+
+    monkeypatch.setattr(me.tmdb, "fetch_details", fetch_others)
+    await me.call("PATCH", "/stremio", send_changes=True)
+    connection = await me.finish()
+    assert set(me.services.library) == {ANIME if bad[0] == "movie" else ANIME_FILM}
+    assert connection["status"] == "error" and "tries them again" in connection["error"]
+
+    monkeypatch.setattr(me.tmdb, "fetch_details", fetch)
+    connection = await me.auto_sync()
+    assert connection["status"] == "ok", connection["error"]
+    assert set(me.services.library) == {ANIME, ANIME_FILM}

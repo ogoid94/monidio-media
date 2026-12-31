@@ -130,11 +130,17 @@ async def fetch_ratings_with_provider_scores(
            AND ep.episode_number = r.episode_number
         LEFT JOIN imdb_ratings ir_title
             ON ir_title.tconst = COALESCE(mv.imdb_id, sh.imdb_id, m.imdb_id)
-        LEFT JOIN imdb_episodes ie
-            ON ie.parent_tconst = COALESCE(sh.imdb_id, m.imdb_id)
-           AND ie.season = r.season_number
-           AND ie.episode = r.episode_number
-        LEFT JOIN imdb_ratings ir_ep ON ir_ep.tconst = ie.tconst
+        -- IMDb can list an episode number twice: a rating still counts once
+        LEFT JOIN LATERAL (
+            SELECT ir.rating
+            FROM imdb_episodes ie
+            JOIN imdb_ratings ir ON ir.tconst = ie.tconst
+            WHERE ie.parent_tconst = COALESCE(sh.imdb_id, m.imdb_id)
+              AND ie.season = r.season_number
+              AND ie.episode = r.episode_number
+            ORDER BY ir.votes DESC, ie.tconst
+            LIMIT 1
+        ) ir_ep ON TRUE
         LEFT JOIN anime_entries ae ON ae.media_id = m.id
         LEFT JOIN mal_stats ms ON ms.mal_id = COALESCE(ae.mal_id, m.mal_id)
         WHERE r.user_id = :uid AND m.kind IN ('movie', 'tv', 'anime')

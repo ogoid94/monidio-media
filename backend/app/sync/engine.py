@@ -158,12 +158,16 @@ async def _run(
     await puller.run(reading.titles)
     postponed = reading.postponed + puller.result.postponed
 
-    sent = 0
+    sent = postponed_sends = 0
     if connection.send_changes:
         pusher = Pusher(maker, ledger, account, cinemeta, tmdb_client=tmdb_client, now=now)
         since = None if is_full or not cursor.get("sent_at") else cursor["sent_at"]
         sent = await pusher.run(datetime.fromisoformat(since) if since else None)
-        cursor["sent_at"] = now.isoformat()
+        postponed_sends = pusher.postponed
+        if not postponed_sends:
+            cursor["sent_at"] = now.isoformat()
+        elif is_full:
+            cursor.pop("sent_at", None)  # any title may be among them: compare all again
 
     if reading.cursor and not postponed:
         cursor |= reading.cursor
@@ -178,14 +182,14 @@ async def _run(
     async with maker() as session:
         if not await has_tvdb_mappings(session):
             values["next_sync_at"] = datetime.now(UTC) + WAIT_FOR_MAPPINGS
-    if postponed:
+    if postponed or postponed_sends:
         values |= {
             "status": "error",
             "error": (
-                f"{postponed} titles could not be looked up right now. "
+                f"{postponed + postponed_sends} titles could not be looked up right now. "
                 "The next sync tries them again."
             ),
         }
-    elif is_full:
+    if is_full and not postponed:
         values["last_full_sync_at"] = now
     return values

@@ -83,6 +83,7 @@
   }
 
   async function loadAnimeSeason(aid: number, sNum: number, tmdbId: number | null) {
+    const key = loadKey;
     loading = true;
     error = null;
     try {
@@ -98,6 +99,7 @@
         })
       ]);
 
+      if (key !== loadKey) return; // another season was opened meanwhile
       if (animeRes.error || !animeRes.data) {
         error = 'Anime entry not found.';
         anime = null;
@@ -117,9 +119,10 @@
 
       await loadAllSeasonTracking();
     } catch (e: unknown) {
+      if (key !== loadKey) return;
       error = e instanceof Error ? e.message : 'Failed to load anime season details.';
     } finally {
-      loading = false;
+      if (key === loadKey) loading = false;
     }
   }
 
@@ -149,6 +152,7 @@
 
   /** Load the user's progress for every anime entry this season is made of. */
   async function loadAllSeasonTracking() {
+    const key = loadKey;
     const season =
       seasonNumber === 0
         ? comparison?.specials_season
@@ -174,7 +178,7 @@
         if (data) next[mediaId] = data;
       })
     );
-    trackingByMediaId = next;
+    if (key === loadKey) trackingByMediaId = next;
   }
 
   async function refreshTrackingForMedia(mediaId: string) {

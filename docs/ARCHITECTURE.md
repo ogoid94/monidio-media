@@ -82,7 +82,8 @@ Every night at 03:00 (Europe/Zurich): `pg_dump -Fc` of the whole schema, with
 `tmdb_external`, `anibridge_dataset_meta`, `anibridge_mappings`, `games`, `jobs`) and for
 `sync_connections` and `sync_items`: they hold sign-ins, and reconnecting after a restore adds nothing twice.
 `boardgames` and `books` **are** in the dump: board games come from an uploaded file the app
-can't download again, and Open Library asks not to be used for many single-book requests. Files older than 14 days are deleted. Restore =
+can't download again, and Open Library asks not to be used for many single-book requests. Files older than 14 days are deleted, but
+only after a successful backup, so failing backups never remove the last good one. Restore =
 `pg_restore` into an empty DB, then run AniList (`anilist_ingest`), MAL, IMDb, AniBridge (`anibridge_sync`), TMDB library refresh (`tmdb_refresh_library`) and `game_refresh`.
 
 **Status reporting:** the backup script records every attempt in the `backup_runs` table

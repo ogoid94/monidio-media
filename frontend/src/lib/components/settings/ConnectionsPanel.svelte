@@ -15,7 +15,7 @@
   let failed = false;
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  async function refresh() {
+  export async function refresh() {
     try {
       const { data } = await api.GET('/api/v1/connections');
       failed = !data;

@@ -93,18 +93,21 @@
   async function loadDetail(id: number) {
     loading = true;
     error = null;
+    tracking = null;
     showMetadata = null;
     isStandaloneMovie = false;
     rootAnimePart = null;
     const { data, error: apiErr } = await api.GET('/api/v1/anime/{anilist_id}', {
       params: { path: { anilist_id: id } }
     });
+    if (id !== anilistId) return; // another anime was opened meanwhile
     if (apiErr || !data) {
       error = 'Anime entry not found.';
       anime = null;
     } else {
       anime = data;
       await loadTracking(anime.media_id);
+      if (id !== anilistId) return;
     }
     loading = false;
   }
@@ -113,7 +116,7 @@
     const { data } = await api.GET('/api/v1/tracking/{media_id}', {
       params: { path: { media_id: mediaId } }
     });
-    if (data) {
+    if (data && data.media_id === anime?.media_id) {
       tracking = data;
       if (anime) {
         syncMediaStatusInDiscoverState({

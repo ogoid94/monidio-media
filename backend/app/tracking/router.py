@@ -540,13 +540,13 @@ async def post_list_item(
         ) from exc
 
 
-@router.put("/lists/{list_id}/order", response_model=list[ListItemResponse])
+@router.put("/lists/{list_id}/order", response_model=ListItemsPageResponse)
 async def put_list_order(
     list_id: uuid.UUID,
     payload: ListReorderRequest,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_change_session),
-) -> list[ListItemResponse]:
+) -> ListItemsPageResponse:
     """Reorder items in a custom list."""
     try:
         res = await reorder_list_items(session, current_user.id, list_id, payload)

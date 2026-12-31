@@ -41,6 +41,7 @@
     error = null;
     tracking = null;
     const found = await resolveTitleId(rawId, 'movie');
+    if (rawId !== $page.params.id) return; // another title was opened meanwhile
     if ('error' in found) {
       error = found.error;
       loading = false;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import {
     api,
     type AnimeTmdbComparisonResponse
@@ -46,6 +47,10 @@
     const qs = params.toString();
     return `/anime/${anilistId}/season/${seasonNum}${qs ? `?${qs}` : ''}`;
   }
+
+  /** A late answer must not reach the page of another anime through the bound values. */
+  let destroyed = false;
+  onDestroy(() => (destroyed = true));
 
   let lastAnilistId: number | null = null;
   let lastSyncKey: string | null = null;
@@ -108,6 +113,7 @@
           query: preferredId ? { tmdb_id: preferredId } : undefined
         }
       });
+      if (destroyed || aid !== anilistId) return;
       if (apiErr || !data) {
         if (!preserveUiState) {
           error = 'Unable to load season mapping data.';
@@ -135,13 +141,13 @@
         }
       }
     } catch (e: unknown) {
-      if (!preserveUiState) {
+      if (!preserveUiState && !destroyed) {
         error = e instanceof Error ? e.message : 'Network error while fetching season comparison.';
         comparison = null;
         showMetadata = null;
       }
     } finally {
-      if (!preserveUiState) {
+      if (!preserveUiState && aid === anilistId) {
         loading = false;
       }
     }

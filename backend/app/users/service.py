@@ -175,8 +175,10 @@ async def update_user_settings(
 
 
 async def delete_current_user_data(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Delete all user tracking, ratings, watch history, custom lists, and imports."""
+    """Delete all user tracking, ratings, watch history, custom lists, imports and connections."""
     for stmt in (
+        # First: a running sync finishes its title and stops, so it can't add watches again
+        "DELETE FROM sync_connections WHERE user_id = :uid",
         "DELETE FROM watch_events WHERE user_id = :uid",
         "DELETE FROM ratings WHERE user_id = :uid",
         "DELETE FROM library_entries WHERE user_id = :uid",

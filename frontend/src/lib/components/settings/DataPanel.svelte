@@ -60,7 +60,7 @@
         clearAllResults();
         sessionStorage.clear();
         deleteSuccess =
-          'All your library tracking, ratings, watch history, and imports have been permanently deleted.';
+          'All your library tracking, ratings, watch history, and imports have been permanently deleted. Stremio and Nuvio are disconnected.';
         showDeleteConfirm = false;
         dispatch('deleted');
       }
@@ -112,7 +112,7 @@
         <span>Danger Zone — Delete My Data</span>
       </h2>
       <p class="text-xs text-slate-400 mt-1 max-w-xl leading-relaxed">
-        Permanently delete all your library entries, watch history, ratings, custom lists, and import records.
+        Permanently delete all your library entries, watch history, ratings, custom lists, and import records, and disconnect Stremio and Nuvio.
         Your user account, settings, and empty built-in Favourites list will be preserved.
       </p>
     </div>
@@ -146,7 +146,7 @@
   {#if showDeleteConfirm}
     <div class="p-4 rounded-[12px] bg-rose-950/40 border border-rose-500/40 space-y-3">
       <p class="text-xs text-rose-200 font-semibold">
-        Are you absolutely sure? This action cannot be undone. All watched events, ratings, notes, and custom lists will be erased immediately.
+        Are you absolutely sure? This action cannot be undone. All watched events, ratings, notes, and custom lists will be erased immediately. Stremio and Nuvio keep their own history; connecting them again brings it back here.
       </p>
       <div class="flex items-center gap-3">
         <button

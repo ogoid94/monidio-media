@@ -83,3 +83,31 @@ async def test_failing_pg_dump_records_failed(
         row = (await session.execute(text("SELECT * FROM backup_runs"))).mappings().one()
     assert row["status"] == "failed"
     assert "can't dump" in row["error_message"]
+
+
+async def test_nightly_loop_keeps_old_dumps_while_backups_fail(
+    postgres_url: str, session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    """The last good dump must survive two weeks of failures (NF-6)."""
+    old_dump = tmp_path / "last_good.dump"
+    old_dump.touch()
+    os.utime(old_dump, (time.time() - 16 * 86400,) * 2)
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    # The second "night" ends the loop
+    (fake_bin / "sleep").write_text(
+        f"#!/bin/sh\n[ -e {tmp_path}/slept ] && kill $PPID && exec /bin/sleep 5\n"
+        f"touch {tmp_path}/slept\n"
+    )
+    (fake_bin / "pg_dump").write_text("#!/bin/sh\nexit 1\n")
+    for script in fake_bin.iterdir():
+        script.chmod(0o755)
+    env = {
+        **os.environ, "DATABASE_URL": postgres_url, "BACKUP_DIR": str(tmp_path),
+        "PATH": f"{fake_bin}:{os.environ['PATH']}",
+    }
+    subprocess.run(["bash", str(BACKUP_SCRIPT)], env=env, check=False, timeout=30)
+
+    async with session_factory() as session:
+        assert await session.scalar(text("SELECT status FROM backup_runs")) == "failed"
+    assert old_dump.exists()

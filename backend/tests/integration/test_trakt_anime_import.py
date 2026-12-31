@@ -456,3 +456,29 @@ async def test_title_missing_on_tmdb_is_reported(
     )
     assert (counts.imported, counts.unmatched) == (0, 1)
     assert [(e.title, e.reason) for e in report.unmatched] == [("Lost Film", "Not found on TMDB")]
+
+
+async def test_lists_with_the_same_name(
+    session_factory: async_sessionmaker[AsyncSession],
+    sample_user: User,
+    anime: dict[int, uuid.UUID],
+    tmp_path: Path,
+) -> None:
+    """The oldest one gets the titles; the import doesn't fail."""
+    async with session_factory() as session:
+        lists = [
+            List(
+                user_id=sample_user.id, name="Horror", kind="custom",
+                created_at=datetime(2026, month, 1, tzinfo=UTC),
+            )
+            for month in (2, 1)
+        ]
+        session.add_all(lists)
+        await session.commit()
+    film = {"title": "Film", "year": 2020, "ids": {"tmdb": FILM}}
+    await Importer(session_factory, sample_user.id, tmp_path).trakt(
+        lists=[{"name": "Horror", "items": [{"type": "movie", "movie": film}]}]
+    )
+    async with session_factory() as session:
+        rows = (await session.execute(select(ListItem.list_id, ListItem.media_id))).all()
+    assert [tuple(row) for row in rows] == [(lists[1].id, anime[150])]

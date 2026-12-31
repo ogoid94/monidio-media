@@ -250,3 +250,56 @@ async def test_second_upload_while_one_is_loading(uploader: Uploader) -> None:
     async with uploader.factory() as session:  # the daily clean-up leaves a waiting file alone
         await session.execute(update(Job).values(attempts=1))
         assert await sweep_abandoned_uploads(session, max_age_hours=-1) == 0
+
+
+@pytest.mark.parametrize("by_upload", [False, True])
+async def test_interrupted_first_load_is_repeated(
+    uploader: Uploader, monkeypatch: pytest.MonkeyPatch, by_upload: bool
+) -> None:
+    """A retry after a crash loads the whole dataset, not only the newest titles (NF-8)."""
+    file = _csv(*[{**ROW, "id": str(number)} for number in range(1, 31)])
+    downloads = 0
+
+    def download(*_: Any) -> Path:
+        nonlocal downloads
+        downloads += 1
+        path = uploader.folder / f"kaggle{downloads}.csv"
+        path.write_bytes(file)
+        return path
+
+    upsert = anilist_job._upsert_anime_batch
+    batches = 0
+
+    async def crash_in_third_batch(*args: Any, **kwargs: Any) -> int:
+        nonlocal batches
+        batches += 1
+        if batches == 3:
+            raise ConnectionError("database restarted")
+        return await upsert(*args, **kwargs)
+
+    async def run(anilist: Any = None) -> Any:
+        return await run_anilist_ingest(
+            session_factory=uploader.factory, downloads_dir=uploader.folder / "downloads",
+            graphql_client=anilist or AniList(), batch_size=10,
+        )
+
+    monkeypatch.setattr(anilist_job, "_download_kaggle_csv", download)
+    monkeypatch.setattr(anilist_job, "_upsert_anime_batch", crash_in_third_batch)
+    if by_upload:
+        monkeypatch.setattr(anilist_job.run_anilist_ingest, "__kwdefaults__", {
+            **anilist_job.run_anilist_ingest.__kwdefaults__, "batch_size": 10,
+        })
+    with pytest.raises(ConnectionError):
+        await (uploader.load(file) if by_upload else run())
+    assert len(await uploader.entries()) == 20
+
+    with pytest.raises(ConnectionError):  # the dataset is loaded, but AniList is down
+        await run(NoAniList())
+    assert len(await uploader.entries()) == 30
+    loaded = downloads
+
+    anilist = AniList()
+    await run(anilist)
+    assert len(await uploader.entries()) == 31
+    assert (2025, "FALL") in anilist.seasons
+    assert downloads == loaded == (1 if by_upload else 2)  # not downloaded again

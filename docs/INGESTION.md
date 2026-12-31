@@ -27,7 +27,9 @@ One run per source at a time.
 
 Module: `backend/app/ingestion/anilist/`. Scheduled daily at 04:30 Europe/Zurich and triggerable from Admin.
 
-1. **First Run (Empty `anime_entries`)**:
+1. **First Run (Empty `anime_entries`, or a first run that stopped halfway)**:
+   - `ingestion_runs.counts.first_load` is `started` while the empty catalogue is filled and `done`
+     afterwards. After a run that stayed at `started`, the next one loads the whole dataset again.
    - Downloads and streams the public Kaggle dataset with `kagglehub` (`calebmwelsh/anilist-anime-dataset`; ~430 MB CSV, zero credentials required), with cache in the `downloads` volume.
    - Streams CSV row-by-row in batches of 1,000, cleaning titles, descriptions, dates, numbers, JSON tags/relations/recommendations. Rejection rate > 5% fails the run.
    - Upserts into `media`, `anime_entries`, and child tables.
@@ -272,4 +274,6 @@ then sends the app's changes if the user allowed that (PRD §14).
   changed since the last upload. IDs: the known one, else IMDb, for Nuvio also TMDB.
 - Stremio: items are read again right before writing, unknown fields are kept, `lastWatched` only
   moves forward, and an item whose list of watched episodes can't be read is never written.
+- A title that Cinemeta or TMDB doesn't answer for is skipped and tried again by the next sync; the rest is
+  sent. After three failures in a row no more titles are looked up there in that sync.
 - Anime: AniList episodes become the show's episodes (TVDB numbers), as far as Cinemeta has them.

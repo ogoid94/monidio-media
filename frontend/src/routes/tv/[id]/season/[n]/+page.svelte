@@ -98,6 +98,9 @@
         .catch(() => ({ data: null }))
     ]);
 
+    // Another season was opened meanwhile
+    const isStale = () => id !== tmdbId || sNum !== seasonNumber;
+    if (isStale()) return;
     const { data, error: apiErr, response } = seasonRes;
     const anilistId = redirectedAnimeId(response);
     if (anilistId) {
@@ -118,6 +121,7 @@
     } else {
       season = data;
       await loadTracking(season.media_id);
+      if (isStale()) return;
     }
     loading = false;
   }
@@ -126,7 +130,7 @@
     const { data } = await api.GET('/api/v1/tracking/{media_id}', {
       params: { path: { media_id: mediaId } }
     });
-    if (data) {
+    if (data && data.media_id === season?.media_id) {
       tracking = data;
       syncMediaStatusInDiscoverState({
         mediaId,

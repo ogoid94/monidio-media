@@ -7256,7 +7256,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListItemResponse"][];
+                    "application/json": components["schemas"]["ListItemsPageResponse"];
                 };
             };
             /** @description Validation Error */

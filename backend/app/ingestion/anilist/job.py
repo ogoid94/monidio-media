@@ -57,6 +57,9 @@ logger = logging.getLogger(__name__)
 BATCH_SIZE = 1000
 MAX_REJECT_RATIO = 0.05
 DEFAULT_WATERMARK: tuple[int, str] = (2025, "FALL")
+MAX_PAST_RUNS = 100
+#: Key in `ingestion_runs.counts` of a run that fills an empty catalogue: "started", then "done"
+FIRST_LOAD = "first_load"
 
 
 def _download_kaggle_csv(downloads_dir: Path) -> Path:
@@ -216,20 +219,32 @@ async def _has_existing_anime(session: AsyncSession) -> bool:
     return (await session.execute(stmt)).first() is not None
 
 
-async def _get_last_watermark(session: AsyncSession) -> tuple[int, str]:
-    """Read (watermark_year, watermark_season) from last completed anilist IngestionRun."""
+async def _load_past_runs(session: AsyncSession) -> list[IngestionRun]:
+    """Return the latest anilist runs, newest first."""
     stmt = (
-        select(IngestionRun.counts)
-        .where(
-            IngestionRun.source == "anilist",
-            IngestionRun.status == "done",
-        )
+        select(IngestionRun)
+        .where(IngestionRun.source == "anilist")
         .order_by(IngestionRun.started_at.desc())
-        .limit(10)
+        .limit(MAX_PAST_RUNS)
     )
-    rows = (await session.execute(stmt)).scalars().all()
-    for counts in rows:
+    return list((await session.execute(stmt)).scalars().all())
+
+
+def _is_first_load_unfinished(runs: list[IngestionRun]) -> bool:
+    """Tell if the last run that filled an empty catalogue stopped halfway."""
+    states = (run.counts.get(FIRST_LOAD) for run in runs if isinstance(run.counts, dict))
+    return next((state for state in states if state), None) == "started"
+
+
+def _last_watermark(runs: list[IngestionRun]) -> tuple[int, str]:
+    """Return the season the last completed sync got to."""
+    for run in runs:
+        counts = run.counts
         if not isinstance(counts, dict):
+            continue
+        if run.status != "done":
+            if counts.get(FIRST_LOAD) == "done":
+                break  # filled again since then, but not synced yet
             continue
         w_year = counts.get("watermark_year")
         w_season = counts.get("watermark_season")
@@ -269,6 +284,7 @@ async def _run_kaggle_seed(
     batch_size: int,
     run_id: uuid.UUID,
     keep_known: bool,
+    run_counts: dict[str, Any],
 ) -> dict[str, int]:
     """Stream and load the Kaggle dataset, or a file like it, into anime_entries."""
     owns_download = csv_path is None
@@ -306,7 +322,7 @@ async def _run_kaggle_seed(
                     await update_ingestion_counts(
                         batch_session,
                         run_id,
-                        {"from_upload": keep_known, "upserted": upserted_rows},
+                        {**run_counts, "from_upload": keep_known, "upserted": upserted_rows},
                     )
                     await batch_session.commit()
 
@@ -415,8 +431,8 @@ async def run_anilist_ingest(
 ) -> dict[str, Any]:
     """Execute AniList catalog ingestion.
 
-    - If `anime_entries` is empty (or `csv_path` is explicitly provided), runs the
-      one-time Kaggle CSV seed first.
+    - If `anime_entries` is empty or was only partly filled (or `csv_path` is explicitly
+      provided), runs the one-time Kaggle CSV seed first.
     - When `csv_path` is not explicitly overriding the run, syncs missing/recent seasons
       from the last watermark through `next_season` via AniList's public GraphQL API.
     - A file uploaded by an admin (`stored_path`) takes the place of the Kaggle download. What
@@ -441,8 +457,11 @@ async def run_anilist_ingest(
     async with maker() as session:
         run = await start_ingestion_run(session, source="anilist", started_by=started_by)
         run_id = run.id
-        is_populated = await _has_existing_anime(session)
-        watermark = await _get_last_watermark(session)
+        past_runs = await _load_past_runs(session)
+        is_first_load = not await _has_existing_anime(session) or _is_first_load_unfinished(
+            past_runs
+        )
+        watermark = _last_watermark(past_runs)
         await session.commit()
 
     counts: dict[str, Any] = {
@@ -457,8 +476,11 @@ async def run_anilist_ingest(
     }
 
     try:
-        need_kaggle_seed = not is_populated or csv_path is not None or uploaded is not None
+        need_kaggle_seed = is_first_load or csv_path is not None or uploaded is not None
         if need_kaggle_seed:
+            # Saved with the first batch, so a killed job is noticed too
+            first_load = {FIRST_LOAD: "started"} if is_first_load else {}
+            counts.update(first_load)
             seed_counts = await _run_kaggle_seed(
                 maker,
                 csv_path=uploaded or csv_path,
@@ -466,8 +488,14 @@ async def run_anilist_ingest(
                 batch_size=batch_size,
                 run_id=run_id,
                 keep_known=uploaded is not None,
+                run_counts=first_load,
             )
             counts.update(seed_counts)
+            if is_first_load:
+                counts[FIRST_LOAD] = "done"
+                async with maker() as session:
+                    await update_ingestion_counts(session, run_id, counts)
+                    await session.commit()
             counts["seeded_from_kaggle"] = uploaded is None
             watermark = DEFAULT_WATERMARK
 

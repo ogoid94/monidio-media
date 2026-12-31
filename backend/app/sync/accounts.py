@@ -28,6 +28,7 @@ from app.sync.stremio import (
 ITEMS_PER_REQUEST = 100
 #: Devices date their own changes, so one may arrive late
 LATE_CHANGES = timedelta(days=1)
+#: Then the catalogue is down, and the other titles aren't tried any more
 MAX_FAILURES_IN_A_ROW = 3
 
 
@@ -59,6 +60,8 @@ class Sent:
 
     titles: list[RemoteTitle] = field(default_factory=list)
     changed: int = 0
+    #: Shows that could not be looked up now; the next sync tries again
+    postponed: int = 0
 
 
 class Account(Protocol):
@@ -128,12 +131,15 @@ class StremioAccount:
                         continue
                     try:
                         series = await self._cinemeta.fetch_series(str(item["_id"]))
+                        title = await self._parse(item, versions, series, synced_at, now)
                         failures = 0
                     except UpstreamError:
                         failures += 1
                         reading.postponed += 1
                         continue
-                reading.titles.append(await self._parse(item, versions, series, synced_at, now))
+                else:
+                    title = await self._parse(item, versions, series, synced_at, now)
+                reading.titles.append(title)
         return reading
 
     async def _parse(
@@ -153,6 +159,7 @@ class StremioAccount:
 
     async def send(self, outgoing: Sequence[Outgoing], now: datetime) -> Sent:
         sent = Sent()
+        failures = 0
         for start in range(0, len(outgoing), ITEMS_PER_REQUEST):
             chunk = outgoing[start : start + ITEMS_PER_REQUEST]
             # Read them again: only the fields below may change, and only from today's values
@@ -167,7 +174,18 @@ class StremioAccount:
                 item = current.get(out.title.external_id) or new_item(
                     out.title.external_id, out.title.kind, out.title.title, now
                 )
-                merged = await self._merge(item, out.title, now)
+                is_looked_up = out.title.kind == "tv" and bool(out.title.watched)
+                if is_looked_up and failures >= MAX_FAILURES_IN_A_ROW:
+                    sent.postponed += 1
+                    continue
+                try:
+                    merged = await self._merge(item, out.title, now)
+                except UpstreamError:
+                    failures += 1
+                    sent.postponed += 1
+                    continue
+                if is_looked_up:
+                    failures = 0
                 if merged is None:
                     continue
                 title, is_changed = merged

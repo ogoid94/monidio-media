@@ -101,7 +101,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
    - Copy the team name into `CF_ACCESS_TEAM_DOMAIN` and the application's AUD tag into `CF_ACCESS_AUD`, then run `docker compose up -d` again.
    - Open the hostname, not `http://<server-ip>:8000`: without Cloudflare the app refuses every request for data.
 
-5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`). If you already have the [AniList dataset](https://www.kaggle.com/datasets/calebmwelsh/anilist-anime-dataset), upload the CSV or ZIP under **Anime** on the same page instead of running `anilist_ingest`.
+5. **Seed catalog data** from the **Admin** page (`anilist_ingest`, `anibridge_sync`, `imdb_refresh`, `mal_sync`). `mal_sync` only reads the seasons since last year: for the MAL scores of older anime, upload a MyAnimeList dataset (CSV or ZIP) under **Anime (MyAnimeList)** on the same page, then run `mal_sync`.
 
 6. **Add board games** (optional): on the **Admin** page, upload a CSV with at least the columns `id`, `name` and `year_published`, or the rankings CSV that BoardGameGeek offers to logged-in users. Every game in the file is imported. Upload a newer file at any time to update the catalogue. All columns are listed in [Ingestion](docs/INGESTION.md).
 

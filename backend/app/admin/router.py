@@ -108,6 +108,23 @@ async def upload_anime(
     )
 
 
+@router.post("/mal/upload", status_code=status.HTTP_201_CREATED, response_model=UploadJobResponse)
+async def upload_mal_stats(
+    file: UploadFile = File(...),
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> UploadJobResponse:
+    """Load MyAnimeList scores and member counts from a file."""
+    return await store_and_enqueue(
+        session,
+        file,
+        source="mal_stats",
+        job_type=JobType.MAL_SYNC,
+        admin_id=current_admin.id,
+        busy_message="MAL data is being updated right now. Try again when it is done.",
+    )
+
+
 @router.get("/jobs/lanes", response_model=LanesStatusResponse)
 async def get_job_lanes_status(
     current_admin: User = Depends(require_admin),

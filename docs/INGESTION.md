@@ -44,7 +44,7 @@ Module: `backend/app/ingestion/anilist/`. Scheduled daily at 04:30 Europe/Zurich
      - **Long-running / followed airing entries**: any `anime_entries` still marked `RELEASING` or followed `NOT_YET_RELEASED` not already in the seasonal pass, fetched in `id_in` batches of 50.
    - Upserts all entries directly into `anime_entries` (including live `status`, `episodes`, `next_airing_episode`, `next_airing_at`).
    - Updates watermark in `ingestion_runs.counts`.
-3. **Uploaded file** (Admin page, PRD §10): the job gets a file instead of downloading one.
+3. **Uploaded file** (`POST /api/v1/admin/anime/upload`, no longer on the Admin page, R109): the job gets a file instead of downloading one.
    - CSV (commas, semicolons or tabs) or a ZIP, of which the largest CSV is read without unpacking
      it to disk. Column names as in the Kaggle dataset; only `id` and one title column are required.
      A file without `type` counts as anime only. "Hentai" entries are 18+ even without `isAdult`.
@@ -59,7 +59,7 @@ Module: `backend/app/ingestion/anilist/`. Scheduled daily at 04:30 Europe/Zurich
 ## 2. `mal_sync` (MAL seasonal HTML scraper)
 
 Module: `backend/app/ingestion/mal/`.
-Scrapes MAL seasonal directory pages (`https://myanimelist.net/anime/season/{year}/{season}`) via `httpx` and parses anime cards (`div.js-anime-category-producer`) with `beautifulsoup4` in `asyncio.to_thread`. Stores only `mal_id`, score, members and URL. Historical baseline stats can be seeded directly from CSV via `backend/scripts/seed_mal_csv.py`.
+Scrapes MAL seasonal directory pages (`https://myanimelist.net/anime/season/{year}/{season}`) via `httpx` and parses anime cards (`div.js-anime-category-producer`) with `beautifulsoup4` in `asyncio.to_thread`. Stores only `mal_id`, score, members and URL. Statistics of older anime come from an uploaded file (below) or `backend/scripts/seed_mal_csv.py`.
 
 - Request `GET https://myanimelist.net/anime/season/{year}/{season}` with standard browser headers and polite 2.0–4.0s jitter between requests.
 - Map: card link `/anime/(\d+)` → `mal_id`, `.js-score` → `score` (NULL if absent or N/A), `.js-members` → `members` (handles compact numbers like `124K`, `1.2M`), `mal_url` = `https://myanimelist.net/anime/{mal_id}`.
@@ -67,6 +67,13 @@ Scrapes MAL seasonal directory pages (`https://myanimelist.net/anime/season/{yea
 - Upsert into `mal_stats` (`refreshed_at = now()`). A title appearing in several seasons updates the same row.
 - Retry with exponential backoff on 403, 429, or 5xx; abort after 5 consecutive failures (`MalSyncAbortError`). 404 responses (unannounced future seasons) are gracefully skipped.
 - Rows without a matching `anime_entries.mal_id` are kept but never shown.
+- **Uploaded file** (Admin page, PRD §10): the job loads a file and doesn't contact MAL.
+  - CSV (commas, semicolons or tabs) or a ZIP, of which the largest CSV with fitting columns is read.
+    Upper/lower case and separators in column names don't matter. Needed: an ID (`mal_id`, `idMal`,
+    `anime_id`, `id`, `uid`) and `score` (or `mean`) or `members` (or `num_list_users`). Optional:
+    the link (`mal_url`, `anime_url`, `url`); links to other sites are replaced.
+  - The file replaces stored values, an empty score or member count doesn't. Loaded in one
+    transaction. The report counts loaded, matched (in `anime_entries`) and rejected rows.
 
 ## 3. `imdb_refresh`
 

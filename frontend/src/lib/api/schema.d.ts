@@ -204,6 +204,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/mal/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Mal Stats
+         * @description Load MyAnimeList scores and member counts from a file.
+         */
+        post: operations["upload_mal_stats_api_v1_admin_mal_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/overrides": {
         parameters: {
             query?: never;
@@ -2181,6 +2201,11 @@ export interface components {
         };
         /** Body_upload_import_file_api_v1_imports__source__post */
         Body_upload_import_file_api_v1_imports__source__post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_mal_stats_api_v1_admin_mal_upload_post */
+        Body_upload_mal_stats_api_v1_admin_mal_upload_post: {
             /** File */
             file: string;
         };
@@ -5779,6 +5804,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LanesStatusResponse"];
+                };
+            };
+        };
+    };
+    upload_mal_stats_api_v1_admin_mal_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_mal_stats_api_v1_admin_mal_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

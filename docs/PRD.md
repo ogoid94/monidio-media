@@ -147,9 +147,9 @@ Stats count every stored watch event (no de-duplication in stats).
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
 - In-memory cache stats (entries, max size, hit rate).
 - Board game CSV upload (§13, S-8).
-- **Anime catalogue upload**: the AniList dataset as a file (CSV, or the ZIP from Kaggle), so the
-  app doesn't have to download it. Known anime are updated, empty cells never erase data, and
-  newer titles are then added from AniList. A file with other columns is refused with a reason.
+- **MyAnimeList upload**: a MAL dataset as a file (CSV or ZIP) fills in scores and member counts,
+  also of anime that the MAL sync no longer reads. Empty cells never erase data. A file with other
+  columns is refused with a reason. AniList needs no upload: its sync downloads the dataset.
 - API key status (TMDB, MDBList, IGDB): every key is tested with one small request and shown as working, missing, rejected, over its limit or without an answer. Keys stay in `compose.override.yaml` and are never shown.
 - Backups: last attempts with status, file name, size, age; warning if the last success is
   older than 36 h or the last attempt failed.

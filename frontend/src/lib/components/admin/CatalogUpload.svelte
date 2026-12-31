@@ -8,7 +8,7 @@
 
   /** Load a catalogue from a file, and show how that went. */
   export let title: string;
-  export let url: '/api/v1/admin/boardgames/upload' | '/api/v1/admin/anime/upload';
+  export let url: '/api/v1/admin/boardgames/upload' | '/api/v1/admin/mal/upload';
   export let accept: string;
   export let maxSize: string;
   /** The last run that loaded such a file. */

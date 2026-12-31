@@ -39,7 +39,7 @@ ABANDONED_UPLOAD_MAX_AGE_HOURS = 24
 
 _DOCTYPE_ENTITY_RE = re.compile(rb"<!ENTITY\b", re.IGNORECASE)
 
-type UploadSource = Literal["trakt", "mal", "hltb", "boardgames", "anilist"]
+type UploadSource = Literal["trakt", "mal", "hltb", "boardgames", "anilist", "mal_stats"]
 
 #: The whole anime catalogue is about 430 MB
 MAX_UPLOAD_BYTES_BY_SOURCE: dict[str, int] = {"anilist": 1024 * 1024 * 1024}
@@ -51,6 +51,7 @@ ALLOWED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "hltb": (".csv",),
     "boardgames": (".csv",),
     "anilist": (".csv", ".zip"),
+    "mal_stats": (".csv", ".zip"),
 }
 
 
@@ -218,7 +219,7 @@ def validate_archive_on_disk(
     limit_files = max_zip_files if max_zip_files is not None else MAX_ZIP_FILES
     lower_name = original_filename.lower()
 
-    if source in ("trakt", "anilist") and lower_name.endswith(".zip"):
+    if source in ("trakt", "anilist", "mal_stats") and lower_name.endswith(".zip"):
         if not zipfile.is_zipfile(path):
             raise InvalidUploadArchiveError("Uploaded .zip file is not a valid ZIP archive.")
         try:
@@ -458,6 +459,7 @@ async def sweep_abandoned_uploads(
                 JobType.IMPORT_FILE.value,
                 JobType.BOARDGAME_IMPORT.value,
                 JobType.ANILIST_INGEST.value,
+                JobType.MAL_SYNC.value,
             ]
         ),
         Job.status.in_([JobStatus.QUEUED.value, JobStatus.RUNNING.value]),

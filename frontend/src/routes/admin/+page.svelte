@@ -124,8 +124,8 @@
   })();
 
   $: boardGameRun = ingestionRuns?.items.find((run) => run.source === 'boardgames') ?? null;
-  $: animeFileRun =
-    ingestionRuns?.items.find((run) => run.source === 'anilist' && run.counts?.from_upload) ?? null;
+  $: malFileRun =
+    ingestionRuns?.items.find((run) => run.source === 'mal' && run.counts?.from_upload) ?? null;
 
   $: hasActiveJobs = Boolean(
     lanes &&
@@ -235,24 +235,25 @@
     </div>
 
     <CatalogUpload
-      title="Anime"
-      url="/api/v1/admin/anime/upload"
+      title="Anime (MyAnimeList)"
+      url="/api/v1/admin/mal/upload"
       accept=".csv,.zip"
-      maxSize="1 GB"
+      maxSize="50 MB"
       counts={[
         ['upserted', 'anime loaded'],
+        ['matched', 'in your catalogue'],
         ['rejected', 'rejected']
       ]}
-      lastRun={animeFileRun}
-      busy={Boolean(activeJobMap['anilist_ingest'])}
+      lastRun={malFileRun}
+      busy={Boolean(activeJobMap['mal_sync'])}
       on:uploaded={() => loadAdminStatus(true)}
     >
-      Already have the AniList dataset? Upload it and the app doesn't download it. It takes the CSV
-      or the ZIP from Kaggle (calebmwelsh/anilist-anime-dataset), or any CSV with the same column
-      names. Known anime are updated, empty cells never erase anything. Newer titles are then
-      added from AniList.
+      Upload a MyAnimeList dataset to fill in scores and member counts, also of older anime. It
+      needs a column mal_id, anime_id or id, and score or members. Empty cells never erase
+      anything. Run MAL Sync afterwards to update the newest seasons. AniList needs no file: Run
+      AniList Sync downloads it.
       <svelte:fragment slot="note">
-        {#if animeFileRun?.log_tail?.startsWith('AniList could not')}{animeFileRun.log_tail}{/if}
+        {#if malFileRun?.log_tail?.startsWith('None of them')}{malFileRun.log_tail}{/if}
       </svelte:fragment>
     </CatalogUpload>
 

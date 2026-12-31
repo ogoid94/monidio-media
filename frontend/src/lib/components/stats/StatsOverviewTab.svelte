@@ -19,12 +19,12 @@
   const dispatch = createEventDispatcher<{ openRecap: void }>();
 
   const ACTIVITY = [
-    { key: 'episodes', label: 'Episodes', icon: 'tv', color: 'text-indigo-400' },
-    { key: 'shows', label: 'TV Shows', icon: 'monitor', color: 'text-indigo-300' },
-    { key: 'movies', label: 'Movies', icon: 'movies', color: 'text-emerald-400' },
+    { key: 'episodes', label: 'Episodes', icon: 'tv', color: 'text-amber-300' },
+    { key: 'shows', label: 'TV Shows', icon: 'monitor', color: 'text-amber-300' },
+    { key: 'movies', label: 'Movies', icon: 'movies', color: 'text-accent-400' },
     { key: 'anime', label: 'Anime', icon: 'anime', color: 'text-sky-400' },
     { key: 'plays', label: 'Plays', icon: 'play', color: 'text-slate-300' },
-    { key: 'ratings', label: 'Ratings', icon: 'star', color: 'text-amber-400' }
+    { key: 'ratings', label: 'Ratings', icon: 'star', color: 'text-slate-300' }
   ] as const;
 
   let timeGrain: 'by_week' | 'by_month' | 'by_year' = 'by_month';
@@ -58,29 +58,29 @@
 <!-- Top KPI Summary Cards -->
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
   <div class="glass-card p-4 sm:p-6 space-y-1.5">
-    <span class="bento-label text-indigo-400">Total Watch Time</span>
-    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
+    <span class="bento-label text-slate-400">Total Watch Time</span>
+    <div class="text-xl sm:text-2xl font-extrabold text-white">
       {stats.watch_time.total_hours.toLocaleString()} h
     </div>
-    <p class="text-xs text-slate-400 font-mono">
+    <p class="text-xs text-slate-400">
       {stats.watch_time.total_days} days · {stats.watch_time.total_events.toLocaleString()} {stats.watch_time.total_events === 1 ? 'play' : 'plays'}
     </p>
   </div>
 
   <div class="glass-card p-4 sm:p-6 space-y-1.5">
-    <span class="bento-label text-emerald-400">Recent Activity</span>
-    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
+    <span class="bento-label text-slate-400">Recent Activity</span>
+    <div class="text-xl sm:text-2xl font-extrabold text-white">
       {(stats.watch_time.this_month_minutes / 60).toFixed(1)} h
       <span class="block sm:inline text-xs font-sans font-normal text-slate-400">this month</span>
     </div>
-    <p class="text-xs text-slate-400 font-mono">
+    <p class="text-xs text-slate-400">
       {(stats.watch_time.this_week_minutes / 60).toFixed(1)} h week · {(stats.watch_time.this_year_minutes / 60).toFixed(1)} h year
     </p>
   </div>
 
   <div class="glass-card p-4 sm:p-6 space-y-1.5">
-    <span class="bento-label text-amber-400">Average Rating</span>
-    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
+    <span class="bento-label text-slate-400">Average Rating</span>
+    <div class="text-xl sm:text-2xl font-extrabold text-white">
       {stats.ratings.overall_average != null ? `★ ${stats.ratings.overall_average.toFixed(2)}` : '—'}
     </div>
     <p class="text-xs text-slate-400">
@@ -89,11 +89,11 @@
   </div>
 
   <div class="glass-card p-4 sm:p-6 space-y-1.5">
-    <span class="bento-label text-sky-400">Watch Streaks</span>
-    <div class="text-xl sm:text-2xl font-extrabold text-white font-mono">
+    <span class="bento-label text-slate-400">Watch Streaks</span>
+    <div class="text-xl sm:text-2xl font-extrabold text-white">
       {stats.streaks.current_streak_days} {stats.streaks.current_streak_days === 1 ? 'day' : 'days'}
     </div>
-    <p class="text-xs text-slate-400 font-mono">
+    <p class="text-xs text-slate-400">
       Longest: {stats.streaks.longest_streak_days}d · {stats.streaks.total_active_days} active days
     </p>
   </div>
@@ -102,14 +102,14 @@
 <!-- This Month & All Time Activity Summary -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
   {#each [
-    { key: 'this_month', title: 'This Month', accent: 'text-indigo-400', data: stats.activity_summary.this_month, showRecap: false },
-    { key: 'all_time', title: 'All Time', accent: 'text-emerald-400', data: stats.activity_summary.all_time, showRecap: true }
+    { key: 'this_month', title: 'This Month', accent: 'text-accent-400', data: stats.activity_summary.this_month, showRecap: false },
+    { key: 'all_time', title: 'All Time', accent: 'text-accent-400', data: stats.activity_summary.all_time, showRecap: true }
   ] as panel (panel.key)}
     <div class="glass-card p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <h2 class="text-base font-bold text-white">{panel.title}</h2>
-          <span class="meta-chip font-mono !text-[11px] !py-0.5 {panel.accent}">
+          <span class="meta-chip !text-[11px] !py-0.5 {panel.accent}">
             {formatHours(panel.data.minutes)}
           </span>
         </div>
@@ -130,7 +130,7 @@
           <div class="glass-inset p-3 flex items-center gap-2.5">
             <Icon name={tile.icon} className="w-4 h-4 shrink-0 {tile.color}" />
             <div class="min-w-0">
-              <div class="text-sm font-bold text-white font-mono leading-tight">
+              <div class="text-sm font-bold text-white leading-tight">
                 {panel.data[tile.key].toLocaleString()}
               </div>
               <div class="text-[11px] text-slate-400">{tile.label}</div>
@@ -183,8 +183,8 @@
     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.07] text-center">
       {#each stats.watch_time?.per_section ?? [] as sec (sec.section)}
         <div class="glass-inset p-2">
-          <div class="text-[10px] font-bold uppercase text-slate-400">{sec.section}</div>
-          <div class="text-sm font-bold text-white font-mono mt-0.5">{sec.hours}h</div>
+          <div class="text-[10px] font-bold text-slate-400">{sec.section}</div>
+          <div class="text-sm font-bold text-white mt-0.5">{sec.hours}h</div>
           <div class="text-[10px] text-slate-500">{sec.distinct_titles} {sec.distinct_titles === 1 ? 'title' : 'titles'}</div>
         </div>
       {/each}
@@ -228,14 +228,14 @@
           {#if comp.shared_count > 0 && comp.user_average != null && comp.provider_average != null}
             <div class="flex flex-1 sm:flex-none items-center justify-between gap-4 sm:text-right shrink-0">
               <div>
-                <div class="text-[10px] uppercase text-slate-400">You vs Community</div>
-                <div class="text-xs font-mono font-bold text-white">
+                <div class="text-[10px] text-slate-400">You vs Community</div>
+                <div class="text-xs font-bold text-white">
                   ★ {comp.user_average.toFixed(2)} <span class="text-slate-500">vs</span> ★ {comp.provider_average.toFixed(2)}
                 </div>
               </div>
               {#if comp.difference != null}
                 <span
-                  class="px-2.5 py-1 rounded-[8px] text-xs font-mono font-bold border {comp.difference > 0
+                  class="px-2.5 py-1 rounded-[6px] text-xs font-bold border {comp.difference > 0
                     ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
                     : comp.difference < 0
                       ? 'bg-rose-500/15 text-rose-300 border-rose-400/35'
@@ -246,7 +246,7 @@
               {/if}
             </div>
           {:else}
-            <span class="text-xs text-slate-500 font-mono">No rated matches</span>
+            <span class="text-xs text-slate-500">No rated matches</span>
           {/if}
         </div>
       {/each}
@@ -287,20 +287,20 @@
           <svelte:element
             this={href ? 'a' : 'div'}
             {href}
-            class="glass-inset p-3 flex items-center justify-between gap-3 text-xs {href ? 'hover:border-indigo-400/40 transition-colors group' : ''}"
+            class="glass-inset p-3 flex items-center justify-between gap-3 text-xs {href ? 'hover:border-accent-400/40 transition-colors group' : ''}"
           >
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="font-mono text-slate-500 w-5">#{idx + 1}</span>
-              <span class="font-semibold text-white truncate {href ? 'group-hover:text-indigo-300 transition-colors' : ''}">{item.label}</span>
+              <span class=" text-slate-500 w-5">#{idx + 1}</span>
+              <span class="font-semibold text-white truncate {href ? 'group-hover:text-accent-300 transition-colors' : ''}">{item.label}</span>
               <span class="text-slate-500">({item.title_count} {item.title_count === 1 ? 'title' : 'titles'})</span>
             </div>
-            <div class="flex items-center gap-3 shrink-0 font-mono">
+            <div class="flex items-center gap-3 shrink-0">
               {#if item.average_user_rating != null}
                 <span class="text-amber-400">★ {item.average_user_rating.toFixed(1)}</span>
               {/if}
-              <span class="text-indigo-300 font-semibold">{item.hours} h</span>
+              <span class="text-accent-300 font-semibold">{item.hours} h</span>
               {#if href}
-                <span class="text-slate-500 group-hover:text-indigo-300 transition-colors">→</span>
+                <span class="text-slate-500 group-hover:text-accent-300 transition-colors">→</span>
               {/if}
             </div>
           </svelte:element>

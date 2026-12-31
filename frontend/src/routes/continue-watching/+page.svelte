@@ -233,7 +233,7 @@
           }}
           aria-label="Toggle sort direction"
           title={sortDir === 'desc' ? 'Descending' : 'Ascending'}
-          class="glass-control !h-8 !px-2.5 font-mono text-xs"
+          class="glass-control !h-8 !px-2.5 text-xs"
         >
           {sortDir === 'desc' ? '↓' : '↑'}
         </button>

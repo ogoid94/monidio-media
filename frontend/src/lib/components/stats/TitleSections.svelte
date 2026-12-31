@@ -26,7 +26,7 @@
       {@const info = KINDS[section.section]}
       <div class="glass-card p-6 space-y-4">
         <div class="flex items-center gap-2">
-          <Icon name={info.icon} className="w-4 h-4 text-indigo-400 shrink-0" />
+          <Icon name={info.icon} className="w-4 h-4 text-accent-400 shrink-0" />
           <h2 class="text-base font-bold text-white">{info.section}</h2>
         </div>
 
@@ -47,7 +47,7 @@
           ].filter((tile) => tile !== null) as tile (tile.label)}
             <div class="glass-inset p-3 flex flex-col-reverse justify-end">
               <dt class="text-[11px] text-slate-400">{tile.label}</dt>
-              <dd class="text-sm font-bold text-white font-mono leading-tight">{tile.value}</dd>
+              <dd class="text-sm font-bold text-white leading-tight">{tile.value}</dd>
             </div>
           {/each}
         </dl>
@@ -56,11 +56,11 @@
           <div class="space-y-1.5">
             <h3 class="text-[11px] text-slate-400 capitalize">{info.history.many} per year</h3>
             {#each years(section) as entry (entry.year)}
-              <div class="flex items-center gap-3 text-xs font-mono">
+              <div class="flex items-center gap-3 text-xs">
                 <span class="w-9 shrink-0 text-slate-400">{entry.year}</span>
                 <span class="flex-1 h-2.5" aria-hidden="true">
                   <span
-                    class="block h-full rounded-r bg-indigo-400"
+                    class="block h-full rounded-r bg-accent-400"
                     style="width: {entry.percent}%"
                   ></span>
                 </span>

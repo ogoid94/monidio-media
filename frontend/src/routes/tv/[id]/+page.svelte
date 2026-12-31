@@ -199,12 +199,12 @@
       {#if nextEpisode}
         {@const code = epCode(nextEpisode.season_number ?? 1, nextEpisode.episode_number)}
         <div
-          class="glass-inset p-3.5 !border-indigo-400/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+          class="glass-inset p-3.5 !border-accent-400/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
         >
           <div class="text-xs text-slate-200">
-            <span class="font-semibold text-indigo-300">Next Up:</span>
-            <span class="font-mono font-bold text-white ml-1">{code}</span>
-            <span class="font-mono text-slate-400 ml-2">
+            <span class="font-semibold text-accent-300">Next Up:</span>
+            <span class=" font-bold text-white ml-1">{code}</span>
+            <span class=" text-slate-400 ml-2">
               ({episodesWatched} / {totalEpisodes ?? '—'} watched)
             </span>
           </div>
@@ -308,11 +308,11 @@
                 <img
                   src={tmdbImageUrl(s.poster_path || show.poster_path, 'w300')}
                   alt={s.name}
-                  class="w-20 sm:w-24 aspect-[2/3] rounded-[12px] object-cover border border-white/10 shrink-0 shadow-sm"
+                  class="w-20 sm:w-24 aspect-[2/3] rounded-[6px] object-cover border border-white/10 shrink-0 shadow-sm"
                   loading="lazy"
                 />
               {:else}
-                <div class="w-20 sm:w-24 aspect-[2/3] rounded-[12px] bg-[#080a12] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
+                <div class="w-20 sm:w-24 aspect-[2/3] rounded-[6px] bg-[#181213] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                   No Poster
                 </div>
               {/if}
@@ -320,10 +320,10 @@
               <div class="flex-1 flex flex-col justify-between min-w-0">
                 <div class="space-y-1.5">
                   <div class="flex items-start justify-between gap-2">
-                    <h3 class="text-sm font-bold text-slate-100 group-hover:text-indigo-300 transition-colors truncate">
+                    <h3 class="text-sm font-bold text-slate-100 group-hover:text-accent-300 transition-colors truncate">
                       {s.name}
                     </h3>
-                    <span class="text-xs text-indigo-300 font-semibold shrink-0">View →</span>
+                    <span class="text-xs text-accent-300 font-semibold shrink-0">View →</span>
                   </div>
                   <p class="text-[11px] text-slate-400">
                     {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}

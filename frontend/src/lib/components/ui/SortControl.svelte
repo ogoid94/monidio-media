@@ -33,7 +33,7 @@
       on:click={() => dispatch('change', { value, dir: dir === 'desc' ? 'asc' : 'desc' })}
       aria-label="Sort direction: {dir === 'desc' ? 'descending' : 'ascending'}"
       title={dir === 'desc' ? 'Descending' : 'Ascending'}
-      class="glass-control !px-3 font-mono"
+      class="glass-control !px-3"
     >
       {dir === 'desc' ? '↓' : '↑'}
     </button>

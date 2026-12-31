@@ -122,7 +122,7 @@
 
   {#if confirmDeleteUser}
     <div
-      class="p-4 rounded-[12px] bg-rose-950/50 border border-rose-500/50 space-y-3"
+      class="p-4 rounded-[6px] bg-rose-950/50 border border-rose-500/50 space-y-3"
       role="alertdialog"
       aria-labelledby="delete-user-title"
     >
@@ -142,7 +142,7 @@
           type="button"
           disabled={deletingUser}
           on:click={deleteUser}
-          class="px-3 py-1.5 rounded-[8px] text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50"
+          class="px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50"
         >
           {deletingUser ? 'Deleting...' : 'Yes, Permanently Delete User'}
         </button>

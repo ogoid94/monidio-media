@@ -57,7 +57,7 @@
     {#if label}
       <span class="font-medium text-slate-300">{label}</span>
     {/if}
-    <span class="font-mono text-indigo-300 font-semibold">
+    <span class=" text-accent-300 font-semibold">
       {formatDisplay(valueMin)} – {formatDisplay(valueMax)}
     </span>
   </div>
@@ -68,7 +68,7 @@
 
     <!-- Active highlighted track between thumbs -->
     <div
-      class="absolute h-1.5 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full pointer-events-none shadow-[0_0_10px_rgba(99,102,241,0.35)]"
+      class="absolute h-1.5 bg-accent-400 rounded-full pointer-events-none"
       style="left: {leftPercent}%; right: {rightPercent}%;"
     ></div>
 

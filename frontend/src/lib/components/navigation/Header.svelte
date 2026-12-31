@@ -3,8 +3,10 @@
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { resolvedTheme, toggleTheme } from '$lib/stores/theme';
+  import { featuredOnTop } from '$lib/stores/ui';
   import Icon from './Icons.svelte';
   import SpotlightSearch from './SpotlightSearch.svelte';
+  import TopNav from './TopNav.svelte';
 
   const HIDE_THRESHOLD = 56;
   const SCROLL_DELTA = 10;
@@ -13,11 +15,13 @@
   let profileMenuOpen = false;
   let profileMenuEl: HTMLElement | null = null;
   let headerHidden = false;
+  let atTop = true;
   let lastScrollY = 0;
   let lastPathname = '';
 
   function handleScroll() {
     if (typeof window === 'undefined') return;
+    atTop = window.scrollY < 24;
     if (mobileSearchOpen) {
       headerHidden = false;
       return;
@@ -39,6 +43,7 @@
 
   onMount(() => {
     lastScrollY = Math.max(0, window.scrollY);
+    atTop = window.scrollY < 24;
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleScroll);
@@ -56,6 +61,7 @@
     headerHidden = false;
   }
 
+  $: seeThrough = $featuredOnTop && atTop;
   $: userLabel = $currentUser?.display_name || $currentUser?.email || 'Account';
   $: userInitial = userLabel.trim().charAt(0).toUpperCase() || 'U';
 
@@ -80,15 +86,17 @@
 <svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
 
 <header
-  class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-6 flex items-center justify-between gap-4 bg-white/85 dark:bg-[#06070b]/80 backdrop-blur-xl border-b border-slate-900/[0.08] dark:border-white/[0.06] select-none motion-safe:transition-transform duration-200 ease-out {headerHidden &&
+  class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-8 flex items-center justify-between gap-4 md:gap-6 border-b select-none motion-safe:transition duration-200 ease-out {seeThrough
+    ? 'bg-white/85 dark:bg-[#120e0f]/80 backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06] md:!bg-transparent md:!backdrop-blur-none md:!border-transparent'
+    : 'bg-white/85 dark:bg-[#120e0f]/80 backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06]'} {headerHidden &&
   !mobileSearchOpen
     ? '-translate-y-full md:translate-y-0'
     : ''}"
 >
-  <div class="flex items-center min-w-0 shrink sm:flex-1 sm:min-w-fit">
+  <div class="flex items-center min-w-0 shrink sm:flex-1 sm:min-w-fit md:flex-none">
     <a
       href="/"
-      class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded-[10px] pr-1"
+      class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50 rounded-[6px] pr-1"
       aria-label="Monidio Media home"
       title="Monidio Media"
     >
@@ -97,22 +105,24 @@
         alt=""
         class="w-9 h-9 object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
       />
-      <span class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+      <span class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate" style="font-stretch: 110%;">
         Monidio Media
       </span>
     </a>
   </div>
 
+  <TopNav />
+
   <SpotlightSearch bind:mobileOpen={mobileSearchOpen} on:close={() => (mobileSearchOpen = false)} />
 
-  <div class="flex items-center justify-end gap-2.5 shrink-0 sm:flex-1">
+  <div class="flex items-center justify-end gap-2.5 shrink-0 sm:flex-1 md:flex-none">
     <button
       type="button"
       on:click={() => (mobileSearchOpen = true)}
       class="sm:hidden glass-control !w-9 !px-0"
       aria-label="Open search"
     >
-      <Icon name="search" className="w-4 h-4 text-indigo-400" />
+      <Icon name="search" className="w-4 h-4 text-accent-400" />
     </button>
 
     <button
@@ -132,16 +142,10 @@
         aria-haspopup="menu"
         aria-expanded={profileMenuOpen}
         aria-label="Account menu"
-        class="glass-control max-w-[210px] !pl-2 !pr-2.5"
+        title={userLabel}
+        class="glass-control !w-9 !px-0 !font-bold"
       >
-        <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-[10px] font-bold inline-flex items-center justify-center shrink-0">
-          {userInitial}
-        </span>
-        <span class="truncate">{userLabel}</span>
-        <Icon
-          name="chevron-down"
-          className="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 {profileMenuOpen ? 'rotate-180' : ''}"
-        />
+        {userInitial}
       </button>
 
       {#if profileMenuOpen}
@@ -161,7 +165,7 @@
               href="/admin"
               role="menuitem"
               on:click={() => (profileMenuOpen = false)}
-              class="flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-xs font-medium text-amber-300 hover:bg-white/[0.06] transition-colors"
+              class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-amber-300 hover:bg-white/[0.06] transition-colors"
             >
               <Icon name="admin" className="w-4 h-4 shrink-0" />
               <span>Admin</span>
@@ -172,7 +176,7 @@
             href="/settings"
             role="menuitem"
             on:click={() => (profileMenuOpen = false)}
-            class="flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
+            class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
           >
             <Icon name="settings" className="w-4 h-4 text-slate-400 shrink-0" />
             <span>Settings</span>
@@ -182,7 +186,7 @@
             href="/about"
             role="menuitem"
             on:click={() => (profileMenuOpen = false)}
-            class="flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
+            class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
           >
             <Icon name="about" className="w-4 h-4 text-slate-400 shrink-0" />
             <span>About &amp; Shortcuts</span>
@@ -194,7 +198,7 @@
               rel="external"
               role="menuitem"
               on:click={handleLogout}
-              class="flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 transition-colors"
+              class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 transition-colors"
             >
               <Icon name="logout" className="w-4 h-4 shrink-0" />
               <span>Sign out</span>

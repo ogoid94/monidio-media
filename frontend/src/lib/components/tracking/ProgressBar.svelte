@@ -10,17 +10,17 @@
 
   $: colorClass =
     status === 'completed' || percent === 100
-      ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.45)]'
+      ? 'bg-emerald-400'
       : status === 'dropped'
-        ? 'bg-rose-400'
-        : 'bg-gradient-to-r from-indigo-500 to-purple-500 shadow-[0_0_10px_rgba(99,102,241,0.4)]';
+        ? 'bg-slate-400'
+        : 'bg-accent-400';
 </script>
 
 <div class="flex flex-col gap-1 w-full {compact ? 'text-[10px]' : 'text-xs'}">
   {#if showText}
     <div class="flex items-center justify-between text-slate-400 font-medium">
       <span class={compact ? 'sr-only' : ''}>Progress</span>
-      <span class="font-mono text-slate-200 whitespace-nowrap">
+      <span class=" text-slate-200 whitespace-nowrap">
         {total !== null && total > 0 ? `${current} / ${total}` : current}{#if total !== null && total > 0}&nbsp;<span class="text-slate-500">({percent}%)</span>{/if}
       </span>
     </div>

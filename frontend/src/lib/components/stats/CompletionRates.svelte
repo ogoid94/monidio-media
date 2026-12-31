@@ -26,12 +26,12 @@
       <div class="glass-inset p-4 space-y-3.5">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <Icon name={scope.icon} className="w-4 h-4 text-indigo-400 shrink-0" />
-            <span class="text-xs font-bold uppercase tracking-wider text-white truncate">
+            <Icon name={scope.icon} className="w-4 h-4 text-accent-400 shrink-0" />
+            <span class="text-xs font-bold text-white truncate">
               {scope.label}
             </span>
           </div>
-          <span class="meta-chip !px-2 !py-0.5 !text-[10px] font-mono shrink-0">
+          <span class="meta-chip !px-2 !py-0.5 !text-[10px] shrink-0">
             {item.total} {item.total === 1 ? 'title' : 'titles'}
           </span>
         </div>
@@ -54,8 +54,8 @@
         <div class="grid grid-cols-2 gap-3 pt-0.5">
           {#each [{ label: 'Completion', rate: item.completion_rate, tone: 'text-emerald-400' }, { label: 'Drop', rate: item.drop_rate, tone: 'text-rose-400' }] as rate (rate.label)}
             <div>
-              <div class="text-[10px] uppercase tracking-wider text-slate-400">{rate.label}</div>
-              <div class="text-lg font-extrabold font-mono leading-tight mt-0.5 {rate.tone}">
+              <div class="text-[10px] text-slate-400">{rate.label}</div>
+              <div class="text-lg font-extrabold leading-tight mt-0.5 {rate.tone}">
                 {rate.rate}%
               </div>
             </div>
@@ -69,7 +69,7 @@
                 <span class="w-2 h-2 rounded-full shrink-0 {status.color}"></span>
                 <span>{status.label}</span>
               </span>
-              <span class="font-mono font-bold text-white">{item[status.key]}</span>
+              <span class=" font-bold text-white">{item[status.key]}</span>
             </div>
           {/each}
         </div>

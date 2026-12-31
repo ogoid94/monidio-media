@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { currentUser } from '$lib/stores/auth';
   import {
     api,
     type LibraryEntryResponse,
     type WatchEventResponse,
     type CalendarReleaseItem as CalendarReleaseItemType,
+    type ScreenCardItem,
     type TimeLeftItem
   } from '$lib/api';
+  import FeaturedTitle from '$lib/components/tracking/FeaturedTitle.svelte';
   import Cover from '$lib/components/tracking/Cover.svelte';
   import MediaShelf from '$lib/components/tracking/MediaShelf.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
@@ -39,8 +40,11 @@
   let watchingItems: LibraryEntryResponse[] = [];
   /** Books being read, board games and video games being played. */
   let currentTitles: LibraryEntryResponse[] = [];
-  let trendingMovies: ReturnType<typeof screenCard>[] = [];
-  let trendingShows: ReturnType<typeof screenCard>[] = [];
+  let movies: ScreenCardItem[] = [];
+  let shows: ScreenCardItem[] = [];
+  let featured: ScreenCardItem | null;
+  let moviesLoading = true;
+  let showsLoading = true;
   let trendingAnime: ReturnType<typeof animeCard>[] = [];
   let recentEvents: WatchEventResponse[] = [];
   let upcomingReleases: CalendarReleaseItemType[] = [];
@@ -55,6 +59,20 @@
       ? sortedWatchingItems.filter((i) => i.kind === 'movie' || i.next_episode != null)
       : sortedWatchingItems
   ).slice(0, 8);
+
+  // The most popular title that isn't finished or dropped
+  $: featuredFrom = $visibleKinds.includes('movie')
+    ? movies
+    : $visibleKinds.includes('tv')
+      ? shows
+      : [];
+  $: featuredLoading = $visibleKinds.includes('movie')
+    ? moviesLoading
+    : $visibleKinds.includes('tv') && showsLoading;
+  $: featured =
+    featuredFrom.find((i) => !['completed', 'dropped'].includes(i.library_status ?? '')) ?? null;
+  $: trendingMovies = movies.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'movie'));
+  $: trendingShows = shows.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'tv'));
 
   async function loadInProgress(kind: MediaKind[], limit: number) {
     const { data } = await api.GET('/api/v1/library', {
@@ -83,12 +101,18 @@
   async function loadTrending() {
     const query = { mode: 'trending' as const };
     await Promise.allSettled([
-      api.GET('/api/v1/movies', { params: { query } }).then(({ data }) => {
-        trendingMovies = (data?.items ?? []).slice(0, SHELF_SIZE).map((i) => screenCard(i, 'movie'));
-      }),
-      api.GET('/api/v1/tv', { params: { query } }).then(({ data }) => {
-        trendingShows = (data?.items ?? []).slice(0, SHELF_SIZE).map((i) => screenCard(i, 'tv'));
-      }),
+      api
+        .GET('/api/v1/movies', { params: { query } })
+        .then(({ data }) => {
+          movies = data?.items ?? [];
+        })
+        .finally(() => (moviesLoading = false)),
+      api
+        .GET('/api/v1/tv', { params: { query } })
+        .then(({ data }) => {
+          shows = data?.items ?? [];
+        })
+        .finally(() => (showsLoading = false)),
       api
         .GET('/api/v1/anime/trending', { params: { query: { limit: SHELF_SIZE } } })
         .then(({ data }) => {
@@ -115,13 +139,6 @@
     }
   }
 
-  const formattedToday = new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric'
-  }).format(new Date());
-
   onMount(() => {
     // Independent, so a slow or failing source never blocks the rest
     void Promise.allSettled([
@@ -145,36 +162,15 @@
   <title>Home - Monidio Media</title>
 </svelte:head>
 
-<section class="space-y-10">
-  <div class="glass-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="space-y-1">
-      <div class="flex items-center gap-2">
-        <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-          Welcome back{#if $currentUser?.display_name}, <span class="text-indigo-400">{$currentUser.display_name}</span>{/if}
-        </h1>
-        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] inline-block" title="System Online"></span>
-      </div>
-      <p class="text-xs text-slate-400 font-medium">
-        {formattedToday}
-      </p>
-    </div>
+<!-- Phones start with Continue Watching, without the featured title -->
+<h1 class="sr-only {featured ? 'md:hidden' : ''}">Home</h1>
 
-    <!-- Quick Navigation Pills -->
-    <div class="flex flex-wrap items-center gap-2">
-      <a href="/calendar" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
-        <Icon name="calendar" className="w-3.5 h-3.5 text-indigo-400" />
-        <span>Release Calendar</span>
-      </a>
-      <a href="/library" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
-        <Icon name="library" className="w-3.5 h-3.5 text-emerald-400" />
-        <span>Library</span>
-      </a>
-      <a href="/stats" class="glass-control text-xs py-1.5 px-3 hover:text-indigo-300">
-        <Icon name="stats" className="w-3.5 h-3.5 text-amber-400" />
-        <span>Stats</span>
-      </a>
+<section class="flex flex-col gap-10">
+  {#if featured || featuredLoading}
+    <div class="hidden md:block">
+      <FeaturedTitle item={featured} />
     </div>
-  </div>
+  {/if}
 
   <!-- Continue Watching Section -->
   {#if visibleWatchingItems.length > 0}
@@ -186,7 +182,7 @@
               Continue Watching <Icon name="chevron-right" className="section-link-arrow" />
             </a>
           </h2>
-          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
+          <span class="px-2 py-0.5 rounded-[4px] bg-accent-500/20 border border-accent-400/30 text-accent-300 text-xs font-semibold">
             {visibleWatchingItems.length}
           </span>
         </div>
@@ -256,7 +252,7 @@
             {@const href = mediaHref(ev)}
             <a
               {href}
-              class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-indigo-400/40 transition-all group rounded-[12px]"
+              class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-accent-400/40 transition-all group rounded-[6px]"
             >
               <div class="flex items-center gap-3 min-w-0">
                 <Cover
@@ -266,11 +262,11 @@
                   className="w-8 h-12 rounded-[6px]"
                 />
                 <div class="min-w-0 space-y-0.5">
-                  <p class="text-slate-100 font-semibold group-hover:text-indigo-300 transition-colors truncate">
+                  <p class="text-slate-100 font-semibold group-hover:text-accent-300 transition-colors truncate">
                     {ev.title}
                   </p>
                   {#if epCode(ev.season_number, ev.episode_number)}
-                    <span class="inline-block px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 font-mono text-[10px] font-bold">
+                    <span class="inline-block px-1.5 py-0.5 rounded bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-bold">
                       {epCode(ev.season_number, ev.episode_number)}
                     </span>
                   {:else}
@@ -278,7 +274,7 @@
                   {/if}
                 </div>
               </div>
-              <span class="text-slate-400 text-[11px] font-mono shrink-0">
+              <span class="text-slate-400 text-[11px] shrink-0">
                 {formatTimeAgo(ev.watched_at)}
               </span>
             </a>
@@ -299,8 +295,8 @@
 
       {#if calendarLoading}
         <div class="space-y-2 animate-pulse py-1">
-          <div class="h-14 glass-card rounded-[10px]"></div>
-          <div class="h-14 glass-card rounded-[10px]"></div>
+          <div class="h-14 glass-card rounded-[6px]"></div>
+          <div class="h-14 glass-card rounded-[6px]"></div>
         </div>
       {:else if upcomingReleases.length === 0}
         <div class="py-10 text-center space-y-1">

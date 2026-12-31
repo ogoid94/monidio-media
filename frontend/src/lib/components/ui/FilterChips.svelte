@@ -34,9 +34,9 @@
         on:click={() => cycle(id)}
         aria-pressed={isIncluded || isExcluded}
         class="filter-chip {isIncluded
-          ? 'bg-indigo-600/30 text-indigo-200 border-indigo-500/50 font-semibold'
+          ? 'glass-control-active font-semibold'
           : isExcluded
-            ? 'bg-rose-600/30 text-rose-200 border-rose-500/50 font-semibold'
+            ? 'border-rose-400/60 text-rose-300 font-semibold line-through'
             : ''}"
       >
         {isIncluded && canExclude ? '+ ' : isExcluded ? '− ' : ''}{name}

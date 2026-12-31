@@ -50,9 +50,9 @@
 
 <svelte:window on:keydown={(e) => isDrawerOpen && e.key === 'Escape' && closeDrawer()} />
 
-<!-- Floating mobile navigation bar (visible only on < md) -->
+<!-- Bottom bar (visible only on < md) -->
 <nav
-  class="md:hidden fixed safe-bottom-dock h-16 glass-dock !rounded-[22px] z-40 flex items-center justify-around px-2 select-none"
+  class="md:hidden fixed inset-x-0 bottom-0 safe-bottom-bar bottom-bar z-40 flex items-center justify-around select-none"
   aria-label="Primary navigation"
 >
   {#each mobileTabs as item (item.path)}
@@ -61,15 +61,12 @@
       href={item.path}
       on:click={closeDrawer}
       aria-current={active ? 'page' : undefined}
-      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[10px] touch-manipulation transition-colors {active
-        ? 'bg-indigo-500/15 text-white'
+      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[6px] touch-manipulation transition-colors {active
+        ? 'text-accent-400'
         : 'text-slate-400 hover:text-slate-200'}"
     >
-      <Icon name={item.icon} className="w-5 h-5 mb-0.5 {active ? 'text-indigo-300' : 'text-slate-400'}" />
-      <span class="text-[10px] font-medium leading-tight">{item.label}</span>
-      {#if active}
-        <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
-      {/if}
+      <Icon name={item.icon} className="w-5 h-5 mb-0.5 " />
+      <span class="text-[11px] font-semibold leading-tight">{item.label}</span>
     </a>
   {/each}
 
@@ -77,22 +74,19 @@
   <button
     type="button"
     on:click={toggleDrawer}
-    class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[10px] touch-manipulation transition-colors {isDrawerOpen
-      ? 'bg-white/[0.08] text-white'
+    class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[6px] touch-manipulation transition-colors {isDrawerOpen
+      ? 'text-white'
       : isMoreActive
-        ? 'bg-indigo-500/15 text-white'
+        ? 'text-accent-400'
         : 'text-slate-400 hover:text-slate-200'}"
     aria-label="Toggle navigation drawer"
     aria-expanded={isDrawerOpen}
   >
     <Icon
       name={isDrawerOpen ? 'x' : 'menu'}
-      className="w-5 h-5 mb-0.5 {isMoreActive && !isDrawerOpen ? 'text-indigo-300' : ''}"
+      className="w-5 h-5 mb-0.5"
     />
-    <span class="text-[10px] font-medium leading-tight">More</span>
-    {#if isMoreActive && !isDrawerOpen}
-      <span class="absolute bottom-0.5 w-4 h-0.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
-    {/if}
+    <span class="text-[11px] font-semibold leading-tight">More</span>
   </button>
 </nav>
 
@@ -111,7 +105,7 @@
 
     <!-- Drawer sheet -->
     <div
-      class="relative glass-popover !rounded-t-[24px] !rounded-b-none max-h-[82vh] overflow-y-auto p-4 space-y-4 z-10 safe-pb-drawer"
+      class="relative glass-popover !rounded-t-[12px] !rounded-b-none max-h-[82vh] overflow-y-auto p-4 space-y-4 z-10 safe-pb-drawer"
       role="dialog"
       aria-modal="true"
       aria-label="All sections"
@@ -142,11 +136,11 @@
             href={item.path}
             on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[10px] text-xs font-medium border transition-colors {active
-              ? 'bg-indigo-500/15 border-indigo-400/30 text-white'
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-xs font-medium border transition-colors {active
+              ? 'bg-accent-500/15 border-accent-400/30 text-white'
               : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.07]'}"
           >
-            <Icon name={item.icon} className="w-4 h-4 {active ? 'text-indigo-300' : 'text-slate-400'}" />
+            <Icon name={item.icon} className="w-4 h-4 {active ? 'text-accent-300' : 'text-slate-400'}" />
             <span>{item.label}</span>
           </a>
         {/each}
@@ -157,7 +151,7 @@
             href={item.path}
             on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[12px] text-xs font-medium border transition-colors {active
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-xs font-medium border transition-colors {active
               ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
               : 'bg-amber-500/[0.05] border-amber-400/15 text-amber-200/90 hover:bg-amber-500/10'}"
           >
@@ -183,7 +177,7 @@
           href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
           rel="external"
           on:click={handleLogout}
-          class="w-full h-10 flex items-center justify-center gap-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 rounded-[10px] transition-colors"
+          class="w-full h-10 flex items-center justify-center gap-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 rounded-[6px] transition-colors"
         >
           <Icon name="logout" className="w-4 h-4" />
           <span class="truncate">Sign out ({$currentUser?.email ?? 'Cloudflare Access'})</span>

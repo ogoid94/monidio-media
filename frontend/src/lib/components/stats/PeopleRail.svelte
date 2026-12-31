@@ -62,9 +62,9 @@
         <svelte:element
           this={person.person_id ? 'a' : 'div'}
           href={person.person_id ? `/actors/${person.person_id}` : undefined}
-          class="w-[152px] sm:w-[168px] shrink-0 snap-start glass-card-interactive !rounded-[14px] overflow-hidden flex flex-col group hover:-translate-y-0.5"
+          class="w-[152px] sm:w-[168px] shrink-0 snap-start glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group hover:-translate-y-0.5"
         >
-          <div class="aspect-[3/4] bg-[#080a12] relative overflow-hidden">
+          <div class="aspect-[3/4] bg-[#181213] relative overflow-hidden">
             {#if tmdbImageUrl(person.profile_path, 'w300')}
               <img
                 src={tmdbImageUrl(person.profile_path, 'w300')}
@@ -73,29 +73,29 @@
                 class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
               />
             {:else}
-              <div data-on-dark class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500 bg-gradient-to-br from-indigo-950/40 via-[#0d111e] to-[#080a12]">
+              <div data-on-dark class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500 bg-gradient-to-br from-accent-950/40 via-[#241b1d] to-[#181213]">
                 <Icon name="user" className="w-7 h-7 opacity-60" />
-                <span class="text-[10px] font-mono">No Photo</span>
+                <span class="text-[10px]">No Photo</span>
               </div>
             {/if}
-            <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-transparent pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0c0909]/85 via-transparent to-transparent pointer-events-none"></div>
             <span
               data-on-dark
-              class="absolute bottom-2 left-2 h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-mono font-bold text-slate-100 leading-none"
+              class="absolute bottom-2 left-2 h-6 px-2 rounded-[4px] bg-[#120e0f]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
             >
               #{idx + 1}
             </span>
           </div>
 
           <div class="p-3 space-y-1 flex-1 flex flex-col justify-between">
-            <p class="text-xs font-bold text-white group-hover:text-indigo-300 transition-colors truncate">
+            <p class="text-xs font-bold text-white group-hover:text-accent-300 transition-colors truncate">
               {person.name}
             </p>
             <div class="space-y-0.5">
-              <p class="text-xs text-indigo-400 font-mono font-bold">
+              <p class="text-xs text-accent-400 font-bold">
                 {person.hours} h
               </p>
-              <p class="text-[10px] text-slate-400 font-mono truncate">
+              <p class="text-[10px] text-slate-400 truncate">
                 {person.title_count} {person.title_count === 1 ? 'title' : 'titles'} · {person.event_count} {person.event_count === 1 ? 'play' : 'plays'}
               </p>
             </div>

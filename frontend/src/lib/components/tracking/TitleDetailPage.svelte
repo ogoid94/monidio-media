@@ -252,7 +252,7 @@
           href={detail.sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          class="underline decoration-white/20 hover:text-indigo-300">{detail.source}</a
+          class="underline decoration-white/20 hover:text-accent-300">{detail.source}</a
         >{:else}{detail.source}{/if}.
       {detail.sourceNote ? `${detail.sourceNote}.` : ''}
     </p>

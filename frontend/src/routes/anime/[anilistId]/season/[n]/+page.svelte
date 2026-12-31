@@ -555,7 +555,7 @@
       <span class="text-slate-600 text-xs">/</span>
       <a
         href="/anime/{rootAnimePart.anilist_id}"
-        class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-300 hover:text-accent-200 transition-colors"
       >
         Main Series: {rootAnimePart.display_title}
       </a>
@@ -588,14 +588,14 @@
     >
       <svelte:fragment slot="title-inline">
         {#if activePart}
-          <span class="text-indigo-300 font-semibold">
+          <span class="text-accent-300 font-semibold">
             · {activePart.display_title || activePart.part_label}
           </span>
         {/if}
       </svelte:fragment>
 
       <svelte:fragment slot="meta-top">
-        <p class="text-xs font-mono text-slate-400 mt-1">
+        <p class="text-xs text-slate-400 mt-1">
           {#if mainSeason?.air_date}Premiered {formatShortDate(mainSeason.air_date)} · {/if}
           {#if countKnown}
             {displayedEpisodes.length} {displayedEpisodes.length === 1 ? 'Episode' : 'Episodes'}
@@ -671,13 +671,13 @@
 
     <!-- Part Filter Banner (?part={partAnilistId}) & Multi-Part Switcher -->
     {#if activePart}
-      <div class="glass-inset p-4 !border-indigo-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="glass-inset p-4 !border-accent-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 text-xs text-slate-200">
-          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 font-bold uppercase text-[10px]">
+          <span class="px-2 py-0.5 rounded-[4px] bg-accent-500/20 text-accent-300 border border-accent-400/40 font-bold uppercase text-[10px]">
             Filtered View
           </span>
           <span class="font-semibold">
-            Filtered to <span class="font-mono">{formatEpisodeSpans(activePart.tmdb_episode_spans, 'Ep')}</span> ({getShortPartTitle(activePart)})
+            Filtered to <span class="">{formatEpisodeSpans(activePart.tmdb_episode_spans, 'Ep')}</span> ({getShortPartTitle(activePart)})
           </span>
         </div>
         <button
@@ -696,7 +696,7 @@
           on:click={clearPartFilter}
           class="glass-control glass-control-active !h-8"
         >
-          All <span class="font-mono">({allSeasonEpisodes.length})</span>
+          All <span class="">({allSeasonEpisodes.length})</span>
         </button>
         {#each seasonParts as p (p.anilist_id)}
           <button
@@ -704,7 +704,7 @@
             on:click={() => selectPartFilter(p.anilist_id)}
             class="glass-control !h-8"
           >
-            {seasonNumber === 0 ? getShortPartTitle(p) : p.part_label} <span class="font-mono text-slate-400">({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})</span>
+            {seasonNumber === 0 ? getShortPartTitle(p) : p.part_label} <span class=" text-slate-400">({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})</span>
           </button>
         {/each}
       </div>
@@ -765,7 +765,7 @@
               <svelte:fragment slot="badges">
                 {#if ep.is_mapped && refs.length > 0}
                   {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
-                    <span class="px-2 py-0.5 rounded-[6px] bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-mono font-semibold">
+                    <span class="px-2 py-0.5 rounded-[6px] bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-semibold">
                       AL Ep {ref.episode_number}
                     </span>
                   {/each}

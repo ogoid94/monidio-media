@@ -105,13 +105,13 @@
           role="option"
           aria-selected={isCurrent}
           on:click={() => save(option.id)}
-          class="w-full text-left px-2.5 py-2 rounded-[9px] text-xs flex items-center justify-between border transition-colors {isCurrent
-            ? 'bg-indigo-500/20 border-indigo-400/30 text-white font-semibold'
+          class="w-full text-left px-2.5 py-2 rounded-[6px] text-xs flex items-center justify-between border transition-colors {isCurrent
+            ? 'bg-accent-500/20 border-accent-400/30 text-white font-semibold'
             : 'border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'}"
         >
           <span>{option.label}</span>
           {#if isCurrent}
-            <Icon name="check" className="w-3.5 h-3.5 text-indigo-300" />
+            <Icon name="check" className="w-3.5 h-3.5 text-accent-300" />
           {/if}
         </button>
       {/each}

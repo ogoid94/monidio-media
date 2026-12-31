@@ -29,13 +29,13 @@
 >
   <div class="flex items-center gap-3.5 min-w-0">
     <div
-      class="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 flex items-center justify-center text-xs font-extrabold font-mono shrink-0"
+      class="w-8 h-8 rounded-full bg-accent-500/20 text-accent-300 border border-accent-400/40 flex items-center justify-center text-xs font-extrabold shrink-0"
     >
       {number === null ? '•' : number || 'S0'}
     </div>
 
     <div
-      class="w-12 h-[72px] rounded-[10px] overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center text-[10px] font-mono text-slate-500 shrink-0"
+      class="w-12 h-[72px] rounded-[6px] overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center text-[10px] text-slate-500 shrink-0"
     >
       {#if posterUrl}
         <img src={posterUrl} alt="" loading="lazy" class="w-full h-full object-cover" />
@@ -47,7 +47,7 @@
     <div class="min-w-0 space-y-1">
       <div class="flex items-center gap-2 flex-wrap">
         <span
-          class="text-sm sm:text-base font-bold text-slate-100 group-hover:text-indigo-300 transition-colors truncate"
+          class="text-sm sm:text-base font-bold text-slate-100 group-hover:text-accent-300 transition-colors truncate"
         >
           {name}
         </span>
@@ -74,7 +74,7 @@
   <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
     <slot />
     <span
-      class="glass-control !h-8 !w-8 !px-0 text-slate-400 group-hover:text-indigo-300 transition-transform {expanded
+      class="glass-control !h-8 !w-8 !px-0 text-slate-400 group-hover:text-accent-300 transition-transform {expanded
         ? 'rotate-180'
         : ''}"
     >

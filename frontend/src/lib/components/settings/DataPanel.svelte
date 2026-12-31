@@ -124,7 +124,7 @@
           deleteError = null;
           deleteSuccess = null;
         }}
-        class="px-3.5 py-1.5 rounded-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-semibold hover:bg-rose-500/30 transition-colors shrink-0"
+        class="px-3.5 py-1.5 rounded-[6px] bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-semibold hover:bg-rose-500/30 transition-colors shrink-0"
       >
         Delete All Data
       </button>
@@ -132,19 +132,19 @@
   </div>
 
   {#if deleteSuccess}
-    <div class="p-3 rounded-[10px] bg-emerald-500/15 border border-emerald-400/30 text-xs text-emerald-300">
+    <div class="p-3 rounded-[6px] bg-emerald-500/15 border border-emerald-400/30 text-xs text-emerald-300">
       {deleteSuccess}
     </div>
   {/if}
 
   {#if deleteError}
-    <div class="p-3 rounded-[10px] bg-rose-500/15 border border-rose-400/30 text-xs text-rose-300">
+    <div class="p-3 rounded-[6px] bg-rose-500/15 border border-rose-400/30 text-xs text-rose-300">
       {deleteError}
     </div>
   {/if}
 
   {#if showDeleteConfirm}
-    <div class="p-4 rounded-[12px] bg-rose-950/40 border border-rose-500/40 space-y-3">
+    <div class="p-4 rounded-[6px] bg-rose-950/40 border border-rose-500/40 space-y-3">
       <p class="text-xs text-rose-200 font-semibold">
         Are you absolutely sure? This action cannot be undone. All watched events, ratings, notes, and custom lists will be erased immediately. Stremio and Nuvio keep their own history; connecting them again brings it back here.
       </p>
@@ -153,7 +153,7 @@
           type="button"
           disabled={deletingData}
           on:click={handleDeleteAllData}
-          class="px-4 py-1.5 rounded-[8px] bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs disabled:opacity-50 transition-colors"
+          class="px-4 py-1.5 rounded-[6px] bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs disabled:opacity-50 transition-colors"
         >
           {deletingData ? 'Deleting...' : 'Yes, Permanently Delete Everything'}
         </button>
@@ -161,7 +161,7 @@
           type="button"
           disabled={deletingData}
           on:click={() => (showDeleteConfirm = false)}
-          class="px-3 py-1.5 rounded-[8px] bg-white/[0.08] hover:bg-white/[0.12] text-slate-300 font-medium text-xs transition-colors"
+          class="px-3 py-1.5 rounded-[6px] bg-white/[0.08] hover:bg-white/[0.12] text-slate-300 font-medium text-xs transition-colors"
         >
           Cancel
         </button>

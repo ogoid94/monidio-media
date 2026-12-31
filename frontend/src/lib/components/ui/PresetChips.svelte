@@ -13,7 +13,7 @@
         type="button"
         aria-pressed={value === opt.value}
         on:click={() => (value = value === opt.value ? '' : opt.value)}
-        class="filter-chip font-mono {value === opt.value ? 'glass-control-active font-bold' : ''}"
+        class="filter-chip {value === opt.value ? 'glass-control-active font-bold' : ''}"
       >
         {opt.label}
       </button>

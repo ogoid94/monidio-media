@@ -26,9 +26,9 @@ Chart.register(
 export { Chart };
 
 const COLORS = {
-  movie: 'rgba(52, 211, 153, 0.85)',
-  tv: 'rgba(129, 140, 248, 0.85)',
-  anime: 'rgba(56, 189, 248, 0.85)'
+  movie: '#d62a43',
+  tv: '#e3a23c',
+  anime: '#4f9fb8'
 };
 const SECTIONS = [
   { id: 'movie', label: 'Movies' },
@@ -43,10 +43,10 @@ export type ChartBuilder = (isLight: boolean) => ChartConfiguration;
 
 const FONT = { size: 11 };
 const palette = (isLight: boolean) => ({
-  grid: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)',
-  tick: isLight ? '#475569' : '#94a3b8',
-  text: isLight ? '#1e293b' : '#e2e8f0',
-  border: isLight ? '#ffffff' : 'rgba(11, 14, 24, 0.9)'
+  grid: isLight ? 'rgba(27, 19, 20, 0.08)' : 'rgba(255, 255, 255, 0.06)',
+  tick: isLight ? '#665a5b' : '#a89b9c',
+  text: isLight ? '#2f2526' : '#e9e2e2',
+  border: isLight ? '#ffffff' : 'rgba(30, 24, 25, 0.9)'
 });
 
 /** Bars split into movies, TV and anime. */

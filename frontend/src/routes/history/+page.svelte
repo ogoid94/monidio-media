@@ -307,7 +307,7 @@
 
   {#if items.length > 0}
     <!-- Sticky week strip -->
-    <div class="sticky top-16 z-20 glass-card !rounded-[16px] p-2 backdrop-blur-xl">
+    <div class="sticky top-16 z-20 glass-card !rounded-[6px] p-2 backdrop-blur-xl">
       <div class="flex items-center gap-2">
         <button
           type="button"
@@ -326,19 +326,19 @@
               type="button"
               disabled={count === 0}
               on:click={() => jumpToDay(key)}
-              class="rounded-[10px] py-1.5 flex flex-col items-center gap-0.5 transition-colors border {isActive
-                ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300'
+              class="rounded-[6px] py-1.5 flex flex-col items-center gap-0.5 transition-colors border {isActive
+                ? 'bg-accent-500/20 border-accent-400/40 text-accent-300'
                 : count > 0
                   ? 'border-transparent hover:bg-white/[0.06] text-slate-100'
                   : 'border-transparent text-slate-600 cursor-default'} {!isActive && key === todayKey ? 'bg-white/[0.05]' : ''}"
             >
-              <span class="text-[10px] uppercase font-semibold tracking-wider {isActive ? 'text-indigo-300' : 'text-slate-500'}">
+              <span class="text-[10px] font-semibold {isActive ? 'text-accent-300' : 'text-slate-500'}">
                 {d.toLocaleDateString([], { weekday: 'short' })}
               </span>
               <span class="text-base font-bold leading-none">{d.getDate()}</span>
               <span class="h-2 flex items-center gap-0.5">
                 {#each Array(Math.min(count, 3)) as _}
-                  <span class="w-1 h-1 rounded-full bg-indigo-400"></span>
+                  <span class="w-1 h-1 rounded-full bg-accent-400"></span>
                 {/each}
                 {#if count > 3}
                   <span class="hidden sm:inline text-[9px] text-slate-400 ml-0.5">+{count - 3}</span>
@@ -366,7 +366,7 @@
         <section id="day-{bucket.key}" class="space-y-4 scroll-mt-44">
           <div class="flex items-center gap-3">
             <div
-              class="w-11 h-11 rounded-[12px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-lg font-bold text-white"
+              class="w-11 h-11 rounded-[6px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-lg font-bold text-white"
             >
               {bucket.date ? bucket.date.getDate() : '?'}
             </div>
@@ -425,18 +425,18 @@
                           path={group.posterPath}
                           kind={group.kind}
                           alt={group.title}
-                          className="w-11 h-16 rounded-[8px]"
+                          className="w-11 h-16 rounded-[6px]"
                         />
 
                         <div class="min-w-0 space-y-1">
                           <div class="flex flex-wrap items-center gap-2">
-                            <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
+                            <span class="meta-chip !py-0.5 !px-2 !text-[10px] font-bold">
                               {kindLabel(group.kind)}
                             </span>
                             <a
                               href={mediaHref({ ...group.events[0], season_number: null })}
                               on:click|stopPropagation
-                              class="text-sm font-semibold text-white hover:text-indigo-300 truncate"
+                              class="text-sm font-semibold text-white hover:text-accent-300 truncate"
                             >
                               {group.title}
                             </a>

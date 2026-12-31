@@ -11,6 +11,7 @@
     "gen:api": "uv run --directory ../backend python scripts/export_openapi.py && openapi-typescript openapi.json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
     "chart.js": "^4.4.7",
     "openapi-fetch": "^0.13.4"
   },

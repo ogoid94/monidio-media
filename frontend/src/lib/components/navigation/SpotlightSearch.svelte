@@ -180,13 +180,13 @@
 <div
   bind:this={searchContainerEl}
   class={mobileOpen
-    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white/95 dark:bg-[#06070b]/95 backdrop-blur-xl border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl sm:block'
-    : 'relative flex-1 max-w-xl hidden sm:block'}
+    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white/95 dark:bg-[#120e0f]/95 backdrop-blur-xl border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl md:flex-none md:w-56 xl:w-64 sm:block'
+    : 'relative flex-1 max-w-xl md:flex-none md:w-56 xl:w-64 hidden sm:block'}
 >
   <div
-    class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 rounded-[10px] bg-slate-100/90 dark:bg-[#0c0f1a]/90 border border-slate-900/10 dark:border-white/[0.12] transition-all focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/15"
+    class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 rounded-[6px] bg-slate-100/90 dark:bg-[#1a1415]/90 border border-slate-900/10 dark:border-white/[0.12] transition-all focus-within:border-accent-500/60 focus-within:ring-2 focus-within:ring-accent-500/15"
   >
-    <Icon name="search" className="w-4 h-4 text-indigo-400 shrink-0" />
+    <Icon name="search" className="w-4 h-4 text-accent-400 shrink-0" />
     <label for="global-search" class="sr-only">Search all sections</label>
     <input
       id="global-search"
@@ -197,7 +197,7 @@
       on:input={handleSearchInput}
       on:focus={() => (isSearchFocused = true)}
       on:keydown={handleInputKeydown}
-      placeholder="Search all sections..."
+      placeholder="Search all sections"
       class="flex-1 min-w-0 bg-transparent border-none text-base sm:text-xs text-slate-100 placeholder-slate-500 px-3 focus:outline-none"
     />
     {#if mobileOpen && searchQuery}
@@ -232,11 +232,11 @@
   {/if}
 
   {#if (isSearchFocused || mobileOpen) && searchQuery.trim().length >= 2}
-    <div class="glass-popover absolute left-3 right-3 sm:left-0 sm:right-0 top-full mt-2 !rounded-[14px] overflow-hidden z-50">
+    <div class="glass-popover absolute left-3 right-3 sm:left-0 sm:right-0 md:left-auto md:w-96 top-full mt-2 !rounded-[6px] overflow-hidden z-50">
       <div class="px-3.5 py-2 border-b border-white/[0.07] flex items-center justify-between">
         <span class="bento-label !text-[10px]">Results</span>
         {#if isSearching}
-          <span class="text-[10px] font-mono text-indigo-300 animate-pulse">Searching…</span>
+          <span class="text-[10px] text-accent-300 animate-pulse">Searching…</span>
         {/if}
       </div>
 
@@ -255,18 +255,18 @@
                 clearSearch();
                 if (mobileOpen) dispatch('close');
               }}
-              class="group flex items-center gap-3 p-2 rounded-[8px] outline-none transition-colors {activeIndex === idx
-                ? 'bg-indigo-500/20 text-white'
+              class="group flex items-center gap-3 p-2 rounded-[6px] outline-none transition-colors {activeIndex === idx
+                ? 'bg-accent-500/20 text-white'
                 : 'hover:bg-white/[0.06] focus-visible:bg-white/[0.06]'}"
             >
               <Cover path={item.poster} kind={item.kind} className="w-8 h-11 rounded-[6px]" />
               <div class="flex-1 min-w-0">
-                <h4 class="text-xs font-semibold text-slate-100 group-hover:text-indigo-300 truncate">
+                <h4 class="text-xs font-semibold text-slate-100 group-hover:text-accent-300 truncate">
                   {item.title}
                 </h4>
                 <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
                   {#if item.score != null}
-                    <span class="font-mono font-semibold text-amber-400">★ {item.score.toFixed(1)}</span>
+                    <span class="font-semibold text-amber-400">★ {item.score.toFixed(1)}</span>
                   {/if}
                   {#if item.status}
                     <span class="inline-flex items-center gap-1.5 capitalize text-slate-300">
@@ -276,7 +276,7 @@
                   {/if}
                 </div>
               </div>
-              <span class="text-[11px] font-mono text-slate-400 shrink-0">
+              <span class="text-[11px] text-slate-400 shrink-0">
                 {item.year == null ? '' : `${formatYear(item.year)} · `}{kindLabel(item.kind)}
               </span>
             </a>
@@ -287,7 +287,7 @@
       <button
         type="button"
         on:mousedown|preventDefault={submitSearch}
-        class="w-full h-10 bg-black/20 hover:bg-white/[0.05] text-xs font-semibold text-indigo-300 hover:text-indigo-200 border-t border-white/[0.07] transition-colors flex items-center justify-center gap-1.5"
+        class="w-full h-10 bg-black/20 hover:bg-white/[0.05] text-xs font-semibold text-accent-300 hover:text-accent-200 border-t border-white/[0.07] transition-colors flex items-center justify-center gap-1.5"
       >
         <span>View all results for "{searchQuery}"</span>
         <span aria-hidden="true">&rarr;</span>

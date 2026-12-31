@@ -47,7 +47,7 @@
     {#if loading}
       <div class="flex gap-4 overflow-hidden animate-pulse">
         {#each Array(7) as _}
-          <div class="{CARD} aspect-[2/3] glass-card"></div>
+          <div class="{CARD} aspect-[2/3] rounded-[6px] bg-white/[0.06]"></div>
         {/each}
       </div>
     {:else}

@@ -133,7 +133,8 @@
         {externalId}
         {tracking}
         isUnreleased={detail.isUnreleased}
-        canFollow={kind === 'game' && detail.isUnreleased}
+        canFollow={kind === 'game' &&
+          (detail.isUnreleased || (tracking?.library_entry?.is_followed ?? false))}
         single
         watchCount={events.length}
         on:change={loadTracking}

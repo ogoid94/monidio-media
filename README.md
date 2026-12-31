@@ -105,6 +105,29 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
 
 6. **Add board games** (optional): on the **Admin** page, upload a CSV with at least the columns `id`, `name` and `year_published`, or the rankings CSV that BoardGameGeek offers to logged-in users. Every game in the file is imported. Upload a newer file at any time to update the catalogue. All columns are listed in [Ingestion](docs/INGESTION.md).
 
+### With Portainer
+
+Portainer builds the app straight from GitHub. The keys go into the stack's settings, so you don't need `compose.override.yaml`.
+
+1. **Prepare Cloudflare first**, because the app doesn't start without it: create the Access application from step 4 above and note your team name and the application's AUD tag.
+2. In Portainer, open **Stacks → Add stack → Repository**. Name the stack `monidio-media` and keep that name: the database belongs to it. Set the reference to `refs/heads/main` and the compose path to `compose.yaml`. Under **Additional paths**, add `compose.portainer.yaml`.
+3. Add these **Environment variables**, without quotes. The first two are required, or the stack does not deploy; without `ADMIN_EMAILS` there is no **Admin** page, and without `TMDB_API_KEY` no movies and TV:
+   ```
+   CF_ACCESS_TEAM_DOMAIN=
+   CF_ACCESS_AUD=
+   ADMIN_EMAILS=
+   TMDB_API_KEY=
+   PORT=8020
+   IGDB_CLIENT_ID=
+   IGDB_CLIENT_SECRET=
+   MDBLIST_API_KEY=
+   OPENLIBRARY_CONTACT=
+   TZ=Europe/Zurich
+   ```
+   `PORT` is the port on the server, `8020` if you leave it out. Port `8000` is often used by Portainer itself.
+4. **Deploy the stack**, point the tunnel to `http://<server-ip>:<PORT>` and continue with step 5 above.
+5. **Update** later with **Pull and redeploy**.
+
 ---
 
 ## Local Development & Checks

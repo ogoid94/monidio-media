@@ -2150,6 +2150,21 @@ def test_settings_template_is_the_only_place_for_settings() -> None:
     assert "${" not in compose
 
 
+def test_portainer_file_passes_the_settings_on() -> None:
+    """Portainer gets every setting of the template, but can't switch the login off (R107)."""
+    with open(os.path.join(REPO_ROOT, "compose.override.example.yaml"), encoding="utf-8") as f:
+        template = yaml.safe_load(f)["x-settings"]
+    with open(os.path.join(REPO_ROOT, "compose.portainer.yaml"), encoding="utf-8") as f:
+        raw = f.read()
+    services = yaml.safe_load(raw.replace("!override", ""))["services"]
+    assert set(services) == {"migrate", "app", "worker"}
+    for service in services.values():
+        settings = service["environment"]
+        assert set(settings) == set(template) - {"ENV", "DEV_AUTH_EMAIL"}
+        assert all(value.startswith("${" + name + ":") for name, value in settings.items())
+    assert services["app"]["ports"] == ["${PORT:-8020}:8000"]
+
+
 def test_settings_ignore_env_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / ".env").write_text("TMDB_API_KEY=old\n")
     monkeypatch.chdir(tmp_path)

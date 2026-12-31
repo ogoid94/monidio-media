@@ -13,6 +13,7 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | ID | Topic | Decision |
 |---|---|---|
 | R106 | Fixes after the code review | **Delete All Data** also disconnects Stremio and Nuvio. Before, the sync still knew the deleted history and never brought it back, not even after connecting again. **Backups:** old files are only deleted after a successful backup. **AniList:** a first load that stopped halfway is repeated (NF-8). **Sync:** one title without an answer from Cinemeta or TMDB no longer stops everything else from being sent (SY-9). **Trakt:** of several lists with the same name, the oldest gets the imported titles. **Statistics:** an episode that IMDb lists twice counts once, with the entry that has more votes. |
+| R107 | Settings through Portainer | Adds to R105 and R60. Portainer builds from GitHub, where `compose.override.yaml` doesn't exist. `compose.portainer.yaml`, added to the stack as a second file, passes on the settings typed into the stack and publishes port 8020 instead of 8000 (or `PORT`), because Portainer often uses 8000 itself. `ENV` and `DEV_AUTH_EMAIL` can't be set this way, so the server never runs without login by accident. `compose.yaml` stays free of variables. |
 
 ### 2026-12-29 — One settings file
 

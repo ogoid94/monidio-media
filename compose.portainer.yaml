@@ -1,0 +1,29 @@
+# Only for Portainer, which builds from GitHub and so has no compose.override.yaml.
+# In the stack, add this file under "Additional paths", next to compose.yaml.
+# Never put keys in this file: type them into the stack's "Environment variables",
+# with the names used below.
+
+x-settings: &settings
+  # Required
+  CF_ACCESS_TEAM_DOMAIN: "${CF_ACCESS_TEAM_DOMAIN:?add it to the environment variables of the stack}"
+  CF_ACCESS_AUD: "${CF_ACCESS_AUD:?add it to the environment variables of the stack}"
+  ADMIN_EMAILS: "${ADMIN_EMAILS:-}"
+  TMDB_API_KEY: "${TMDB_API_KEY:-}"
+
+  # Optional
+  IGDB_CLIENT_ID: "${IGDB_CLIENT_ID:-}"
+  IGDB_CLIENT_SECRET: "${IGDB_CLIENT_SECRET:-}"
+  MDBLIST_API_KEY: "${MDBLIST_API_KEY:-}"
+  OPENLIBRARY_CONTACT: "${OPENLIBRARY_CONTACT:-}"
+  TZ: "${TZ:-Europe/Zurich}"
+
+services:
+  migrate:
+    environment: *settings
+  app:
+    environment: *settings
+    # Not 8000, because Portainer often uses that port itself
+    ports: !override
+      - "${PORT:-8020}:8000"
+  worker:
+    environment: *settings

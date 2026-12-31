@@ -44,7 +44,7 @@ Module: `backend/app/ingestion/anilist/`. Scheduled daily at 04:30 Europe/Zurich
      - **Long-running / followed airing entries**: any `anime_entries` still marked `RELEASING` or followed `NOT_YET_RELEASED` not already in the seasonal pass, fetched in `id_in` batches of 50.
    - Upserts all entries directly into `anime_entries` (including live `status`, `episodes`, `next_airing_episode`, `next_airing_at`).
    - Updates watermark in `ingestion_runs.counts`.
-3. **Uploaded file** (`POST /api/v1/admin/anime/upload`, no longer on the Admin page, R109): the job gets a file instead of downloading one.
+3. **Uploaded file** (`POST /api/v1/admin/anime/upload`, no longer on the Admin page, R112): the job gets a file instead of downloading one.
    - CSV (commas, semicolons or tabs) or a ZIP, of which the largest CSV is read without unpacking
      it to disk. Column names as in the Kaggle dataset; only `id` and one title column are required.
      A file without `type` counts as anime only. "Hentai" entries are 18+ even without `isAdult`.

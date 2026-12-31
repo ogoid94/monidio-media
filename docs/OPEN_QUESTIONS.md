@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2026-12-31 — App version
+
+| ID | Topic | Decision |
+|---|---|---|
+| R110 | App version | The About page shows the version of the running app, starting at 1.0.0. It is `version` in `frontend/package.json`, built into the frontend, and every merge to main raises it: the last number for fixes, the middle one for new features. It is part of the merged change instead of being counted from Git, because the Docker build has no Git history. The versions in `backend/pyproject.toml` and the API schema are not used. |
+
 ### 2026-12-31 — MyAnimeList file
 
 | ID | Topic | Decision |

@@ -53,5 +53,8 @@ change when a decision changes. Never add out-of-scope features (PRD §12).
 - Never commit secrets, `compose.override.yaml`, .env files, downloaded datasets or uploads.
 - Run all checks (ruff, mypy, pytest, lint-imports, svelte-check) before every commit that
   touches code.
+- Every merge to main raises the app version (R110), as the last commit before the merge, counted
+  from the version on main: `cd frontend && npm version patch --no-git-tag-version` for fixes, docs
+  and chores, `minor` for new features, `major` only when I ask for it.
 - Never force-push or rewrite history on main. Merge to main only after I approve.
 - At the end of each task, show the commit list and a short summary.

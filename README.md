@@ -126,7 +126,7 @@ Portainer builds the app straight from GitHub. The keys go into the stack's sett
    ```
    `PORT` is the port on the server, `8020` if you leave it out. Port `8000` is often used by Portainer itself.
 4. **Deploy the stack**, point the tunnel to `http://<server-ip>:<PORT>` and continue with step 5 above.
-5. **Update** later with **Pull and redeploy**.
+5. **Update** later with **Pull and redeploy**. The **About** page shows which version is running; compare it with `version` in [`frontend/package.json`](frontend/package.json).
 
 ---
 

@@ -179,7 +179,7 @@
   $: updatedDateLabel = formatShortDate(comparison?.dataset_status?.last_updated_at);
 </script>
 
-<div class="glass-card p-5 md:p-6 space-y-6">
+<div class="glass-card p-4 md:p-6 space-y-5">
   <!-- Header & Dataset Updated Indicator -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
     <div class="space-y-1">
@@ -295,7 +295,7 @@
               total={focalEpisodes ?? 0}
               completed={focalLibraryStatus === 'completed'}
             >
-              <ScoreBadges mal={focalMalScore} anilist={focalAnilistScore} />
+              <ScoreBadges plain mal={focalMalScore} anilist={focalAnilistScore} />
             </SeasonRow>
           </div>
         {/if}
@@ -306,7 +306,7 @@
           {@const partTitle = parts[0]?.display_title}
           <div
             class="glass-inset overflow-hidden transition-all {current
-              ? '!border-accent-400/45 ring-1 ring-accent-500/20'
+              ? '!border-accent-400/45'
               : 'hover:border-white/15'}"
           >
             <SeasonRow
@@ -325,6 +325,7 @@
               on:click={() => season.is_multi_part && toggleSeason(season.season_number)}
             >
               <ScoreBadges
+                plain
                 you={season.is_multi_part ? null : season.user_rating}
                 tmdb={season.tmdb_score}
                 imdb={season.imdb_score}
@@ -334,31 +335,21 @@
             </SeasonRow>
 
             {#if season.is_multi_part && expanded}
-              <div class="px-4 pb-4 pt-1">
-                <div class="ml-4 sm:ml-10 pl-4 sm:pl-6 border-l-2 border-accent-400/40 space-y-2.5">
-                  <div
-                    class="p-3 rounded-[6px] bg-white/[0.03] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div class="space-y-0.5">
-                      <span class="text-xs font-bold text-slate-100">All Episodes</span>
-                      <p class="text-[11px] text-slate-400">
-                        Episodes 1–{season.episode_count}
-                      </p>
-                    </div>
-                    <a href={buildSeasonHref(season.season_number)} class="glass-control !h-8">
-                      <span>View all episodes</span>
-                      <Icon name="chevron-right" className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-
-                  {#each parts as part (part.anilist_id)}
-                    <SeasonPartRow
-                      {part}
-                      href={buildSeasonHref(season.season_number, part.anilist_id)}
-                      detail={formatEpisodeSpans(part.tmdb_episode_spans, 'Episodes')}
-                    />
-                  {/each}
-                </div>
+              <div class="border-t border-white/[0.08] divide-y divide-white/[0.06]">
+                {#each parts as part (part.anilist_id)}
+                  <SeasonPartRow
+                    {part}
+                    href={buildSeasonHref(season.season_number, part.anilist_id)}
+                    detail={formatEpisodeSpans(part.tmdb_episode_spans, 'Episodes')}
+                  />
+                {/each}
+                <a
+                  href={buildSeasonHref(season.season_number)}
+                  class="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 text-xs font-semibold text-accent-300 hover:bg-white/[0.04] transition-colors"
+                >
+                  <span>All {season.episode_count} episodes</span>
+                  <Icon name="chevron-right" className="w-4 h-4 shrink-0" />
+                </a>
               </div>
             {/if}
           </div>
@@ -377,18 +368,7 @@
           />
 
           {#if s0Expanded}
-            <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-white/[0.08]">
-              <div class="flex items-center justify-between pt-2">
-                <span class="text-xs font-semibold text-slate-200">Mapped Specials &amp; OVAs</span>
-                <a
-                  href={buildSeasonHref(0)}
-                  class="text-xs font-semibold text-accent-400 hover:text-accent-300 inline-flex items-center gap-1"
-                >
-                  <span>View all Season 0 episodes</span>
-                  <Icon name="chevron-right" className="w-3.5 h-3.5" />
-                </a>
-              </div>
-
+            <div class="border-t border-white/[0.08] divide-y divide-white/[0.06]">
               {#each specialsSeason.parts ?? [] as part (part.anilist_id)}
                 <SeasonPartRow
                   {part}
@@ -396,11 +376,17 @@
                   detail="TMDB {formatEpisodeSpans(part.tmdb_episode_spans, 'Ep')} · AniList {formatEpisodeSpans(part.anilist_episode_spans, 'Ep')}"
                 />
               {/each}
-
+              <a
+                href={buildSeasonHref(0)}
+                class="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 text-xs font-semibold text-accent-300 hover:bg-white/[0.04] transition-colors"
+              >
+                <span>All special episodes</span>
+                <Icon name="chevron-right" className="w-4 h-4 shrink-0" />
+              </a>
               {#if specialsSeason.unmapped_ranges && specialsSeason.unmapped_ranges.length > 0}
-                <div class="pt-2 text-[11px] text-slate-400 border-t border-white/[0.08]">
+                <p class="px-3.5 sm:px-4 py-3 text-[11px] text-slate-400">
                   Unmapped TMDB Specials: {formatEpisodeSpans(specialsSeason.unmapped_ranges, 'Ep')}
-                </div>
+                </p>
               {/if}
             </div>
           {/if}
@@ -445,9 +431,9 @@
           <span class="text-xs text-slate-400 shrink-0">{otherRelated.length} {otherRelated.length === 1 ? 'entry' : 'entries'}</span>
         </div>
 
-        <div class="flex gap-3 overflow-x-auto pb-2">
+        <div class="rail gap-3">
           {#each visibleRelated as entry (entry.anilist_id)}
-            <div class="w-36 sm:w-40 shrink-0 grid">
+            <div class="w-36 sm:w-40 grid">
               <RelatedCard {entry} />
             </div>
           {/each}

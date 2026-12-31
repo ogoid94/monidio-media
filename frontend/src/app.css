@@ -20,6 +20,19 @@
     --hero-fade-mid: rgba(30, 24, 25, 0.72);
     --hero-fade-end: rgba(30, 24, 25, 0.25);
     --hero-fade-bottom: rgba(30, 24, 25, 0.45);
+    --text-xs: 0.75rem;
+    --text-xs-line: 1rem;
+    --text-sm: 0.875rem;
+    --text-sm-line: 1.25rem;
+  }
+  /* Larger text below the desktop layout; the smallest sizes are at the end of this file */
+  @media (max-width: 1023px) {
+    :root {
+      --text-xs: 0.8125rem;
+      --text-xs-line: 1.125rem;
+      --text-sm: 0.9375rem;
+      --text-sm-line: 1.375rem;
+    }
   }
 
   html.light {
@@ -539,6 +552,57 @@ html.light .hover\:bg-white\/10:hover {
   background-color: rgba(27, 19, 20, 0.08);
 }
 
+@layer components {
+  /* Scores of a title: two even columns on phones, one row on larger screens */
+  .score-row {
+    @apply grid grid-cols-2 gap-2 items-center sm:flex sm:flex-wrap sm:gap-2.5;
+  }
+  .score-votes {
+    @apply text-[11px] text-slate-400;
+  }
+  @media (max-width: 639px) {
+    .score-row > .rating-input {
+      grid-column: 1 / -1;
+    }
+    .score-row > .glass-control {
+      justify-content: flex-start;
+      padding: 0 0.625rem;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .score-row > .glass-control .score-logo {
+      display: flex;
+      justify-content: center;
+      width: 2.5rem;
+      flex-shrink: 0;
+    }
+    .score-row .score-votes {
+      margin-left: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  /* Row that scrolls sideways. On phones it runs to the edges of the screen (or of its card), so
+     it is clear that there is more, and settles on a card without stopping a fast swipe. */
+  .rail {
+    --rail-edge: 1rem;
+    @apply flex overflow-x-auto no-scrollbar snap-x snap-proximity pb-2;
+    overscroll-behavior-x: contain;
+    margin-inline: calc(-1 * var(--rail-edge));
+    padding-inline: var(--rail-edge);
+    scroll-padding-inline: var(--rail-edge);
+  }
+  .rail > * {
+    @apply snap-start shrink-0;
+  }
+  @media (min-width: 1024px) {
+    .rail {
+      --rail-edge: 0px;
+    }
+  }
+}
+
 @layer utilities {
   .poster-shadow {
     box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
@@ -575,7 +639,7 @@ html.light .hover\:bg-white\/10:hover {
     bottom: calc(4.75rem + max(0.75rem, env(safe-area-inset-bottom, 0px)));
   }
   .safe-pb-drawer {
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   }
   .safe-pb-main {
     padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
@@ -598,5 +662,23 @@ html.light .hover\:bg-white\/10:hover {
   }
   .text-\[10px\] {
     font-size: 11px;
+  }
+}
+
+/* Phones: no text below 12 px */
+@media (max-width: 1023px) {
+  .text-\[9px\],
+  .text-\[10px\],
+  .current-badge {
+    font-size: 12px;
+  }
+  .text-\[11px\],
+  .filter-chip,
+  .score-votes {
+    font-size: 12.5px;
+  }
+  .\!text-\[10px\],
+  .\!text-\[11px\] {
+    font-size: 12px !important;
   }
 }

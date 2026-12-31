@@ -191,7 +191,7 @@
           url={posterUrl}
           alt={title}
           on:error={() => (posterFailed = true)}
-          imageClass="transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+          imageClass="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
         />
       {:else if posterUrl && !posterFailed}
         <img
@@ -201,7 +201,7 @@
           decoding="async"
           referrerpolicy="no-referrer"
           on:error={() => (posterFailed = true)}
-          class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+          class="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
         />
       {:else}
         <div
@@ -350,7 +350,7 @@
           <div class="flex items-center justify-start gap-1.5 sm:gap-2.5 flex-wrap">
             {#if tmdbRating != null}
               <span class="flex items-center gap-1.5 text-cyan-300 font-semibold text-[11px]" title="TMDB Rating">
-                <Icon name="tmdb" className="w-7 h-3.5 shrink-0" />
+                <Icon name="tmdb" className="w-5 h-3.5 shrink-0" />
                 <span>{tmdbRating.toFixed(1)}</span>
               </span>
             {/if}

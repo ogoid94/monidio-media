@@ -609,7 +609,7 @@
       </svelte:fragment>
 
       <svelte:fragment slot="badges">
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="score-row">
           <ScoreBadges
             tmdb={mainSeason?.tmdb_score}
             imdb={mainSeason?.imdb_score}

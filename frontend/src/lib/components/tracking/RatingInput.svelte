@@ -101,7 +101,7 @@
 
 <svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
 
-<div bind:this={containerEl} class="relative inline-flex flex-col gap-1 text-left {open ? 'z-40' : ''}">
+<div bind:this={containerEl} class="rating-input relative inline-flex flex-col gap-1 text-left {open ? 'z-40' : ''}">
   <!-- Trigger Button -->
   <button
     type="button"

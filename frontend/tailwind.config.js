@@ -14,6 +14,11 @@ export default {
       '2xl': '1536px'
     },
     extend: {
+      // Sizes are in app.css, because phones get larger ones
+      fontSize: {
+        xs: ['var(--text-xs)', 'var(--text-xs-line)'],
+        sm: ['var(--text-sm)', 'var(--text-sm-line)']
+      },
       colors: {
         // The app's red. White text needs 500 or darker.
         accent: {

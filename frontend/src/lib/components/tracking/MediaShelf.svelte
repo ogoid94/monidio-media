@@ -9,7 +9,7 @@
   export let cards: ComponentProps<typeof MediaCard>[];
   export let loading = false;
 
-  const CARD = 'w-[155px] sm:w-[170px] md:w-[180px] shrink-0';
+  const CARD = 'w-[41vw] max-w-[170px] md:w-[180px] md:max-w-none shrink-0';
   let shelf: HTMLDivElement | undefined;
 
   const scroll = (direction: -1 | 1) =>
@@ -45,7 +45,7 @@
     </div>
 
     {#if loading}
-      <div class="flex gap-4 overflow-hidden animate-pulse">
+      <div class="flex gap-3.5 sm:gap-4 overflow-hidden animate-pulse">
         {#each Array(7) as _}
           <div class="{CARD} aspect-[2/3] rounded-[6px] bg-white/[0.06]"></div>
         {/each}
@@ -53,10 +53,10 @@
     {:else}
       <div
         bind:this={shelf}
-        class="flex gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth pb-2"
+        class="rail gap-3.5 sm:gap-4"
       >
         {#each cards as card, i (i)}
-          <div class="{CARD} snap-start flex">
+          <div class="{CARD} flex">
             <MediaCard {...card} />
           </div>
         {/each}

@@ -25,37 +25,31 @@
   on:click
   role={href ? undefined : 'button'}
   tabindex="0"
-  class="w-full p-3.5 sm:p-4 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 group hover:bg-white/[0.03] transition-colors"
+  class="w-full p-3.5 sm:p-4 text-left flex items-center gap-3.5 group hover:bg-white/[0.03] transition-colors"
 >
-  <div class="flex items-center gap-3.5 min-w-0">
-    <div
-      class="w-8 h-8 rounded-full bg-accent-500/20 text-accent-300 border border-accent-400/40 flex items-center justify-center text-xs font-extrabold shrink-0"
-    >
-      {number === null ? '•' : number || 'S0'}
-    </div>
+  <div
+    class="w-12 h-[72px] rounded-[6px] overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center text-[10px] text-slate-500 shrink-0"
+  >
+    {#if posterUrl}
+      <img src={posterUrl} alt="" loading="lazy" class="w-full h-full object-cover" />
+    {:else}
+      {number === null ? '' : `S${number}`}
+    {/if}
+  </div>
 
-    <div
-      class="w-12 h-[72px] rounded-[6px] overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center text-[10px] text-slate-500 shrink-0"
-    >
-      {#if posterUrl}
-        <img src={posterUrl} alt="" loading="lazy" class="w-full h-full object-cover" />
-      {:else}
-        {number === null ? '' : `S${number}`}
-      {/if}
-    </div>
-
-    <div class="min-w-0 space-y-1">
-      <div class="flex items-center gap-2 flex-wrap">
+  <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center gap-x-6 gap-y-1.5">
+    <div class="min-w-0 flex-1 space-y-1">
+      <div class="flex items-center gap-2">
         <span
           class="text-sm sm:text-base font-bold text-slate-100 group-hover:text-accent-300 transition-colors truncate"
         >
           {name}
         </span>
-        {#if current}<span class="current-badge">Current</span>{/if}
+        {#if current}<span class="current-badge shrink-0">Current</span>{/if}
       </div>
       <p class="text-xs text-slate-400">{detail}</p>
       {#if total > 0 && watched > 0}
-        <div class="pt-1.5 w-full max-w-[12rem] sm:w-64">
+        <div class="pt-0.5 w-full max-w-[14rem]">
           <ProgressBar
             current={watched}
             {total}
@@ -69,16 +63,15 @@
         <p class="text-[11px] text-amber-400">{note}</p>
       {/if}
     </div>
+    {#if $$slots.default}
+      <div class="flex items-center gap-x-3.5 gap-y-1 flex-wrap shrink-0"><slot /></div>
+    {/if}
   </div>
 
-  <div class="flex items-center gap-2 flex-wrap sm:justify-end shrink-0">
-    <slot />
-    <span
-      class="glass-control !h-8 !w-8 !px-0 text-slate-400 group-hover:text-accent-300 transition-transform {expanded
-        ? 'rotate-180'
-        : ''}"
-    >
-      <Icon name={href ? 'chevron-right' : 'chevron-down'} className="w-4 h-4" />
-    </span>
-  </div>
+  <Icon
+    name={href ? 'chevron-right' : 'chevron-down'}
+    className="w-4 h-4 shrink-0 text-slate-500 group-hover:text-accent-300 transition-transform {expanded
+      ? 'rotate-180'
+      : ''}"
+  />
 </svelte:element>

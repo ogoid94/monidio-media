@@ -41,7 +41,7 @@
   bind:this={strip}
   role="group"
   aria-label={label}
-  class="glass-inset relative p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto no-scrollbar max-w-full {className}"
+  class="glass-inset relative p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto overscroll-x-contain no-scrollbar max-w-full {className}"
 >
   {#each tabs as tab (tab.id)}
     <button

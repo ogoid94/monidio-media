@@ -139,13 +139,13 @@
           <div class="flex items-center gap-2">
             {#if tmdbVoteAverage != null}
               <div class="meta-chip !" title="TMDB Episode Score">
-                <Icon name="tmdb" className="w-9 h-4 shrink-0" />
+                <Icon name="tmdb" className="w-[22px] h-4 shrink-0" />
                 <span class="font-bold text-slate-100">{tmdbVoteAverage.toFixed(1)}</span>
               </div>
             {/if}
             {#if imdbRating != null}
               <div class="meta-chip !" title="IMDb Episode Score">
-                <Icon name="imdb" className="w-9 h-4 shrink-0" />
+                <Icon name="imdb" className="w-8 h-4 shrink-0" />
                 <span class="font-bold text-slate-100">{imdbRating.toFixed(1)}</span>
                 {#if imdbVotes}
                   <span class="text-[10px] text-slate-400">({imdbVotes.toLocaleString()})</span>

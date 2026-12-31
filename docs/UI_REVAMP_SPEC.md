@@ -53,6 +53,16 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 
 ### 2.2 Unified Component Classes (`@layer components`)
 
+Rules for phones (below 1024 px unless noted):
+
+- **Text:** `text-xs` is 13 px and `text-sm` 15 px (12 and 14 px on computers), set by variables in
+  `app.css`; no text below 12 px except the bottom bar.
+- **Scores:** `.score-row` puts the scores of a title in two even columns below 640 px, with short
+  vote counts (`ScoreVotes.svelte`).
+- **Sideways rows:** use `.rail`. It runs to the edges of the screen or card.
+- **More menu:** closes with a swipe down (`utils/swipe.ts`), the X, Escape or a tap outside.
+- **Seasons of an anime:** parts are rows with a line between them, not boxes inside boxes.
+
 Every card, control, popover and chip across all routes uses these tokens:
 
 | Class | Use |

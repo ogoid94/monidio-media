@@ -101,7 +101,7 @@
       title="Monidio Media"
     >
       <img
-        src="/logo-mark.png"
+        src="/logo-mark.png?v=2"
         alt=""
         class="w-9 h-9 object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
       />

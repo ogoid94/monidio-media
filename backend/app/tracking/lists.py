@@ -269,14 +269,22 @@ async def reorder_list_items(
     user_id: uuid.UUID,
     list_id: uuid.UUID,
     req: ListReorderRequest,
-) -> list[ListItemResponse]:
-    """Update explicit item positions in a user list (PRD T-8)."""
+) -> ListItemsPageResponse:
+    """Update explicit item positions in a user list (PRD T-8).
+
+    Returns as many items as were sent, so a list that was loaded in pages stays complete.
+    """
     lst_stmt = select(List).where(List.id == list_id, List.user_id == user_id)
     lst = (await session.execute(lst_stmt)).scalar_one_or_none()
     if lst is None:
         raise TrackingNotFoundError(f"List {list_id} not found.")
 
-    items_stmt = select(ListItem).where(ListItem.list_id == list_id)
+    # Titles that aren't loaded on the page yet keep their order after the sent ones
+    items_stmt = (
+        select(ListItem)
+        .where(ListItem.list_id == list_id)
+        .order_by(ListItem.position, ListItem.media_id)
+    )
     existing_items = {
         it.media_id: it for it in (await session.execute(items_stmt)).scalars().all()
     }
@@ -294,8 +302,7 @@ async def reorder_list_items(
 
     lst.updated_at = datetime.now(UTC)
     await session.flush()
-    page = await list_items_in_list(session, user_id, list_id, limit=100)
-    return page.items
+    return await list_items_in_list(session, user_id, list_id, limit=len(req.media_ids))
 
 
 async def list_items_in_list(

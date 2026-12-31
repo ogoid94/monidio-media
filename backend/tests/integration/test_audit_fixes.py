@@ -10,8 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog.models import Media
-from app.screen.models import Episode
-from app.tracking.models import WatchEvent
+from app.screen.models import Episode, ImdbEpisode, ImdbRating
+from app.tracking.models import ListItem, Rating, WatchEvent
+from app.users.models import List, User
 
 pytestmark = pytest.mark.docker
 
@@ -175,3 +176,62 @@ async def test_watching_dropped_show_resumes_it(
     )
     assert res.json()["removed"] >= 1
     assert (await put(notes="z"))["status"] == "dropped"
+
+
+async def test_reordering_keeps_every_loaded_title(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_user: User,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with session_factory() as session:
+        lst = List(user_id=sample_user.id, name="Long", kind="custom")
+        media = [Media(kind="movie", tmdb_id=n, title=f"M{n}") for n in range(1, 151)]
+        session.add_all([lst, *media])
+        await session.flush()
+        session.add_all(
+            # Imported lists can have gaps
+            ListItem(list_id=lst.id, media_id=m.id, position=n * 3) for n, m in enumerate(media, 1)
+        )
+        await session.commit()
+    ids = [str(m.id) for m in media]
+    url = f"/api/v1/lists/{lst.id}"
+    for loaded in (150, 100):
+        ids[0], ids[1] = ids[1], ids[0]
+        page = (
+            await async_client.put(
+                f"{url}/order", headers=user_headers, json={"media_ids": ids[:loaded]}
+            )
+        ).json()
+        assert [item["media_id"] for item in page["items"]] == ids[:loaded]
+        assert (page["next_cursor"] is None) == (loaded == 150)
+    rest = await async_client.get(
+        f"{url}/items", headers=user_headers, params={"limit": 100, "cursor": page["next_cursor"]}
+    )
+    assert [item["media_id"] for item in rest.json()["items"]] == ids[100:]
+
+
+async def test_rating_of_an_episode_that_imdb_lists_twice_counts_once(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_user: User,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with session_factory() as session:
+        show = Media(kind="tv", tmdb_id=77, imdb_id="tt77", title="Show")
+        session.add(show)
+        for tconst, rating, votes in (("tt78", 5, 10), ("tt79", 9, 1000)):
+            session.add(ImdbRating(tconst=tconst, rating=rating, votes=votes))
+            session.add(ImdbEpisode(tconst=tconst, parent_tconst="tt77", season=1, episode=1))
+        await session.flush()
+        session.add(
+            Rating(
+                user_id=sample_user.id, media_id=show.id, season_number=1, episode_number=1,
+                rating=8, rated_at=datetime.now(UTC),
+            )
+        )
+        await session.commit()
+    ratings = (await async_client.get("/api/v1/stats", headers=user_headers)).json()["ratings"]
+    assert ratings["total_ratings"] == 1
+    imdb = next(p for p in ratings["provider_comparisons"] if p["provider"] == "imdb")
+    assert (imdb["shared_count"], imdb["provider_average"]) == (1, 9.0)

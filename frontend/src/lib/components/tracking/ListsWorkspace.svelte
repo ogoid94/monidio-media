@@ -248,12 +248,17 @@
     reordered.splice(to, 0, moved);
     items = reordered;
 
+    const seq = ++loadSeq; // a page still loading was made for the old order
+    loadingMore = false;
     const { data } = await api.PUT('/api/v1/lists/{list_id}/order', {
       params: { path: { list_id: selectedListId } },
       body: { media_ids: items.map((i) => i.media_id) }
     });
-    if (data) items = data;
-    else toast.error('Could not save the new order.');
+    if (seq !== loadSeq) return; // another list was opened, or the order changed again
+    if (data) {
+      items = data.items;
+      nextCursor = data.next_cursor ?? null;
+    } else toast.error('Could not save the new order.');
   }
 
   function dropItem(target: number) {

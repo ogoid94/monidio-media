@@ -14160,11 +14160,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ListItemResponse"
-                  },
-                  "title": "Response Put List Order Api V1 Lists  List Id  Order Put",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ListItemsPageResponse"
                 }
               }
             },

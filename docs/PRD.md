@@ -162,7 +162,7 @@ Stats count every stored watch event (no de-duplication in stats).
 | NF-2 | Responsive, mobile-first web UI; installable as an online-only PWA (Web App Manifest, standalone display, safe-area support, minimal network-only service worker; no offline caching). |
 | NF-3 | p95 < 300 ms for local data. |
 | NF-4 | Every request authenticated via CF Access JWT; `app` publishes port `8000:8000` on the host for local access/tunnel (`R60`), while `db`, `worker`, and `backup` publish no host ports. |
-| NF-5 | About page: TMDB attribution and _"Information courtesy of IMDb (https://www.imdb.com). Used with permission."_ The app is never made public (IMDb licence). |
+| NF-5 | About page: TMDB attribution and _"Information courtesy of IMDb (https://www.imdb.com). Used with permission."_ It also shows the app version (R110). The app is never made public (IMDb licence). |
 | NF-6 | Nightly `pg_dump` of user data (catalog tables schema-only), 14 days kept, on a local volume; every attempt recorded in the database. Restore tested from M0. Off-site copy is out of scope. |
 | NF-9 | Schema migrations run once, in a dedicated step, before the app and worker start. |
 | NF-7 | Code AI-generated in Google Antigravity, guided by AGENTS.md and .agents/rules/. |

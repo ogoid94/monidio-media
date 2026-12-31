@@ -5,6 +5,7 @@
 <section class="space-y-6 max-w-3xl">
   <div>
     <h1 class="page-title">About &amp; Attributions</h1>
+    <p class="mt-1 text-xs text-slate-400">Monidio Media version {__APP_VERSION__}</p>
   </div>
 
   <div class="glass-card divide-y divide-white/[0.07]">

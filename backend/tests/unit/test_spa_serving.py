@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -239,3 +241,13 @@ async def test_missing_spa_directory_returns_404(monkeypatch: pytest.MonkeyPatch
         res = await client.get("/")
         assert res.status_code == 404
         assert "application/json" in res.headers.get("content-type", "")
+
+
+def test_build_contains_the_app_version() -> None:
+    """The version of package.json, which the About page shows, is in the build (R110)."""
+    frontend = Path(__file__).resolve().parents[3] / "frontend"
+    version = json.loads((frontend / "package.json").read_text(encoding="utf-8"))["version"]
+    lock = json.loads((frontend / "package-lock.json").read_text(encoding="utf-8"))
+    assert lock["version"] == lock["packages"][""]["version"] == version
+    pages = (frontend / "build" / "_app" / "immutable" / "nodes").glob("*.js")
+    assert any(f"version {version}" in page.read_text(encoding="utf-8") for page in pages)

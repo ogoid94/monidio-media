@@ -294,6 +294,9 @@ async def test_followed_game_is_in_the_calendar(
         ("game", "999", "2026-05-20")
     ]
     assert items[0]["can_mark_watched"] is False
+    # A followed game can still be unfollowed after its release
+    assert (await api.save(game, is_followed=False)).json()["is_followed"] is False
+    assert (await api.call("GET", path)).json()["items"] == []
 
 
 async def test_lists_library_history_and_export(api: Api, sample_titles: Titles) -> None:

@@ -66,7 +66,8 @@ the DB revision equals the code's Alembic head and exit with an error otherwise.
 Containers run the packages built into the image (`UV_NO_SYNC=1`) and start without internet.
 
 Secrets/config in `compose.override.yaml` (R105; copied from `compose.override.example.yaml`, ignored
-by Git, read by Docker Compose automatically; there is no `.env`): `TMDB_API_KEY`,
+by Git, read by Docker Compose automatically; there is no `.env`), or in the environment variables of
+a Portainer stack, which `compose.portainer.yaml` passes on (R107): `TMDB_API_KEY`,
 `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS`, `ENV`,
 `IMDB_MIN_VOTES=100`, `IMDB_WR_M=1000`, optional `DEV_AUTH_EMAIL` (dev/test only, alongside `X-Dev-Auth-Email` header; refused when `ENV=production`),
 optional `KAGGLE_USERNAME`/`KAGGLE_KEY` (AniList dataset is public; zero credentials required), optional `MDBLIST_API_KEY` (detail-page extra ratings),

@@ -42,6 +42,7 @@
     error = null;
     tracking = null;
     const found = await resolveTitleId(rawId, 'tv');
+    if (rawId !== $page.params.id) return; // another title was opened meanwhile
     if ('error' in found) {
       error = found.error;
       loading = false;
@@ -55,12 +56,12 @@
     const { data, error: failure, response } = await api.GET('/api/v1/tv/{tmdb_id}', {
       params: { path: { tmdb_id: found.tmdbId } }
     });
+    if (rawId !== $page.params.id) return;
     const anilistId = redirectedAnimeId(response);
     if (anilistId) {
       goto(`/anime/${anilistId}`, { replaceState: true });
       return;
     }
-    if (rawId !== $page.params.id) return;
     show = data ?? null;
     if (!show) error = errorDetail(failure) ?? 'TV show entry not found.';
     loading = false;

@@ -152,6 +152,7 @@
 
   /** Load the user's progress for every anime entry this season is made of. */
   async function loadAllSeasonTracking() {
+    const key = loadKey;
     const season =
       seasonNumber === 0
         ? comparison?.specials_season
@@ -177,7 +178,7 @@
         if (data) next[mediaId] = data;
       })
     );
-    trackingByMediaId = next;
+    if (key === loadKey) trackingByMediaId = next;
   }
 
   async function refreshTrackingForMedia(mediaId: string) {

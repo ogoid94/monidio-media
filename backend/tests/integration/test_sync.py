@@ -21,6 +21,7 @@ from app.core.cache import cinemeta_videos_cache
 from app.core.jobs import Job, JobType
 from app.imports.titles import TitleRef, _prewarm_details, resolve_titles
 from app.main import app
+from app.screen.client import TmdbApiError
 from app.sync import job as sync_job
 from app.sync.models import SyncConnection, SyncItem
 from app.sync.router import get_http
@@ -927,3 +928,31 @@ async def test_delete_all_data_also_disconnects(me: App) -> None:
     await me.connect_stremio()  # brings the history back
     await me.finish()
     assert await me.positions() == [("Show", 1, 1)]
+
+
+@pytest.mark.parametrize("bad", [("movie", 6001), ("tv", 5001)])
+async def test_one_title_tmdb_does_not_answer_for(
+    me: App, monkeypatch: pytest.MonkeyPatch, bad: tuple[str, int]
+) -> None:
+    """TMDB knows the IMDb IDs of anime; without one the title is sent later (SY-9)."""
+    await me.connect_stremio()
+    await me.finish()
+    await me.log(await me.media_id("Walls"), None, 1)
+    await me.log(await me.media_id("Walls Film"), None, 1)
+    fetch = me.tmdb.fetch_details
+
+    async def fetch_others(kind: str, tmdb_id: int, **extra: Any) -> dict[str, Any]:
+        if (kind, tmdb_id) == bad:
+            raise TmdbApiError("HTTP 500")
+        return await fetch(kind, tmdb_id, **extra)
+
+    monkeypatch.setattr(me.tmdb, "fetch_details", fetch_others)
+    await me.call("PATCH", "/stremio", send_changes=True)
+    connection = await me.finish()
+    assert set(me.services.library) == {ANIME if bad[0] == "movie" else ANIME_FILM}
+    assert connection["status"] == "error" and "tries them again" in connection["error"]
+
+    monkeypatch.setattr(me.tmdb, "fetch_details", fetch)
+    connection = await me.auto_sync()
+    assert connection["status"] == "ok", connection["error"]
+    assert set(me.services.library) == {ANIME, ANIME_FILM}

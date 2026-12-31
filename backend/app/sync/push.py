@@ -102,6 +102,7 @@ class Pusher:
         self._now = now
         #: Shows that could not be looked up; the next sync tries again
         self.postponed = 0
+        self._unclear_movies: set[int] = set()
 
     async def run(self, since: datetime | None) -> int:
         """Return how many titles were sent."""
@@ -218,7 +219,11 @@ class Pusher:
                 item,
             )
         in_movies = {id(item) for item in movies.values()}
-        series = {k: item for k, item in entries.items() if id(item) not in in_movies}
+        series = {
+            k: item
+            for k, item in entries.items()
+            if id(item) not in in_movies and k not in self._unclear_movies
+        }
         for imdb_id, (show, positions) in (await self._find_anime_shows(session, series)).items():
             watched = {}
             members = [series[anilist_id] for anilist_id in positions]
@@ -250,7 +255,11 @@ class Pusher:
             for tmdb_id, anilist_id in single.items()
             if [m.media_id for m in lookup.get(tmdb_id, ())] == [entries[anilist_id].media.id]
         }
-        imdb_ids = await fetch_imdb_ids(session, "movie", list(whole), tmdb_client=self._tmdb)
+        imdb_ids, failed = await fetch_imdb_ids(
+            session, "movie", list(whole), tmdb_client=self._tmdb
+        )
+        self.postponed += len(failed)
+        self._unclear_movies = {single[tmdb_id] for tmdb_id in failed}
         return {imdb_id: whole[tmdb_id] for tmdb_id, imdb_id in imdb_ids.items()}
 
     async def _find_anime_shows(
@@ -263,10 +272,12 @@ class Pusher:
         """
         found = await find_tmdb_titles(session, entries.keys(), "tmdb_show")
         tmdb_ids = sorted({tmdb_id for ids in found.values() for tmdb_id in ids})
-        imdb_ids = await fetch_imdb_ids(session, "tv", tmdb_ids, tmdb_client=self._tmdb)
+        imdb_ids, failed = await fetch_imdb_ids(session, "tv", tmdb_ids, tmdb_client=self._tmdb)
         tvdb_ids = await find_tvdb_shows(session, imdb_ids.keys())
         result: dict[str, tuple[Series, dict[int, dict[int, list[str]]]]] = {}
-        assigned: set[int] = set()
+        # Entries of a show without an answer must not end up on another show meanwhile
+        assigned = {anilist_id for anilist_id, ids in found.items() if failed.intersection(ids)}
+        self.postponed += len(failed)
         failures = 0
         for tmdb_id, imdb_id in sorted(imdb_ids.items()):
             try:
@@ -277,7 +288,6 @@ class Pusher:
             except UpstreamError:
                 failures += 1
                 self.postponed += 1
-                # They must not end up on another show meanwhile
                 assigned |= {anilist_id for anilist_id, ids in found.items() if tmdb_id in ids}
                 continue
             keys = {episode_key(video.season, video.episode) for video in show.videos}

@@ -284,11 +284,12 @@ async def reconcile_trakt_export(
 
     # 6. Reconcile custom lists
     for cl in parsed.lists:
-        lst_stmt = select(List).where(
-            List.user_id == user_id,
-            List.kind == "custom",
-            List.name == cl.name,
-        ).order_by(List.created_at, List.id).limit(1)  # names can be used twice
+        lst_stmt = (
+            select(List)
+            .where(List.user_id == user_id, List.kind == "custom", List.name == cl.name)
+            .order_by(List.created_at, List.id)  # names can be used twice
+            .limit(1)
+        )
         lst = (await session.execute(lst_stmt)).scalar_one_or_none()
         if lst is None:
             lst = List(

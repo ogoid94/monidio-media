@@ -18,8 +18,9 @@ from app.anime.service import (
     load_anime_show_lookup,
 )
 from app.catalog.service import Media
+from app.core.upstream import UpstreamError
 from app.screen.service import TmdbApiClient, fetch_imdb_ids, get_screen_summaries_by_media_ids
-from app.sync.accounts import Account, Outgoing
+from app.sync.accounts import MAX_FAILURES_IN_A_ROW, Account, Outgoing
 from app.sync.cinemeta import CinemetaClient, Series
 from app.sync.ledger import Ledger
 from app.sync.remote import WHOLE, Kind, RemoteTitle, episode_key, is_imdb_id
@@ -99,6 +100,8 @@ class Pusher:
         self._cinemeta = cinemeta
         self._tmdb = tmdb_client
         self._now = now
+        #: Shows that could not be looked up; the next sync tries again
+        self.postponed = 0
 
     async def run(self, since: datetime | None) -> int:
         """Return how many titles were sent."""
@@ -110,6 +113,7 @@ class Pusher:
         if not outgoing:
             return 0
         sent = await self._account.send(outgoing, self._now)
+        self.postponed += sent.postponed
         media_ids = {(o.title.kind, o.title.external_id): o.media_id for o in outgoing}
         await self._ledger.save_sent(
             sent.titles, [media_ids[(title.kind, title.external_id)] for title in sent.titles]
@@ -263,8 +267,19 @@ class Pusher:
         tvdb_ids = await find_tvdb_shows(session, imdb_ids.keys())
         result: dict[str, tuple[Series, dict[int, dict[int, list[str]]]]] = {}
         assigned: set[int] = set()
+        failures = 0
         for tmdb_id, imdb_id in sorted(imdb_ids.items()):
-            show = await self._cinemeta.fetch_series(imdb_id)
+            try:
+                if failures >= MAX_FAILURES_IN_A_ROW:
+                    raise UpstreamError("Stremio's catalogue is not available right now.")
+                show = await self._cinemeta.fetch_series(imdb_id)
+                failures = 0
+            except UpstreamError:
+                failures += 1
+                self.postponed += 1
+                # They must not end up on another show meanwhile
+                assigned |= {anilist_id for anilist_id, ids in found.items() if tmdb_id in ids}
+                continue
             keys = {episode_key(video.season, video.episode) for video in show.videos}
             show_id = tvdb_ids.get(tmdb_id, tmdb_id)
             last_episodes: dict[tuple[int, int], int] = {}

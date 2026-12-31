@@ -17,13 +17,19 @@ x-settings: &settings
   OPENLIBRARY_CONTACT: "${OPENLIBRARY_CONTACT:-}"
   TZ: "${TZ:-Europe/Zurich}"
 
+# pull_policy: Portainer otherwise keeps the old version on "Pull and redeploy"
 services:
   migrate:
+    pull_policy: build
     environment: *settings
   app:
+    pull_policy: build
     environment: *settings
     # Not 8000, because Portainer often uses that port itself
     ports: !override
       - "${PORT:-8020}:8000"
   worker:
+    pull_policy: build
     environment: *settings
+  backup:
+    pull_policy: build

@@ -2157,11 +2157,13 @@ def test_portainer_file_passes_the_settings_on() -> None:
     with open(os.path.join(REPO_ROOT, "compose.portainer.yaml"), encoding="utf-8") as f:
         raw = f.read()
     services = yaml.safe_load(raw.replace("!override", ""))["services"]
-    assert set(services) == {"migrate", "app", "worker"}
-    for service in services.values():
-        settings = service["environment"]
+    assert set(services) == {"migrate", "app", "worker", "backup"}
+    # Without it, "Pull and redeploy" keeps the old version
+    assert all(service["pull_policy"] == "build" for service in services.values())
+    for name in ("migrate", "app", "worker"):
+        settings = services[name]["environment"]
         assert set(settings) == set(template) - {"ENV", "DEV_AUTH_EMAIL"}
-        assert all(value.startswith("${" + name + ":") for name, value in settings.items())
+        assert all(value.startswith("${" + key + ":") for key, value in settings.items())
     assert services["app"]["ports"] == ["${PORT:-8020}:8000"]
 
 

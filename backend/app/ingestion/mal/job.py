@@ -5,15 +5,16 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.datetime_utils import current_anime_season
 from app.core.db import async_session_maker
 from app.ingestion.mal.client import SEASONS, MalScraperClient
-from app.ingestion.models import mal_stats_table
+from app.ingestion.mal.stats import upsert_mal_stats_batch
+from app.ingestion.mal.upload import run_mal_upload
 from app.ingestion.runs import (
     complete_ingestion_run,
     fail_ingestion_run,
@@ -48,31 +49,6 @@ def compute_target_seasons(
     return pairs
 
 
-async def upsert_mal_stats_batch(
-    session: AsyncSession,
-    rows: list[dict[str, Any]],
-) -> int:
-    """Upsert a batch of MAL stats into mal_stats table."""
-    if not rows:
-        return 0
-    now = datetime.now(UTC)
-    values = [{**r, "refreshed_at": now} for r in rows]
-    for i in range(0, len(values), 1000):
-        chunk = values[i : i + 1000]
-        insert_stmt = pg_insert(mal_stats_table).values(chunk)
-        upsert_stmt = insert_stmt.on_conflict_do_update(
-            index_elements=["mal_id"],
-            set_={
-                "score": insert_stmt.excluded.score,
-                "members": insert_stmt.excluded.members,
-                "mal_url": insert_stmt.excluded.mal_url,
-                "refreshed_at": insert_stmt.excluded.refreshed_at,
-            },
-        )
-        await session.execute(upsert_stmt)
-    return len(values)
-
-
 async def run_mal_sync(
     job_id: uuid.UUID,
     payload: dict[str, Any],
@@ -81,10 +57,14 @@ async def run_mal_sync(
     mal_client: MalScraperClient | None = None,
     started_by: uuid.UUID | None = None,
 ) -> dict[str, Any]:
-    """Execute the MAL seasonal HTML scraper sync job."""
+    """Execute the MAL seasonal HTML scraper sync job, or load an uploaded file (`stored_path`)."""
     maker = session_factory or async_session_maker
     if not started_by and payload and payload.get("started_by"):
         started_by = uuid.UUID(str(payload["started_by"]))
+    if payload and payload.get("stored_path"):
+        return await run_mal_upload(
+            job_id, Path(str(payload["stored_path"])), session_factory=maker, started_by=started_by
+        )
 
     async with maker() as session:
         run = await start_ingestion_run(session, source="mal", started_by=started_by)

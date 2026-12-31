@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2026-12-31 — MyAnimeList file
+
+| ID | Topic | Decision |
+|---|---|---|
+| R109 | MAL file instead of the AniList file | Amends R57 and R101. The upload on the Admin page takes MyAnimeList scores and member counts, because `mal_sync` only reads the seasons since last year. AniList needs no file: `anilist_ingest` downloads the dataset without an account. Its upload stays available through the API only. |
+
 ### 2026-12-31 — Fixes after the code review
 
 | ID | Topic | Decision |

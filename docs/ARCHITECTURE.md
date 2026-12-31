@@ -159,7 +159,7 @@ Boundary rules:
 | Job | Lane | Trigger | Notes |
 |---|---|---|---|
 | `anilist_ingest` | bulk | Daily 04:30 (enqueued) + admin button + admin upload | INGESTION §1 (one-time Kaggle seed + incremental GraphQL sync) |
-| `mal_sync` | bulk | Admin button | INGESTION §2 (MAL seasonal HTML scraper) |
+| `mal_sync` | bulk | Admin button + admin upload | INGESTION §2 (MAL seasonal HTML scraper) |
 | `imdb_refresh` | bulk | Admin button | INGESTION §3 |
 | `anibridge_sync` | bulk | Daily 04:45 (enqueued) + admin button | INGESTION §4 (AniBridge mappings.json) |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
@@ -360,13 +360,13 @@ service (§2).
 | Max upload size | 50 MB, anime catalogue 1 GB (checked while streaming; reject with 413) |
 | Max decompressed size (ZIP / .gz) | 500 MB total, anime catalogue 2 GB |
 | Max files in a ZIP | 1 000 |
-| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz`; HowLongToBeat: `.csv`; board games (admin): `.csv`; anime catalogue (admin): `.csv`, `.zip` |
+| Allowed types | Trakt: `.zip`, `.json`; MAL: `.xml`, `.xml.gz`; HowLongToBeat: `.csv`; board games (admin): `.csv`; anime catalogue and MAL statistics (admin): `.csv`, `.zip` |
 
 - ZIP entries with absolute paths, `..` segments, symlinks or drive letters → reject the upload.
   Never extract to disk by entry name; read entries in memory-bounded streams.
 - Stored as `uploads/<user_id>/<uuid>` (random name); the original filename is kept only in
   `import_runs.file_name` and never used as a path. Users can see only their own runs.
-- The input file is deleted when its job (`import_file`, `boardgame_import`, `anilist_ingest`) reaches
+- The input file is deleted when its job (`import_file`, `boardgame_import`, `anilist_ingest`, `mal_sync`) reaches
   `done` or `failed`.
 - Cloudflare refuses uploads over 100 MB (free plan): upload a larger anime file as a ZIP, or at
   `http://<server>:8000` while the app runs in development mode.

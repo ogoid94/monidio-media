@@ -274,6 +274,6 @@ then sends the app's changes if the user allowed that (PRD §14).
   changed since the last upload. IDs: the known one, else IMDb, for Nuvio also TMDB.
 - Stremio: items are read again right before writing, unknown fields are kept, `lastWatched` only
   moves forward, and an item whose list of watched episodes can't be read is never written.
-- A show that Cinemeta doesn't answer for is skipped and tried again by the next sync; the rest is
-  sent. After three failures in a row no more shows are looked up in that sync.
+- A title that Cinemeta or TMDB doesn't answer for is skipped and tried again by the next sync; the rest is
+  sent. After three failures in a row no more titles are looked up there in that sync.
 - Anime: AniList episodes become the show's episodes (TVDB numbers), as far as Cinemeta has them.

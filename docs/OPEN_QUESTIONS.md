@@ -12,7 +12,7 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 | ID | Topic | Decision |
 |---|---|---|
-| R106 | Fixes after the code review | **Delete All Data** also disconnects Stremio and Nuvio. Before, the sync still knew the deleted history and never brought it back, not even after connecting again. **Backups:** old files are only deleted after a successful backup. **AniList:** a first load that stopped halfway is repeated (NF-8). **Sync:** one show without an answer from Cinemeta no longer stops everything else from being sent (SY-9). **Trakt:** of several lists with the same name, the oldest gets the imported titles. **Statistics:** an episode that IMDb lists twice counts once, with the entry that has more votes. |
+| R106 | Fixes after the code review | **Delete All Data** also disconnects Stremio and Nuvio. Before, the sync still knew the deleted history and never brought it back, not even after connecting again. **Backups:** old files are only deleted after a successful backup. **AniList:** a first load that stopped halfway is repeated (NF-8). **Sync:** one title without an answer from Cinemeta or TMDB no longer stops everything else from being sent (SY-9). **Trakt:** of several lists with the same name, the oldest gets the imported titles. **Statistics:** an episode that IMDb lists twice counts once, with the entry that has more votes. |
 
 ### 2026-12-29 — One settings file
 

@@ -58,7 +58,7 @@
   <a href={mediaHref(event)} class="block">
     <div
       data-on-dark
-      class="relative aspect-video rounded-[12px] overflow-hidden bg-[#080a12] border border-white/10"
+      class="relative aspect-video rounded-[6px] overflow-hidden bg-[#181213] border border-white/10"
     >
       <Cover
         path={event.poster_path}
@@ -70,13 +70,13 @@
       />
       <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
       <span
-        class="absolute left-2 bottom-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] font-semibold text-white"
+        class="absolute left-2 bottom-2 px-2 py-0.5 rounded-[4px] bg-black/60 backdrop-blur-sm text-[10px] font-semibold text-white"
       >
         {timeLabel}
       </span>
       {#if event.play_index > 1}
         <span
-          class="absolute right-2 bottom-2 px-2 py-0.5 rounded-full bg-amber-500/85 text-[10px] font-bold text-black"
+          class="absolute right-2 bottom-2 px-2 py-0.5 rounded-[4px] bg-amber-500/85 text-[10px] font-bold text-black"
         >
           Play {event.play_index}
         </span>
@@ -106,13 +106,13 @@
     <div
       data-on-dark
       role="menu"
-      class="absolute top-12 md:top-10 right-1.5 z-30 w-40 rounded-[12px] bg-[#0b0e18]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1"
+      class="absolute top-12 md:top-10 right-1.5 z-30 w-40 rounded-[6px] bg-[#1e1819]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1"
     >
       <button
         type="button"
         role="menuitem"
         on:click|stopPropagation={openEdit}
-        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-xs font-medium text-slate-200 hover:bg-white/10"
+        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[6px] text-xs font-medium text-slate-200 hover:bg-white/10"
       >
         Edit date
       </button>
@@ -123,7 +123,7 @@
           menuOpen = false;
           dispatch('deleteEvent', event.id);
         }}
-        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-xs font-medium text-rose-300 hover:bg-rose-500/15"
+        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[6px] text-xs font-medium text-rose-300 hover:bg-rose-500/15"
       >
         Remove from history
       </button>
@@ -134,7 +134,7 @@
     <form
       data-on-dark
       on:submit|preventDefault={submitDate}
-      class="absolute top-10 right-1.5 left-1.5 z-30 rounded-[12px] bg-[#0b0e18]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-2 space-y-2"
+      class="absolute top-10 right-1.5 left-1.5 z-30 rounded-[6px] bg-[#1e1819]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-2 space-y-2"
     >
       <input type="datetime-local" bind:value={editDateVal} class="glass-input w-full" />
       <div class="flex justify-end gap-1.5">
@@ -147,7 +147,7 @@
   <div class="mt-2 min-w-0">
     <a
       href={mediaHref(event)}
-      class="block text-[13px] font-semibold text-slate-100 truncate hover:text-indigo-300 transition-colors"
+      class="block text-[13px] font-semibold text-slate-100 truncate hover:text-accent-300 transition-colors"
       title={event.title}
     >
       {event.title}

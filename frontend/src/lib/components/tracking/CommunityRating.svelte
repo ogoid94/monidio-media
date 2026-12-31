@@ -10,7 +10,7 @@
   const STYLES = {
     tmdb: { icon: 'w-11 h-5', hover: 'hover:!border-cyan-400/50' },
     imdb: { icon: 'w-11 h-5', hover: 'hover:!border-amber-400/50' },
-    mal: { icon: 'w-5 h-5', hover: 'hover:!border-indigo-400/50' },
+    mal: { icon: 'w-5 h-5', hover: 'hover:!border-accent-400/50' },
     anilist: { icon: 'w-5 h-5', hover: 'hover:!border-sky-400/50' }
   };
 

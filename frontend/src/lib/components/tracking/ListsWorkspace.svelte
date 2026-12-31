@@ -324,8 +324,8 @@
           <a
             href="/lists/{lst.id}"
             on:click={() => selectList(lst.id)}
-            class="w-full text-left p-3 rounded-[10px] border transition-colors flex items-center justify-between {selectedListId === lst.id
-              ? 'glass-control-active'
+            class="w-full text-left p-3 rounded-[6px] border transition-colors flex items-center justify-between {selectedListId === lst.id
+              ? 'border-accent-400 bg-white/[0.06] text-white shadow-[inset_3px_0_0_#f2415a]'
               : 'glass-inset hover:border-white/15 text-slate-300'}"
           >
             <div class="min-w-0 pr-2">
@@ -339,7 +339,7 @@
                 <p class="text-[11px] text-slate-400 truncate max-w-[180px] mt-0.5">{lst.description}</p>
               {/if}
             </div>
-            <span class="text-xs text-slate-400 font-mono shrink-0">{lst.item_count}</span>
+            <span class="text-xs text-slate-400 shrink-0">{lst.item_count}</span>
           </a>
         {/each}
       </div>
@@ -392,7 +392,7 @@
                   <button
                     type="button"
                     on:click={pickRandomItem}
-                    class="glass-control !border-indigo-400/40 !text-indigo-200 hover:!bg-indigo-500/20"
+                    class="glass-control"
                   >
                     Random Pick
                   </button>
@@ -435,9 +435,9 @@
         </div>
 
         {#if selectionMode && items.length > 0}
-          <div class="glass-card p-3.5 border-indigo-400/35 flex flex-wrap items-center justify-between gap-3">
+          <div class="glass-card p-3.5 border-accent-400/35 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2 text-xs">
-              <span class="font-semibold text-indigo-200">{selectedMediaIds.length} selected</span>
+              <span class="font-semibold text-accent-200">{selectedMediaIds.length} selected</span>
               <button type="button" on:click={selectAllItems} class="glass-control !h-7 !px-2.5 !text-[11px]">
                 Select All
               </button>
@@ -462,8 +462,8 @@
               <div class="space-y-2.5">
                 {#if group.label}
                   <div class="flex items-center justify-between px-1">
-                    <h3 class="bento-label text-indigo-400">{group.label}</h3>
-                    <span class="text-xs text-slate-400 font-mono">
+                    <h3 class="bento-label text-accent-400">{group.label}</h3>
+                    <span class="text-xs text-slate-400">
                       {group.items.length} {group.items.length === 1 ? 'item' : 'items'}
                     </span>
                   </div>

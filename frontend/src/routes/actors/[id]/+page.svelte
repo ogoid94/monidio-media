@@ -123,7 +123,7 @@
         <!-- Interactive 3D Tilt Portrait (2:3, no overlay buttons) -->
         <div
           use:tilt
-          class="w-36 sm:w-44 md:w-[230px] aspect-[2/3] rounded-[16px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#080a12]"
+          class="w-36 sm:w-44 md:w-[230px] aspect-[2/3] rounded-[6px] overflow-hidden border border-white/15 shadow-2xl shrink-0 relative self-center md:self-start bg-[#181213]"
         >
           {#if person.profile_path}
             <img
@@ -145,7 +145,7 @@
                 {person.name}
               </h1>
               {#if person.known_for_department}
-                <span class="meta-chip !border-indigo-400/35 !bg-indigo-500/15 !text-indigo-200">
+                <span class="meta-chip !border-accent-400/35 !bg-accent-500/15 !text-accent-200">
                   {person.known_for_department}
                 </span>
               {/if}
@@ -158,7 +158,7 @@
                   <span class="text-slate-400">Born:</span>
                   <span>{formatIsoDateLong(person.birthday)}</span>
                   {#if age != null && !person.deathday}
-                    <span class="font-mono text-slate-400">({age}y)</span>
+                    <span class="text-slate-400">({age}y)</span>
                   {/if}
                 </span>
               {/if}
@@ -167,7 +167,7 @@
                   <span class="text-slate-400">Died:</span>
                   <span>{formatIsoDateLong(person.deathday)}</span>
                   {#if age != null}
-                    <span class="font-mono text-slate-400">(aged {age})</span>
+                    <span class="text-slate-400">(aged {age})</span>
                   {/if}
                 </span>
               {/if}
@@ -179,7 +179,7 @@
               {/if}
               <span class="meta-chip">
                 <span class="text-slate-400">Credits:</span>
-                <span class="font-mono font-semibold text-white">{allCredits.length}</span>
+                <span class="font-semibold text-white">{allCredits.length}</span>
               </span>
             </div>
           </div>
@@ -224,7 +224,7 @@
                 <button
                   type="button"
                   on:click={() => (bioExpanded = !bioExpanded)}
-                  class="text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+                  class="text-xs font-semibold text-accent-300 hover:text-accent-200 transition-colors"
                 >
                   {bioExpanded ? 'Show less' : 'Read full biography'}
                 </button>
@@ -244,7 +244,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 class="text-lg font-semibold text-white">Starring In</h2>
-          <p class="text-xs text-slate-400 font-mono">
+          <p class="text-xs text-slate-400">
             Showing {visibleCredits.length} of {filteredCredits.length} titles
           </p>
         </div>
@@ -318,7 +318,7 @@
                 status={credit.library_status ?? null}
               />
               <p
-                class="px-1 text-[11px] text-indigo-300/90 font-medium line-clamp-1 min-h-[1rem]"
+                class="mt-1 text-[11px] text-accent-300/90 font-medium line-clamp-1 min-h-[1rem]"
                 title={credit.character ? `as ${credit.character}` : undefined}
               >
                 {credit.character ? `as ${credit.character}` : ''}
@@ -334,7 +334,7 @@
               on:click={loadMore}
               class="glass-control !px-6"
             >
-              Load More <span class="font-mono text-slate-400">({remainingCount} remaining)</span>
+              Load More <span class="text-slate-400">({remainingCount} remaining)</span>
             </button>
           </div>
         {/if}

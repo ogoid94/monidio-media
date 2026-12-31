@@ -12,7 +12,7 @@
         href={shot.url}
         target="_blank"
         rel="noopener noreferrer"
-        class="shrink-0 w-64 sm:w-80 aspect-video rounded-[12px] overflow-hidden border border-white/10 bg-[#080a12] snap-start"
+        class="shrink-0 w-64 sm:w-80 aspect-video rounded-[6px] overflow-hidden border border-white/10 bg-[#181213] snap-start"
       >
         <img
           src={shot.thumbnail_url}

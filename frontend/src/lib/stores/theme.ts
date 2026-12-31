@@ -8,8 +8,8 @@ export type ResolvedTheme = 'light' | 'dark';
 const STORAGE_KEY = 'monidio_appearance';
 /** Used until December 2026: one tap on the header button pinned the theme for good. */
 const OLD_STORAGE_KEY = 'monidio_theme';
-const LIGHT_THEME_COLOR = '#f5f6fa';
-const DARK_THEME_COLOR = '#06070b';
+const LIGHT_THEME_COLOR = '#fbf8f7';
+const DARK_THEME_COLOR = '#120e0f';
 
 function readStoredPreference(): ThemePreference {
   if (!browser) return 'system';

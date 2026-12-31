@@ -56,10 +56,10 @@
   }
 </script>
 
-<div class="glass-card p-3.5 border-indigo-400/35 space-y-3">
+<div class="glass-card p-3.5 border-accent-400/35 space-y-3">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-2 text-xs">
-      <span class="font-semibold text-indigo-200">{selectedIds.length} selected</span>
+      <span class="font-semibold text-accent-200">{selectedIds.length} selected</span>
       <button type="button" on:click={() => dispatch('selectAll')} class="glass-control !h-7 !px-2.5 !text-[11px]">
         Select All
       </button>
@@ -115,7 +115,7 @@
   </div>
 
   {#if confirmBulkDelete && selectedIds.length > 0}
-    <div class="p-3 rounded-[10px] bg-rose-950/40 border border-rose-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div class="p-3 rounded-[6px] bg-rose-950/40 border border-rose-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
       <span class="text-rose-200 font-medium">
         Remove {selectedIds.length} selected {selectedIds.length === 1 ? 'entry' : 'entries'} and their history from your library?
       </span>
@@ -124,7 +124,7 @@
           type="button"
           disabled={applyingBulk}
           on:click={() => runBulkAction('delete')}
-          class="px-3 py-1 rounded-[8px] bg-rose-600 hover:bg-rose-500 text-white font-semibold disabled:opacity-50"
+          class="px-3 py-1 rounded-[6px] bg-rose-600 hover:bg-rose-500 text-white font-semibold disabled:opacity-50"
         >
           {applyingBulk ? 'Removing...' : 'Confirm Remove'}
         </button>

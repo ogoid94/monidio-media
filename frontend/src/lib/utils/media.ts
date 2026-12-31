@@ -176,7 +176,7 @@ export function parseLibraryStatus(value: string | null): LibraryStatus | '' {
 
 export function tmdbImageUrl(
   path: string | null | undefined,
-  size: 'w200' | 'w300' | 'w500' | 'original' = 'w200'
+  size: 'w200' | 'w300' | 'w500' | 'w1280' | 'original' = 'w200'
 ): string | null {
   if (!path) return null;
   return path.startsWith('http') ? path : `https://image.tmdb.org/t/p/${size}${path}`;
@@ -251,10 +251,10 @@ export function airedAnimeEpisodes(anime: {
 }
 
 export const LIBRARY_STATUS_DOT: Record<string, string> = {
-  plan_to_watch: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]',
-  watching: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
-  completed: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
-  dropped: 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
+  plan_to_watch: 'bg-cyan-400',
+  watching: 'bg-amber-400',
+  completed: 'bg-emerald-400',
+  dropped: 'bg-slate-400'
 };
 
 export const OWNERSHIP_LABELS: Record<Ownership, string> = {

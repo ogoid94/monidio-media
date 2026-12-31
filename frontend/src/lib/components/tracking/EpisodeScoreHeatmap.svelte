@@ -24,10 +24,10 @@
 
   function getScoreColorClass(score: number | null, released: boolean): string {
     if (!released) {
-      return 'bg-black/30 text-slate-600 border-dashed border-white/10 opacity-60';
+      return 'bg-black/20 text-slate-300 border-dashed border-white/15';
     }
-    if (score == null) return 'bg-white/[0.04] text-slate-500 border-white/10';
-    if (score >= 9.0) return 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45 shadow-[0_0_12px_rgba(16,185,129,0.2)]';
+    if (score == null) return 'bg-white/[0.04] text-slate-400 border-white/10';
+    if (score >= 9.0) return 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45';
     if (score >= 8.3) return 'bg-emerald-500/14 text-emerald-300 border-emerald-400/30';
     if (score >= 7.8) return 'bg-teal-500/14 text-teal-200 border-teal-400/30';
     if (score >= 7.2) return 'bg-sky-500/14 text-sky-200 border-sky-400/30';
@@ -63,8 +63,8 @@
         Episode Score Heatmap
       </h2>
       {#if seasonAvg}
-        <span class="meta-chip !font-mono !font-semibold !text-amber-400">
-          ★ {seasonAvg} <span class="text-[10px] text-slate-400 font-sans">avg</span>
+        <span class="meta-chip !font-semibold !text-amber-400">
+          ★ {seasonAvg} <span class="text-[10px] text-slate-400">avg</span>
         </span>
       {/if}
     </div>
@@ -88,10 +88,10 @@
           type="button"
           on:click={() => dispatch('select', ep.episode_number)}
           title={`E${ep.episode_number}: ${ep.name} — ${!released ? `Unreleased (Airs ${formatShortDate(ep.air_date) ?? 'TBA'})` : score != null ? `${score.toFixed(1)}/10` : 'No score'}`}
-          class="p-2 rounded-[12px] border flex flex-col items-center justify-center gap-1 transition-all duration-150 hover:scale-105 hover:z-10 focus:outline-none focus:ring-2 focus:ring-indigo-400/50 {getScoreColorClass(score, released)}"
+          class="p-2 rounded-[6px] border flex flex-col items-center justify-center gap-1 transition-all duration-150 hover:scale-105 hover:z-10 focus:outline-none focus:ring-2 focus:ring-accent-400/50 {getScoreColorClass(score, released)}"
         >
-          <span class="text-[10px] font-mono opacity-80">E{ep.episode_number}</span>
-          <span class="text-xs font-bold font-mono tracking-tight">
+          <span class="text-[10px]">E{ep.episode_number}</span>
+          <span class="text-xs font-bold tracking-tight">
             {!released ? '—' : score != null ? score.toFixed(1) : '—'}
           </span>
         </button>
@@ -111,7 +111,7 @@
       </div>
 
       {#if maxScore && minScore}
-        <div class="text-slate-400 text-[11px] font-mono">
+        <div class="text-slate-400 text-[11px]">
           High: <span class="text-emerald-400 font-semibold">{maxScore}</span> ·
           Low: <span class="text-rose-400 font-semibold">{minScore}</span>
         </div>

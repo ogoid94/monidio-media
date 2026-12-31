@@ -37,7 +37,7 @@
   >
     <div class="glass-card max-w-sm w-full p-5 space-y-4 border border-white/15 shadow-2xl">
       <div class="flex items-center justify-between">
-        <span class="bento-label text-indigo-300">Tonight&apos;s Random Pick</span>
+        <span class="bento-label text-accent-300">Tonight&apos;s Random Pick</span>
         <button
           type="button"
           on:click={() => dispatch('close')}
@@ -54,15 +54,15 @@
           kind={item.kind}
           size="w300"
           alt={item.title}
-          className="w-20 h-28 rounded-[12px]"
+          className="w-20 h-28 rounded-[6px]"
         />
 
         <div class="min-w-0 space-y-1.5">
-          <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">{kindLabel(item.kind)}</span>
+          <span class="meta-chip !py-0.5 !px-2 !text-[10px] font-bold">{kindLabel(item.kind)}</span>
           <h3 id="random-pick-title" class="text-base font-bold text-white leading-snug line-clamp-2">
             {item.title}
           </h3>
-          <p class="text-xs font-mono text-slate-400">
+          <p class="text-xs text-slate-400">
             {formatYear(item.releaseYear)}
             {#if item.rating != null}
               <span> · ★ {item.rating}/10</span>

@@ -1,28 +1,30 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Spatial glass design system — see docs/UI_REVAMP_SPEC.md §2 (R69: dark/light/system, system fonts). */
+/* The Reel theme (R111): warm black, one red, posters first. See docs/UI_REVAMP_SPEC.md. */
 
 @layer base {
   :root {
     color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto,
+    --font-sans: 'Archivo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
       'Helvetica Neue', Arial, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
       'Liberation Mono', monospace;
-    --canvas-bg: #06070b;
-    --hero-fade-solid: #0d1018;
-    --hero-fade-mid: rgba(13, 16, 24, 0.72);
-    --hero-fade-end: rgba(13, 16, 24, 0.25);
-    --hero-fade-bottom: rgba(13, 16, 24, 0.45);
+    --canvas-bg: #120e0f;
+    --hero-fade-solid: #1e1819;
+    --hero-fade-mid: rgba(30, 24, 25, 0.72);
+    --hero-fade-end: rgba(30, 24, 25, 0.25);
+    --hero-fade-bottom: rgba(30, 24, 25, 0.45);
   }
 
   html.light {
     color-scheme: light;
-    --canvas-bg: #f5f6fa;
+    --canvas-bg: #fbf8f7;
     --hero-fade-solid: #ffffff;
     --hero-fade-mid: rgba(255, 255, 255, 0.8);
     --hero-fade-end: rgba(255, 255, 255, 0.28);
@@ -30,15 +32,15 @@
   }
 
   body {
-    @apply bg-[#06070b] text-[#f3f5f8] min-h-screen antialiased overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200;
+    @apply bg-[#120e0f] text-[#f7f3f3] min-h-screen antialiased overflow-x-hidden selection:bg-accent-500/30 selection:text-accent-200;
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     overscroll-behavior-y: none;
   }
 
   html.light body {
-    background-color: #f5f6fa;
-    color: #0f172a;
+    background-color: #fbf8f7;
+    color: #1b1314;
   }
 
   /* The full-viewport fixed feTurbulence noise overlay was removed: it forced a
@@ -56,8 +58,8 @@
 @layer components {
   /* 1. Outer surface cards (14px radius, crisp hairline border, flat dark surface) */
   .glass-card {
-    background-color: #0d1018;
-    border-radius: 14px;
+    background-color: #1e1819;
+    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
@@ -67,31 +69,25 @@
       transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
       border-color 0.25s ease,
       background-color 0.25s ease;
-    background-color: #0d1018;
-    border-radius: 12px;
+    background-color: #1e1819;
+    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
   .glass-card-interactive:hover {
-    background-color: #121622;
+    background-color: #282021;
     border-color: rgba(255, 255, 255, 0.16);
   }
 
-  /* 2. Floating navigation dock (retains backdrop blur as floating chrome) */
-  .glass-dock {
-    background: rgba(13, 16, 24, 0.88);
-    backdrop-filter: blur(28px) saturate(160%);
-    -webkit-backdrop-filter: blur(28px) saturate(160%);
-    border-radius: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  /* 2. Bottom bar on phones */
+  .bottom-bar {
+    background: #1e1819;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   /* 3. High-visibility frosted popovers & dropdowns */
   .glass-popover {
-    background: rgba(14, 17, 26, 0.96);
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    border-radius: 12px;
+    background: #1e1819;
+    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.78);
     scroll-margin-bottom: 8rem;
@@ -99,20 +95,20 @@
 
   /* 4. Inset container wells (tracker bar, segmented switchers, form wells) */
   .glass-inset {
-    background: rgba(8, 10, 16, 0.75);
-    border-radius: 14px;
+    background: rgba(24, 18, 19, 0.75);
+    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.07);
   }
 
   /* 5. Interactive controls (36px height, pill radius) */
   .glass-control {
-    @apply h-9 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
-    background-color: #141824;
+    @apply h-9 px-4 rounded-[6px] text-xs font-semibold inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
+    background-color: #2a2122;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #e2e8f0;
+    color: #e9e2e2;
   }
   .glass-control:hover:not(:disabled) {
-    background-color: #1b2030;
+    background-color: #38292b;
     border-color: rgba(255, 255, 255, 0.2);
     color: #ffffff;
   }
@@ -121,13 +117,13 @@
   }
   /* 6. Primary call-to-action button (crisp solid accent, pill radius) */
   .btn-primary-action {
-    @apply h-9 px-4 rounded-full text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
-    background-color: #4f46e5;
-    border: 1px solid rgba(165, 180, 252, 0.28);
+    @apply h-9 px-4 rounded-[6px] text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
+    background-color: #c9233c;
+    border: 1px solid rgba(255, 179, 188, 0.28);
   }
   .btn-primary-action:hover:not(:disabled) {
-    background-color: #6366f1;
-    border-color: rgba(199, 210, 254, 0.4);
+    background-color: #dd2e48;
+    border-color: rgba(255, 179, 188, 0.4);
   }
   .btn-primary-action:disabled {
     @apply opacity-50 cursor-not-allowed;
@@ -135,54 +131,64 @@
 
   /* 6b. Back / breadcrumb pill (readable above full-bleed hero backdrops) */
   .back-pill {
-    @apply relative z-30 inline-flex items-center gap-1 min-h-8 py-1 pl-2 pr-3.5 rounded-2xl text-xs font-medium text-slate-200 backdrop-blur-md transition-colors;
-    background: rgba(6, 7, 11, 0.55);
+    @apply relative z-30 inline-flex items-center gap-1 min-h-8 py-1 pl-2 pr-3.5 rounded-[6px] text-xs font-medium text-slate-200 backdrop-blur-md transition-colors;
+    background: rgba(18, 14, 15, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
   a.back-pill:hover {
     @apply text-white;
-    background: rgba(6, 7, 11, 0.75);
+    background: rgba(18, 14, 15, 0.75);
+  }
+  /* Season links, over the same image: darker, because they hold red text */
+  .season-pill {
+    @apply relative z-30 inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-xs;
+    background: rgba(18, 14, 15, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  html.light .season-pill {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(27, 19, 20, 0.1);
   }
   html.light input::file-selector-button {
-    color: #4338ca;
+    color: #a81a31;
   }
 
   html.light .back-pill {
-    color: #334155;
+    color: #4f4445;
     background: rgba(255, 255, 255, 0.8);
-    border-color: rgba(15, 23, 42, 0.1);
+    border-color: rgba(27, 19, 20, 0.1);
   }
   html.light a.back-pill:hover {
-    color: #0f172a;
+    color: #1b1314;
     background: #ffffff;
   }
 
   /* 6c. Section title link with arrow (Trakt-style "Title >") */
   .section-link {
-    @apply inline-flex items-center gap-1 text-lg font-bold tracking-tight text-white transition-colors;
+    @apply inline-flex items-center gap-1 text-xl font-extrabold tracking-tight text-white transition-colors;
   }
   .section-link .section-link-arrow {
     @apply w-5 h-5 text-slate-500 transition-transform duration-200;
   }
   .section-link:hover .section-link-arrow {
-    @apply translate-x-0.5 text-indigo-400;
+    @apply translate-x-0.5 text-accent-400;
   }
   .section-link:hover {
-    @apply text-indigo-300;
+    @apply text-accent-300;
   }
   html.light .section-link {
-    color: #0f172a;
+    color: #1b1314;
   }
   html.light .section-link:hover {
-    color: #4338ca;
+    color: #a81a31;
   }
   html.light .section-link:hover .section-link-arrow {
-    color: #4f46e5;
+    color: #c9233c;
   }
 
   /* 7. Metadata chips (genres, studios, companies, languages) */
   .meta-chip {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-slate-200/90 transition-colors;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium text-slate-200/90 transition-colors;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
@@ -191,24 +197,30 @@
     border-color: rgba(255, 255, 255, 0.16);
   }
 
-  .glass-control-active,
+  /* Selected tabs and filters are filled red; switched-on buttons only get lighter, so that the
+     red button stays the main one. A red tint means deleting. */
+  .glass-control-active {
+    background: #c9233c;
+    border-color: #c9233c;
+    color: #ffffff;
+  }
   .glass-control.glass-control-active,
   .glass-control.glass-control-active:hover:not(:disabled),
   .meta-chip.glass-control-active,
   .meta-chip.glass-control-active:hover {
-    background: rgba(99, 102, 241, 0.18);
-    border-color: rgba(129, 140, 248, 0.45);
-    color: #e0e7ff;
+    background: #453536;
+    border-color: #7d6a6c;
+    color: #ffffff;
   }
 
   /* Segmented tab (SegmentedTabs.svelte): finger-sized on phones */
   .segment {
-    @apply shrink-0 whitespace-nowrap h-9 sm:h-8 px-3 sm:px-3.5 rounded-[10px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150;
+    @apply shrink-0 whitespace-nowrap h-9 sm:h-8 px-3 sm:px-3.5 rounded-[4px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150;
   }
 
   /* Small selectable chip for filters */
   .filter-chip {
-    @apply inline-flex items-center gap-1 h-8 sm:h-7 px-3 sm:px-2.5 rounded-full border text-[11px] font-medium touch-manipulation transition-colors duration-150;
+    @apply inline-flex items-center gap-1 h-8 sm:h-7 px-3 sm:px-2.5 rounded-[4px] border text-[11px] font-medium touch-manipulation transition-colors duration-150;
   }
   .filter-chip:not([aria-pressed='true']) {
     border-color: rgba(255, 255, 255, 0.09);
@@ -219,38 +231,38 @@
     background: rgba(255, 255, 255, 0.09);
   }
   html.light .filter-chip:not([aria-pressed='true']) {
-    background: rgba(15, 23, 42, 0.04);
-    border-color: rgba(15, 23, 42, 0.1);
-    color: #334155;
+    background: rgba(27, 19, 20, 0.04);
+    border-color: rgba(27, 19, 20, 0.1);
+    color: #4f4445;
   }
   html.light .filter-chip:not([aria-pressed='true']):hover {
-    background: rgba(15, 23, 42, 0.08);
+    background: rgba(27, 19, 20, 0.08);
   }
 
   .current-badge {
-    @apply text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/35 font-bold uppercase;
+    @apply text-[10px] px-2 py-0.5 rounded-[4px] bg-accent-500/20 text-accent-300 border border-accent-400/35 font-bold uppercase;
   }
 
   /* Handles of the two-ended range slider */
   .range-thumb::-webkit-slider-thumb {
-    @apply pointer-events-auto appearance-none w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-indigo-500 shadow-md;
+    @apply pointer-events-auto appearance-none w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-accent-500 shadow-md;
   }
   .range-thumb::-moz-range-thumb {
-    @apply pointer-events-auto w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-indigo-500 shadow-md;
+    @apply pointer-events-auto w-6 h-6 sm:w-4 sm:h-4 rounded-full bg-white border-2 border-solid border-accent-500 shadow-md;
   }
 
   /* Round icon buttons */
   .round-action {
-    @apply w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-white/15 bg-white/[0.04] text-slate-200 inline-flex items-center justify-center touch-manipulation transition-colors duration-150 disabled:opacity-50;
+    @apply w-10 h-10 sm:w-9 sm:h-9 rounded-[6px] border border-white/15 bg-white/[0.04] text-slate-200 inline-flex items-center justify-center touch-manipulation transition-colors duration-150 disabled:opacity-50;
   }
   .shelf-arrow {
-    @apply w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 inline-flex items-center justify-center transition-colors;
+    @apply w-8 h-8 rounded-[6px] border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 inline-flex items-center justify-center transition-colors;
   }
   html.light .round-action,
   html.light .shelf-arrow {
-    border-color: rgba(15, 23, 42, 0.15);
-    background-color: rgba(15, 23, 42, 0.03);
-    color: #334155;
+    border-color: rgba(27, 19, 20, 0.15);
+    background-color: rgba(27, 19, 20, 0.03);
+    color: #4f4445;
   }
 
   /* Page frame */
@@ -258,10 +270,11 @@
     @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4;
   }
   .page-title {
-    @apply text-2xl font-bold tracking-tight text-white;
+    @apply text-3xl font-black tracking-tight text-white;
+    font-stretch: 115%;
   }
   html.light .page-title {
-    color: #0f172a;
+    color: #1b1314;
   }
 
   /* Poster grids */
@@ -274,160 +287,149 @@
 
   /* 8. Bento card section heading */
   .bento-label {
-    @apply text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400/90;
+    @apply text-[13px] font-bold text-slate-400;
   }
 
   /* 9. Form inputs & selects (16px on touch screens, see the end of this file) */
   .glass-input {
-    @apply rounded-full px-3.5 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
-    background-color: #080a12;
+    @apply rounded-[6px] px-3.5 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
+    background-color: #181213;
     color-scheme: dark;
     border: 1px solid rgba(255, 255, 255, 0.1);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   textarea.glass-input {
-    border-radius: 14px;
+    border-radius: 6px;
   }
   .glass-input:focus {
-    background-color: #0a0d18;
-    border-color: rgba(129, 140, 248, 0.6);
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+    background-color: #1c1516;
+    border-color: rgba(242, 65, 90, 0.6);
+    box-shadow: 0 0 0 2px rgba(201, 35, 60, 0.15);
   }
   select.glass-input option {
-    background-color: #0b0e18;
-    color: #f3f5f8;
+    background-color: #1e1819;
+    color: #f7f3f3;
   }
 
   /* Light theme surface & control overrides */
   html.light .glass-card {
     background-color: #ffffff;
-    border-color: rgba(15, 23, 42, 0.13);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    border-color: rgba(27, 19, 20, 0.13);
+    box-shadow: 0 1px 3px rgba(27, 19, 20, 0.05);
   }
   html.light .glass-card-interactive {
     background-color: #ffffff;
-    border-color: rgba(15, 23, 42, 0.13);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    border-color: rgba(27, 19, 20, 0.13);
+    box-shadow: 0 1px 3px rgba(27, 19, 20, 0.05);
   }
   html.light .glass-card-interactive:hover {
-    background-color: #f8fafc;
-    border-color: rgba(15, 23, 42, 0.22);
+    background-color: #fdfbfa;
+    border-color: rgba(27, 19, 20, 0.22);
   }
-  html.light .glass-dock {
+  html.light .bottom-bar {
     background: #ffffff;
-    border-color: rgba(15, 23, 42, 0.14);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
-  }
-  html.light .glass-dock a:not([aria-current='page']) {
-    color: #334155;
-  }
-  html.light .glass-dock a:not([aria-current='page']) svg {
-    color: #475569;
-  }
-  html.light .glass-dock a[aria-current='page'] {
-    background-color: rgba(79, 70, 229, 0.1);
-    border-color: rgba(79, 70, 229, 0.3);
-    color: #3730a3;
-  }
-  html.light .glass-dock a[aria-current='page'] svg {
-    color: #4f46e5;
+    border-color: rgba(27, 19, 20, 0.13);
   }
   html.light .glass-popover {
-    background: rgba(255, 255, 255, 0.96);
-    border-color: rgba(15, 23, 42, 0.12);
-    box-shadow: 0 14px 36px -6px rgba(15, 23, 42, 0.16);
+    background: #ffffff;
+    border-color: rgba(27, 19, 20, 0.12);
+    box-shadow: 0 14px 36px -6px rgba(27, 19, 20, 0.16);
   }
   html.light .glass-inset {
-    background: #f1f5f9;
-    border-color: rgba(15, 23, 42, 0.12);
+    background: #f5efee;
+    border-color: rgba(27, 19, 20, 0.12);
   }
   html.light .glass-control {
     background-color: #ffffff;
-    border-color: rgba(15, 23, 42, 0.15);
-    color: #1e293b;
+    border-color: rgba(27, 19, 20, 0.15);
+    color: #2f2526;
   }
   html.light .glass-control:hover:not(:disabled) {
-    background-color: #f1f5f9;
-    border-color: rgba(15, 23, 42, 0.22);
-    color: #0f172a;
+    background-color: #f5efee;
+    border-color: rgba(27, 19, 20, 0.22);
+    color: #1b1314;
   }
   html.light .meta-chip {
-    background: rgba(15, 23, 42, 0.04);
-    border-color: rgba(15, 23, 42, 0.09);
-    color: #334155;
+    background: rgba(27, 19, 20, 0.04);
+    border-color: rgba(27, 19, 20, 0.09);
+    color: #4f4445;
   }
   html.light .meta-chip:hover {
-    background: rgba(15, 23, 42, 0.08);
-    border-color: rgba(15, 23, 42, 0.16);
+    background: rgba(27, 19, 20, 0.08);
+    border-color: rgba(27, 19, 20, 0.16);
   }
-  html.light .glass-control-active,
+  html.light .glass-control-active {
+    background: #c9233c;
+    border-color: #c9233c;
+    color: #ffffff;
+  }
   html.light .glass-control.glass-control-active,
   html.light .glass-control.glass-control-active:hover:not(:disabled),
   html.light .meta-chip.glass-control-active,
   html.light .meta-chip.glass-control-active:hover {
-    background: rgba(79, 70, 229, 0.1);
-    border-color: rgba(79, 70, 229, 0.35);
-    color: #4338ca;
+    background: #efe3e2;
+    border-color: #a89b9c;
+    color: #1b1314;
   }
   html.light .bento-label {
-    color: #475569;
+    color: #665a5b;
   }
   html.light .glass-input {
     background-color: #ffffff;
-    color: #0f172a;
+    color: #1b1314;
     color-scheme: light;
-    border-color: rgba(15, 23, 42, 0.16);
+    border-color: rgba(27, 19, 20, 0.16);
   }
   html.light .glass-input::placeholder {
-    color: #94a3b8;
+    color: #a89b9c;
   }
   html.light .glass-input:focus {
     background-color: #ffffff;
-    border-color: #6366f1;
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.16);
+    border-color: #dd2e48;
+    box-shadow: 0 0 0 2px rgba(201, 35, 60, 0.16);
   }
   html.light select.glass-input option {
     background-color: #ffffff;
-    color: #0f172a;
+    color: #1b1314;
   }
 }
 
 /* Light-mode utility contrast mapping (preserves dark poster overlays marked with [data-on-dark]) */
-html.light .text-white:not(.btn-primary-action):not(.bg-indigo-500):not(.bg-indigo-600):not(.bg-rose-600):not(.bg-emerald-600):not([data-on-dark]):not([data-on-dark] *) {
-  color: #0f172a;
+html.light .text-white:not(.btn-primary-action):not(.bg-accent-500):not(.bg-accent-600):not(.bg-rose-600):not(.bg-emerald-600):not([data-on-dark]):not([data-on-dark] *) {
+  color: #1b1314;
 }
 html.light .text-slate-100:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-slate-200:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-slate-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-slate-300\/90:not([data-on-dark]):not([data-on-dark] *) {
-  color: #1e293b;
+  color: #2f2526;
 }
 html.light .text-slate-400:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-slate-500:not([data-on-dark]):not([data-on-dark] *) {
-  color: #334155;
+  color: #4f4445;
 }
 html.light .text-slate-600:not([data-on-dark]):not([data-on-dark] *) {
-  color: #475569;
+  color: #665a5b;
 }
 html.light .hover\:text-white:hover:not(.btn-primary-action):not([data-on-dark]):not([data-on-dark] *) {
-  color: #0f172a;
+  color: #1b1314;
 }
 html.light .hover\:text-slate-100:hover:not([data-on-dark]):not([data-on-dark] *),
 html.light .hover\:text-slate-200:hover:not([data-on-dark]):not([data-on-dark] *) {
-  color: #0f172a;
+  color: #1b1314;
 }
-html.light .text-indigo-200:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-indigo-300:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-indigo-300\/85:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-indigo-300\/90:not([data-on-dark]):not([data-on-dark] *),
-html.light .text-indigo-400:not([data-on-dark]):not([data-on-dark] *) {
-  color: #4338ca;
+html.light .text-accent-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-accent-300:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-accent-300\/85:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-accent-300\/90:not([data-on-dark]):not([data-on-dark] *),
+html.light .text-accent-400:not([data-on-dark]):not([data-on-dark] *) {
+  color: #a81a31;
 }
 html.light .text-emerald-100:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-200:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-400:not([data-on-dark]):not([data-on-dark] *) {
-  color: #047857;
+  color: #04684c;
 }
 html.light .text-amber-100:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-200:not([data-on-dark]):not([data-on-dark] *),
@@ -436,7 +438,7 @@ html.light .text-amber-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-300\/80:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-400:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-400\/80:not([data-on-dark]):not([data-on-dark] *) {
-  color: #b45309;
+  color: #9a4a08;
 }
 html.light .hover\:text-amber-200:hover:not([data-on-dark]):not([data-on-dark] *) {
   color: #92400e;
@@ -470,16 +472,16 @@ html.light .border-white\/\[0\.06\],
 html.light .border-white\/\[0\.07\],
 html.light .border-white\/\[0\.08\],
 html.light .border-white\/\[0\.1\] {
-  border-color: rgba(15, 23, 42, 0.14);
+  border-color: rgba(27, 19, 20, 0.14);
 }
 html.light .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]),
 html.light .divide-white\/\[0\.07\] > :not([hidden]) ~ :not([hidden]),
 html.light .divide-white\/\[0\.05\] > :not([hidden]) ~ :not([hidden]) {
-  border-color: rgba(15, 23, 42, 0.08);
+  border-color: rgba(27, 19, 20, 0.08);
 }
-html.light .bg-\[\#080a12\],
-html.light .bg-\[\#080a12\]\/60 {
-  background-color: #f1f5f9;
+html.light .bg-\[\#181213\],
+html.light .bg-\[\#181213\]\/60 {
+  background-color: #f5efee;
 }
 html.light .bg-rose-950\/40,
 html.light .bg-rose-950\/50 {
@@ -490,27 +492,28 @@ html.light .bg-black\/20,
 html.light .bg-black\/25,
 html.light .bg-black\/30,
 html.light .bg-black\/40 {
-  background-color: rgba(15, 23, 42, 0.04);
+  background-color: rgba(27, 19, 20, 0.04);
 }
 html.light .bg-white\/\[0\.03\],
 html.light .bg-white\/\[0\.04\],
 html.light .bg-white\/\[0\.05\],
 html.light .bg-white\/\[0\.06\] {
-  background-color: rgba(15, 23, 42, 0.04);
+  background-color: rgba(27, 19, 20, 0.04);
 }
 html.light .bg-white\/\[0\.08\] {
-  background-color: rgba(15, 23, 42, 0.1);
+  background-color: rgba(27, 19, 20, 0.1);
 }
 html.light .\!text-rose-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #be123c !important;
 }
-html.light .\!text-indigo-200:not([data-on-dark]):not([data-on-dark] *),
-html.light .\!text-indigo-300:not([data-on-dark]):not([data-on-dark] *) {
-  color: #4338ca !important;
+html.light .\!text-accent-200:not([data-on-dark]):not([data-on-dark] *),
+html.light .\!text-accent-300:not([data-on-dark]):not([data-on-dark] *) {
+  color: #a81a31 !important;
 }
 html.light .\!text-amber-200:not([data-on-dark]):not([data-on-dark] *),
-html.light .\!text-amber-300:not([data-on-dark]):not([data-on-dark] *) {
-  color: #b45309 !important;
+html.light .\!text-amber-300:not([data-on-dark]):not([data-on-dark] *),
+html.light .\!text-amber-400:not([data-on-dark]):not([data-on-dark] *) {
+  color: #9a4a08 !important;
 }
 html.light .\!text-cyan-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #0e7490 !important;
@@ -519,16 +522,30 @@ html.light .\!text-sky-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #0369a1 !important;
 }
 html.light .\!text-emerald-300:not([data-on-dark]):not([data-on-dark] *) {
-  color: #047857 !important;
+  color: #04684c !important;
+}
+html.light .decoration-white\/20 {
+  text-decoration-color: rgba(27, 19, 20, 0.35);
+}
+/* Today in the calendar: the card's own light background would win otherwise */
+html.light .glass-card.bg-accent-500\/10 {
+  background: #fdebed;
+  border-color: #ee8f9d;
 }
 html.light .hover\:bg-white\/\[0\.06\]:hover,
 html.light .hover\:bg-white\/\[0\.07\]:hover,
 html.light .hover\:bg-white\/\[0\.08\]:hover,
 html.light .hover\:bg-white\/10:hover {
-  background-color: rgba(15, 23, 42, 0.08);
+  background-color: rgba(27, 19, 20, 0.08);
 }
 
 @layer utilities {
+  .poster-shadow {
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  }
+  html.light .poster-shadow {
+    box-shadow: 0 14px 30px -8px rgba(27, 19, 20, 0.35);
+  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
@@ -543,16 +560,16 @@ html.light .hover\:bg-white\/10:hover {
   /* iOS always draws a white clock over the page: keep that strip dark in both themes */
   .safe-top-strip {
     height: env(safe-area-inset-top, 0px);
-    background-color: #06070b;
+    background-color: #120e0f;
   }
   .safe-x {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
-  .safe-bottom-dock {
-    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-    left: max(0.75rem, env(safe-area-inset-left, 0px));
-    right: max(0.75rem, env(safe-area-inset-right, 0px));
+  .safe-bottom-bar {
+    height: calc(4rem + env(safe-area-inset-bottom, 0px));
+    padding: 0 max(0.5rem, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px)
+      max(0.5rem, env(safe-area-inset-left, 0px));
   }
   .safe-bottom-toast {
     bottom: calc(4.75rem + max(0.75rem, env(safe-area-inset-bottom, 0px)));

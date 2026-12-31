@@ -54,10 +54,10 @@
     ? isWatched
       ? '!border-emerald-400/25'
       : ''
-    : '!border-dashed opacity-75'}"
+    : '!border-dashed'}"
 >
   {#if stillUrl}
-    <div class="relative w-full md:w-52 aspect-video rounded-[12px] overflow-hidden border border-white/10 shrink-0 bg-[#080a12]">
+    <div class="relative w-full md:w-52 aspect-video rounded-[6px] overflow-hidden border border-white/10 shrink-0 bg-[#181213]">
       <img
         src={stillUrl}
         alt={spoilerHidden ? `Episode ${episodeNumber}` : name}
@@ -65,7 +65,7 @@
       />
       {#if !isReleased}
         <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
-          <span class="text-[10px] font-semibold text-slate-200 uppercase tracking-wider bg-black/70 px-2 py-1 rounded-[6px] border border-white/15">
+          <span class="text-[10px] font-semibold text-slate-200 bg-black/70 px-2 py-1 rounded-[6px] border border-white/15">
             Unreleased
           </span>
         </div>
@@ -77,14 +77,14 @@
           class="absolute inset-0 bg-black/35 hover:bg-black/45 flex items-center justify-center transition-colors"
           aria-label="Reveal episode {episodeNumber} still"
         >
-          <span class="px-2.5 py-1 rounded-full bg-black/75 border border-white/20 text-[10px] font-semibold text-white">
+          <span class="px-2.5 py-1 rounded-[4px] bg-black/75 border border-white/20 text-[10px] font-semibold text-white">
             Click to reveal
           </span>
         </button>
       {/if}
     </div>
   {:else}
-    <div class="hidden md:flex md:w-52 aspect-video rounded-[12px] bg-[#080a12] border border-white/10 items-center justify-center text-xs font-mono text-slate-500 shrink-0">
+    <div class="hidden md:flex md:w-52 aspect-video rounded-[6px] bg-[#181213] border border-white/10 items-center justify-center text-xs text-slate-500 shrink-0">
       Ep {episodeNumber}
     </div>
   {/if}
@@ -94,7 +94,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold {isReleased ? 'text-white' : 'text-slate-400'}">
-            <span class="text-indigo-300 font-mono">E{episodeNumber}</span> ·
+            <span class="text-accent-300">E{episodeNumber}</span> ·
             {#if spoilerHidden}
               <button
                 type="button"
@@ -110,13 +110,13 @@
           </h3>
 
           {#if isWatched}
-            <span class="px-2 py-0.5 rounded-[6px] bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono font-semibold">
+            <span class="px-2 py-0.5 rounded-[6px] bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-semibold">
               {watchCount > 1 ? `✓ ${watchCount}×` : '✓ Watched'}
             </span>
           {/if}
 
           {#if isFirstUnreleased && daysLeft !== null}
-            <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-300 text-xs font-semibold">
+            <span class="px-2.5 py-0.5 rounded-[4px] bg-accent-500/15 border border-accent-400/35 text-accent-300 text-xs font-semibold">
               {#if daysLeft === 0}
                 Releases today
               {:else if daysLeft === 1}
@@ -138,13 +138,13 @@
         {#if isReleased}
           <div class="flex items-center gap-2">
             {#if tmdbVoteAverage != null}
-              <div class="meta-chip !font-mono" title="TMDB Episode Score">
+              <div class="meta-chip !" title="TMDB Episode Score">
                 <Icon name="tmdb" className="w-9 h-4 shrink-0" />
                 <span class="font-bold text-slate-100">{tmdbVoteAverage.toFixed(1)}</span>
               </div>
             {/if}
             {#if imdbRating != null}
-              <div class="meta-chip !font-mono" title="IMDb Episode Score">
+              <div class="meta-chip !" title="IMDb Episode Score">
                 <Icon name="imdb" className="w-9 h-4 shrink-0" />
                 <span class="font-bold text-slate-100">{imdbRating.toFixed(1)}</span>
                 {#if imdbVotes}
@@ -156,7 +156,7 @@
         {/if}
       </div>
 
-      <p class="text-[11px] font-mono text-slate-400">
+      <p class="text-[11px] text-slate-400">
         {[formatShortDate(airDate), runtime ? `${runtime} min` : null].filter(Boolean).join(' · ')}
       </p>
 
@@ -230,7 +230,7 @@
         </div>
       </slot>
     {:else}
-      <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-500 italic">
+      <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-400 italic">
         Airs on {formatShortDate(airDate) ?? 'a future date'} — tracking available upon release
       </div>
     {/if}

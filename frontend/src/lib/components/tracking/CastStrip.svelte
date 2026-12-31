@@ -20,9 +20,9 @@
         <svelte:element
           this={c.id ? 'a' : 'div'}
           href={c.id ? `/actors/${c.id}` : undefined}
-          class="w-32 sm:w-auto shrink-0 glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group hover:-translate-y-1"
+          class="w-32 sm:w-auto shrink-0 glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group hover:-translate-y-1"
         >
-          <div class="aspect-[3/4] bg-[#080a12] relative overflow-hidden">
+          <div class="aspect-[3/4] bg-[#181213] relative overflow-hidden">
             {#if c.profile_path}
               <img
                 src={tmdbImageUrl(c.profile_path, 'w300')}
@@ -35,14 +35,14 @@
                 No Photo
               </div>
             {/if}
-            <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/80 via-transparent to-transparent pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0c0909]/80 via-transparent to-transparent pointer-events-none"></div>
           </div>
           <div class="p-3 flex-1 flex flex-col justify-between">
-            <p class="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-indigo-300 transition-colors line-clamp-1">
+            <p class="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-accent-300 transition-colors line-clamp-1">
               {c.name}
             </p>
             {#if c.character}
-              <p class="text-xs text-indigo-300/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
+              <p class="text-xs text-accent-300/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
             {/if}
           </div>
         </svelte:element>

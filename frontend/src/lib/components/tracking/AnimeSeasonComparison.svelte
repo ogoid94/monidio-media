@@ -190,7 +190,7 @@
         {#if rootAnimePart}
           <a
             href="/anime/{rootAnimePart.anilist_id}"
-            class="glass-control !h-8 !px-3 !text-xs text-indigo-300"
+            class="glass-control !h-8 !px-3 !text-xs text-accent-300"
           >
             <Icon name="chevron-left" className="w-3.5 h-3.5" />
             <span>Main Page: {rootAnimePart.display_title}</span>
@@ -207,30 +207,30 @@
     {#if comparison?.dataset_status}
       <div class="relative flex items-center gap-2 text-xs text-slate-400 self-start sm:self-auto">
         <span>
-          Updated: <strong class="text-slate-200 font-mono font-medium">{updatedDateLabel ?? 'Latest'}</strong>
+          Updated: <strong class="text-slate-200 font-medium">{updatedDateLabel ?? 'Latest'}</strong>
         </span>
         <button
           type="button"
           aria-label="AniBridge dataset details"
           on:click={() => (showDatasetTooltip = !showDatasetTooltip)}
-          class="w-6 h-6 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/10 inline-flex items-center justify-center text-[11px] font-mono font-bold transition-colors"
+          class="w-6 h-6 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/10 inline-flex items-center justify-center text-[11px] font-bold transition-colors"
         >
           i
         </button>
 
         {#if showDatasetTooltip}
           <div class="glass-popover absolute left-0 sm:left-auto sm:right-0 top-8 z-30 w-64 p-3 text-[11px] text-slate-300 space-y-1">
-            <div class="font-semibold text-indigo-300 flex items-center justify-between">
+            <div class="font-semibold text-accent-300 flex items-center justify-between">
               <span>AniBridge Dataset</span>
-              <span class="uppercase text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10">
+              <span class="uppercase text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10">
                 {comparison.dataset_status.state}
               </span>
             </div>
             {#if comparison.dataset_status.schema_version}
-              <p class="text-slate-400 font-mono">Schema: v{comparison.dataset_status.schema_version}</p>
+              <p class="text-slate-400">Schema: v{comparison.dataset_status.schema_version}</p>
             {/if}
             {#if comparison.dataset_status.dataset_version}
-              <p class="text-slate-400 font-mono truncate">Release: {comparison.dataset_status.dataset_version}</p>
+              <p class="text-slate-400 truncate">Release: {comparison.dataset_status.dataset_version}</p>
             {/if}
           </div>
         {/if}
@@ -239,18 +239,18 @@
   </div>
 
   {#if comparison?.dataset_status.state === 'degraded' && comparison.dataset_status.last_refresh_error}
-    <div class="p-3.5 rounded-[14px] bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
+    <div class="p-3.5 rounded-[6px] bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
       Last AniBridge dataset refresh failed ({comparison.dataset_status.last_refresh_error}); using cached mappings.
     </div>
   {/if}
 
   {#if loading}
     <div class="p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">
-      <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
+      <div class="w-6 h-6 border-2 border-accent-400 border-t-transparent rounded-full animate-spin"></div>
       <span>Loading seasons and episode mappings...</span>
     </div>
   {:else if error}
-    <div class="p-4 rounded-[14px] bg-rose-500/10 border border-rose-400/30 text-xs text-rose-300">
+    <div class="p-4 rounded-[6px] bg-rose-500/10 border border-rose-400/30 text-xs text-rose-300">
       {error}
     </div>
   {:else if comparison}
@@ -268,7 +268,7 @@
                 on:click={() => handleSelectTmdbShow(show.tmdb_id)}
                 class="glass-control {selectedTmdbId === show.tmdb_id ? 'glass-control-active' : ''}"
               >
-                {show.name} <span class="font-mono text-[11px] opacity-75">(TMDB #{show.tmdb_id})</span>
+                {show.name} <span class="text-[11px] opacity-75">(TMDB #{show.tmdb_id})</span>
               </button>
             {/each}
           </div>
@@ -278,7 +278,7 @@
       <div class="space-y-3">
         {#if !isMapped}
           <!-- This entry has no TMDB season: its own episodes can still be tracked -->
-          <div class="glass-inset overflow-hidden !border-indigo-400/40">
+          <div class="glass-inset overflow-hidden !border-accent-400/40">
             <SeasonRow
               number={mainSeasons.length > 0 ? null : 1}
               name={focalTitle}
@@ -306,7 +306,7 @@
           {@const partTitle = parts[0]?.display_title}
           <div
             class="glass-inset overflow-hidden transition-all {current
-              ? '!border-indigo-400/45 ring-1 ring-indigo-500/20'
+              ? '!border-accent-400/45 ring-1 ring-accent-500/20'
               : 'hover:border-white/15'}"
           >
             <SeasonRow
@@ -335,13 +335,13 @@
 
             {#if season.is_multi_part && expanded}
               <div class="px-4 pb-4 pt-1">
-                <div class="ml-4 sm:ml-10 pl-4 sm:pl-6 border-l-2 border-indigo-400/40 space-y-2.5">
+                <div class="ml-4 sm:ml-10 pl-4 sm:pl-6 border-l-2 border-accent-400/40 space-y-2.5">
                   <div
-                    class="p-3 rounded-[12px] bg-white/[0.03] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3"
+                    class="p-3 rounded-[6px] bg-white/[0.03] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3"
                   >
                     <div class="space-y-0.5">
                       <span class="text-xs font-bold text-slate-100">All Episodes</span>
-                      <p class="text-[11px] text-slate-400 font-mono">
+                      <p class="text-[11px] text-slate-400">
                         Episodes 1–{season.episode_count}
                       </p>
                     </div>
@@ -382,7 +382,7 @@
                 <span class="text-xs font-semibold text-slate-200">Mapped Specials &amp; OVAs</span>
                 <a
                   href={buildSeasonHref(0)}
-                  class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1"
+                  class="text-xs font-semibold text-accent-400 hover:text-accent-300 inline-flex items-center gap-1"
                 >
                   <span>View all Season 0 episodes</span>
                   <Icon name="chevron-right" className="w-3.5 h-3.5" />
@@ -398,7 +398,7 @@
               {/each}
 
               {#if specialsSeason.unmapped_ranges && specialsSeason.unmapped_ranges.length > 0}
-                <div class="pt-2 text-[11px] text-slate-400 font-mono border-t border-white/[0.08]">
+                <div class="pt-2 text-[11px] text-slate-400 border-t border-white/[0.08]">
                   Unmapped TMDB Specials: {formatEpisodeSpans(specialsSeason.unmapped_ranges, 'Ep')}
                 </div>
               {/if}
@@ -422,7 +422,7 @@
           <h3 class="text-sm font-bold text-slate-100">
             Part of the {comparison.franchise_collection.name}
           </h3>
-          <span class="text-xs text-slate-400 font-mono shrink-0">
+          <span class="text-xs text-slate-400 shrink-0">
             {franchiseParts.length} entries
           </span>
         </div>
@@ -442,7 +442,7 @@
           <h3 class="text-sm font-bold text-slate-100">
             Other Related Entries (Movies, Spin-offs, Picture Dramas)
           </h3>
-          <span class="text-xs text-slate-400 font-mono shrink-0">{otherRelated.length} {otherRelated.length === 1 ? 'entry' : 'entries'}</span>
+          <span class="text-xs text-slate-400 shrink-0">{otherRelated.length} {otherRelated.length === 1 ? 'entry' : 'entries'}</span>
         </div>
 
         <div class="flex gap-3 overflow-x-auto pb-2">
@@ -456,9 +456,9 @@
             <button
               type="button"
               on:click={() => (showAllRelated = true)}
-              class="w-32 shrink-0 glass-inset border-dashed hover:border-indigo-400/50 text-xs font-semibold text-indigo-300 hover:text-indigo-200 flex flex-col items-center justify-center gap-1.5 p-4 transition-colors"
+              class="w-32 shrink-0 glass-inset border-dashed hover:border-accent-400/50 text-xs font-semibold text-accent-300 hover:text-accent-200 flex flex-col items-center justify-center gap-1.5 p-4 transition-colors"
             >
-              <span class="text-base font-mono font-bold">+{hiddenRelatedCount} more</span>
+              <span class="text-base font-bold">+{hiddenRelatedCount} more</span>
               <span class="text-[11px] text-slate-400">Show all &rarr;</span>
             </button>
           {/if}

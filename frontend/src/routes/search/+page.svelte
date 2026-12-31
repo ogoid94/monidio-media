@@ -79,7 +79,7 @@
 
   <!-- Search Input Bar -->
   <form on:submit|preventDefault={handleSearchSubmit} class="glass-card p-2 flex items-center gap-2">
-    <div class="pl-3 text-indigo-400 shrink-0">
+    <div class="pl-3 text-accent-400 shrink-0">
       <Icon name="search" className="w-4 h-4" />
     </div>
     <input
@@ -123,7 +123,7 @@
     </div>
   {:else if !q.trim()}
     <div class="glass-card p-16 text-center text-slate-400 space-y-2.5">
-      <div class="w-10 h-10 mx-auto rounded-[10px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400">
+      <div class="w-10 h-10 mx-auto rounded-[6px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400">
         <Icon name="search" className="w-5 h-5" />
       </div>
       <h3 class="text-base font-semibold text-white">Start typing to search</h3>
@@ -137,7 +137,7 @@
     </div>
   {:else if totalResultsCount === 0}
     <div class="glass-card p-16 text-center text-slate-400 space-y-2.5">
-      <div class="w-10 h-10 mx-auto rounded-[10px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400">
+      <div class="w-10 h-10 mx-auto rounded-[6px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400">
         <Icon name="film" className="w-5 h-5" />
       </div>
       <h3 class="text-base font-semibold text-white">No matching titles found</h3>

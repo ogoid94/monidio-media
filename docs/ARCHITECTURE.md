@@ -344,7 +344,7 @@ One policy for all sources:
 /library  /calendar  /stats  /lists  /lists/[id]  /settings  /admin  /about
 ```
 
-Mobile-first; bottom nav on mobile, side nav on desktop. Ships as an online-only installable PWA (`manifest.webmanifest`, `sw.js`, home-screen icons, safe-area inset handling, mobile search overlay, viewport-clamped popovers).
+Mobile-first; bottom nav on mobile, top menu on desktop. Ships as an online-only installable PWA (`manifest.webmanifest`, `sw.js`, home-screen icons, safe-area inset handling, mobile search overlay, viewport-clamped popovers).
 
 ## 10. Observability
 

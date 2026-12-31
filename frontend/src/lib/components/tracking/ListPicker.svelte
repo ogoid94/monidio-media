@@ -155,10 +155,10 @@
             aria-checked={inList}
             disabled={busyListId === lst.id}
             on:click={() => toggleList(lst)}
-            class="w-full text-left px-2.5 py-2 rounded-[9px] text-xs flex items-center justify-between border transition-colors {inList
+            class="w-full text-left px-2.5 py-2 rounded-[6px] text-xs flex items-center justify-between border transition-colors {inList
               ? isFav
                 ? 'bg-rose-500/20 border-rose-400/35 text-rose-200 font-semibold'
-                : 'bg-indigo-500/20 border-indigo-400/35 text-white font-semibold'
+                : 'bg-accent-500/20 border-accent-400/35 text-white font-semibold'
               : 'border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'}"
           >
             <span class="truncate flex items-center gap-2">
@@ -168,9 +168,9 @@
               <span class="truncate">{lst.name}</span>
             </span>
             {#if inList}
-              <Icon name="check" className="w-3.5 h-3.5 shrink-0 {isFav ? 'text-rose-300' : 'text-indigo-300'}" />
+              <Icon name="check" className="w-3.5 h-3.5 shrink-0 {isFav ? 'text-rose-300' : 'text-accent-300'}" />
             {:else}
-              <span class="text-slate-500 font-mono text-xs">+</span>
+              <span class="text-slate-500 text-xs">+</span>
             {/if}
           </button>
         {/each}

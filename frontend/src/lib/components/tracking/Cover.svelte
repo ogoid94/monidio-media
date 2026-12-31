@@ -8,7 +8,7 @@
   export let size: 'w200' | 'w300' | 'w500' = 'w200';
   export let alt = '';
   /** Width, height and corners. */
-  export let className = 'w-12 h-16 rounded-[8px]';
+  export let className = 'w-12 h-16 rounded-[6px]';
   export let imageClass = '';
 
   let failedUrl: string | null = null;
@@ -16,7 +16,7 @@
 </script>
 
 <div
-  class="shrink-0 flex items-center justify-center overflow-hidden bg-[#080a12] border border-white/10 {className}"
+  class="shrink-0 flex items-center justify-center overflow-hidden bg-[#181213] border border-white/10 {className}"
 >
   {#if url && url !== failedUrl}
     <img

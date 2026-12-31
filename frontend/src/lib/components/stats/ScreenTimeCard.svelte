@@ -64,7 +64,7 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-2.5">
       <h2 class="text-base font-bold text-white">Screen Time</h2>
-      <span class="meta-chip font-mono !text-[11px] !py-0.5 text-slate-400">
+      <span class="meta-chip !text-[11px] !py-0.5 text-slate-400">
         {formatShortDateRange(period.start_date, period.end_date)}
       </span>
     </div>
@@ -99,20 +99,20 @@
                 <div
                   style="height: {pct}%"
                   class="w-full rounded-t-[3px] transition-all {day.minutes > 0
-                    ? 'bg-indigo-400/90'
+                    ? 'bg-accent-400/90'
                     : 'bg-slate-300/40 dark:bg-white/[0.06]'}"
                 ></div>
               </div>
             {/each}
           </div>
           {#if range === '7d'}
-            <div class="flex items-center gap-1 text-[9px] font-mono text-slate-500">
+            <div class="flex items-center gap-1 text-[9px] text-slate-500">
               {#each days as day (day.date)}
                 <span class="flex-1 text-center truncate">{day.weekday.slice(0, 2)}</span>
               {/each}
             </div>
           {:else}
-            <div class="flex items-center justify-between text-[9px] font-mono text-slate-500">
+            <div class="flex items-center justify-between text-[9px] text-slate-500">
               <span>{period.start_date.slice(5)}</span>
               <span>{period.end_date.slice(5)}</span>
             </div>
@@ -124,7 +124,7 @@
     <!-- 2. Daily Average -->
     <div class="glass-inset p-4 col-span-1 md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 min-h-[132px]">
       <span class="text-xs font-semibold text-slate-300">Daily Average</span>
-      <div class="text-2xl font-extrabold text-white font-mono">
+      <div class="text-2xl font-extrabold text-white">
         {formatHours(Math.round(period.daily_average_minutes))}
       </div>
       <span class="text-[11px] font-medium {dailyAvgDelta.toneClass}">
@@ -137,7 +137,7 @@
       <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-semibold text-slate-300">Peak Hours</span>
         {#if period.peak_hour_start != null}
-          <span class="text-xs font-mono font-bold text-indigo-300">
+          <span class="text-xs font-bold text-accent-300">
             {formatPeakWindow(period.peak_hour_start, period.peak_hour_end)}
           </span>
         {/if}
@@ -164,14 +164,14 @@
                   style="height: {pct}%"
                   class="w-full rounded-t-[2px] {hb.minutes > 0
                     ? isPeak
-                      ? 'bg-emerald-400'
-                      : 'bg-indigo-400/55'
+                      ? 'bg-accent-400'
+                      : 'bg-accent-400/45'
                     : 'bg-slate-300/35 dark:bg-white/[0.05]'}"
                 ></div>
               </div>
             {/each}
           </div>
-          <div class="flex items-center justify-between text-[9px] font-mono text-slate-500">
+          <div class="flex items-center justify-between text-[9px] text-slate-500">
             <span>00h</span>
             <span>06h</span>
             <span>12h</span>
@@ -185,7 +185,7 @@
     <!-- 4. Total -->
     <div class="glass-inset p-4 col-span-1 md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 min-h-[132px]">
       <span class="text-xs font-semibold text-slate-300">Total</span>
-      <div class="text-2xl font-extrabold text-white font-mono">
+      <div class="text-2xl font-extrabold text-white">
         {formatHours(period.total_minutes)}
       </div>
       <span class="text-[11px] font-medium {totalDelta.toneClass}">
@@ -196,7 +196,7 @@
     <!-- 5. Waking Hours -->
     <div class="glass-inset p-4 col-span-2 md:col-span-3 lg:col-span-2 flex flex-col justify-between gap-2 min-h-[132px]">
       <span class="text-xs font-semibold text-slate-300">Waking Hours</span>
-      <div class="text-2xl font-extrabold text-white font-mono">
+      <div class="text-2xl font-extrabold text-white">
         {period.waking_hours_pct}%
       </div>
       <span class="text-[11px] font-medium {wakingDelta.toneClass}">

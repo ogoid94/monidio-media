@@ -116,7 +116,7 @@
   >
     <span class="text-amber-400 leading-none" aria-hidden="true">★</span>
     <span class="text-slate-300">{label}:</span>
-    <span class="text-amber-400 font-mono font-bold">
+    <span class="text-amber-400 font-bold">
       {rating != null ? `${rating} / 10` : 'Unrated'}
     </span>
     <Icon
@@ -138,10 +138,10 @@
     >
       <!-- Top Header Row -->
       <div class="flex items-center justify-between">
-        <span class="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-400">
+        <span class="text-[11px] font-semibold text-slate-400">
           {label}
         </span>
-        <span class="text-xs font-mono font-bold text-amber-400">
+        <span class="text-xs font-bold text-amber-400">
           {displayScore != null ? `${displayScore} / 10` : 'Unrated'}
         </span>
       </div>
@@ -176,7 +176,7 @@
             type="button"
             disabled={saving}
             on:click={() => submitRating(null)}
-            class="w-full py-2.5 sm:py-1.5 rounded-[8px] text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+            class="w-full py-2.5 sm:py-1.5 rounded-[6px] text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           >
             Clear rating
           </button>

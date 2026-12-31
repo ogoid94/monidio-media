@@ -49,9 +49,9 @@
   }}
   on:dragend={() => canDrag && dispatch('dragEnd')}
   class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors {selected
-    ? 'ring-1 ring-indigo-400 border-indigo-400/60'
+    ? 'ring-1 ring-accent-400 border-accent-400/60'
     : isDragOver
-      ? 'border-indigo-400 bg-indigo-500/10'
+      ? 'border-accent-400 bg-accent-500/10'
       : ''}"
 >
   <div class="flex items-center gap-3.5 min-w-0">
@@ -67,36 +67,36 @@
         checked={selected}
         on:change={() => dispatch('toggleSelect', item.media_id)}
         aria-label="Select {item.title}"
-        class="rounded bg-[#080a12] border-white/25 text-indigo-500 focus:ring-0 w-4 h-4 shrink-0 cursor-pointer"
+        class="rounded bg-[#181213] border-white/25 text-accent-500 focus:ring-0 w-4 h-4 shrink-0 cursor-pointer"
       />
     {/if}
 
     {#if index !== null}
-      <span class="text-xs font-mono text-slate-500 w-6 text-center shrink-0">#{index + 1}</span>
+      <span class="text-xs text-slate-500 w-6 text-center shrink-0">#{index + 1}</span>
     {/if}
 
     <Cover
       path={item.poster_path}
       kind={item.kind}
       alt={item.title}
-      className="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px]"
+      className="w-12 h-16 sm:w-14 sm:h-20 rounded-[6px]"
     />
 
     <div class="min-w-0 space-y-1">
       <div class="flex items-center gap-2 flex-wrap">
         {#if showKindChip}
-          <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
+          <span class="meta-chip !py-0.5 !px-2 !text-[10px] font-bold">
             {kindLabel(item.kind)}
           </span>
         {/if}
         <a
           href={mediaHref(item)}
-          class="text-sm font-bold text-white hover:text-indigo-300 truncate transition-colors"
+          class="text-sm font-bold text-white hover:text-accent-300 truncate transition-colors"
         >
           {item.title}
         </a>
       </div>
-      <p class="text-[11px] text-slate-400 font-mono">
+      <p class="text-[11px] text-slate-400">
         {#if item.release_year}<span>{formatYear(item.release_year)} · </span>{/if}
         <span>Added {addedText}</span>
       </p>

@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2026-12-31 — Reel theme
+
+| ID | Topic | Decision |
+|---|---|---|
+| R111 | Reel theme | Chosen by Diogo out of six designs, to give the app its own look. Warm black and crimson, posters without a frame, wide heavy titles, 6 px corners; light and dark as before (R69, R98). **Font:** amends R64. Archivo is bundled and served by the app itself, because no system font has the wide titles; nothing is loaded from other sites. **Menu:** amends R81 and R90. From 1024 px the menu is a row at the top instead of a side menu; links that don't fit are under More. Phones keep the bottom bar. **Home:** from 1024 px it opens with the first trending movie that isn't completed or dropped (a show if Movies are hidden) instead of the welcome card with the date and shortcuts. Its second button is Plan to Watch, because lists only take stored titles. **Logo:** amends R67, same shape in the new colours. **Charts:** movies red, TV amber, anime blue. |
+
 ### 2026-12-31 — App version
 
 | ID | Topic | Decision |

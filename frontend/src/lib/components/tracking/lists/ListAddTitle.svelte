@@ -130,12 +130,12 @@
         </div>
       {:else}
         {#each results as hit (keyOf(hit))}
-          <div class="flex items-center justify-between gap-2.5 p-2 rounded-[8px] hover:bg-white/[0.05]">
+          <div class="flex items-center justify-between gap-2.5 p-2 rounded-[6px] hover:bg-white/[0.05]">
             <div class="flex items-center gap-2.5 min-w-0">
               <Cover path={hit.posterPath} kind={hit.kind} className="w-7 h-10 rounded-[5px]" />
               <div class="min-w-0">
                 <p class="text-xs font-semibold text-slate-100 truncate">{hit.title}</p>
-                <p class="text-[10px] font-mono text-slate-400">{hit.releaseYear == null
+                <p class="text-[10px] text-slate-400">{hit.releaseYear == null
                     ? ''
                     : `${formatYear(hit.releaseYear)} · `}{kindLabel(hit.kind)}</p>
               </div>

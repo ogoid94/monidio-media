@@ -164,7 +164,7 @@
       <div class="flex items-center gap-2.5">
         {#if hasActiveJobs}
           <span
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/35"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/35"
           >
             <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
             Live
@@ -213,7 +213,7 @@
             type="button"
             on:click={() => triggerJob(job.type)}
             disabled={isBusy}
-            class="btn-primary-action disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
+            class="glass-control disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {#if activeStatus}
               <span class="h-2 w-2 rounded-full bg-amber-300 animate-pulse"></span>

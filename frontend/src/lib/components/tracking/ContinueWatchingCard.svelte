@@ -46,69 +46,47 @@
         ]
   ).filter(Boolean);
   $: progressPercent = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
-  $: progressColor = progressPercent >= 100 ? 'bg-emerald-400' : 'bg-indigo-400';
+  $: progressColor = progressPercent >= 100 ? 'bg-emerald-400' : 'bg-accent-400';
   $: isUpToDate = !item.next_episode && total > 0 && watched > 0;
 </script>
 
 <div
-  class="glass-card-interactive relative overflow-hidden flex items-center justify-between gap-3 group {compact
-    ? 'p-3'
-    : 'p-3.5 pb-4'} {isUpToDate ? 'opacity-60 saturate-50 hover:opacity-85' : ''}"
+  class="glass-card-interactive relative overflow-hidden flex items-center gap-3.5 pr-3 group {isUpToDate
+    ? 'opacity-60 saturate-50 hover:opacity-85'
+    : ''}"
 >
-  <div class="flex items-center gap-3.5 min-w-0 flex-1">
+  <a href={itemHref} tabindex="-1" aria-hidden="true" class="shrink-0 self-stretch">
+    <Cover
+      path={item.poster_path}
+      kind={item.kind}
+      size="w300"
+      className="{compact ? 'w-14 min-h-[84px]' : 'w-[70px] min-h-[104px]'} h-full !border-0"
+    />
+  </a>
+
+  <div class="min-w-0 flex-1 py-3">
     <a
       href={itemHref}
-      tabindex="-1"
-      aria-hidden="true"
-      class="shrink-0"
+      class="block text-base font-bold leading-tight text-white hover:text-accent-300 transition-colors {compact
+        ? 'truncate'
+        : 'line-clamp-2'}"
+      title={item.title}
     >
-      <Cover
-        path={item.poster_path}
-        kind={item.kind}
-        className="{compact ? 'w-10 h-14' : 'w-14 h-20'} rounded-[10px]"
-      />
+      {item.title}
     </a>
 
-    <div class="min-w-0 flex-1 space-y-1">
-      <div class="flex items-center gap-2">
-        <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-400 shrink-0">
-          {kindLabel(item.kind)}
-        </span>
-        {#if item.release_year}
-          <span class="text-[11px] text-slate-500">{formatYear(item.release_year)}</span>
-        {/if}
-      </div>
+    <p class="mt-1 text-[13px] text-slate-400">
+      {#if item.next_episode}
+        <a href={nextHref} class="font-bold text-white hover:text-accent-300 transition-colors">
+          <span class="sr-only">Up next: </span>{nextCode}</a
+        >{:else if isUpToDate}Up to date{/if}{#each progressParts as part, i}{#if i > 0 || item.next_episode || isUpToDate}{', '}{/if}<span
+          class="whitespace-nowrap">{part}</span
+        >{/each}
+    </p>
 
-      <a
-        href={itemHref}
-        class="block text-sm font-bold leading-snug text-white hover:text-indigo-300 transition-colors {compact
-          ? 'truncate'
-          : 'line-clamp-2'}"
-        title={item.title}
-      >
-        {item.title}
-      </a>
-
-      <div class="text-xs {compact ? 'flex flex-wrap items-center gap-x-2.5' : 'space-y-1'}">
-        {#if item.next_episode}
-          <a
-            href={nextHref}
-            class="inline-flex items-center gap-1.5 text-slate-300 hover:text-indigo-300 font-medium transition-colors"
-          >
-            <span>Up next</span>
-            <span class="text-indigo-400 font-mono font-bold">{nextCode}</span>
-          </a>
-        {:else if isUpToDate}
-          <p class="text-slate-400 font-medium">Up to date</p>
-        {/if}
-
-        {#if progressParts.length > 0}
-          <p class="text-[11px] text-slate-400 font-medium">
-            {#each progressParts as part, i}{#if i > 0}{' · '}{/if}<span class="whitespace-nowrap">{part}</span>{/each}
-          </p>
-        {/if}
-      </div>
-    </div>
+    <p class="mt-0.5 text-xs text-slate-500">
+      {kindLabel(item.kind)}{item.release_year ? `, ${formatYear(item.release_year)}` : ''}
+    </p>
   </div>
 
   <div class="shrink-0 flex gap-1.5 {compact ? 'items-center' : 'flex-col'}">
@@ -154,7 +132,7 @@
         href={itemHref}
         aria-label="View details for {item.title}"
         title="View details"
-        class="round-action hover:border-indigo-400/50"
+        class="round-action hover:border-accent-400/50"
       >
         <Icon name="chevron-right" className="w-4 h-4" />
       </a>
@@ -162,7 +140,7 @@
   </div>
 
   {#if total > 0}
-    <div class="absolute bottom-0 left-0 right-0 h-[3px] bg-white/[0.07]">
+    <div class="absolute bottom-0 left-0 right-0 h-1 bg-white/[0.12]">
       <div
         class="{progressColor} h-full transition-all duration-300 ease-out"
         style="width: {progressPercent}%;"

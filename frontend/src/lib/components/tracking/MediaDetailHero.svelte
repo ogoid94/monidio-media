@@ -44,7 +44,7 @@
 <section class="relative z-20">
   {#if backdropUrl}
     <div
-      class="pointer-events-none absolute -top-16 md:-top-20 -inset-x-4 md:-inset-x-8 h-[328px] sm:h-[398px] md:h-[468px] overflow-hidden z-0"
+      class="pointer-events-none absolute -top-28 sm:-top-16 md:-top-20 -inset-x-4 md:-inset-x-8 h-[376px] sm:h-[398px] md:h-[468px] overflow-hidden z-0"
       aria-hidden="true"
     >
       <img
@@ -71,7 +71,7 @@
     <!-- Interactive 3D Tilt Poster (2:3 or square, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : boxCover ? 'w-48 sm:w-56 md:w-[270px]' : 'w-36 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[16px] overflow-hidden border border-white/15 shadow-[0_24px_50px_rgba(0,0,0,0.45)] shrink-0 relative self-center md:self-start bg-[#080a12]"
+      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : boxCover ? 'w-48 sm:w-56 md:w-[270px]' : 'w-36 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-center md:self-start bg-[#181213]"
     >
       {#if posterUrl && !posterFailed && boxCover}
         <BoxCover url={posterUrl} alt={title} on:error={() => (posterFailed = true)} />
@@ -108,7 +108,7 @@
             <span class="meta-chip">{status}</span>
           {/if}
           {#if type && type !== 'Scripted'}
-            <span class="meta-chip !border-indigo-400/35 !bg-indigo-500/15 !text-indigo-200">
+            <span class="meta-chip !border-accent-400/35 !bg-accent-500/15 !text-accent-200">
               {type}
             </span>
           {/if}
@@ -119,7 +119,7 @@
         {/if}
 
         {#if tagline}
-          <p class="text-sm italic text-indigo-300/85 mt-1 font-medium">"{tagline}"</p>
+          <p class="text-sm italic text-accent-300/85 mt-1 font-medium">"{tagline}"</p>
         {/if}
 
         <slot name="meta-top" />
@@ -156,7 +156,7 @@
               <p class="text-sm text-slate-300 leading-relaxed whitespace-pre-line blur-sm select-none group-hover:opacity-85 transition-all">
                 {cleanedOverview}
               </p>
-              <span class="inline-block mt-1.5 meta-chip !text-[11px] text-indigo-300">
+              <span class="inline-block mt-1.5 meta-chip !text-[11px] text-accent-300">
                 Spoiler hidden — click to reveal
               </span>
             </button>
@@ -176,7 +176,7 @@
             {#if d.id}
               <a
                 href="/actors/{d.id}"
-                class="text-slate-200 hover:text-indigo-300 underline decoration-white/20 hover:decoration-indigo-400 transition-colors"
+                class="text-slate-200 hover:text-accent-300 underline decoration-white/20 hover:decoration-accent-400 transition-colors"
               >
                 {d.name}
               </a>

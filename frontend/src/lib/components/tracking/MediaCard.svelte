@@ -1,9 +1,6 @@
 <script lang="ts">
   import { formatCompact, formatShortDate, formatYear, todayIso } from '$lib/utils/dates';
   import { createEventDispatcher } from 'svelte';
-  import { api } from '$lib/api';
-  import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
-  import { toast } from '$lib/stores/toast';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import {
     KINDS,
@@ -19,7 +16,7 @@
     type MediaKind,
     type Ownership
   } from '$lib/utils/media';
-  import { errorDetail } from '$lib/utils/action';
+  import { quickAdd } from '$lib/utils/quickAdd';
   import { epCode } from '$lib/utils/episodes';
   import BoxCover from './BoxCover.svelte';
 
@@ -146,8 +143,8 @@
     status === 'completed' || progressPercent === 100
       ? 'bg-emerald-400'
       : status === 'dropped'
-        ? 'bg-rose-400'
-        : 'bg-indigo-400';
+        ? 'bg-slate-400'
+        : 'bg-accent-400';
 
   function handleCardClick(e: MouseEvent) {
     if (selectable) {
@@ -159,46 +156,22 @@
   async function applyQuickStatus(newStatus: LibraryStatus) {
     if (savingQuick) return;
     savingQuick = true;
-    try {
-      const { data, error, response } = await api.POST('/api/v1/library/quick', {
-        body: {
-          kind,
-          media_id: mediaId ?? undefined,
-          external_id: externalId ?? undefined,
-          tmdb_id: kind !== 'anime' && tmdbId && tmdbId > 0 ? tmdbId : undefined,
-          anilist_id: kind === 'anime' && anilistId && anilistId > 0 ? anilistId : undefined,
-          status: newStatus
-        }
-      });
-      if (!response.ok || !data) {
-        toast.error(errorDetail(error) ?? `Could not update "${title}" (${response.status})`);
-        return;
-      }
-      status = data.status;
-      mediaId = data.media_id;
-      quickMenuOpen = false;
-      syncMediaStatusInDiscoverState({
-        mediaId: data.media_id,
-        tmdbId: data.tmdb_id,
-        anilistId: data.anilist_id,
-        externalId: data.external_id,
-        kind,
-        status: data.status
-      });
-      dispatch('statusUpdated', { status: data.status, mediaId: data.media_id });
-      toast.success(`"${title}" → ${formatLibraryStatus(data.status, kind)}`);
-    } catch {
-      toast.error(`Failed to update "${title}"`);
-    } finally {
-      savingQuick = false;
-    }
+    const saved = await quickAdd(
+      { kind, title, mediaId, externalId, tmdbId, anilistId },
+      newStatus
+    );
+    savingQuick = false;
+    if (!saved) return;
+    ({ status, mediaId } = saved);
+    quickMenuOpen = false;
+    dispatch('statusUpdated', saved);
   }
 </script>
 
 <svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
 
 <div
-  class="relative flex flex-col flex-1 group transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 {quickMenuOpen
+  class="relative flex flex-col flex-1 group transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] {quickMenuOpen
     ? 'z-30'
     : 'hover:z-10'}"
 >
@@ -207,12 +180,12 @@
     target={!selectable && href.startsWith('http') ? '_blank' : undefined}
     rel={!selectable && href.startsWith('http') ? 'noopener noreferrer' : undefined}
     on:click={handleCardClick}
-    class="glass-card-interactive overflow-hidden !rounded-[12px] flex flex-col flex-1 {selected
-      ? 'ring-2 ring-indigo-400 border-indigo-400/70'
+    class="flex flex-col flex-1 rounded-[6px] {selected
+      ? 'ring-2 ring-accent-400 ring-offset-4 ring-offset-[var(--canvas-bg)]'
       : ''}"
     data-media-id={mediaId ?? undefined}
   >
-    <div class="{square ? 'aspect-square' : 'aspect-[2/3]'} relative overflow-hidden bg-[#080a12]">
+    <div class="{square ? 'aspect-square' : 'aspect-[2/3]'} relative overflow-hidden rounded-[6px] bg-[#181213]">
       {#if posterUrl && !posterFailed && kind === 'boardgame'}
         <BoxCover
           url={posterUrl}
@@ -233,15 +206,15 @@
       {:else}
         <div
           data-on-dark
-          class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-indigo-950/50 via-[#0d111e] to-[#080a12] gap-2"
+          class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#33191e] via-[#241b1d] to-[#181213] gap-2"
         >
           <div
-            class="w-11 h-11 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
+            class="w-11 h-11 rounded-[6px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
           >
             <Icon name={KINDS[kind].icon} className="w-5 h-5" />
           </div>
           <span class="text-[11px] font-medium text-slate-400 line-clamp-2 px-1">{title}</span>
-          <span class="text-[10px] font-mono text-slate-500 uppercase tracking-wider">
+          <span class="text-[10px] text-slate-500">
             {isTitleKind(kind) ? 'No Cover' : 'No Poster'}
           </span>
         </div>
@@ -249,7 +222,7 @@
 
       <!-- Gradient Vignette; not on board games, whose title is often at the bottom of the box -->
       {#if kind !== 'boardgame'}
-        <div class="absolute inset-0 bg-gradient-to-t from-[#05060b]/85 via-transparent to-black/25 pointer-events-none"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[#0c0909]/85 via-transparent to-black/25 pointer-events-none"></div>
       {/if}
 
       <!-- Status Badge (Top Left, aligned to 24px height with Quick-Add) -->
@@ -257,7 +230,7 @@
         <span
           data-on-dark
           title={formatLibraryStatus(status, kind)}
-          class="absolute top-2 left-2 h-6 w-6 sm:w-auto sm:px-2.5 justify-center rounded-full inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#06070b]/85 border border-white/15"
+          class="absolute top-2 left-2 h-6 w-6 sm:w-auto sm:px-2.5 justify-center rounded-[4px] inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#120e0f]/85 border border-white/15"
         >
           <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
           <span class="hidden sm:inline">{formatLibraryStatus(status, kind)}</span>
@@ -270,7 +243,7 @@
           data-on-dark
           class="absolute left-2 {hasProgressBar
             ? 'bottom-2.5'
-            : 'bottom-2'} h-6 px-2 rounded-full bg-[#06070b]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
+            : 'bottom-2'} h-6 px-2 rounded-[4px] bg-[#120e0f]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
         >
           #{rank}
         </span>
@@ -280,7 +253,7 @@
       {#if ownership !== 'none' && rank == null}
         <span
           data-on-dark
-          class="absolute left-2 bottom-2 h-6 px-2.5 rounded-full border inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
+          class="absolute left-2 bottom-2 h-6 px-2.5 rounded-[4px] border inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
           'owned'
             ? 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200'
             : 'bg-amber-950/90 border-amber-400/40 text-amber-200'}"
@@ -295,7 +268,7 @@
           data-on-dark
           class="absolute right-2 {hasProgressBar
             ? 'bottom-2.5'
-            : 'bottom-2'} h-6 px-2 rounded-full bg-rose-600/90 border border-white/20 inline-flex items-center text-[10px] font-bold text-white leading-none"
+            : 'bottom-2'} h-6 px-2 rounded-[4px] bg-rose-600/90 border border-white/20 inline-flex items-center text-[10px] font-bold text-white leading-none"
         >
           18+
         </span>
@@ -306,8 +279,8 @@
         <span
           data-on-dark
           class="absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center text-xs leading-none font-bold transition-colors {selected
-            ? 'bg-indigo-500 border-indigo-300 text-white'
-            : 'bg-[#06070b]/80 border-white/30 text-transparent'}"
+            ? 'bg-accent-500 border-accent-300 text-white'
+            : 'bg-[#120e0f]/80 border-white/30 text-transparent'}"
         >
           ✓
         </span>
@@ -324,9 +297,9 @@
       {/if}
     </div>
 
-    <div class="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2">
+    <div class="pt-2.5 flex-1 flex flex-col justify-between space-y-1.5">
       <div>
-        <h3 class="text-xs font-semibold text-slate-100 line-clamp-2 min-h-[2.75em] group-hover:text-indigo-300 transition-colors leading-snug">
+        <h3 class="text-sm font-bold text-slate-100 line-clamp-2 group-hover:text-accent-300 transition-colors leading-snug">
           {title}
         </h3>
         {#if subtitle}
@@ -340,7 +313,7 @@
         {/if}
         {#if reason}
           <p
-            class="text-[10px] leading-snug text-indigo-300/90 mt-1 truncate"
+            class="text-[10px] leading-snug text-accent-300/90 mt-1 truncate"
             title={reason}
           >
             {reason}
@@ -348,7 +321,7 @@
         {/if}
       </div>
 
-      <div class="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-white/[0.07]">
+      <div class="flex items-center justify-between text-[11px] text-slate-300">
         {#if isUnreleased}
           <span class="text-slate-500 text-[10px] font-medium">Unreleased</span>
         {:else if rating != null}
@@ -406,8 +379,8 @@
         {#if progressText}
           <span class="text-slate-400 text-[10px] font-medium">{progressText}</span>
         {:else if nextEpisode && status !== 'dropped'}
-          <span class="text-indigo-300 text-[10px] font-semibold">
-            Next: <span class="font-mono">{epCode(nextEpisode.season_number, nextEpisode.episode_number)}</span>
+          <span class="text-accent-300 text-[10px] font-semibold">
+            Next: {epCode(nextEpisode.season_number, nextEpisode.episode_number)}
           </span>
         {:else if hasEpisodes(kind) && status === 'watching' && episodesWatched > 0}
           <span class="text-slate-400 text-[10px] font-medium">Up to date</span>
@@ -432,8 +405,8 @@
         on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
         aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
-        class="w-9 h-9 md:w-6 md:h-6 rounded-full bg-[#06070b]/85 border border-white/20 text-slate-100 hover:bg-indigo-600 hover:border-indigo-400 inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {quickMenuOpen
-          ? '!opacity-100 bg-indigo-600 border-indigo-400'
+        class="w-9 h-9 md:w-6 md:h-6 rounded-full bg-[#120e0f]/85 border border-white/20 text-slate-100 hover:bg-accent-600 hover:border-accent-400 inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {quickMenuOpen
+          ? '!opacity-100 bg-accent-600 border-accent-400'
           : ''}"
       >
         {#if savingQuick}
@@ -447,7 +420,7 @@
 
       {#if quickMenuOpen}
         <div
-          class="absolute right-0 mt-1.5 w-36 rounded-[12px] bg-[#0b0e18]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1 space-y-0.5"
+          class="absolute right-0 mt-1.5 w-36 rounded-[6px] bg-[#1e1819]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1 space-y-0.5"
           role="menu"
         >
           {#each quickStatuses as opt (opt.id)}
@@ -455,13 +428,13 @@
               type="button"
               disabled={savingQuick}
               on:click|stopPropagation|preventDefault={() => applyQuickStatus(opt.id)}
-              class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[8px] text-[11px] font-medium transition-colors flex items-center justify-between {status === opt.id
-                ? 'bg-indigo-500/25 text-indigo-200'
+              class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[6px] text-[11px] font-medium transition-colors flex items-center justify-between {status === opt.id
+                ? 'bg-accent-500/25 text-accent-200'
                 : 'text-slate-200 hover:bg-white/10'}"
             >
               <span>{opt.label}</span>
               {#if status === opt.id}
-                <span class="text-indigo-300">✓</span>
+                <span class="text-accent-300">✓</span>
               {/if}
             </button>
           {/each}

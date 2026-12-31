@@ -256,14 +256,14 @@
       <svelte:fragment slot="breadcrumb">
         <a
           href="/tv/{season.tmdb_id}"
-          class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
+          class="bento-label !text-accent-300 hover:!text-accent-200 transition-colors"
         >
           ← {season.show_name}
         </a>
       </svelte:fragment>
 
       <svelte:fragment slot="meta-top">
-        <p class="text-xs font-mono text-slate-400 mt-1">
+        <p class="text-xs text-slate-400 mt-1">
           {#if season.air_date}Premiered {formatShortDate(season.air_date)} · {/if}
           {season.episodes?.length ?? 0} Episodes
         </p>

@@ -23,7 +23,7 @@
 <div class="glass-card overflow-x-auto">
   <table class="w-full text-left border-collapse text-xs">
     <thead>
-      <tr class="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-slate-400">
+      <tr class="border-b border-white/[0.08] text-[11px] text-slate-400">
         {#if selectionMode}
           <th class="py-3 pl-4 pr-2 w-8"></th>
         {/if}
@@ -38,7 +38,7 @@
     <tbody class="divide-y divide-white/[0.06]">
       {#each items as item (item.media_id)}
         {@const href = mediaHref(item)}
-        <tr class="hover:bg-white/[0.03] transition-colors {selectedIds[item.media_id] ? 'bg-indigo-500/10' : ''}">
+        <tr class="hover:bg-white/[0.03] transition-colors {selectedIds[item.media_id] ? 'bg-accent-500/10' : ''}">
           {#if selectionMode}
             <td class="py-2.5 pl-4 pr-2">
               <input
@@ -46,14 +46,14 @@
                 checked={Boolean(selectedIds[item.media_id])}
                 on:change={() => dispatch('toggleSelect', item.media_id)}
                 aria-label="Select {item.title ?? 'item'}"
-                class="rounded bg-[#080a12] border-white/25 text-indigo-500 focus:ring-0"
+                class="rounded bg-[#181213] border-white/25 text-accent-500 focus:ring-0"
               />
             </td>
           {/if}
           <td class="py-2.5 px-4">
             <a {href} class="flex items-center gap-3 min-w-0 group">
               <Cover path={item.poster_path} kind={item.kind} className="w-8 h-11 rounded-[6px]" />
-              <span class="font-semibold text-slate-100 group-hover:text-indigo-300 truncate max-w-[200px] sm:max-w-[300px]">
+              <span class="font-semibold text-slate-100 group-hover:text-accent-300 truncate max-w-[200px] sm:max-w-[300px]">
                 {item.title ?? 'Untitled'}
               </span>
               {#if item.ownership !== 'none'}
@@ -62,15 +62,15 @@
             </a>
           </td>
           <td class="py-2.5 px-3 text-slate-400 hidden sm:table-cell">{kindLabel(item.kind)}</td>
-          <td class="py-2.5 px-3 font-mono text-slate-400 hidden md:table-cell">{item.release_year == null ? '—' : formatYear(item.release_year)}</td>
-          <td class="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">
+          <td class="py-2.5 px-3 text-slate-400 hidden md:table-cell">{item.release_year == null ? '—' : formatYear(item.release_year)}</td>
+          <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">
             {#if hasEpisodes(item.kind)}
               {item.episodes_watched} / {item.total_episodes ?? '—'}
             {:else}
               {titleProgress(item) ?? '—'}
             {/if}
           </td>
-          <td class="py-2.5 px-3 font-mono whitespace-nowrap">
+          <td class="py-2.5 px-3 whitespace-nowrap">
             {#if item.title_rating != null}
               <span class="text-amber-400 font-semibold">★ {item.title_rating}</span>
             {:else}

@@ -11,7 +11,7 @@
 
 <div
   class="glass-card p-4 space-y-3 {day.is_today
-    ? 'border-indigo-400/50 bg-indigo-500/10 ring-1 ring-indigo-400/30'
+    ? 'border-accent-400/50 bg-accent-500/10 ring-1 ring-accent-400/30'
     : ''}"
 >
   <div
@@ -22,12 +22,12 @@
     <h3 class="text-sm font-bold text-white">{formatFullDayLabel(day.date)}</h3>
     <div class="flex items-center gap-2">
       {#if !compact && count > 0}
-        <span class="text-xs font-mono text-slate-400">
+        <span class="text-xs text-slate-400">
           {count} {count === 1 ? 'release' : 'releases'}
         </span>
       {/if}
       {#if day.is_today}
-        <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
+        <span class="px-2 py-0.5 rounded-[4px] bg-accent-500 text-white text-[10px] font-bold">
           Today
         </span>
       {/if}

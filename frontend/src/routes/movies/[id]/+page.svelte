@@ -146,7 +146,7 @@
               </span>
             {/if}
             {#if movie.has_after_credits}
-              <span class="meta-chip !border-indigo-400/35 !bg-indigo-500/15 !text-indigo-200">
+              <span class="meta-chip !border-accent-400/35 !bg-accent-500/15 !text-accent-200">
                 <Icon name="sparkles" className="w-3.5 h-3.5" />
                 <span>Post-Credits Scene</span>
               </span>
@@ -255,7 +255,7 @@
       <div class="glass-card p-6 space-y-5">
         <div class="flex items-center justify-between">
           <div>
-            <span class="bento-label !text-indigo-300">Part of the Franchise</span>
+            <span class="bento-label !text-accent-300">Part of the Franchise</span>
             <h2 class="text-xl font-bold text-white mt-0.5">{movie.collection.name}</h2>
           </div>
           <span class="text-xs text-slate-400">
@@ -274,11 +274,11 @@
             {@const isCurrent = part.tmdb_id === movie.tmdb_id}
             <a
               href="/movies/{part.tmdb_id}"
-              class="glass-card-interactive !rounded-[16px] overflow-hidden flex flex-col group {isCurrent
-                ? '!border-indigo-400/60 ring-1 ring-indigo-500/40'
+              class="glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group {isCurrent
+                ? '!border-accent-400/60 ring-1 ring-accent-500/40'
                 : 'hover:-translate-y-1'}"
             >
-              <div class="aspect-[2/3] bg-[#080a12] relative overflow-hidden">
+              <div class="aspect-[2/3] bg-[#181213] relative overflow-hidden">
                 {#if tmdbImageUrl(part.poster_path, 'w300')}
                   <img
                     src={tmdbImageUrl(part.poster_path, 'w300')}
@@ -291,13 +291,13 @@
                   </div>
                 {/if}
                 {#if isCurrent}
-                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-indigo-500/90 border border-white/25 text-white font-bold text-[9px] uppercase">
+                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-accent-600 border border-white/25 text-white font-bold text-[9px] uppercase">
                     Current
                   </span>
                 {/if}
               </div>
               <div class="p-2.5 flex-1 flex flex-col justify-between">
-                <p class="text-xs font-semibold text-slate-100 line-clamp-1 group-hover:text-indigo-300">
+                <p class="text-xs font-semibold text-slate-100 line-clamp-1 group-hover:text-accent-300">
                   {part.title}
                 </p>
                 <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1 pt-1.5 border-t border-white/[0.07]">

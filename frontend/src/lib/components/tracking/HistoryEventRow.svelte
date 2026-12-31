@@ -49,42 +49,42 @@
         path={event.poster_path}
         kind={event.kind}
         alt={event.title}
-        className="w-12 h-16 sm:w-14 sm:h-20 rounded-[10px]"
+        className="w-12 h-16 sm:w-14 sm:h-20 rounded-[6px]"
       />
 
       <div class="space-y-1 min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="meta-chip !py-0.5 !px-2 !text-[10px] uppercase font-bold">
+          <span class="meta-chip !py-0.5 !px-2 !text-[10px] font-bold">
             {kindLabel(event.kind)}
           </span>
-          <a href={mediaHref(event)} class="text-sm font-semibold text-white hover:text-indigo-300 truncate">
+          <a href={mediaHref(event)} class="text-sm font-semibold text-white hover:text-accent-300 truncate">
             {event.title}
           </a>
           {#if epBadge}
-            <span class="text-xs text-indigo-400 font-mono font-semibold">{epBadge}</span>
+            <span class="text-xs text-accent-400 font-semibold">{epBadge}</span>
           {/if}
           {#if event.play_index > 1}
-            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold">
               Play #{event.play_index}
             </span>
           {/if}
         </div>
-        <p class="text-xs text-slate-400 font-mono">{formattedTimestamp}</p>
+        <p class="text-xs text-slate-400">{formattedTimestamp}</p>
       </div>
     </div>
   {:else}
     <div class="flex items-center gap-2 flex-wrap">
       {#if epBadge}
-        <span class="font-mono text-indigo-400 font-semibold">{epBadge}</span>
+        <span class="text-accent-400 font-semibold">{epBadge}</span>
       {:else}
         <span class="text-slate-300 font-medium">{KINDS[event.kind].history.done}</span>
       {/if}
       {#if event.play_index > 1}
-        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-mono font-bold">
+        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold">
           Play #{event.play_index}
         </span>
       {/if}
-      <span class="text-slate-400 font-mono text-[11px]">{formattedTimestamp}</span>
+      <span class="text-slate-400 text-[11px]">{formattedTimestamp}</span>
     </div>
   {/if}
 

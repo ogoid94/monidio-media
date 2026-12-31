@@ -60,7 +60,7 @@
       {#if !tab.iconOnly}
         {tab.label}
         {#if tab.count != null}
-          <span class="font-mono text-[11px] opacity-70">{tab.count}</span>
+          <span class="text-[11px] opacity-90">{tab.count}</span>
         {/if}
       {/if}
     </button>

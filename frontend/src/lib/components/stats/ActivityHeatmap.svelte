@@ -6,10 +6,10 @@
 
   // Opacity steps, so more activity stands out more in the light and the dark theme
   const LEVELS = [
-    'bg-emerald-500/30 border-emerald-500/20',
-    'bg-emerald-500/50 border-emerald-500/30',
-    'bg-emerald-500/75 border-emerald-500/40',
-    'bg-emerald-500 border-emerald-500'
+    'bg-accent-500/30 border-accent-500/20',
+    'bg-accent-500/50 border-accent-500/30',
+    'bg-accent-500/75 border-accent-500/40',
+    'bg-accent-500 border-accent-500'
   ];
 
   function heatmapColorClass(day: HeatmapDayItem | null): string {
@@ -70,7 +70,7 @@
   </div>
   <div use:showLatest class="overflow-x-auto pb-1 select-none">
     <div class="inline-flex gap-2 min-w-[680px]">
-      <div class="flex flex-col gap-1 text-[10px] font-mono text-slate-500 shrink-0">
+      <div class="flex flex-col gap-1 text-[10px] text-slate-500 shrink-0">
         <span class="h-4"></span>
         {#each ['Mon', '', 'Wed', '', 'Fri', '', ''] as dayName}
           <span class="h-3 leading-3">{dayName}</span>
@@ -79,7 +79,7 @@
       <div class="flex gap-1">
         {#each heatmapWeeks as col, cIdx (cIdx)}
           <div class="flex flex-col gap-1">
-            <span class="h-4 text-[10px] font-mono text-slate-400 leading-none whitespace-nowrap">
+            <span class="h-4 text-[10px] text-slate-400 leading-none whitespace-nowrap">
               {col.monthLabel}
             </span>
             {#each col.days as day, rIdx (day?.date ?? `${cIdx}-${rIdx}`)}

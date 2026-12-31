@@ -25,11 +25,11 @@
 <div class="space-y-6">
   <div class="glass-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <span class="bento-label text-indigo-400">Annual Summary</span>
+      <span class="bento-label text-slate-400">Annual Summary</span>
       <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">
         {stats.recap.year} Year in Review
       </h2>
-      <p class="text-xs text-slate-400 mt-1 font-mono">
+      <p class="text-xs text-slate-400 mt-1">
         {stats.recap.distinct_titles} distinct titles · {stats.recap.active_days} active days · {stats.recap.longest_streak_days}-day best streak
       </p>
     </div>
@@ -52,38 +52,38 @@
 
   <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
     <div class="glass-card p-6">
-      <div class="bento-label text-indigo-400">Total Hours</div>
-      <div class="text-xl font-extrabold text-white font-mono mt-1">{stats.recap.total_hours} h</div>
+      <div class="bento-label text-slate-400">Total Hours</div>
+      <div class="text-xl font-extrabold text-white mt-1">{stats.recap.total_hours} h</div>
       <div class="text-[11px] text-slate-400">{stats.recap.total_events} total plays</div>
     </div>
 
     <div class="glass-card p-6">
-      <div class="bento-label text-emerald-400">Movies Plays</div>
-      <div class="text-xl font-extrabold text-white font-mono mt-1">{stats.recap.movies_watched}</div>
+      <div class="bento-label text-slate-400">Movies Plays</div>
+      <div class="text-xl font-extrabold text-white mt-1">{stats.recap.movies_watched}</div>
       <div class="text-[11px] text-slate-400">
         {(stats.recap.per_section ?? []).find((s) => s.section === 'movie')?.hours ?? 0} h watched
       </div>
     </div>
 
     <div class="glass-card p-6">
-      <div class="bento-label text-indigo-400">TV Episodes</div>
-      <div class="text-xl font-extrabold text-white font-mono mt-1">{stats.recap.tv_episodes_watched}</div>
+      <div class="bento-label text-slate-400">TV Episodes</div>
+      <div class="text-xl font-extrabold text-white mt-1">{stats.recap.tv_episodes_watched}</div>
       <div class="text-[11px] text-slate-400">
         {(stats.recap.per_section ?? []).find((s) => s.section === 'tv')?.hours ?? 0} h watched
       </div>
     </div>
 
     <div class="glass-card p-6">
-      <div class="bento-label text-sky-400">Anime Episodes</div>
-      <div class="text-xl font-extrabold text-white font-mono mt-1">{stats.recap.anime_episodes_watched}</div>
+      <div class="bento-label text-slate-400">Anime Episodes</div>
+      <div class="text-xl font-extrabold text-white mt-1">{stats.recap.anime_episodes_watched}</div>
       <div class="text-[11px] text-slate-400">
         {(stats.recap.per_section ?? []).find((s) => s.section === 'anime')?.hours ?? 0} h watched
       </div>
     </div>
 
     <div class="glass-card p-6 col-span-2 lg:col-span-1">
-      <div class="bento-label text-amber-400">Avg Score</div>
-      <div class="text-xl font-extrabold text-white font-mono mt-1">
+      <div class="bento-label text-slate-400">Avg Score</div>
+      <div class="text-xl font-extrabold text-white mt-1">
         {stats.recap.average_rating != null ? `★ ${stats.recap.average_rating.toFixed(2)}` : '—'}
       </div>
       <div class="text-[11px] text-slate-400">{stats.recap.longest_streak_days}d longest streak</div>
@@ -116,7 +116,7 @@
           {#each (stats.recap.top_genres ?? []).slice(0, 6) as g, idx (g.label)}
             <div class="flex items-center justify-between text-xs p-2.5 glass-inset">
               <span class="font-medium text-slate-200">#{idx + 1} {g.label}</span>
-              <span class="font-mono text-indigo-300">{g.hours} h</span>
+              <span class="text-accent-300">{g.hours} h</span>
             </div>
           {/each}
         </div>
@@ -132,7 +132,7 @@
           {#each [...(stats.recap.top_studios ?? []).slice(0, 3), ...(stats.recap.top_networks ?? []).slice(0, 3)] as st, i (i)}
             <div class="flex items-center justify-between text-xs p-2.5 glass-inset">
               <span class="font-medium text-slate-200 truncate">{st.label}</span>
-              <span class="font-mono text-sky-300 shrink-0">{st.hours} h</span>
+              <span class="text-sky-300 shrink-0">{st.hours} h</span>
             </div>
           {/each}
         </div>
@@ -149,10 +149,10 @@
             <svelte:element
               this={p.person_id ? 'a' : 'div'}
               href={p.person_id ? `/actors/${p.person_id}` : undefined}
-              class="flex items-center justify-between text-xs p-2.5 glass-inset hover:border-indigo-400/40 transition-colors"
+              class="flex items-center justify-between text-xs p-2.5 glass-inset hover:border-accent-400/40 transition-colors"
             >
-              <span class="font-medium text-slate-200 hover:text-indigo-300 truncate">{p.name}</span>
-              <span class="font-mono text-emerald-300 shrink-0">{p.hours} h</span>
+              <span class="font-medium text-slate-200 hover:text-accent-300 truncate">{p.name}</span>
+              <span class="text-emerald-300 shrink-0">{p.hours} h</span>
             </svelte:element>
           {/each}
         </div>
@@ -184,7 +184,7 @@
               rating={item.user_rating ?? null}
               enableQuickAdd={false}
             />
-            <p class="px-1 text-[10px] text-slate-400 font-mono">
+            <p class="px-1 text-[10px] text-slate-400">
               {(item.minutes_watched / 60).toFixed(1)} h · {item.event_count} {item.event_count === 1 ? 'play' : 'plays'}
             </p>
           </div>

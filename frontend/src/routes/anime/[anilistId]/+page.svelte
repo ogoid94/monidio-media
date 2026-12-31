@@ -147,7 +147,7 @@
       <span class="text-slate-500">/</span>
       <a
         href="/anime/{rootAnimePart.anilist_id}"
-        class="font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+        class="font-semibold text-accent-300 hover:text-accent-200 transition-colors"
       >
         {rootAnimePart.display_title}
       </a>
@@ -180,7 +180,7 @@
         {#if rootAnimePart && rootAnimePart.anilist_id !== anime.anilist_id}
           <a
             href="/anime/{rootAnimePart.anilist_id}"
-            class="bento-label !text-indigo-300 hover:!text-indigo-200 transition-colors"
+            class="bento-label !text-accent-300 hover:!text-accent-200 transition-colors"
           >
             ← Main Series: {rootAnimePart.display_title}
           </a>
@@ -340,7 +340,7 @@
             <span class="meta-chip">
               <span>{tag.tag}</span>
               {#if tag.rank}
-                <span class="text-indigo-300 text-[10px]">{tag.rank}%</span>
+                <span class="text-accent-300 text-[10px]">{tag.rank}%</span>
               {/if}
             </span>
           {/each}

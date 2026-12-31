@@ -213,14 +213,14 @@
           type="button"
           on:click={() => navigatePeriod(-1)}
           aria-label="Previous period"
-          class="p-2 sm:p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+          class="p-2 sm:p-1.5 rounded-[6px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-left" className="w-4 h-4" />
         </button>
         <button
           type="button"
           on:click={goToToday}
-          class="px-3 h-8 sm:h-7 rounded-[8px] text-xs font-semibold text-slate-200 hover:text-indigo-300 hover:bg-white/[0.06] transition-colors"
+          class="px-3 h-8 sm:h-7 rounded-[6px] text-xs font-semibold text-slate-200 hover:text-accent-300 hover:bg-white/[0.06] transition-colors"
         >
           Today
         </button>
@@ -228,7 +228,7 @@
           type="button"
           on:click={() => navigatePeriod(1)}
           aria-label="Next period"
-          class="p-2 sm:p-1.5 rounded-[8px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+          class="p-2 sm:p-1.5 rounded-[6px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-right" className="w-4 h-4" />
         </button>
@@ -255,7 +255,7 @@
         {formatCalendarPeriodHeading(calendarData, view)}
       </h2>
       {#if !loading}
-        <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+        <span class="px-2.5 py-0.5 rounded-[4px] text-xs font-semibold bg-accent-500/20 text-accent-300 border border-accent-400/30">
           {totalVisibleReleases} {totalVisibleReleases === 1 ? 'release' : 'releases'}
         </span>
       {/if}
@@ -307,24 +307,24 @@
         {#each filteredDays as day (day.date)}
           {@const dayNum = Number(day.date.slice(8, 10))}
           <div
-            class="glass-card p-2.5 rounded-[16px] min-h-[132px] flex flex-col gap-1.5 transition-all {day.is_today
-              ? 'border-indigo-400/50 bg-indigo-500/10 ring-1 ring-indigo-400/30'
+            class="glass-card p-2.5 rounded-[6px] min-h-[132px] flex flex-col gap-1.5 transition-all {day.is_today
+              ? 'border-accent-400/50 bg-accent-500/10 ring-1 ring-accent-400/30'
               : day.is_current_month
                 ? ''
-                : 'opacity-45'}"
+                : 'opacity-60'}"
           >
             <div class="flex items-center justify-between">
               <span
-                class="text-xs font-mono font-bold {day.is_today
-                  ? 'px-2 py-0.5 rounded-full bg-indigo-500 text-white shadow-[0_0_10px_rgba(99,102,241,0.5)]'
+                class="text-xs font-bold {day.is_today
+                  ? 'px-2 py-0.5 rounded-[4px] bg-accent-500 text-white'
                   : day.is_current_month
                     ? 'text-slate-200'
-                    : 'text-slate-600'}"
+                    : 'text-slate-400'}"
               >
                 {dayNum}
               </span>
               {#if day.items.length > 0}
-                <span class="text-[10px] font-mono text-slate-400">{day.items.length}</span>
+                <span class="text-[10px] text-slate-400">{day.items.length}</span>
               {/if}
             </div>
 
@@ -336,7 +336,7 @@
                 <button
                   type="button"
                   on:click={() => (expandedDayDate = day.date)}
-                  class="w-full text-left px-1.5 py-1 rounded-[8px] text-[10px] font-mono font-semibold text-indigo-300 hover:bg-indigo-500/15 transition-colors"
+                  class="w-full text-left px-1.5 py-1 rounded-[6px] text-[10px] font-semibold text-accent-300 hover:bg-accent-500/15 transition-colors"
                 >
                   +{day.items.length - 3} more
                 </button>
@@ -429,7 +429,7 @@
       <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div>
           <h3 class="text-base font-bold text-white">{formatFullDayLabel(expandedDay.date)}</h3>
-          <p class="text-xs font-mono text-slate-400">{expandedDay.items.length} releases</p>
+          <p class="text-xs text-slate-400">{expandedDay.items.length} releases</p>
         </div>
         <button
           type="button"

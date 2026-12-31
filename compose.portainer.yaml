@@ -1,5 +1,5 @@
 # Only for Portainer, which builds from GitHub and so has no compose.override.yaml.
-# In the stack, add this file under "Additional paths", next to compose.yaml.
+# In the stack, add this file under "Additional paths", next to docker-compose.yml.
 # Never put keys in this file: type them into the stack's "Environment variables",
 # with the names used below.
 

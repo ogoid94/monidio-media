@@ -102,7 +102,7 @@ mediatracker/
   AGENTS.md
   .agents/rules/
   docs/
-  compose.yaml
+  docker-compose.yml
   Dockerfile
   backend/
     app/

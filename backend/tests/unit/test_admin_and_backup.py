@@ -36,7 +36,7 @@ from app.users.exceptions import UserDisabledError
 from app.users.models import User, UserSettings
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
-COMPOSE_PATH = os.path.join(REPO_ROOT, "compose.yaml")
+COMPOSE_PATH = os.path.join(REPO_ROOT, "docker-compose.yml")
 BACKUP_SH_PATH = os.path.join(REPO_ROOT, "backup", "backup.sh")
 RESTORE_SH_PATH = os.path.join(REPO_ROOT, "backup", "restore_test.sh")
 
@@ -1894,9 +1894,9 @@ async def test_backup_aggregate_summary_metrics_across_entire_table_beyond_limit
 # ===========================================================================
 
 def test_compose_topology_services_and_volumes() -> None:
-    """F-COM-01: compose.yaml defines exactly 5 services and 4 named volumes."""
-    compose_path = os.path.join(REPO_ROOT, "compose.yaml")
-    assert os.path.exists(compose_path), "compose.yaml must exist at repository root"
+    """F-COM-01: docker-compose.yml defines exactly 5 services and 4 named volumes."""
+    compose_path = os.path.join(REPO_ROOT, "docker-compose.yml")
+    assert os.path.exists(compose_path), "docker-compose.yml must exist at repository root"
 
     with open(compose_path, encoding="utf-8") as f:
         content = f.read()
@@ -1905,20 +1905,20 @@ def test_compose_topology_services_and_volumes() -> None:
     expected_services = ["db", "migrate", "app", "worker", "backup"]
     for svc in expected_services:
         assert re.search(rf"^\s{{2}}{svc}:", content, re.MULTILINE), (
-            f"Service '{svc}:' must be defined in compose.yaml"
+            f"Service '{svc}:' must be defined in docker-compose.yml"
         )
 
     # Verify exactly 4 named persistent volumes
     expected_volumes = ["postgres_data", "uploads", "downloads", "backups"]
     for vol in expected_volumes:
         assert re.search(rf"^\s{{2}}{vol}:", content, re.MULTILINE), (
-            f"Named volume '{vol}:' must be defined under volumes in compose.yaml"
+            f"Named volume '{vol}:' must be defined under volumes in docker-compose.yml"
         )
 
 
 def test_compose_memory_budget_ceiling() -> None:
     """F-COM-02: Enforce memory limits totaling 2600m concurrent peak."""
-    compose_path = os.path.join(REPO_ROOT, "compose.yaml")
+    compose_path = os.path.join(REPO_ROOT, "docker-compose.yml")
     with open(compose_path, encoding="utf-8") as f:
         content = f.read()
 
@@ -1952,7 +1952,7 @@ def test_compose_memory_budget_ceiling() -> None:
 
 def test_compose_security_no_ports_in_app() -> None:
     """F-COM-04 / PRD NF-4: app service must publish NO host ports in production compose."""
-    compose_path = os.path.join(REPO_ROOT, "compose.yaml")
+    compose_path = os.path.join(REPO_ROOT, "docker-compose.yml")
     with open(compose_path, encoding="utf-8") as f:
         content = f.read()
 
@@ -1961,7 +1961,7 @@ def test_compose_security_no_ports_in_app() -> None:
         content,
         re.DOTALL | re.MULTILINE,
     )
-    assert app_match, "app: service block not found in compose.yaml"
+    assert app_match, "app: service block not found in docker-compose.yml"
     app_block = app_match.group(0)
 
     assert "ports:" in app_block, "app service should specify ports mapping (R60)"
@@ -1970,7 +1970,7 @@ def test_compose_security_no_ports_in_app() -> None:
 
 def test_compose_startup_dependencies() -> None:
     """F-COM-03 / PRD NF-9: Verify deterministic startup dependency sequencing."""
-    compose_path = os.path.join(REPO_ROOT, "compose.yaml")
+    compose_path = os.path.join(REPO_ROOT, "docker-compose.yml")
     with open(compose_path, encoding="utf-8") as f:
         content = f.read()
 
@@ -2132,7 +2132,7 @@ def test_dockerfiles_specifications() -> None:
 # Environment Template Configuration
 # ---------------------------------------------------------------------------
 def test_settings_template_is_the_only_place_for_settings() -> None:
-    """The template reaches every container that needs it; compose.yaml reads no .env (R105)."""
+    """The template reaches every container; docker-compose.yml reads no .env (R105)."""
     with open(os.path.join(REPO_ROOT, "compose.override.example.yaml"), encoding="utf-8") as f:
         services = yaml.safe_load(f)["services"]
     assert set(services) == {"migrate", "app", "worker"}
@@ -2791,10 +2791,10 @@ def test_bounded_ttl_cache_thread_safety_stress_harness() -> None:
 # ===========================================================================
 
 def test_adversarial_app_ports_absence() -> None:
-    """Stress-test compose.yaml to ensure only app publishes port 8000:8000 (R60)
+    """Stress-test docker-compose.yml to ensure only app publishes port 8000:8000 (R60)
     and other services publish none.
     """
-    assert os.path.isfile(COMPOSE_PATH), f"compose.yaml missing at {COMPOSE_PATH}"
+    assert os.path.isfile(COMPOSE_PATH), f"docker-compose.yml missing at {COMPOSE_PATH}"
 
     with open(COMPOSE_PATH, encoding="utf-8") as f:
         raw_text = f.read()
@@ -2802,7 +2802,7 @@ def test_adversarial_app_ports_absence() -> None:
     # 1. Parse via PyYAML AST
     compose_data = yaml.safe_load(raw_text)
     services = compose_data.get("services", {})
-    assert "app" in services, "app service must be defined in compose.yaml"
+    assert "app" in services, "app service must be defined in docker-compose.yml"
     app_service = services["app"]
 
     # Invariant: 'ports' must expose 8000:8000 (R60)

@@ -136,7 +136,7 @@ export function hoursByLabel(items: { label: string; hours: number }[]): ChartBu
           {
             label: 'Hours Watched',
             data: items.map((i) => i.hours),
-            backgroundColor: COLORS.tv,
+            backgroundColor: COLORS.movie, // the app's red, not "movies"
             borderRadius: 6
           }
         ]

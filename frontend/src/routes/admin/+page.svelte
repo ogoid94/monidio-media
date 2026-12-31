@@ -213,7 +213,7 @@
             type="button"
             on:click={() => triggerJob(job.type)}
             disabled={isBusy}
-            class="btn-primary-action disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
+            class="glass-control disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {#if activeStatus}
               <span class="h-2 w-2 rounded-full bg-amber-300 animate-pulse"></span>

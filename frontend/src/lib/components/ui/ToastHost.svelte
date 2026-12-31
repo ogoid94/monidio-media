@@ -10,11 +10,11 @@
   >
     {#each $toast as item (item.id)}
       <div
-        class="pointer-events-auto rounded-[6px] pl-4 pr-2 py-1.5 flex items-center justify-between gap-3 shadow-xl border backdrop-blur-md {item.type === 'success'
-          ? 'bg-emerald-50/95 border-emerald-200 text-emerald-950 dark:border-emerald-400/40 dark:bg-emerald-950/85 dark:text-emerald-100'
+        class="pointer-events-auto rounded-[6px] pl-4 pr-2 py-1.5 flex items-center justify-between gap-3 shadow-xl border {item.type === 'success'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-950 dark:border-emerald-400/40 dark:bg-emerald-950 dark:text-emerald-100'
           : item.type === 'error'
-            ? 'bg-rose-50/95 border-rose-200 text-rose-950 dark:border-rose-400/45 dark:bg-rose-950/85 dark:text-rose-100'
-            : 'bg-white/95 border-slate-200 text-slate-900 dark:border-accent-400/40 dark:bg-slate-900/95 dark:text-slate-100'}"
+            ? 'bg-rose-50 border-rose-200 text-rose-950 dark:border-rose-400/45 dark:bg-rose-950 dark:text-rose-100'
+            : 'bg-white border-slate-200 text-slate-900 dark:border-accent-400/40 dark:bg-slate-900/95 dark:text-slate-100'}"
         role="status"
       >
         <div class="flex items-center gap-2.5 text-xs font-medium leading-snug min-w-0 py-1.5">

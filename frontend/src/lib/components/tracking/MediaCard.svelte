@@ -206,7 +206,7 @@
       {:else}
         <div
           data-on-dark
-          class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-accent-950/50 via-[#241b1d] to-[#181213] gap-2"
+          class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#33191e] via-[#241b1d] to-[#181213] gap-2"
         >
           <div
             class="w-11 h-11 rounded-[6px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
@@ -380,7 +380,7 @@
           <span class="text-slate-400 text-[10px] font-medium">{progressText}</span>
         {:else if nextEpisode && status !== 'dropped'}
           <span class="text-accent-300 text-[10px] font-semibold">
-            Next: <span class="">{epCode(nextEpisode.season_number, nextEpisode.episode_number)}</span>
+            Next: {epCode(nextEpisode.season_number, nextEpisode.episode_number)}
           </span>
         {:else if hasEpisodes(kind) && status === 'watching' && episodesWatched > 0}
           <span class="text-slate-400 text-[10px] font-medium">Up to date</span>

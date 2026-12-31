@@ -20,9 +20,9 @@
   $: badgeText = formatCalendarBadge(item);
   const BADGE_COLORS: Record<string, string> = {
     anime: 'text-sky-400',
-    tv: 'text-accent-400',
-    movie: 'text-emerald-400',
-    game: 'text-amber-400'
+    tv: 'text-amber-400',
+    movie: 'text-accent-300',
+    game: 'text-emerald-400'
   };
   $: badgeColor = BADGE_COLORS[item.kind];
   $: dateLabel = item.release_date ? getRelativeDayKey(item.release_date) : null;
@@ -34,7 +34,7 @@
     class="block p-1.5 rounded-[6px] glass-inset hover:border-accent-400/40 transition-colors text-[11px] space-y-0.5 group"
   >
     <div class="flex items-center justify-between gap-1">
-      <span class=" font-bold text-[10px] {badgeColor}">
+      <span class="font-bold text-[10px] {badgeColor}">
         {badgeText}
       </span>
       {#if item.is_watched}

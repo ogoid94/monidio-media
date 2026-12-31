@@ -268,7 +268,7 @@
                 on:click={() => handleSelectTmdbShow(show.tmdb_id)}
                 class="glass-control {selectedTmdbId === show.tmdb_id ? 'glass-control-active' : ''}"
               >
-                {show.name} <span class=" text-[11px] opacity-75">(TMDB #{show.tmdb_id})</span>
+                {show.name} <span class="text-[11px] opacity-75">(TMDB #{show.tmdb_id})</span>
               </button>
             {/each}
           </div>

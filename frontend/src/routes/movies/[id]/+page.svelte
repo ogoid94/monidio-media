@@ -291,7 +291,7 @@
                   </div>
                 {/if}
                 {#if isCurrent}
-                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-accent-500/90 border border-white/25 text-white font-bold text-[9px] uppercase">
+                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-accent-600 border border-white/25 text-white font-bold text-[9px] uppercase">
                     Current
                   </span>
                 {/if}

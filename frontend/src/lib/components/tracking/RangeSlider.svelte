@@ -57,7 +57,7 @@
     {#if label}
       <span class="font-medium text-slate-300">{label}</span>
     {/if}
-    <span class=" text-accent-300 font-semibold">
+    <span class="text-accent-300 font-semibold">
       {formatDisplay(valueMin)} – {formatDisplay(valueMax)}
     </span>
   </div>

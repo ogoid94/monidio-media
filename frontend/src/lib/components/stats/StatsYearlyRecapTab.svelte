@@ -116,7 +116,7 @@
           {#each (stats.recap.top_genres ?? []).slice(0, 6) as g, idx (g.label)}
             <div class="flex items-center justify-between text-xs p-2.5 glass-inset">
               <span class="font-medium text-slate-200">#{idx + 1} {g.label}</span>
-              <span class=" text-accent-300">{g.hours} h</span>
+              <span class="text-accent-300">{g.hours} h</span>
             </div>
           {/each}
         </div>
@@ -132,7 +132,7 @@
           {#each [...(stats.recap.top_studios ?? []).slice(0, 3), ...(stats.recap.top_networks ?? []).slice(0, 3)] as st, i (i)}
             <div class="flex items-center justify-between text-xs p-2.5 glass-inset">
               <span class="font-medium text-slate-200 truncate">{st.label}</span>
-              <span class=" text-sky-300 shrink-0">{st.hours} h</span>
+              <span class="text-sky-300 shrink-0">{st.hours} h</span>
             </div>
           {/each}
         </div>
@@ -152,7 +152,7 @@
               class="flex items-center justify-between text-xs p-2.5 glass-inset hover:border-accent-400/40 transition-colors"
             >
               <span class="font-medium text-slate-200 hover:text-accent-300 truncate">{p.name}</span>
-              <span class=" text-emerald-300 shrink-0">{p.hours} h</span>
+              <span class="text-emerald-300 shrink-0">{p.hours} h</span>
             </svelte:element>
           {/each}
         </div>

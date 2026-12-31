@@ -75,7 +75,7 @@
   {:else}
     <div class="flex items-center gap-2 flex-wrap">
       {#if epBadge}
-        <span class=" text-accent-400 font-semibold">{epBadge}</span>
+        <span class="text-accent-400 font-semibold">{epBadge}</span>
       {:else}
         <span class="text-slate-300 font-medium">{KINDS[event.kind].history.done}</span>
       {/if}

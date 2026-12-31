@@ -16,6 +16,8 @@
 
   /** The big title at the top of Home. Without one (still loading) it only keeps its place. */
   export let item: ScreenCardItem | null;
+  /** After a status was saved, so the shelves below can show it too. */
+  export let onSaved: (tmdbId: number, status: string) => void = () => {};
 
   let saving: LibraryStatus | null = null;
 
@@ -41,7 +43,7 @@
     if (!item || saving) return;
     saving = next;
     const saved = await quickAdd({ kind: item.kind, title: item.title, tmdbId: item.tmdb_id }, next);
-    if (saved && item) item = { ...item, library_status: saved.status };
+    if (saved && item) onSaved(item.tmdb_id, saved.status);
     saving = null;
   }
 </script>
@@ -72,7 +74,7 @@
           path={item.poster_path}
           kind={item.kind}
           size="w500"
-          className="w-[170px] h-[255px] rounded-[6px] !border-0 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+          className="w-[170px] h-[255px] rounded-[6px] !border-0 poster-shadow"
         />
       </a>
 

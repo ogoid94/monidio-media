@@ -20,7 +20,7 @@
   {#if showText}
     <div class="flex items-center justify-between text-slate-400 font-medium">
       <span class={compact ? 'sr-only' : ''}>Progress</span>
-      <span class=" text-slate-200 whitespace-nowrap">
+      <span class="text-slate-200 whitespace-nowrap">
         {total !== null && total > 0 ? `${current} / ${total}` : current}{#if total !== null && total > 0}&nbsp;<span class="text-slate-500">({percent}%)</span>{/if}
       </span>
     </div>

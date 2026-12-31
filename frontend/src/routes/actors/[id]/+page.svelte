@@ -158,7 +158,7 @@
                   <span class="text-slate-400">Born:</span>
                   <span>{formatIsoDateLong(person.birthday)}</span>
                   {#if age != null && !person.deathday}
-                    <span class=" text-slate-400">({age}y)</span>
+                    <span class="text-slate-400">({age}y)</span>
                   {/if}
                 </span>
               {/if}
@@ -167,7 +167,7 @@
                   <span class="text-slate-400">Died:</span>
                   <span>{formatIsoDateLong(person.deathday)}</span>
                   {#if age != null}
-                    <span class=" text-slate-400">(aged {age})</span>
+                    <span class="text-slate-400">(aged {age})</span>
                   {/if}
                 </span>
               {/if}
@@ -179,7 +179,7 @@
               {/if}
               <span class="meta-chip">
                 <span class="text-slate-400">Credits:</span>
-                <span class=" font-semibold text-white">{allCredits.length}</span>
+                <span class="font-semibold text-white">{allCredits.length}</span>
               </span>
             </div>
           </div>
@@ -318,7 +318,7 @@
                 status={credit.library_status ?? null}
               />
               <p
-                class="px-1 text-[11px] text-accent-300/90 font-medium line-clamp-1 min-h-[1rem]"
+                class="mt-1 text-[11px] text-accent-300/90 font-medium line-clamp-1 min-h-[1rem]"
                 title={credit.character ? `as ${credit.character}` : undefined}
               >
                 {credit.character ? `as ${credit.character}` : ''}
@@ -334,7 +334,7 @@
               on:click={loadMore}
               class="glass-control !px-6"
             >
-              Load More <span class=" text-slate-400">({remainingCount} remaining)</span>
+              Load More <span class="text-slate-400">({remainingCount} remaining)</span>
             </button>
           </div>
         {/if}

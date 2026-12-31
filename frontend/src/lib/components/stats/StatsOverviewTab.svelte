@@ -102,8 +102,8 @@
 <!-- This Month & All Time Activity Summary -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
   {#each [
-    { key: 'this_month', title: 'This Month', accent: 'text-accent-400', data: stats.activity_summary.this_month, showRecap: false },
-    { key: 'all_time', title: 'All Time', accent: 'text-accent-400', data: stats.activity_summary.all_time, showRecap: true }
+    { key: 'this_month', title: 'This Month', accent: 'text-accent-300', data: stats.activity_summary.this_month, showRecap: false },
+    { key: 'all_time', title: 'All Time', accent: 'text-accent-300', data: stats.activity_summary.all_time, showRecap: true }
   ] as panel (panel.key)}
     <div class="glass-card p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -290,7 +290,7 @@
             class="glass-inset p-3 flex items-center justify-between gap-3 text-xs {href ? 'hover:border-accent-400/40 transition-colors group' : ''}"
           >
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class=" text-slate-500 w-5">#{idx + 1}</span>
+              <span class="text-slate-500 w-5">#{idx + 1}</span>
               <span class="font-semibold text-white truncate {href ? 'group-hover:text-accent-300 transition-colors' : ''}">{item.label}</span>
               <span class="text-slate-500">({item.title_count} {item.title_count === 1 ? 'title' : 'titles'})</span>
             </div>

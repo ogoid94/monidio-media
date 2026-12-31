@@ -54,7 +54,7 @@
     ? isWatched
       ? '!border-emerald-400/25'
       : ''
-    : '!border-dashed opacity-75'}"
+    : '!border-dashed'}"
 >
   {#if stillUrl}
     <div class="relative w-full md:w-52 aspect-video rounded-[6px] overflow-hidden border border-white/10 shrink-0 bg-[#181213]">
@@ -230,7 +230,7 @@
         </div>
       </slot>
     {:else}
-      <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-500 italic">
+      <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-400 italic">
         Airs on {formatShortDate(airDate) ?? 'a future date'} — tracking available upon release
       </div>
     {/if}

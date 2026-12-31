@@ -203,8 +203,8 @@
         >
           <div class="text-xs text-slate-200">
             <span class="font-semibold text-accent-300">Next Up:</span>
-            <span class=" font-bold text-white ml-1">{code}</span>
-            <span class=" text-slate-400 ml-2">
+            <span class="font-bold text-white ml-1">{code}</span>
+            <span class="text-slate-400 ml-2">
               ({episodesWatched} / {totalEpisodes ?? '—'} watched)
             </span>
           </div>

@@ -26,7 +26,7 @@
   <span
     class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 group-focus-visible:ring-2 group-focus-visible:ring-accent-400/50 {checked
       ? 'bg-accent-600 border-accent-500'
-      : 'bg-slate-200 dark:bg-[#181213] border-slate-300 dark:border-white/15 group-hover:border-slate-400 dark:group-hover:border-white/25'}"
+      : 'bg-slate-200 dark:bg-white/[0.12] border-slate-300 dark:border-white/25 group-hover:border-slate-400 dark:group-hover:border-white/40'}"
   >
     <span
       class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-150 {checked

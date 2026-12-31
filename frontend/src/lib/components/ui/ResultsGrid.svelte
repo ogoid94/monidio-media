@@ -21,9 +21,9 @@
 {#if loading && empty}
   <div class="media-grid animate-pulse" aria-busy="true" aria-label="Loading">
     {#each Array(10) as _}
-      <div class="glass-card overflow-hidden">
-        <div class="{square ? 'aspect-square' : 'aspect-[2/3]'} bg-white/[0.03]"></div>
-        <div class="p-3.5 space-y-2">
+      <div>
+        <div class="{square ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] bg-white/[0.06]"></div>
+        <div class="pt-3 space-y-2">
           <div class="h-3 w-4/5 rounded bg-white/[0.07]"></div>
           <div class="h-2.5 w-1/3 rounded bg-white/[0.05]"></div>
         </div>

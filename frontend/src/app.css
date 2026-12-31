@@ -86,9 +86,7 @@
 
   /* 3. High-visibility frosted popovers & dropdowns */
   .glass-popover {
-    background: rgba(30, 24, 25, 0.96);
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    background: #1e1819;
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.78);
@@ -140,6 +138,16 @@
   a.back-pill:hover {
     @apply text-white;
     background: rgba(18, 14, 15, 0.75);
+  }
+  /* Season links, over the same image: darker, because they hold red text */
+  .season-pill {
+    @apply relative z-30 inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-xs;
+    background: rgba(18, 14, 15, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  html.light .season-pill {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(27, 19, 20, 0.1);
   }
   html.light input::file-selector-button {
     color: #a81a31;
@@ -323,7 +331,7 @@
     border-color: rgba(27, 19, 20, 0.13);
   }
   html.light .glass-popover {
-    background: rgba(255, 255, 255, 0.96);
+    background: #ffffff;
     border-color: rgba(27, 19, 20, 0.12);
     box-shadow: 0 14px 36px -6px rgba(27, 19, 20, 0.16);
   }
@@ -421,7 +429,7 @@ html.light .text-emerald-100:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-200:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-emerald-400:not([data-on-dark]):not([data-on-dark] *) {
-  color: #047857;
+  color: #04684c;
 }
 html.light .text-amber-100:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-200:not([data-on-dark]):not([data-on-dark] *),
@@ -430,7 +438,7 @@ html.light .text-amber-300:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-300\/80:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-400:not([data-on-dark]):not([data-on-dark] *),
 html.light .text-amber-400\/80:not([data-on-dark]):not([data-on-dark] *) {
-  color: #b45309;
+  color: #9a4a08;
 }
 html.light .hover\:text-amber-200:hover:not([data-on-dark]):not([data-on-dark] *) {
   color: #92400e;
@@ -503,8 +511,9 @@ html.light .\!text-accent-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #a81a31 !important;
 }
 html.light .\!text-amber-200:not([data-on-dark]):not([data-on-dark] *),
-html.light .\!text-amber-300:not([data-on-dark]):not([data-on-dark] *) {
-  color: #b45309 !important;
+html.light .\!text-amber-300:not([data-on-dark]):not([data-on-dark] *),
+html.light .\!text-amber-400:not([data-on-dark]):not([data-on-dark] *) {
+  color: #9a4a08 !important;
 }
 html.light .\!text-cyan-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #0e7490 !important;
@@ -513,7 +522,15 @@ html.light .\!text-sky-300:not([data-on-dark]):not([data-on-dark] *) {
   color: #0369a1 !important;
 }
 html.light .\!text-emerald-300:not([data-on-dark]):not([data-on-dark] *) {
-  color: #047857 !important;
+  color: #04684c !important;
+}
+html.light .decoration-white\/20 {
+  text-decoration-color: rgba(27, 19, 20, 0.35);
+}
+/* Today in the calendar: the card's own light background would win otherwise */
+html.light .glass-card.bg-accent-500\/10 {
+  background: #fdebed;
+  border-color: #ee8f9d;
 }
 html.light .hover\:bg-white\/\[0\.06\]:hover,
 html.light .hover\:bg-white\/\[0\.07\]:hover,
@@ -523,6 +540,12 @@ html.light .hover\:bg-white\/10:hover {
 }
 
 @layer utilities {
+  .poster-shadow {
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  }
+  html.light .poster-shadow {
+    box-shadow: 0 14px 30px -8px rgba(27, 19, 20, 0.35);
+  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }

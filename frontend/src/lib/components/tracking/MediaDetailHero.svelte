@@ -44,7 +44,7 @@
 <section class="relative z-20">
   {#if backdropUrl}
     <div
-      class="pointer-events-none absolute -top-16 md:-top-20 -inset-x-4 md:-inset-x-8 h-[328px] sm:h-[398px] md:h-[468px] overflow-hidden z-0"
+      class="pointer-events-none absolute -top-28 sm:-top-16 md:-top-20 -inset-x-4 md:-inset-x-8 h-[376px] sm:h-[398px] md:h-[468px] overflow-hidden z-0"
       aria-hidden="true"
     >
       <img
@@ -71,7 +71,7 @@
     <!-- Interactive 3D Tilt Poster (2:3 or square, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : boxCover ? 'w-48 sm:w-56 md:w-[270px]' : 'w-36 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 shadow-[0_24px_50px_rgba(0,0,0,0.45)] shrink-0 relative self-center md:self-start bg-[#181213]"
+      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : boxCover ? 'w-48 sm:w-56 md:w-[270px]' : 'w-36 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-center md:self-start bg-[#181213]"
     >
       {#if posterUrl && !posterFailed && boxCover}
         <BoxCover url={posterUrl} alt={title} on:error={() => (posterFailed = true)} />

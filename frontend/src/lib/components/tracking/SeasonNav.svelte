@@ -17,7 +17,7 @@
 {#if previous || next}
   <nav
     aria-label="Season navigation"
-    class="relative z-30 backdrop-blur-md inline-flex items-center gap-1 rounded-[4px] bg-white/[0.04] border border-white/10 px-2 py-1 text-xs"
+    class="season-pill"
   >
     {#if previous}
       <a href={hrefFor(previous.season_number)} title={previous.name} class={linkClass}>

@@ -40,7 +40,7 @@
       </span>
       {#if current}
         <span
-          class="px-1.5 py-0.5 rounded-[6px] bg-accent-500/90 border border-white/25 text-white text-[9px] font-black uppercase"
+          class="px-1.5 py-0.5 rounded-[6px] bg-accent-600 border border-white/25 text-white text-[9px] font-black uppercase"
         >
           Current
         </span>

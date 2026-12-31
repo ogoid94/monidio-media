@@ -60,7 +60,7 @@ Every card, control, popover and chip across all routes uses these tokens:
 | `.glass-card` | Outer cards — 6px radius, 1px border, flat background |
 | `.glass-card-interactive` | Hoverable cards (media cards, continue-watching) — scoped transform, border-color, background-color, and box-shadow transitions |
 | `.bottom-bar` | Full-width bottom bar on phones |
-| `.glass-popover` | Dropdowns, popovers, tooltips — near-opaque to stop text bleed, 6px radius |
+| `.glass-popover` | Dropdowns, popovers, tooltips — opaque to stop text bleed, 6px radius |
 | `.glass-inset` | Inset wells (tracker bar, segmented switchers) — 6px radius |
 | `.glass-control` | Buttons / triggers — 36px tall, 6px radius |
 | `.glass-control-active` | Filled crimson for a selected tab or filter; on a `.glass-control` or `.meta-chip` a lighter neutral |

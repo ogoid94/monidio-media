@@ -677,7 +677,7 @@
             Filtered View
           </span>
           <span class="font-semibold">
-            Filtered to <span class="">{formatEpisodeSpans(activePart.tmdb_episode_spans, 'Ep')}</span> ({getShortPartTitle(activePart)})
+            Filtered to {formatEpisodeSpans(activePart.tmdb_episode_spans, 'Ep')} ({getShortPartTitle(activePart)})
           </span>
         </div>
         <button
@@ -696,7 +696,7 @@
           on:click={clearPartFilter}
           class="glass-control glass-control-active !h-8"
         >
-          All <span class="">({allSeasonEpisodes.length})</span>
+          All ({allSeasonEpisodes.length})
         </button>
         {#each seasonParts as p (p.anilist_id)}
           <button
@@ -704,7 +704,7 @@
             on:click={() => selectPartFilter(p.anilist_id)}
             class="glass-control !h-8"
           >
-            {seasonNumber === 0 ? getShortPartTitle(p) : p.part_label} <span class=" text-slate-400">({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})</span>
+            {seasonNumber === 0 ? getShortPartTitle(p) : p.part_label} <span class="text-slate-400">({formatEpisodeSpans(p.tmdb_episode_spans, 'Ep')})</span>
           </button>
         {/each}
       </div>

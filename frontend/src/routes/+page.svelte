@@ -43,6 +43,8 @@
   let movies: ScreenCardItem[] = [];
   let shows: ScreenCardItem[] = [];
   let featured: ScreenCardItem | null;
+  /** Stays on top after it was marked as watched, until the page is opened again. */
+  let savedFeaturedId: number | null = null;
   let moviesLoading = true;
   let showsLoading = true;
   let trendingAnime: ReturnType<typeof animeCard>[] = [];
@@ -70,6 +72,7 @@
     ? moviesLoading
     : $visibleKinds.includes('tv') && showsLoading;
   $: featured =
+    featuredFrom.find((i) => i.tmdb_id === savedFeaturedId) ??
     featuredFrom.find((i) => !['completed', 'dropped'].includes(i.library_status ?? '')) ?? null;
   $: trendingMovies = movies.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'movie'));
   $: trendingShows = shows.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'tv'));
@@ -94,6 +97,16 @@
   async function loadTimeLeft() {
     const { data } = await api.GET('/api/v1/library/time-left');
     if (data) timeLeft = data.items;
+  }
+
+  /** Shows the new status on the title's card in the shelf as well. */
+  function featuredSaved(tmdbId: number, status: string) {
+    const update = (i: ScreenCardItem) =>
+      i.tmdb_id === tmdbId ? { ...i, library_status: status, in_library: true } : i;
+    savedFeaturedId = tmdbId;
+    if (featured?.kind === 'tv') shows = shows.map(update);
+    else movies = movies.map(update);
+    void loadHistory();
   }
 
   const refreshWatching = () => Promise.all([loadWatching(), loadTimeLeft()]);
@@ -168,7 +181,7 @@
 <section class="flex flex-col gap-10">
   {#if featured || featuredLoading}
     <div class="hidden md:block">
-      <FeaturedTitle item={featured} />
+      <FeaturedTitle item={featured} onSaved={featuredSaved} />
     </div>
   {/if}
 

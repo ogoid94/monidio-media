@@ -69,7 +69,7 @@
                 <span class="w-2 h-2 rounded-full shrink-0 {status.color}"></span>
                 <span>{status.label}</span>
               </span>
-              <span class=" font-bold text-white">{item[status.key]}</span>
+              <span class="font-bold text-white">{item[status.key]}</span>
             </div>
           {/each}
         </div>

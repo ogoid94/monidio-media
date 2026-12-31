@@ -311,7 +311,7 @@
               ? 'border-accent-400/50 bg-accent-500/10 ring-1 ring-accent-400/30'
               : day.is_current_month
                 ? ''
-                : 'opacity-45'}"
+                : 'opacity-60'}"
           >
             <div class="flex items-center justify-between">
               <span
@@ -319,7 +319,7 @@
                   ? 'px-2 py-0.5 rounded-[4px] bg-accent-500 text-white'
                   : day.is_current_month
                     ? 'text-slate-200'
-                    : 'text-slate-600'}"
+                    : 'text-slate-400'}"
               >
                 {dayNum}
               </span>

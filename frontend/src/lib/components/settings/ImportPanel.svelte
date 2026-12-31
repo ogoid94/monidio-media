@@ -246,7 +246,7 @@
                 ] as stat (stat.label)}
                   <div class="px-2.5 py-1.5 flex flex-col items-center justify-center">
                     <span class="text-[10px] text-slate-500">{stat.label}</span>
-                    <span class=" font-semibold {stat.val > 0 ? 'text-slate-100' : 'text-slate-600'}">
+                    <span class="font-semibold {stat.val > 0 ? 'text-slate-100' : 'text-slate-600'}">
                       {stat.val}
                     </span>
                   </div>
@@ -297,7 +297,7 @@
                           <span class="font-medium text-slate-200">
                             {item.title}
                             {#if item.external_id}
-                              <span class=" text-slate-500">(#{item.external_id})</span>
+                              <span class="text-slate-500">(#{item.external_id})</span>
                             {/if}
                             {#if item.field}
                               <span class="font-normal text-slate-400">{item.field}</span>

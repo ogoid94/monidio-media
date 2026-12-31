@@ -392,7 +392,7 @@
                   <button
                     type="button"
                     on:click={pickRandomItem}
-                    class="glass-control !border-accent-400/40 !text-accent-200 hover:!bg-accent-500/20"
+                    class="glass-control"
                   >
                     Random Pick
                   </button>

@@ -60,7 +60,7 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 Rules for phones (below 1024 px unless noted):
 
 - **Text:** `text-xs` is 14 px, `text-sm` 16, `text-base` 17 and `text-lg` 19 (12, 14, 16 and 18 px on
-  computers), set by variables in `app.css`; no text below 13 px except the bottom bar. Titles in cards
+  computers), set by variables in `app.css`; no text below 13 px. Titles in cards
   and rows take two lines before they are cut.
 - **Rows that scroll sideways** (tabs, Hide) fade out at the right end while there is more
   (`edgeFade.ts`).
@@ -136,7 +136,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 - Full-width bottom bar below 1024 px (R81): Home, the first three visible sections and More, which
   opens a sheet with everything else. The page behind doesn't scroll while it is open.
-- The open section has a tinted pill behind its icon.
+- The bar has symbols only. The open section is a crimson squircle with its name beside the symbol
+  (`.nav-pill-on`, R114); the other names are only there for screen readers.
 - The header has the logo and a search field over the width; the name is only in More and on computers.
 - Tabs under a page title stand without a box; the open one is a tinted squircle (`.page-tabs`). Controls above a list stand
   in one row that scrolls sideways (`.control-row`, or `.rail` in `SectionPage`), without a card

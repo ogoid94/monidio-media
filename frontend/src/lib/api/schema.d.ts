@@ -3303,6 +3303,8 @@ export interface components {
         LibraryEntryResponse: {
             /** Anilist Id */
             anilist_id?: number | null;
+            /** Backdrop Path */
+            backdrop_path?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -5276,6 +5278,8 @@ export interface components {
         WatchEventResponse: {
             /** Anilist Id */
             anilist_id?: number | null;
+            /** Backdrop Path */
+            backdrop_path?: string | null;
             /**
              * Created At
              * Format: date-time

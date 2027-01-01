@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { api, type LibraryEntryResponse, type LibraryTimeLeftResponse } from '$lib/api';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
+  import { edgeFade } from '$lib/utils/edgeFade';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { toast } from '$lib/stores/toast';
@@ -182,6 +183,7 @@
 
     <SegmentedTabs
       label="Section"
+      className="page-tabs"
       tabs={kindTabs($visibleKinds.filter((k) => WATCHED_KINDS.includes(k)))}
       bind:value={kindFilter}
       on:change={() => {
@@ -192,8 +194,8 @@
   </div>
 
   <!-- Filters, Sort & Search -->
-  <div class="glass-card p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-4">
+  <div class="glass-card flat-phone p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div use:edgeFade class="control-row flex md:flex-wrap items-center gap-4">
       <ToggleSwitch
         bind:checked={followedOnly}
         label="Following only"
@@ -208,7 +210,7 @@
         }}
       />
 
-      <div class="flex items-center gap-1.5">
+      <div class="sort-control flex items-center gap-1.5">
         <select
           aria-label="Sort watching by"
           bind:value={sortBy}
@@ -267,7 +269,7 @@
   </div>
 
   {#if loading && items.length === 0}
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 animate-pulse">
+    <div class="row-grid animate-pulse">
       {#each Array(8) as _}
         <div class="h-44 glass-card"></div>
       {/each}
@@ -311,7 +313,7 @@
       <div
         class={viewMode === 'list'
           ? 'space-y-2.5'
-          : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4'}
+          : 'row-grid'}
       >
         {#each sortedItems as item (item.media_id)}
           <ContinueWatchingCard

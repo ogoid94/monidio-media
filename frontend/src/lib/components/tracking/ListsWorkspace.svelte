@@ -325,8 +325,8 @@
           <a
             href="/lists/{lst.id}"
             on:click={() => selectList(lst.id)}
-            class="w-full text-left p-3 rounded-[6px] border transition-colors flex items-center justify-between {selectedListId === lst.id
-              ? 'border-accent-400 bg-white/[0.06] text-white shadow-[inset_3px_0_0_#f2415a]'
+            class="w-full text-left p-3 squircle border transition-colors flex items-center justify-between {selectedListId === lst.id
+              ? 'border-accent-400 bg-white/[0.06] text-white'
               : 'glass-inset hover:border-white/15 text-slate-300'}"
           >
             <div class="min-w-0 pr-2">

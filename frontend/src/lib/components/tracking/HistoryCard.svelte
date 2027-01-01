@@ -4,7 +4,7 @@
   import { kindLabel, mediaHref } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
   import Sheet from '$lib/components/ui/Sheet.svelte';
-  import Cover from './Cover.svelte';
+  import WideCover from './WideCover.svelte';
 
   export let event: WatchEventResponse;
 
@@ -48,23 +48,19 @@
       data-on-dark
       class="relative aspect-video rounded-[6px] overflow-hidden bg-[#181213] border border-white/10"
     >
-      <Cover
-        path={event.poster_path}
+      <WideCover
+        item={event}
         kind={event.kind}
-        size="w500"
-        alt={event.title}
-        className="w-full h-full !border-0"
-        imageClass="object-[center_22%] transition-transform duration-500 group-hover:scale-[1.04]"
+        imageClass="transition-transform duration-500 group-hover:scale-[1.03]"
       />
-      <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
       <span
-        class="absolute left-2 bottom-2 px-2 py-0.5 rounded-[4px] bg-black/60 text-[10px] font-semibold text-white"
+        class="absolute left-2 bottom-2 px-2 py-0.5 squircle-sm bg-black/75 text-[10px] font-semibold text-white"
       >
         {timeLabel}
       </span>
       {#if event.play_index > 1}
         <span
-          class="absolute right-2 bottom-2 px-2 py-0.5 rounded-[4px] bg-amber-500/85 text-[10px] font-bold text-black"
+          class="absolute right-2 bottom-2 px-2 py-0.5 squircle-sm bg-amber-500/85 text-[10px] font-bold text-black"
         >
           Play {event.play_index}
         </span>
@@ -81,7 +77,7 @@
       if (menuOpen) close();
       else menuOpen = true;
     }}
-    class="w-9 h-9 md:w-7 md:h-7 rounded-full bg-black/45 hover:bg-black/75 text-white inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {menuOpen
+    class="w-9 h-9 md:w-7 md:h-7 squircle bg-black/45 hover:bg-black/75 text-white inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {menuOpen
       ? '!opacity-100'
       : ''}"
   >

@@ -273,9 +273,10 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <h1 class="page-title">History</h1>
 
-    <div class="flex items-center gap-2 flex-wrap">
+    <div class="flex items-center gap-2 max-md:gap-y-3 flex-wrap min-w-0">
       <SegmentedTabs
         label="Section"
+        className="page-tabs"
         tabs={kindTabs($visibleKinds)}
         bind:value={kindFilter}
         on:change={() => loadHistory(true)}
@@ -314,7 +315,7 @@
           type="button"
           aria-label="Previous week"
           on:click={() => shiftWeek(-1)}
-          class="w-8 h-8 shrink-0 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
+          class="w-8 h-8 shrink-0 squircle text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
         >
           <Icon name="chevron-left" className="w-4 h-4" />
         </button>
@@ -327,7 +328,7 @@
               type="button"
               disabled={count === 0}
               on:click={() => jumpToDay(key)}
-              class="rounded-[6px] py-1.5 flex flex-col items-center gap-0.5 transition-colors border {isActive
+              class="squircle py-1.5 flex flex-col items-center gap-0.5 transition-colors border {isActive
                 ? 'bg-accent-500/20 border-accent-400/40 text-accent-300'
                 : count > 0
                   ? 'border-transparent hover:bg-white/[0.06] text-slate-100'
@@ -352,7 +353,7 @@
           type="button"
           aria-label="Next week"
           on:click={() => shiftWeek(1)}
-          class="w-8 h-8 shrink-0 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
+          class="w-8 h-8 shrink-0 squircle text-slate-400 hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center"
         >
           <Icon name="chevron-right" className="w-4 h-4" />
         </button>
@@ -367,7 +368,7 @@
         <section id="day-{bucket.key}" class="space-y-4 scroll-mt-44">
           <div class="flex items-center gap-3">
             <div
-              class="w-11 h-11 rounded-[6px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-lg font-bold text-white"
+              class="w-11 h-11 squircle bg-white/[0.05] border border-white/10 flex items-center justify-center text-lg font-bold text-white"
             >
               {bucket.date ? bucket.date.getDate() : '?'}
             </div>
@@ -391,7 +392,7 @@
           </div>
 
           {#if viewMode === 'grid'}
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-5">
+            <div class="wide-grid">
               {#each bucket.events as ev (ev.id)}
                 <HistoryCard
                   event={ev}
@@ -450,7 +451,7 @@
                         </div>
                       </div>
 
-                      <span class="w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] inline-flex items-center justify-center text-slate-300 shrink-0 transition-transform duration-200 {isExpanded ? 'rotate-180' : ''}">
+                      <span class="w-8 h-8 squircle border border-white/10 bg-white/[0.04] inline-flex items-center justify-center text-slate-300 shrink-0 transition-transform duration-200 {isExpanded ? 'rotate-180' : ''}">
                         <Icon name="chevron-down" className="w-4 h-4" />
                       </span>
                     </button>

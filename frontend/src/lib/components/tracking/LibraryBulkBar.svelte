@@ -115,7 +115,7 @@
   </div>
 
   {#if confirmBulkDelete && selectedIds.length > 0}
-    <div class="p-3 rounded-[6px] bg-rose-950/40 border border-rose-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div class="p-3 squircle bg-rose-950/40 border border-rose-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
       <span class="text-rose-200 font-medium">
         Remove {selectedIds.length} selected {selectedIds.length === 1 ? 'entry' : 'entries'} and their history from your library?
       </span>
@@ -124,7 +124,7 @@
           type="button"
           disabled={applyingBulk}
           on:click={() => runBulkAction('delete')}
-          class="px-3 py-1 rounded-[6px] bg-rose-600 hover:bg-rose-500 text-white font-semibold disabled:opacity-50"
+          class="px-3 py-1 squircle bg-rose-600 hover:bg-rose-500 text-white font-semibold disabled:opacity-50"
         >
           {applyingBulk ? 'Removing...' : 'Confirm Remove'}
         </button>

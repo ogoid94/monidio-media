@@ -76,7 +76,7 @@
         type="file"
         {accept}
         on:change={(e) => (file = e.currentTarget.files?.[0] ?? null)}
-        class="glass-input block w-full max-w-xs !py-1.5 file:mr-3 file:py-1 file:px-2.5 file:rounded-[6px] file:border-0 file:text-xs file:font-semibold file:bg-accent-500/20 file:text-accent-300"
+        class="glass-input block w-full max-w-xs !py-1.5 file:mr-3 file:py-1 file:px-2.5 file:squircle file:border-0 file:text-xs file:font-semibold file:bg-accent-500/20 file:text-accent-300"
       />
     </label>
     <button type="submit" disabled={uploading || busy} class="btn-primary-action">

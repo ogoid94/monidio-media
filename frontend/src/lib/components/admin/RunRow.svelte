@@ -17,7 +17,7 @@
 <div class="glass-inset p-3 text-xs space-y-2">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
     <div class="flex items-center gap-2 flex-wrap">
-      <span class="font-bold uppercase px-1.5 py-0.5 rounded text-[10px] border {badge}">
+      <span class="font-bold uppercase px-1.5 py-0.5 squircle-sm text-[10px] border {badge}">
         {status}
       </span>
       <slot />

@@ -31,7 +31,7 @@
 {#if variant === 'cell'}
   <a
     {href}
-    class="block p-1.5 rounded-[6px] glass-inset hover:border-accent-400/40 transition-colors text-[11px] space-y-0.5 group"
+    class="block p-1.5 squircle glass-inset hover:border-accent-400/40 transition-colors text-[11px] space-y-0.5 group"
   >
     <div class="flex items-center justify-between gap-1">
       <span class="font-bold text-[10px] {badgeColor}">
@@ -51,7 +51,7 @@
 {:else}
   <a
     {href}
-    class="flex items-center gap-3.5 p-2.5 rounded-[6px] glass-inset hover:border-accent-400/40 transition-colors group"
+    class="flex items-center gap-3.5 p-2.5 squircle glass-inset hover:border-accent-400/40 transition-colors group"
   >
     <Cover
       path={item.poster_path}
@@ -94,7 +94,7 @@
         disabled={busy || watched}
         on:click|stopPropagation|preventDefault={() => dispatch('quickWatch', item)}
         aria-label={watched ? `Watched ${item.title}` : `Mark ${item.title} watched`}
-        class="shrink-0 h-9 sm:h-7 px-3 sm:px-2.5 rounded-[6px] text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 {watched
+        class="shrink-0 h-9 sm:h-7 px-3 sm:px-2.5 squircle text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 {watched
           ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 cursor-default'
           : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-accent-600 hover:border-accent-500 hover:text-white'}"
       >

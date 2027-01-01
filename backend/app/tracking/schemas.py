@@ -74,6 +74,8 @@ class LibraryEntryResponse(BaseModel):
     title: str
     release_year: int | None = None
     poster_path: str | None = None
+    #: Wide picture: the TMDB backdrop or AniList banner. Other kinds have none.
+    backdrop_path: str | None = None
     is_adult: bool = False
     status: LibraryStatus
     is_followed: bool
@@ -196,6 +198,8 @@ class WatchEventResponse(BaseModel):
     external_id: str | None = None
     title: str
     poster_path: str | None = None
+    #: Wide picture: the TMDB backdrop or AniList banner. Other kinds have none.
+    backdrop_path: str | None = None
     season_number: int | None = None
     episode_number: int | None = None
     watched_at: datetime | None = None

@@ -10,14 +10,17 @@
 
 <script lang="ts">
   import { edgeFade } from '$lib/utils/edgeFade';
+  import { isPhone } from '$lib/utils/overlay';
   import { createEventDispatcher } from 'svelte';
-  import { KINDS, statusOptions, type LibraryStatus, type MediaKind } from '$lib/utils/media';
+  import type { LibraryStatus, MediaKind } from '$lib/utils/media';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
+  import HideChips from './HideChips.svelte';
   import ForYouView from './ForYouView.svelte';
   import LibraryView from './LibraryView.svelte';
 
-  /** Frame of a section's page. The default slot shows every tab except For You and My Library. */
+  /** Frame of a section's page. The default slot and `filters` show on every tab except For You and
+   * My Library. */
   export let kind: MediaKind;
   export let title: string;
   export let mode: SectionMode;
@@ -39,23 +42,17 @@
     libraryStatusChange: void;
     filterChange: void;
   }>();
-
-  function toggleStatus(id: string) {
-    hiddenStatuses = hiddenStatuses.includes(id)
-      ? hiddenStatuses.filter((s) => s !== id)
-      : [...hiddenStatuses, id];
-    dispatch('filterChange');
-  }
 </script>
 
 <svelte:head>
   <title>{title} - Monidio Media</title>
 </svelte:head>
 
-<section class="space-y-6">
+<section class="space-y-4 md:space-y-6">
   <div class="page-header">
     <h1 class="page-title">{title}</h1>
     <SegmentedTabs
+      className="page-tabs"
       label="{title} views"
       tabs={modes}
       value={mode}
@@ -75,54 +72,55 @@
   {:else if mode === 'for-you'}
     <ForYouView {kind} {title} on:discover={() => dispatch('modeChange', 'discover')} />
   {:else}
-    <div class="glass-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <slot name="search" />
-      {#if showStatusFilter}
-        <div class="flex flex-wrap flex-1 items-center justify-between gap-3 min-w-0">
-          <!-- One row that scrolls sideways on phones -->
-          <div use:edgeFade class="rail hide-row items-center gap-1.5 md:flex-wrap md:!overflow-visible md:!pb-0" role="group" aria-label="Hide titles by status">
-            <span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
-            {#each statusOptions(kind) as st (st.id)}
-              {@const hidden = hiddenStatuses.includes(st.id)}
-              <button
-                type="button"
-                aria-pressed={hidden}
-                on:click={() => toggleStatus(st.id)}
-                class="filter-chip {hidden
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
-                  : ''}"
-              >
-                {hidden ? '✕ ' : ''}{st.label}
-              </button>
-            {/each}
-            {#if showHideUnreleased}
-              <button
-                type="button"
-                aria-pressed={hideUnreleased}
-                on:click={() => {
-                  hideUnreleased = !hideUnreleased;
-                  dispatch('filterChange');
-                }}
-                class="md:!hidden filter-chip {hideUnreleased
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
-                  : ''}"
-              >
-                {hideUnreleased ? '✕ ' : ''}Unreleased
-              </button>
+    {#if $isPhone}
+      <!-- One row of chips, so that the titles start high on the screen -->
+      <div class="space-y-3">
+        <slot name="search" />
+        {#if $$slots.filters || showStatusFilter}
+          <div use:edgeFade class="rail items-center gap-2 !pb-0" role="group" aria-label="Filters">
+            <slot name="filters" />
+            {#if showStatusFilter}
+              <HideChips
+                {kind}
+                bind:hiddenStatuses
+                bind:hideUnreleased
+                showUnreleased={showHideUnreleased}
+                on:change={() => dispatch('filterChange')}
+              />
             {/if}
           </div>
-          {#if showHideUnreleased}
-            <div class="hidden md:block">
+        {/if}
+      </div>
+    {:else}
+      <div class="glass-card p-3 flex items-center justify-between gap-3">
+        <slot name="search" />
+        {#if showStatusFilter}
+          <div class="flex flex-wrap flex-1 items-center justify-between gap-3 min-w-0">
+            <div
+              class="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Hide titles by status"
+            >
+              <HideChips
+                {kind}
+                bind:hiddenStatuses
+                bind:hideUnreleased
+                showUnreleased={false}
+                on:change={() => dispatch('filterChange')}
+              />
+            </div>
+            {#if showHideUnreleased}
               <ToggleSwitch
                 bind:checked={hideUnreleased}
                 label="Hide unreleased"
                 on:change={() => dispatch('filterChange')}
               />
-            </div>
-          {/if}
-        </div>
-      {/if}
-    </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
+      <slot name="filters" />
+    {/if}
     <slot />
   {/if}
 </section>

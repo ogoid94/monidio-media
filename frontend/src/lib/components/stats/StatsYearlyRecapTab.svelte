@@ -171,7 +171,7 @@
         No dated watch events recorded for {stats.recap.year}.
       </p>
     {:else}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      <div class="media-grid-compact">
         {#each stats.recap.top_titles ?? [] as item (item.media_id)}
           <div class="flex flex-col gap-1.5">
             <MediaCard

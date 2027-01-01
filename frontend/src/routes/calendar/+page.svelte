@@ -212,14 +212,14 @@
           type="button"
           on:click={() => navigatePeriod(-1)}
           aria-label="Previous period"
-          class="p-2 sm:p-1.5 rounded-[6px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+          class="p-2 sm:p-1.5 squircle text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-left" className="w-4 h-4" />
         </button>
         <button
           type="button"
           on:click={goToToday}
-          class="px-3 h-8 sm:h-7 rounded-[6px] text-xs font-semibold text-slate-200 hover:text-accent-300 hover:bg-white/[0.06] transition-colors"
+          class="px-3 h-8 sm:h-7 squircle text-xs font-semibold text-slate-200 hover:text-accent-300 hover:bg-white/[0.06] transition-colors"
         >
           Today
         </button>
@@ -227,7 +227,7 @@
           type="button"
           on:click={() => navigatePeriod(1)}
           aria-label="Next period"
-          class="p-2 sm:p-1.5 rounded-[6px] text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+          class="p-2 sm:p-1.5 squircle text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <Icon name="chevron-right" className="w-4 h-4" />
         </button>
@@ -249,13 +249,13 @@
   </div>
 
   <!-- Subheader: Current Period Label + Section Filter Pills -->
-  <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <div class="glass-card flat-phone p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <h2 class="text-base sm:text-lg font-bold text-white">
         {formatCalendarPeriodHeading(calendarData, view)}
       </h2>
       {#if !loading}
-        <span class="px-2.5 py-0.5 rounded-[4px] text-xs font-semibold bg-accent-500/20 text-accent-300 border border-accent-400/30">
+        <span class="px-2.5 py-0.5 squircle-sm text-xs font-semibold bg-accent-500/20 text-accent-300 border border-accent-400/30">
           {totalVisibleReleases} {totalVisibleReleases === 1 ? 'release' : 'releases'}
         </span>
       {/if}
@@ -307,7 +307,7 @@
         {#each filteredDays as day (day.date)}
           {@const dayNum = Number(day.date.slice(8, 10))}
           <div
-            class="glass-card p-2.5 rounded-[6px] min-h-[132px] flex flex-col gap-1.5 transition-all {day.is_today
+            class="glass-card p-2.5 squircle min-h-[132px] flex flex-col gap-1.5 transition-all {day.is_today
               ? 'border-accent-400/50 bg-accent-500/10 ring-1 ring-accent-400/30'
               : day.is_current_month
                 ? ''
@@ -316,7 +316,7 @@
             <div class="flex items-center justify-between">
               <span
                 class="text-xs font-bold {day.is_today
-                  ? 'px-2 py-0.5 rounded-[4px] bg-accent-500 text-white'
+                  ? 'px-2 py-0.5 squircle-sm bg-accent-500 text-white'
                   : day.is_current_month
                     ? 'text-slate-200'
                     : 'text-slate-400'}"
@@ -336,7 +336,7 @@
                 <button
                   type="button"
                   on:click={() => (expandedDayDate = day.date)}
-                  class="w-full text-left px-1.5 py-1 rounded-[6px] text-[10px] font-semibold text-accent-300 hover:bg-accent-500/15 transition-colors"
+                  class="w-full text-left px-1.5 py-1 squircle text-[10px] font-semibold text-accent-300 hover:bg-accent-500/15 transition-colors"
                 >
                   +{day.items.length - 3} more
                 </button>

@@ -316,7 +316,7 @@
         />
         <button
           type="submit"
-          class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 rounded-[4px] bg-white/[0.08] hover:bg-accent-600 text-slate-200 hover:text-white text-[11px] font-semibold transition-colors"
+          class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 squircle-sm bg-white/[0.08] hover:bg-accent-600 text-slate-200 hover:text-white text-[11px] font-semibold transition-colors"
         >
           Search
         </button>
@@ -324,207 +324,209 @@
     {/if}
   </svelte:fragment>
 
-  {#if mode === 'discover'}
-    <FilterPanel
-      activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0) + (scoreSource !== 'anilist' ? 1 : 0)}
-      {chips}
-      {hasPendingChanges}
-      on:removeChip={(e) => {
-        chips.find((c) => c.id === e.detail)?.clear();
-        load(true);
-      }}
-      on:apply={() => load(true)}
-      on:reset={resetFilters}
-    >
-      <svelte:fragment slot="actions">
-        {#if shuffled && items.length > 0}
-          <ShuffleBar {loading} on:shuffle={() => load(true)} />
-        {/if}
-      </svelte:fragment>
-      <div class="space-y-4">
-        <!-- Prominent Season & Year Focus Row -->
-        <div class="glass-inset p-4 space-y-4">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            <!-- Season Selector Pills -->
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="bento-label">Broadcast Season</span>
-                {#if season}
-                  <button
-                    type="button"
-                    on:click={() => (season = '')}
-                    class="text-[11px] text-slate-400 hover:text-white transition-colors"
-                  >
-                    Clear season
-                  </button>
-                {/if}
-              </div>
-              <div class="grid grid-cols-4 gap-2">
-                {#each [
-                  { id: 'WINTER', label: 'Winter', sub: 'Jan–Mar' },
-                  { id: 'SPRING', label: 'Spring', sub: 'Apr–Jun' },
-                  { id: 'SUMMER', label: 'Summer', sub: 'Jul–Sep' },
-                  { id: 'FALL', label: 'Fall', sub: 'Oct–Dec' }
-                ] as s (s.id)}
-                  {@const active = season === s.id}
-                  <button
-                    type="button"
-                    on:click={() => (season = active ? '' : s.id)}
-                    class="p-2.5 rounded-[6px] border text-center transition-all flex flex-col items-center gap-0.5 {active
-                      ? 'glass-control-active'
-                      : 'bg-white/[0.03] border-white/[0.08] text-slate-300 hover:bg-white/[0.07]'}"
-                  >
-                    <span class="text-xs font-bold">{s.label}</span>
-                    <span class="text-[10px] text-slate-400">{s.sub}</span>
-                  </button>
-                {/each}
-              </div>
-            </div>
-
-            <!-- Year Quick-Select & Range -->
-            <div class="space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="bento-label">Season Year</span>
-                <div class="flex items-center gap-1 flex-wrap">
-                  {#each Array.from({ length: 5 }, (_, i) => MAX_YEAR - i) as yr (yr)}
-                    {@const isExactYear = yearFrom === yr && yearTo === yr}
+  <svelte:fragment slot="filters">
+    {#if mode === 'discover'}
+      <FilterPanel
+        activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0) + (scoreSource !== 'anilist' ? 1 : 0)}
+        {chips}
+        {hasPendingChanges}
+        on:removeChip={(e) => {
+          chips.find((c) => c.id === e.detail)?.clear();
+          load(true);
+        }}
+        on:apply={() => load(true)}
+        on:reset={resetFilters}
+      >
+        <svelte:fragment slot="actions">
+          {#if shuffled && items.length > 0}
+            <ShuffleBar {loading} on:shuffle={() => load(true)} />
+          {/if}
+        </svelte:fragment>
+        <div class="space-y-4">
+          <!-- Prominent Season & Year Focus Row -->
+          <div class="glass-inset p-4 space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              <!-- Season Selector Pills -->
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="bento-label">Broadcast Season</span>
+                  {#if season}
                     <button
                       type="button"
-                      on:click={() => {
-                        if (isExactYear) {
-                          yearFrom = MIN_YEAR;
-                          yearTo = MAX_YEAR;
-                        } else {
-                          yearFrom = yr;
-                          yearTo = yr;
-                        }
-                      }}
-                      class="px-2 py-0.5 rounded-[6px] text-[11px] font-semibold border transition-colors {isExactYear
-                        ? 'glass-control-active'
-                        : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'}"
+                      on:click={() => (season = '')}
+                      class="text-[11px] text-slate-400 hover:text-white transition-colors"
                     >
-                      {yr}
+                      Clear season
+                    </button>
+                  {/if}
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                  {#each [
+                    { id: 'WINTER', label: 'Winter', sub: 'Jan–Mar' },
+                    { id: 'SPRING', label: 'Spring', sub: 'Apr–Jun' },
+                    { id: 'SUMMER', label: 'Summer', sub: 'Jul–Sep' },
+                    { id: 'FALL', label: 'Fall', sub: 'Oct–Dec' }
+                  ] as s (s.id)}
+                    {@const active = season === s.id}
+                    <button
+                      type="button"
+                      on:click={() => (season = active ? '' : s.id)}
+                      class="p-2.5 squircle border text-center transition-all flex flex-col items-center gap-0.5 {active
+                        ? 'glass-control-active'
+                        : 'bg-white/[0.03] border-white/[0.08] text-slate-300 hover:bg-white/[0.07]'}"
+                    >
+                      <span class="text-xs font-bold">{s.label}</span>
+                      <span class="text-[10px] text-slate-400">{s.sub}</span>
                     </button>
                   {/each}
                 </div>
               </div>
 
-              <RangeSlider
-                label="Year Span"
-                min={MIN_YEAR}
-                max={MAX_YEAR}
-                bind:valueMin={yearFrom}
-                bind:valueMax={yearTo}
+              <!-- Year Quick-Select & Range -->
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="bento-label">Season Year</span>
+                  <div class="flex items-center gap-1 flex-wrap">
+                    {#each Array.from({ length: 5 }, (_, i) => MAX_YEAR - i) as yr (yr)}
+                      {@const isExactYear = yearFrom === yr && yearTo === yr}
+                      <button
+                        type="button"
+                        on:click={() => {
+                          if (isExactYear) {
+                            yearFrom = MIN_YEAR;
+                            yearTo = MAX_YEAR;
+                          } else {
+                            yearFrom = yr;
+                            yearTo = yr;
+                          }
+                        }}
+                        class="px-2 py-0.5 squircle-sm text-[11px] font-semibold border transition-colors {isExactYear
+                          ? 'glass-control-active'
+                          : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'}"
+                      >
+                        {yr}
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+
+                <RangeSlider
+                  label="Year Span"
+                  min={MIN_YEAR}
+                  max={MAX_YEAR}
+                  bind:valueMin={yearFrom}
+                  bind:valueMax={yearTo}
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Tri-State Genre Pills -->
+          <FilterChips
+            label="Genres"
+            options={ANIME_GENRES.map((g) => ({ id: g, label: g }))}
+            bind:included={selectedGenres}
+            bind:excluded={excludedGenres}
+          />
+
+          <!-- Dropdowns & Secondary Fields Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
+            <div>
+              <label for="anime-sort" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Field</label>
+              <select
+                id="anime-sort"
+                bind:value={sort}
+                class="glass-input w-full"
+              >
+                <option value="mix">Random Mix</option>
+                {#if scoreSource === 'anilist'}
+                  <option value="popularity">Popularity (AniList)</option>
+                  <option value="anilist_score">AniList Score</option>
+                {:else}
+                  <option value="mal_members">MAL Members</option>
+                  <option value="mal_score">MAL Score</option>
+                {/if}
+                <option value="season_year">Release Year</option>
+                <option value="title">Title</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="anime-sort-dir" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Order</label>
+              <select
+                id="anime-sort-dir"
+                bind:value={sortDir}
+                disabled={sort === DEFAULT_SORT}
+                class="glass-input w-full disabled:opacity-50"
+              >
+                <option value="desc">Descending</option>
+                <option value="asc">Ascending</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="anime-format" class="block text-[11px] font-medium text-slate-400 mb-1">Format</label>
+              <select
+                id="anime-format"
+                bind:value={format}
+                class="glass-input w-full"
+              >
+                <option value="">All Formats</option>
+                <option value="TV">TV Series</option>
+                <option value="TV_SHORT">TV Short</option>
+                <option value="MOVIE">Movie</option>
+                <option value="SPECIAL">Special</option>
+                <option value="OVA">OVA</option>
+                <option value="ONA">ONA</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="anime-status" class="block text-[11px] font-medium text-slate-400 mb-1">Status</label>
+              <select
+                id="anime-status"
+                bind:value={status}
+                class="glass-input w-full"
+              >
+                <option value="">All Statuses</option>
+                <option value="FINISHED">Finished</option>
+                <option value="RELEASING">Releasing</option>
+                <option value="NOT_YET_RELEASED">Not Yet Released</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="anime-studio" class="block text-[11px] font-medium text-slate-400 mb-1">Studio</label>
+              <input
+                id="anime-studio"
+                type="text"
+                bind:value={studio}
+                placeholder="e.g. Bones, Mappa"
+                class="glass-input w-full"
               />
             </div>
           </div>
-        </div>
 
-        <!-- Tri-State Genre Pills -->
-        <FilterChips
-          label="Genres"
-          options={ANIME_GENRES.map((g) => ({ id: g, label: g }))}
-          bind:included={selectedGenres}
-          bind:excluded={excludedGenres}
-        />
-
-        <!-- Dropdowns & Secondary Fields Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
-          <div>
-            <label for="anime-sort" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Field</label>
-            <select
-              id="anime-sort"
-              bind:value={sort}
-              class="glass-input w-full"
-            >
-              <option value="mix">Random Mix</option>
-              {#if scoreSource === 'anilist'}
-                <option value="popularity">Popularity (AniList)</option>
-                <option value="anilist_score">AniList Score</option>
-              {:else}
-                <option value="mal_members">MAL Members</option>
-                <option value="mal_score">MAL Score</option>
-              {/if}
-              <option value="season_year">Release Year</option>
-              <option value="title">Title</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="anime-sort-dir" class="block text-[11px] font-medium text-slate-400 mb-1">Sort Order</label>
-            <select
-              id="anime-sort-dir"
-              bind:value={sortDir}
-              disabled={sort === DEFAULT_SORT}
-              class="glass-input w-full disabled:opacity-50"
-            >
-              <option value="desc">Descending</option>
-              <option value="asc">Ascending</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="anime-format" class="block text-[11px] font-medium text-slate-400 mb-1">Format</label>
-            <select
-              id="anime-format"
-              bind:value={format}
-              class="glass-input w-full"
-            >
-              <option value="">All Formats</option>
-              <option value="TV">TV Series</option>
-              <option value="TV_SHORT">TV Short</option>
-              <option value="MOVIE">Movie</option>
-              <option value="SPECIAL">Special</option>
-              <option value="OVA">OVA</option>
-              <option value="ONA">ONA</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="anime-status" class="block text-[11px] font-medium text-slate-400 mb-1">Status</label>
-            <select
-              id="anime-status"
-              bind:value={status}
-              class="glass-input w-full"
-            >
-              <option value="">All Statuses</option>
-              <option value="FINISHED">Finished</option>
-              <option value="RELEASING">Releasing</option>
-              <option value="NOT_YET_RELEASED">Not Yet Released</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="anime-studio" class="block text-[11px] font-medium text-slate-400 mb-1">Studio</label>
-            <input
-              id="anime-studio"
-              type="text"
-              bind:value={studio}
-              placeholder="e.g. Bones, Mappa"
-              class="glass-input w-full"
-            />
+          <div class="glass-inset p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <span class="bento-label">Score Source</span>
+              <SegmentedTabs
+                label="Score source"
+                tabs={[
+                  { id: 'anilist', label: 'AniList' },
+                  { id: 'mal', label: 'MAL' }
+                ]}
+                value={scoreSource}
+                on:change={(e) => switchScoreSource(e.detail)}
+              />
+            </div>
+            <PresetChips label="Minimum Score" options={SCORE_PRESETS} bind:value={minScore} />
           </div>
         </div>
-
-        <div class="glass-inset p-3.5 space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <span class="bento-label">Score Source</span>
-            <SegmentedTabs
-              label="Score source"
-              tabs={[
-                { id: 'anilist', label: 'AniList' },
-                { id: 'mal', label: 'MAL' }
-              ]}
-              value={scoreSource}
-              on:change={(e) => switchScoreSource(e.detail)}
-            />
-          </div>
-          <PresetChips label="Minimum Score" options={SCORE_PRESETS} bind:value={minScore} />
-        </div>
-      </div>
-    </FilterPanel>
-  {/if}
+      </FilterPanel>
+    {/if}
+  </svelte:fragment>
 
   <ResultsGrid
     {loading}

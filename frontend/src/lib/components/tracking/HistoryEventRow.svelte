@@ -64,7 +64,7 @@
             <span class="text-xs text-accent-400 font-semibold">{epBadge}</span>
           {/if}
           {#if event.play_index > 1}
-            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold">
+            <span class="px-2 py-0.5 squircle-sm bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold">
               Play #{event.play_index}
             </span>
           {/if}
@@ -80,7 +80,7 @@
         <span class="text-slate-300 font-medium">{KINDS[event.kind].history.done}</span>
       {/if}
       {#if event.play_index > 1}
-        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold">
+        <span class="px-1.5 py-0.5 squircle-sm bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold">
           Play #{event.play_index}
         </span>
       {/if}

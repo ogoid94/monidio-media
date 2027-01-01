@@ -49,7 +49,11 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 - **Theme**: warm black (`#120e0f`) and warm white modes via `html.dark` / `html.light` (`Device | Light | Dark`, R69, R98). Flat surfaces, no glows; blur only on floating chrome.
 - **Colours** (`tailwind.config.js`): `accent` is crimson (400 `#f2415a`, 500 `#d62a43`, 600 `#c9233c`; white text needs 500 or darker), `slate` is a warm grey. A filled `accent` means selected or the main action, a switched-on button is a lighter neutral, `rose` means danger.
 - **Typography**: Archivo. Page titles and the featured title are wide (`font-stretch` 115–118%) and black. Labels are in sentence case. Monospace only for key caps and technical values on the Admin page.
-- **Corners**: 6 px, 4 px for badges and menu rows.
+- **Corners**: squircles for buttons, tabs, fields, menus and cards (`.squircle`), smaller ones for
+  labels and the tabs inside a strip (`.squircle-sm`). The classes of 2.x that draw a control already have
+  them. Sizes: `--squircle` and `--squircle-sm` in `app.css`. Browsers without `corner-shape` (Safari,
+  Firefox) show round corners instead. Artwork keeps plain 6 px corners; switches, progress bars and
+  dots stay round.
 
 ### 2.2 Unified Component Classes (`@layer components`)
 
@@ -125,13 +129,30 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   browser remembers it (`menuCollapsed` in `stores/preferences.ts`).
 - `--panel-width` on `.app-shell` is its width (0 on phones). Anything that spans the page uses
   `calc(100vw - var(--panel-width))`.
-- The active link has a crimson tint and a 3 px line. Rows are lower in windows up to 720 px high.
+- The active link has a crimson tint. Rows are lower in windows up to 720 px high.
 
 ### 4.3 Phones (`MobileNav.svelte`)
 
 - Full-width bottom bar below 1024 px (R81): Home, the first three visible sections and More, which
   opens a sheet with everything else. The page behind doesn't scroll while it is open.
+- The open section has a tinted pill behind its icon.
+- The header has the logo and a search field over the width; the name is only in More and on computers.
+- Tabs under a page title stand without a box; the open one is a tinted squircle (`.page-tabs`). Controls above a list stand
+  in one row that scrolls sideways (`.control-row`, or `.rail` in `SectionPage`), without a card
+  (`.flat-phone`), so that the titles start high on the screen.
+- The sections of a title's page have a line between them instead of a box around each
+  (`.flat-section`).
 - `<main>` keeps clear of the bar and the safe area (`safe-pb-main`).
+
+### 4.4 Width and rows
+
+- Pages have no maximum width; only forms and long texts do. `.media-grid`, `.media-grid-compact`,
+  `.row-grid` (wide cards) and `.wide-grid` (wide pictures) add columns as the window grows. Phones
+  show two posters in a row.
+- `Rail.svelte` is every row that scrolls sideways (shelves, Continue Watching, cast, screenshots). It
+  reaches the edges of the page, or of its card with `inset`, and does not snap. Once it comes near the
+  screen all its pictures load. With a mouse it has a slim scrollbar, and arrows at the ends that
+  move it by the cards that fit.
 
 ## 5. Shared Tracking Components (`frontend/src/lib/components/tracking/`)
 
@@ -168,11 +189,16 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
 - Overlaid badges: `bg-[#06070b]/85 border-white/15` pills (and `bg-rose-600/90` for 18+).
-- Uniform height: Title `<h3>` has `min-h-[2.75em] leading-snug line-clamp-2`; body padding `p-2.5 sm:p-3.5` for clean 2-column phone grids.
+- Phones: the quick add button fills the top right corner of the cover (`.quick-add`). Its colour is the
+  status (planned cyan, watching amber, completed green, dropped grey; dark with a plus when the title is
+  not in the library). Below it stand the title in two lines and one line with the next episode or the
+  status in a short form, the year and the score.
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 
-- FilterPanel `.glass-card` (header wraps cleanly on 375 px), Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
+- FilterPanel on phones: a **Filters** chip that opens the filters in a `Sheet`, and a chip for each one in use.
+  It goes in the `filters` slot of `SectionPage`.
+- On computers: `.glass-card` (header wraps cleanly on 375 px), Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
   `.meta-chip` / `.glass-control-active` when selected.
 - RangeSlider uses `touch-none` on the track and larger thumbs (`w-5 h-5 sm:w-4 sm:h-4`) on touch screens.
 - ProgressBar track `bg-white/[0.08] border-white/[0.05] rounded-full`; fill crimson (watching) or emerald-400 (completed).
@@ -224,12 +250,15 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    from `utils/featured.ts`), then Continue Watching, Reading & Playing and the shelves. Phones start with
    Continue Watching.
    - Up to six: the first two trending shows, the first two trending movies (without completed and dropped
-     ones) and the two titles watched last, skipping any already shown. Hidden sections are left out.
+     ones, or those among the last two) and the two titles of Continue Watching that were watched
+     last. Hidden sections are left out.
    - It changes every 6 seconds; the bar of the shown title fills up until then. It waits while the
      pointer is on the title's buttons, while the keyboard is in the carousel, while the browser
      tab is hidden and while something is saved. Arrows, bars and a stop button; with reduced motion it
      starts stopped.
-   - Buttons: Mark Watched and Plan to Watch, or the next episode of a title watched last.
+   - Buttons: Mark Watched and Plan to Watch, or the next episode of a title in progress.
+   - Continue Watching is a row of wide pictures (`UpNextCard.svelte`) with progress and what is left.
+     `WideCover.svelte` shows the backdrop, or the whole poster on a blurred copy; History uses it too.
    - Backdrop over the full width; a title without one gets its poster, blurred.
 2. **Section views** (`ScreenSectionView.svelte`, `routes/anime/+page.svelte`): mode
    switcher `.glass-inset p-1` with `.glass-control-active` active tab; unified filter panel

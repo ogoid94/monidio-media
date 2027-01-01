@@ -673,7 +673,7 @@
     {#if activePart}
       <div class="glass-inset p-4 !border-accent-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 text-xs text-slate-200">
-          <span class="px-2 py-0.5 rounded-[4px] bg-accent-500/20 text-accent-300 border border-accent-400/40 font-bold uppercase text-[10px]">
+          <span class="px-2 py-0.5 squircle-sm bg-accent-500/20 text-accent-300 border border-accent-400/40 font-bold uppercase text-[10px]">
             Filtered View
           </span>
           <span class="font-semibold">
@@ -765,7 +765,7 @@
               <svelte:fragment slot="badges">
                 {#if ep.is_mapped && refs.length > 0}
                   {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
-                    <span class="px-2 py-0.5 rounded-[6px] bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-semibold">
+                    <span class="px-2 py-0.5 squircle-sm bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-semibold">
                       AL Ep {ref.episode_number}
                     </span>
                   {/each}

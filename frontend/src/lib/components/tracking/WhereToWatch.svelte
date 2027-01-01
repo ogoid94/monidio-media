@@ -39,7 +39,7 @@
     : [];
 </script>
 
-<section class="glass-card p-5 sm:p-6" aria-labelledby="where-to-watch">
+<section class="glass-card flat-section p-5 sm:p-6" aria-labelledby="where-to-watch">
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-4">
     <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <h2 id="where-to-watch" class="bento-label">Where to Watch</h2>
@@ -71,7 +71,7 @@
   {#if failed}
     <p class="text-xs text-slate-400">Could not load streaming services right now.</p>
   {:else if !offers}
-    <div class="h-9 w-48 max-w-full rounded-[6px] bg-white/[0.05] animate-pulse" aria-hidden="true"></div>
+    <div class="h-9 w-48 max-w-full squircle bg-white/[0.05] animate-pulse" aria-hidden="true"></div>
   {:else if groups.length === 0}
     <p class="text-xs text-slate-400">
       Not available to stream, rent or buy in {regionName(offers.region)} right now.

@@ -175,7 +175,7 @@
     {#if factCards.length > 0 || groups.length > 0}
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         {#each factCards as card (card.label)}
-          <div class="glass-card p-6">
+          <div class="glass-card flat-section p-6">
             <h2 class="bento-label mb-3.5">{card.label}</h2>
             <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-xs">
               {#each card.facts as fact (fact.label)}
@@ -191,7 +191,7 @@
           <CompletionTimes {externalId} />
         {/if}
         {#each groups as group (group.label)}
-          <div class="glass-card p-6">
+          <div class="glass-card flat-section p-6">
             <h2 class="bento-label mb-3.5">{group.label}</h2>
             <div class="flex flex-wrap gap-1.5">
               {#each group.items as item (item)}
@@ -208,7 +208,7 @@
     {/if}
 
     {#if kind === 'game' && tracking?.library_entry && !detail.isUnreleased}
-      <div class="glass-card p-6 space-y-3">
+      <div class="glass-card flat-section p-6 space-y-3">
         <h2 class="bento-label">Your Game</h2>
         <GameProgress
           mediaId={detail.mediaId}
@@ -221,7 +221,7 @@
     {/if}
 
     {#if events.length > 0}
-      <div class="glass-card p-6">
+      <div class="glass-card flat-section p-6">
         <h2 class="bento-label mb-1.5">History</h2>
         <div class="divide-y divide-white/[0.06] max-h-80 overflow-y-auto">
           {#each events as event (event.id)}
@@ -236,7 +236,7 @@
       </div>
     {/if}
 
-    <div class="glass-card p-6">
+    <div class="glass-card flat-section p-6">
       <NotesEditor
         mediaId={detail.mediaId}
         notes={tracking?.library_entry?.notes ?? null}

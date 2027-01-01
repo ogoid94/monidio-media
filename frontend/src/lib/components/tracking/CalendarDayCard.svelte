@@ -27,7 +27,7 @@
         </span>
       {/if}
       {#if day.is_today}
-        <span class="px-2 py-0.5 rounded-[4px] bg-accent-500 text-white text-[10px] font-bold">
+        <span class="px-2 py-0.5 squircle-sm bg-accent-500 text-white text-[10px] font-bold">
           Today
         </span>
       {/if}

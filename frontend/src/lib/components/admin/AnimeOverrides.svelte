@@ -134,7 +134,7 @@
                 {ov.kind}
               </span>
               <span class="font-mono font-bold text-white">#{ov.tmdb_id}</span>
-              <span class="font-bold uppercase px-1.5 py-0.5 rounded text-[10px] {ov.action === 'force_hide' ? 'bg-rose-500/15 text-rose-300 border border-rose-400/35' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/35'}">
+              <span class="font-bold uppercase px-1.5 py-0.5 squircle-sm text-[10px] {ov.action === 'force_hide' ? 'bg-rose-500/15 text-rose-300 border border-rose-400/35' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/35'}">
                 {ov.action}
               </span>
               {#if ov.note}

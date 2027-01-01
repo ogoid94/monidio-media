@@ -71,19 +71,19 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
       <div class="glass-inset px-3 py-2 flex items-center justify-between">
         <span class="text-slate-300">Focus Global Search</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 rounded-[5px]">⌘K / Ctrl+K</kbd>
+        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">⌘K / Ctrl+K</kbd>
       </div>
       <div class="glass-inset px-3 py-2 flex items-center justify-between">
         <span class="text-slate-300">Navigate Search Results</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 rounded-[5px]">↑ / ↓</kbd>
+        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">↑ / ↓</kbd>
       </div>
       <div class="glass-inset px-3 py-2 flex items-center justify-between">
         <span class="text-slate-300">Open Selected Result</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 rounded-[5px]">Enter</kbd>
+        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">Enter</kbd>
       </div>
       <div class="glass-inset px-3 py-2 flex items-center justify-between">
         <span class="text-slate-300">Close Search &amp; Popovers</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 rounded-[5px]">Esc</kbd>
+        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">Esc</kbd>
       </div>
     </div>
   </div>

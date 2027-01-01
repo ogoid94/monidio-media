@@ -176,7 +176,7 @@ export function parseLibraryStatus(value: string | null): LibraryStatus | '' {
 
 export function tmdbImageUrl(
   path: string | null | undefined,
-  size: 'w200' | 'w300' | 'w500' | 'w1280' | 'original' = 'w200'
+  size: 'w200' | 'w300' | 'w500' | 'w780' | 'w1280' | 'original' = 'w200'
 ): string | null {
   if (!path) return null;
   return path.startsWith('http') ? path : `https://image.tmdb.org/t/p/${size}${path}`;

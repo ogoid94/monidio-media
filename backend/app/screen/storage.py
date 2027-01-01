@@ -459,6 +459,7 @@ async def get_screen_summaries_by_media_ids(
                 Movie.title,
                 Movie.release_date,
                 Movie.poster_path,
+                Movie.backdrop_path,
             ).where(Movie.media_id.in_(media_ids))
         )
     ).all()
@@ -469,6 +470,7 @@ async def get_screen_summaries_by_media_ids(
             "title": m.title,
             "release_year": m.release_date.year if m.release_date else None,
             "poster_path": m.poster_path,
+            "backdrop_path": m.backdrop_path,
             "total_episodes": None,
         }
 
@@ -481,6 +483,7 @@ async def get_screen_summaries_by_media_ids(
                 Show.name,
                 Show.first_air_date,
                 Show.poster_path,
+                Show.backdrop_path,
             ).where(Show.media_id.in_(media_ids))
         )
     ).all()
@@ -501,6 +504,7 @@ async def get_screen_summaries_by_media_ids(
             "title": s.name,
             "release_year": s.first_air_date.year if s.first_air_date else None,
             "poster_path": s.poster_path,
+            "backdrop_path": s.backdrop_path,
             "total_episodes": episode_counts.get(s.media_id),
         }
 

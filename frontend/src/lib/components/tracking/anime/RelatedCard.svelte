@@ -15,7 +15,7 @@
 
 <a
   href="/anime/{entry.anilist_id}"
-  class="glass-card-interactive !rounded-[6px] p-2.5 flex flex-col gap-2 group {current
+  class="glass-card-interactive  p-2.5 flex flex-col gap-2 group {current
     ? '!border-accent-400/50 ring-1 ring-accent-500/25'
     : 'hover:-translate-y-0.5'}"
 >
@@ -34,13 +34,13 @@
     {/if}
     <div data-on-dark class="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
       <span
-        class="px-1.5 py-0.5 rounded-[6px] bg-[#120e0f]/85 border border-white/15 text-[9px] font-bold text-slate-100 uppercase"
+        class="px-1.5 py-0.5 squircle-sm bg-[#120e0f]/85 border border-white/15 text-[9px] font-bold text-slate-100 uppercase"
       >
         {entry.format ?? entry.relation_type}
       </span>
       {#if current}
         <span
-          class="px-1.5 py-0.5 rounded-[6px] bg-accent-600 border border-white/25 text-white text-[9px] font-black uppercase"
+          class="px-1.5 py-0.5 squircle-sm bg-accent-600 border border-white/25 text-white text-[9px] font-black uppercase"
         >
           Current
         </span>

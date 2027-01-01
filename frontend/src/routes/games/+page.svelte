@@ -222,73 +222,75 @@
     {/if}
   </svelte:fragment>
 
-  {#if mode === 'discover'}
-    <FilterPanel
-      title="Filters"
-      {activeCount}
-      {chips}
-      {hasPendingChanges}
-      on:removeChip={(e) => removeChip(e.detail)}
-      on:apply={() => applyFilters(draft)}
-      on:reset={resetFilters}
-    >
-      <SortControl
-        slot="actions"
-        label="Sort video games by"
-        options={q ? SEARCH_SORTS : SORTS}
-        value={applied.sort}
-        dir={applied.dir}
-        on:change={(e) => applyFilters({ ...draft, sort: e.detail.value, dir: e.detail.dir })}
-      />
-      <div class="space-y-5">
-        <FilterChips
-          label="Genres"
-          options={genres}
-          bind:included={draft.genres}
-          bind:excluded={draft.excludedGenres}
+  <svelte:fragment slot="filters">
+    {#if mode === 'discover'}
+      <FilterPanel
+        title="Filters"
+        {activeCount}
+        {chips}
+        {hasPendingChanges}
+        on:removeChip={(e) => removeChip(e.detail)}
+        on:apply={() => applyFilters(draft)}
+        on:reset={resetFilters}
+      >
+        <SortControl
+          slot="actions"
+          label="Sort video games by"
+          options={q ? SEARCH_SORTS : SORTS}
+          value={applied.sort}
+          dir={applied.dir}
+          on:change={(e) => applyFilters({ ...draft, sort: e.detail.value, dir: e.detail.dir })}
         />
-        <FilterChips
-          label="Themes"
-          options={themes}
-          bind:included={draft.themes}
-          bind:excluded={draft.excludedThemes}
-        />
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="space-y-5">
           <FilterChips
-            label="Platforms (any of these)"
-            canExclude={false}
-            options={platforms}
-            bind:included={draft.platforms}
+            label="Genres"
+            options={genres}
+            bind:included={draft.genres}
+            bind:excluded={draft.excludedGenres}
           />
           <FilterChips
-            label="Game Modes"
-            canExclude={false}
-            options={gameModes}
-            bind:included={draft.gameModes}
+            label="Themes"
+            options={themes}
+            bind:included={draft.themes}
+            bind:excluded={draft.excludedThemes}
           />
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <FilterChips
+              label="Platforms (any of these)"
+              canExclude={false}
+              options={platforms}
+              bind:included={draft.platforms}
+            />
+            <FilterChips
+              label="Game Modes"
+              canExclude={false}
+              options={gameModes}
+              bind:included={draft.gameModes}
+            />
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <RangeSlider
+              label="Release Year"
+              min={MIN_YEAR}
+              max={MAX_YEAR}
+              bind:valueMin={draft.yearFrom}
+              bind:valueMax={draft.yearTo}
+            />
+            <PresetChips
+              label="Minimum Rating (IGDB)"
+              options={['6', '7', '7.5', '8', '8.5', '9'].map((n) => ({ value: n, label: `${n}+` }))}
+              bind:value={draft.minRating}
+            />
+            <PresetChips
+              label="Minimum Votes (IGDB)"
+              options={['10', '50', '100', '500', '1000'].map((n) => ({ value: n, label: thousands(n) }))}
+              bind:value={draft.minVotes}
+            />
+          </div>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <RangeSlider
-            label="Release Year"
-            min={MIN_YEAR}
-            max={MAX_YEAR}
-            bind:valueMin={draft.yearFrom}
-            bind:valueMax={draft.yearTo}
-          />
-          <PresetChips
-            label="Minimum Rating (IGDB)"
-            options={['6', '7', '7.5', '8', '8.5', '9'].map((n) => ({ value: n, label: `${n}+` }))}
-            bind:value={draft.minRating}
-          />
-          <PresetChips
-            label="Minimum Votes (IGDB)"
-            options={['10', '50', '100', '500', '1000'].map((n) => ({ value: n, label: thousands(n) }))}
-            bind:value={draft.minVotes}
-          />
-        </div>
-      </div>
-    </FilterPanel>
-  {/if}
+      </FilterPanel>
+    {/if}
+  </svelte:fragment>
 
   <TitleResults
     kind="game"

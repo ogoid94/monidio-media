@@ -323,7 +323,7 @@
     />
 
     <!-- Personal Notes Editor -->
-    <div class="glass-card p-6">
+    <div class="glass-card flat-section p-6">
       <NotesEditor
         mediaId={anime.media_id}
         notes={tracking?.library_entry?.notes ?? null}
@@ -333,7 +333,7 @@
 
     <!-- Tags Subsection -->
     {#if anime.tags && anime.tags.length > 0}
-      <div class="glass-card p-6 space-y-3.5">
+      <div class="glass-card flat-section p-6 space-y-3.5">
         <h2 class="bento-label">Tags</h2>
         <div class="flex flex-wrap gap-2">
           {#each anime.tags as tag (tag.tag)}

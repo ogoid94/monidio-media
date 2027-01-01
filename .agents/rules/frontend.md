@@ -12,10 +12,12 @@ description: Frontend conventions for the SvelteKit SPA
 - Shared components: MediaCard, Cover (small covers with a fallback icon), RatingInput (1–10), StatusPicker,
   FollowToggle, ListPicker, NotesEditor, FilterPanel, RangeSlider,
   ProgressBar, FeaturedCarousel (top of Home), EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
+  UpNextCard, WideCover (16:9 picture of a title),
   TrackingBar, ExternalRatingsRow (site logos), TrailerLink, BoxCover (board game covers),
   OwnershipPicker, TitleResults and TitleDetailPage (books, board games, video games); generic ones
   in `components/ui/` (SegmentedTabs, ResultsGrid, ShuffleBar, FilterChips, SearchInput,
-  ToggleSwitch, ConfirmButton, Sheet for every menu and window). Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
+  ToggleSwitch, ConfirmButton, Sheet for every menu and window, Rail for every row that
+  scrolls sideways). Pages have no maximum width; use the grids in `app.css`, which add columns. Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
   mediaId (+ optional season/episode), never section-specific IDs for user actions.
 - No login/sign-up pages; logout links to
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.
@@ -39,6 +41,8 @@ description: Frontend conventions for the SvelteKit SPA
 - Admin user delete: confirmation dialog states that deletion is permanent and removes all of
   the user's data; if Access still allows the email, they return as a new empty user.
 - About page: TMDB attribution and the IMDb statement from PRD NF-5.
+- Corners: `.squircle` (controls, cards) and `.squircle-sm` (labels), never `rounded-*`, except on artwork and round
+  things.
 - Look (R111, docs/UI_REVAMP_SPEC.md): crimson is `accent`, greys are `slate` (warm in this app); white text on
   `accent` needs 500 or darker. `rose` only means danger, a filled `accent` means selected. Quick add from cards goes
   through `utils/quickAdd.ts`.

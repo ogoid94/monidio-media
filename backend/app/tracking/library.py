@@ -177,6 +177,7 @@ async def fetch_media_metadata_map(
                 "title": am.get("title") or m.title or f"Anime #{m.anilist_id}",
                 "release_year": am.get("release_year") or m.release_year,
                 "poster_path": am.get("poster_path"),
+                "backdrop_path": am.get("backdrop_path"),
                 "is_adult": bool(am.get("is_adult", False)),
                 "total_episodes": am.get("episodes"),
             }
@@ -189,6 +190,7 @@ async def fetch_media_metadata_map(
                 "title": sm.get("title") or m.title or f"TMDB #{m.tmdb_id}",
                 "release_year": sm.get("release_year") or m.release_year,
                 "poster_path": sm.get("poster_path"),
+                "backdrop_path": sm.get("backdrop_path"),
                 "is_adult": False,
                 "total_episodes": sm.get("total_episodes"),
             }
@@ -313,6 +315,7 @@ async def hydrate_library_entries(
                 title=meta.get("title", "Untitled"),
                 release_year=meta.get("release_year"),
                 poster_path=meta.get("poster_path"),
+                backdrop_path=meta.get("backdrop_path"),
                 is_adult=bool(meta.get("is_adult", False)),
                 status=entry.status,
                 is_followed=entry.is_followed,

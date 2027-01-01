@@ -270,10 +270,8 @@
 
   onMount(() => {
     clearOtherSections('anime');
-    mode =
-      parseMode($page.url.searchParams.get('tab')) ??
-      parseMode(getDiscoverState('anime')?.mode ?? null) ??
-      'discover';
+    // Without a tab always Discover (R136); going back to Trending has its tab in the address
+    mode = parseMode($page.url.searchParams.get('tab')) ?? 'discover';
     const restored = restoreState();
     if (!restored && (mode === 'discover' || mode === 'trending')) load(true);
   });

@@ -4,6 +4,7 @@
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { resolvedTheme, toggleTheme } from '$lib/stores/theme';
   import { featuredOnTop } from '$lib/stores/ui';
+  import { visibleKinds } from '$lib/stores/preferences';
   import { loadOwnPages, loadWaiting, waitingCount, waitingText } from '$lib/stores/waiting';
   import { isPhone } from '$lib/utils/overlay';
   import { TRACKING_NAV_ITEMS, isPathActive } from './NavLinks';
@@ -78,8 +79,8 @@
     if (!$isPhone) profileMenuOpen = false;
   }
 
-  // Phones have the user's own pages under "More"
-  $: if ($currentUser && !$isPhone) void loadWaiting();
+  // Phones have the user's own pages under "More". Counted again when a section is hidden or shown.
+  $: if ($currentUser && !$isPhone && $visibleKinds) void loadWaiting();
 
   function toggleMenu() {
     profileMenuOpen = !profileMenuOpen;
@@ -117,7 +118,7 @@
   </div>
 
   <!-- Title and tabs of the page on computers (PageTop.svelte) -->
-  <div id="header-slot" class="hidden md:flex flex-1 min-w-0"></div>
+  <div id="header-slot" class="hidden md:flex items-center gap-4 flex-1 min-w-0"></div>
 
   <button
     type="button"

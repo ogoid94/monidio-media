@@ -1,9 +1,10 @@
 import { derived, get, writable } from 'svelte/store';
 import { api } from '$lib/api';
 import { formatHours, todayIso } from '$lib/utils/dates';
+import type { MediaKind } from '$lib/utils/media';
 import { visibleKinds } from './preferences';
 
-/** What is behind the links to the user's own pages. Null until it is known: the numbers are an
+/** What is behind the links to the user's own pages, without the sections hidden in Settings. Null until it is known: the numbers are an
  * extra, so without an answer there are just none. */
 interface OwnPages {
   watching: number | null;
@@ -34,6 +35,9 @@ export const waitingShort = derived(pages, (p): Record<string, string> => ({
   '/lists': p.lists === null ? '' : `${p.lists}`
 }));
 
+const shown = <T extends { kind: MediaKind }>(items: T[]) =>
+  items.filter((item) => get(visibleKinds).includes(item.kind));
+
 const count = (n: number, one: string, more: string) => `${n.toLocaleString()} ${n === 1 ? one : more}`;
 
 /** A few words by path, for the account menu. */
@@ -51,7 +55,7 @@ export async function loadWaiting(): Promise<void> {
   const today = todayIso();
   await Promise.allSettled([
     api.GET('/api/v1/library/time-left').then(({ data }) => {
-      if (data) set({ watching: data.watching.titles });
+      if (data) set({ watching: shown(data.items).filter((i) => i.episodes || i.minutes).length });
     }),
     api
       .GET('/api/v1/calendar', {
@@ -59,8 +63,7 @@ export async function loadWaiting(): Promise<void> {
       })
       .then(({ data }) => {
         if (!data) return;
-        const kinds = get(visibleKinds);
-        const open = (data.items ?? []).filter((i) => !i.is_watched && kinds.includes(i.kind));
+        const open = shown(data.items ?? []).filter((i) => !i.is_watched);
         set({ today: new Set(open.map((i) => i.media_id)).size });
       })
   ]);
@@ -78,14 +81,15 @@ export async function loadOwnPages(): Promise<void> {
     loadListCount(),
     api.GET('/api/v1/stats').then(({ data }) => {
       if (!data) return;
-      const all = data.completion.find((c) => c.scope === 'overall') ?? null;
-      set({
-        titles: all ? all.total : data.completion.reduce((sum, c) => sum + c.total, 0),
-        monthMinutes: data.watch_time.this_month_minutes
-      });
+      set({ monthMinutes: data.watch_time.this_month_minutes });
     }),
-    api.GET('/api/v1/watch-events', { params: { query: { limit: 1 } } }).then(({ data }) => {
-      if (data) set({ lastWatched: data.items[0]?.title ?? 'Nothing yet' });
+    api
+      .GET('/api/v1/library/summary', { params: { query: { kind: get(visibleKinds) } } })
+      .then(({ data }) => {
+        if (data) set({ titles: data.reduce((sum, status) => sum + status.count, 0) });
+      }),
+    api.GET('/api/v1/watch-events', { params: { query: { limit: 50 } } }).then(({ data }) => {
+      if (data) set({ lastWatched: shown(data.items)[0]?.title ?? 'Nothing yet' });
     })
   ]);
 }

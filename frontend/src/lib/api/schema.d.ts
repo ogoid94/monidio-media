@@ -884,6 +884,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Library Summary
+         * @description Count the current user's titles per status, each with its latest covers.
+         */
+        get: operations["get_library_summary_api_v1_library_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/time-left": {
         parameters: {
             query?: never;
@@ -3489,6 +3509,30 @@ export interface components {
             tmdb_id?: number | null;
         };
         /**
+         * LibraryStatusCover
+         * @description Cover of one of the titles with a status.
+         */
+        LibraryStatusCover: {
+            kind: components["schemas"]["MediaKind"];
+            /** Poster Path */
+            poster_path: string;
+        };
+        /**
+         * LibraryStatusSummary
+         * @description How many titles have a status, with the covers of those changed last.
+         */
+        LibraryStatusSummary: {
+            /** Count */
+            count: number;
+            /** Covers */
+            covers: components["schemas"]["LibraryStatusCover"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "watching" | "completed" | "plan_to_watch" | "dropped";
+        };
+        /**
          * LibraryTimeLeftResponse
          * @description Time left per Watching title plus totals per status.
          */
@@ -4868,6 +4912,7 @@ export interface components {
             episodes: number;
             /** Is Forgotten */
             is_forgotten: boolean;
+            kind: components["schemas"]["MediaKind"];
             /**
              * Media Id
              * Format: uuid
@@ -7051,6 +7096,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_library_summary_api_v1_library_summary_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["MediaKind"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryStatusSummary"][];
                 };
             };
             /** @description Validation Error */

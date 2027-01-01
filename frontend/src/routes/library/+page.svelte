@@ -4,8 +4,8 @@
   import { visibleKinds } from '$lib/stores/preferences';
   import { kindTabs, parseKind, parseLibraryStatus } from '$lib/utils/media';
   import LibraryView from '$lib/components/tracking/LibraryView.svelte';
+  import { toHeader } from '$lib/utils/toHeader';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
-  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   let kind = parseKind($page.url.searchParams.get('kind'));
   let status = parseLibraryStatus($page.url.searchParams.get('status'));
@@ -24,14 +24,21 @@
 </svelte:head>
 
 <section class="space-y-4 md:space-y-6">
-  <PageTop title="Library">
-    <SegmentedTabs className="page-tabs" label="Section" tabs={kindTabs($visibleKinds)} bind:value={kind} on:change={syncUrl} />
-  </PageTop>
-
   <LibraryView
     {kind}
     bind:status
     emptySubMessage="Open a section or search to add titles to your library."
     on:statusChange={syncUrl}
-  />
+  >
+    <h1 slot="heading" class="page-title" use:toHeader>Library</h1>
+    <div use:toHeader class="max-md:contents min-w-0">
+    <SegmentedTabs
+      className="page-tabs"
+      label="Section"
+      tabs={kindTabs($visibleKinds)}
+      bind:value={kind}
+      on:change={syncUrl}
+    />
+    </div>
+  </LibraryView>
 </section>

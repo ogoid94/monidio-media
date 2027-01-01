@@ -106,6 +106,7 @@ class TimeLeftItem(BaseModel):
     """Released, unwatched episodes and minutes left on a Watching title."""
 
     media_id: uuid.UUID
+    kind: MediaKind
     episodes: int
     minutes: int
     is_forgotten: bool
@@ -117,6 +118,21 @@ class TimeLeftTotal(BaseModel):
     titles: int = 0
     episodes: int = 0
     minutes: int = 0
+
+
+class LibraryStatusCover(BaseModel):
+    """Cover of one of the titles with a status."""
+
+    kind: MediaKind
+    poster_path: str
+
+
+class LibraryStatusSummary(BaseModel):
+    """How many titles have a status, with the covers of those changed last."""
+
+    status: LibraryStatus
+    count: int
+    covers: list[LibraryStatusCover]
 
 
 class LibraryTimeLeftResponse(BaseModel):

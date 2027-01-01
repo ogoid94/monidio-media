@@ -108,7 +108,8 @@
   }
 
   async function loadWatching() {
-    watchingItems = (await loadInProgress(WATCHED_KINDS, 20)) ?? watchingItems;
+    // Many, because titles with an episode to watch may come after a lot that are up to date
+    watchingItems = (await loadInProgress(WATCHED_KINDS, 100)) ?? watchingItems;
   }
 
   async function loadCurrentTitles() {

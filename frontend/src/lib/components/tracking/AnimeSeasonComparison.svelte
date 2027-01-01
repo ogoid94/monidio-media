@@ -1,11 +1,11 @@
 <script lang="ts">
-  import Rail from '$lib/components/ui/Rail.svelte';
   import { onDestroy } from 'svelte';
   import {
     api,
     type AnimeTmdbComparisonResponse
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import FirstRowGrid from '$lib/components/ui/FirstRowGrid.svelte';
   import RelatedCard from './anime/RelatedCard.svelte';
   import SeasonPartRow from './anime/SeasonPartRow.svelte';
   import SeasonRow from './anime/SeasonRow.svelte';
@@ -32,7 +32,6 @@
 
   let expandedSeasons: Record<number, boolean> = {};
   let s0Expanded = false;
-  let showAllRelated = false;
 
   function buildSeasonHref(seasonNum: number, partAnilistId?: number | null): string {
     const params = new URLSearchParams();
@@ -135,7 +134,6 @@
           }
           expandedSeasons = initialExpanded;
           s0Expanded = Boolean(data.specials_season?.auto_expand);
-          showAllRelated = false;
         }
       }
     } catch (e: unknown) {
@@ -183,8 +181,6 @@
   $: otherRelated = (comparison?.other_related_entries ?? []).filter(
     (entry) => !showFranchise || !franchiseParts.some((p) => p.anilist_id === entry.anilist_id)
   );
-  $: visibleRelated = showAllRelated ? otherRelated : otherRelated.slice(0, 6);
-  $: hiddenRelatedCount = Math.max(0, otherRelated.length - 6);
 </script>
 
 <div class="glass-card flat-section p-4 md:p-6 space-y-5">
@@ -350,51 +346,36 @@
     <!-- Part of the Franchise Collection (Linear/Chronological Universe Order) -->
     {#if comparison.franchise_collection && showFranchise}
       <div class="pt-4 border-t border-white/[0.08] space-y-3">
-        <div class="flex items-center justify-between gap-3">
-          <h3 class="text-sm font-bold text-slate-100">
+        <FirstRowGrid
+          items={franchiseParts}
+          key={(part) => part.anilist_id}
+          count="{franchiseParts.length} entries"
+          label="All entries of the {comparison.franchise_collection.name}"
+          let:item
+        >
+          <h3 slot="title" class="text-sm font-bold text-slate-100">
             Part of the {comparison.franchise_collection.name}
           </h3>
-          <span class="text-xs text-slate-400 shrink-0">
-            {franchiseParts.length} entries
-          </span>
-        </div>
-
-        <div class="media-grid-compact">
-          {#each franchiseParts as part (part.anilist_id)}
-            <RelatedCard entry={part} />
-          {/each}
-        </div>
+          <RelatedCard entry={item} />
+        </FirstRowGrid>
       </div>
     {/if}
 
-    <!-- Other Related Entries Horizontal Strip (Zero Duplication) -->
+    <!-- Other Related Entries (Zero Duplication) -->
     {#if otherRelated.length > 0}
       <div class="pt-4 border-t border-white/[0.08] space-y-3">
-        <div class="flex items-center justify-between gap-3">
-          <h3 class="text-sm font-bold text-slate-100">
+        <FirstRowGrid
+          items={otherRelated}
+          key={(entry) => entry.anilist_id}
+          count="{otherRelated.length} {otherRelated.length === 1 ? 'entry' : 'entries'}"
+          label="All other related entries"
+          let:item
+        >
+          <h3 slot="title" class="text-sm font-bold text-slate-100">
             Other Related Entries (Movies, Spin-offs, Picture Dramas)
           </h3>
-          <span class="text-xs text-slate-400 shrink-0">{otherRelated.length} {otherRelated.length === 1 ? 'entry' : 'entries'}</span>
-        </div>
-
-        <Rail label="Related entries" inset>
-          {#each visibleRelated as entry (entry.anilist_id)}
-            <div class="w-36 sm:w-40 grid">
-              <RelatedCard {entry} />
-            </div>
-          {/each}
-
-          {#if !showAllRelated && hiddenRelatedCount > 0}
-            <button
-              type="button"
-              on:click={() => (showAllRelated = true)}
-              class="w-32 shrink-0 glass-inset border-dashed hover:border-accent-400/50 text-xs font-semibold text-accent-300 hover:text-accent-200 flex flex-col items-center justify-center gap-1.5 p-4 transition-colors"
-            >
-              <span class="text-base font-bold">+{hiddenRelatedCount} more</span>
-              <span class="text-[11px] text-slate-400">Show all &rarr;</span>
-            </button>
-          {/if}
-        </Rail>
+          <RelatedCard entry={item} />
+        </FirstRowGrid>
       </div>
     {/if}
   {/if}

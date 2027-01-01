@@ -17,6 +17,7 @@
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import FirstRowGrid from '$lib/components/ui/FirstRowGrid.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { hideSpoilers } from '$lib/stores/preferences';
@@ -225,24 +226,25 @@
     <!-- Collection / Franchise Section (if part of a collection) -->
     {#if movie.collection && movie.collection.parts && movie.collection.parts.length > 0}
       <div class="glass-card flat-section p-6 space-y-5">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="bento-label !text-accent-300">Part of the Franchise</span>
-            <h2 class="text-xl font-bold text-white mt-0.5">{movie.collection.name}</h2>
-          </div>
-          <span class="text-xs text-slate-400">
-            {movie.collection.parts.length} movies
-          </span>
-        </div>
-
-        {#if movie.collection.overview}
-          <p class="text-xs text-slate-400 leading-relaxed max-w-3xl">
-            {movie.collection.overview}
-          </p>
-        {/if}
-
-        <div class="media-grid-compact pt-2">
-          {#each movie.collection.parts as part (part.tmdb_id)}
+        {#key movie.tmdb_id}
+          <FirstRowGrid
+            items={movie.collection.parts}
+            key={(part) => part.tmdb_id}
+            count="{movie.collection.parts.length} movies"
+            label="All movies of {movie.collection.name}"
+            let:item={part}
+          >
+            <div slot="title">
+              <span class="bento-label !text-accent-300">Part of the Franchise</span>
+              <h2 class="text-xl font-bold text-white mt-0.5">{movie.collection.name}</h2>
+            </div>
+            <svelte:fragment slot="intro">
+              {#if movie.collection.overview}
+                <p class="text-xs text-slate-400 leading-relaxed max-w-3xl">
+                  {movie.collection.overview}
+                </p>
+              {/if}
+            </svelte:fragment>
             {@const isCurrent = part.tmdb_id === movie.tmdb_id}
             <a
               href="/movies/{part.tmdb_id}"
@@ -259,7 +261,7 @@
                     class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
                   />
                 {:else}
-                  <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-600">
+                  <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-400">
                     No Poster
                   </div>
                 {/if}
@@ -292,8 +294,8 @@
                 </div>
               </div>
             </a>
-          {/each}
-        </div>
+          </FirstRowGrid>
+        {/key}
       </div>
     {/if}
 

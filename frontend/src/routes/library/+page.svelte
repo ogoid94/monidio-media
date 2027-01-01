@@ -23,15 +23,19 @@
 </svelte:head>
 
 <section class="space-y-4 md:space-y-6">
-  <div class="page-header">
-    <h1 class="page-title">Library</h1>
-    <SegmentedTabs className="page-tabs" label="Section" tabs={kindTabs($visibleKinds)} bind:value={kind} on:change={syncUrl} />
-  </div>
-
   <LibraryView
     {kind}
     bind:status
     emptySubMessage="Open a section or search to add titles to your library."
     on:statusChange={syncUrl}
-  />
+  >
+    <h1 slot="heading" class="page-title">Library</h1>
+    <SegmentedTabs
+      className="page-tabs"
+      label="Section"
+      tabs={kindTabs($visibleKinds)}
+      bind:value={kind}
+      on:change={syncUrl}
+    />
+  </LibraryView>
 </section>

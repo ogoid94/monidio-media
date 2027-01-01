@@ -7,7 +7,7 @@
   import EpisodeActions from './EpisodeActions.svelte';
 
   /** An episode in the checklist of a season: one line with a tick, which opens the picture, the
-   * summary and the actions. The next episode shows its picture from the start. */
+   * summary and the actions. The next episode starts open. */
   export let episodeNumber: number;
   export let name: string;
   export let stillPath: string | null | undefined = null;
@@ -45,14 +45,16 @@
   let open = false;
   let revealed = false;
   let lastKey = '';
+  let wasNext = false;
   $: key = `${mediaId ?? ''}:${seasonNumber ?? ''}:${episodeNumber}`;
   $: if (key !== lastKey) {
     lastKey = key;
-    open = false;
+    wasNext = open = isNext;
     revealed = false;
   }
+  // Marking an episode watched closes it and opens the one after it
+  $: if (isNext !== wasNext) wasNext = open = isNext;
   $: spoilerHidden = $hideSpoilers && !isWatched && !revealed;
-  $: big = open || isNext;
 
   $: date = formatShortDate(airDate);
   $: facts = [
@@ -74,7 +76,7 @@
 
   /** A click on the picture or the text opens and closes it too; its buttons and menus keep their own job. */
   function toggleFromCard(e: MouseEvent) {
-    if (!big) return;
+    if (!open) return;
     // The path, because a button may have replaced its icon (the target) by now
     const inside = e.composedPath().slice(0, e.composedPath().indexOf(e.currentTarget!));
     const control = 'button, a, input, select, label, .glass-popover';
@@ -94,9 +96,9 @@
 <div
   id={`episode-${episodeNumber}`}
   on:click={toggleFromCard}
-  class="episode {big ? 'episode-big cursor-pointer' : ''} {open ? 'focus-within:z-30' : ''}"
+  class="episode {open ? 'episode-big cursor-pointer focus-within:z-30' : ''}"
 >
-  {#if big && stillUrl}
+  {#if open && stillUrl}
     <div class="episode-still">
       <img
         src={stillUrl}
@@ -130,17 +132,17 @@
         aria-expanded={open}
         class="episode-line"
       >
-        {#if !big}<span class="w-8 shrink-0 font-bold text-accent-300">E{episodeNumber}</span>{/if}
+        {#if !open}<span class="w-8 shrink-0 font-bold text-accent-300">E{episodeNumber}</span>{/if}
         <span class="min-w-0 flex-1">
           {#if isNext}
             <span class="block text-xs font-bold text-accent-300">Next</span>
           {/if}
-          <span class="line-clamp-2 {big ? 'font-semibold' : ''} {isReleased ? 'text-slate-100' : 'text-slate-400'}">
-            {#if big}<span class="text-accent-300">E{episodeNumber}</span>{' '}{/if}{spoilerHidden
+          <span class="line-clamp-2 {open ? 'font-semibold' : ''} {isReleased ? 'text-slate-100' : 'text-slate-400'}">
+            {#if open}<span class="text-accent-300">E{episodeNumber}</span>{' '}{/if}{spoilerHidden
               ? `Episode ${episodeNumber}`
               : name}
           </span>
-          {#if big && facts}
+          {#if open && facts}
             <span class="block text-xs text-slate-400 mt-0.5">{facts}</span>
           {/if}
         </span>

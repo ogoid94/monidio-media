@@ -10,7 +10,8 @@
   $: status = 'library_status' in entry ? entry.library_status : null;
   $: total = entry.episodes ?? 0;
   $: seen = 'episodes_watched' in entry ? (entry.episodes_watched ?? 0) : 0;
-  $: watched = status === 'completed' && !seen ? total : seen;
+  // A watch can be stored for an episode AniList doesn't count, so never show more than the total
+  $: watched = status === 'completed' && !seen ? total : Math.min(seen, total);
 </script>
 
 <a
@@ -28,7 +29,7 @@
         class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
       />
     {:else}
-      <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-600">
+      <div class="w-full h-full flex items-center justify-center text-[10px] text-slate-400">
         No Cover
       </div>
     {/if}

@@ -156,7 +156,7 @@
   }
 </script>
 
-<div class="glass-card flat-phone p-3.5 space-y-3">
+<div class="space-y-3">
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <SegmentedTabs
       label="Library status"
@@ -179,7 +179,7 @@
     </div>
   </div>
 
-  <div use:edgeFade class="control-row md:pt-3 md:border-t border-white/[0.08] flex md:flex-wrap items-center justify-between gap-3">
+  <div use:edgeFade class="control-row flex md:flex-wrap items-center justify-between gap-3">
     <div class="max-md:contents flex flex-wrap items-center gap-x-4 gap-y-2">
       {#if canFollow}
         <ToggleSwitch bind:checked={followedOnly} label="Following only" on:change={reload} />

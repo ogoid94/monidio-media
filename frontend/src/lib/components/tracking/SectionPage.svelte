@@ -9,11 +9,9 @@
 </script>
 
 <script lang="ts">
-  import { isPhone } from '$lib/utils/overlay';
   import { createEventDispatcher } from 'svelte';
   import type { LibraryStatus, MediaKind } from '$lib/utils/media';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
-  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import FilterPanel from './FilterPanel.svelte';
   import HideChips from './HideChips.svelte';
   import ForYouView from './ForYouView.svelte';
@@ -51,13 +49,41 @@
 <section class="space-y-4 md:space-y-6">
   <div class="page-header">
     <h1 class="page-title">{title}</h1>
-    <SegmentedTabs
-      className="page-tabs"
-      label="{title} views"
-      tabs={modes}
-      value={mode}
-      on:change={(e) => dispatch('modeChange', e.detail)}
-    />
+    <div class="page-tools">
+      <SegmentedTabs
+        className="page-tabs"
+        label="{title} views"
+        tabs={modes}
+        value={mode}
+        on:change={(e) => dispatch('modeChange', e.detail)}
+      />
+      {#if mode === 'discover' || mode === 'trending'}
+        <slot name="search" />
+        {#if mode === 'trending' && showStatusFilter}
+          <FilterPanel
+            title="Filters"
+            activeCount={(hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0)}
+            signature={JSON.stringify([hiddenStatuses, hideUnreleased])}
+            on:apply={() => dispatch('filterChange')}
+            on:reset={() => {
+              hiddenStatuses = [];
+              hideUnreleased = false;
+              dispatch('filterChange');
+            }}
+          >
+            <HideChips
+              slot="hide"
+              {kind}
+              bind:hiddenStatuses
+              bind:hideUnreleased
+              showUnreleased={showHideUnreleased}
+            />
+          </FilterPanel>
+        {:else}
+          <slot name="filters" />
+        {/if}
+      {/if}
+    </div>
   </div>
 
   {#if mode === 'library'}
@@ -72,56 +98,6 @@
   {:else if mode === 'for-you'}
     <ForYouView {kind} {title} on:discover={() => dispatch('modeChange', 'discover')} />
   {:else}
-    {#if $isPhone}
-      <!-- The filters float above the bottom bar, so that the titles start high on the screen -->
-      <slot name="search" />
-      {#if mode === 'trending' && showStatusFilter}
-        <FilterPanel
-          title="Filters"
-          activeCount={(hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0)}
-          signature={JSON.stringify([hiddenStatuses, hideUnreleased])}
-          on:apply={() => dispatch('filterChange')}
-          on:reset={() => {
-            hiddenStatuses = [];
-            hideUnreleased = false;
-            dispatch('filterChange');
-          }}
-        >
-          <HideChips
-            slot="hide"
-            {kind}
-            bind:hiddenStatuses
-            bind:hideUnreleased
-            showUnreleased={showHideUnreleased}
-          />
-        </FilterPanel>
-      {:else}
-        <slot name="filters" />
-      {/if}
-    {:else}
-      <div class="glass-card p-3 flex items-center justify-between gap-3">
-        <slot name="search" />
-        {#if showStatusFilter}
-          <div class="flex flex-wrap flex-1 items-center justify-between gap-3 min-w-0">
-            <HideChips
-              {kind}
-              bind:hiddenStatuses
-              bind:hideUnreleased
-              showUnreleased={false}
-              on:change={() => dispatch('filterChange')}
-            />
-            {#if showHideUnreleased}
-              <ToggleSwitch
-                bind:checked={hideUnreleased}
-                label="Hide unreleased"
-                on:change={() => dispatch('filterChange')}
-              />
-            {/if}
-          </div>
-        {/if}
-      </div>
-      <slot name="filters" />
-    {/if}
     <slot />
   {/if}
 </section>

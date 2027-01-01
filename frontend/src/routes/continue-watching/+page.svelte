@@ -169,7 +169,7 @@
 </svelte:head>
 
 <section class="space-y-6">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <div class="page-header">
     <div>
       <h1 class="page-title">Continue Watching</h1>
       {#if timeLeft && (timeLeft.watching.minutes || timeLeft.plan_to_watch.minutes)}
@@ -194,7 +194,7 @@
   </div>
 
   <!-- Filters, Sort & Search -->
-  <div class="glass-card flat-phone p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div use:edgeFade class="control-row flex md:flex-wrap items-center gap-4">
       <ToggleSwitch
         bind:checked={followedOnly}

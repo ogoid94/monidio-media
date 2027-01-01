@@ -108,7 +108,6 @@
   // The filters in the address are in use; the panel edits a copy until "Apply Filters"
   $: applied = readFilters(params);
   $: draft = readFilters(params);
-  $: hasPendingChanges = JSON.stringify(draft) !== JSON.stringify(applied);
   $: query = buildQuery(mode, q, applied);
 
   function buildQuery(mode: SectionMode, q: string, filters: Filters) {
@@ -217,7 +216,7 @@
       <SearchInput
         value={q}
         label="Search video games"
-        className="w-full lg:w-72"
+        className="w-full md:w-64"
         on:search={(e) => search(e.detail)}
       />
     {/if}
@@ -229,7 +228,6 @@
         title="Filters"
         {activeCount}
         {chips}
-        {hasPendingChanges}
         signature={JSON.stringify(draft)}
         on:removeChip={(e) => removeChip(e.detail)}
         on:apply={() => applyFilters(draft)}

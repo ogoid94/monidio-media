@@ -320,7 +320,43 @@
 
   /* Page frame */
   .page-header {
-    @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4;
+    @apply flex flex-col gap-2 md:gap-3;
+  }
+  /* Tabs, and on computers the search and filters at the end of the same row */
+  .page-tools {
+    @apply flex flex-col md:flex-row md:flex-wrap md:items-center gap-4 md:gap-3;
+  }
+  .page-tools > .page-tabs {
+    @apply md:mr-auto;
+  }
+  /* Season page on wide windows: the scores stand beside the episodes */
+  .season-columns {
+    @apply space-y-7;
+  }
+  .season-heatmap {
+    @apply space-y-4 p-5;
+    background: #1e1819;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  html.light .season-heatmap {
+    background: #ffffff;
+    border-color: rgba(27, 19, 20, 0.12);
+  }
+  @media (min-width: 1280px) {
+    .season-columns {
+      @apply grid items-start gap-x-14 space-y-0;
+      grid-template-columns: minmax(0, 1fr) 20rem;
+    }
+    .season-columns > .season-heatmap,
+    html.light .season-columns > .season-heatmap {
+      @apply sticky order-last p-1 overflow-y-auto;
+      top: 5rem;
+      max-height: calc(100vh - 6rem);
+      background: none;
+      border: 0;
+    }
   }
   .page-title {
     @apply text-3xl font-black tracking-tight text-white;
@@ -755,37 +791,131 @@ html.light .hover\:bg-white\/10:hover {
     color: #f5efee;
     background-color: rgba(18, 14, 15, 0.85);
   }
-  @media (max-width: 1023px) {
-    .quick-add {
-      border-radius: 0 6px 0 var(--squircle);
-      corner-shape: round round round superellipse(1.5);
-    }
-    .quick-add[data-status] {
-      color: #120e0f;
-      background-color: var(--status);
-    }
-    /* Shelves have smaller cards */
-    .rail .quick-add {
-      @apply w-10 h-10;
-    }
+  .quick-add {
+    border-radius: 0 6px 0 var(--squircle);
+    corner-shape: round round round superellipse(1.5);
+  }
+  .quick-add[data-status] {
+    color: #120e0f;
+    background-color: var(--status);
+  }
+  /* Shelves have smaller cards, and a mouse needs less room */
+  .rail .quick-add {
+    @apply w-10 h-10;
   }
   @media (min-width: 1024px) {
     .quick-add {
-      @apply w-6 h-6 border;
-      border-radius: var(--squircle-sm);
-      border-color: rgba(255, 255, 255, 0.2);
+      @apply w-10 h-10;
     }
-    .quick-add:hover {
+    .quick-add:not([data-status]):hover {
       background-color: #c9233c;
+    }
+    .quick-add[data-status]:hover {
+      filter: brightness(1.1);
     }
   }
   @media (min-width: 1024px) and (hover: hover) {
-    .quick-add:not(:focus-visible) {
+    .quick-add:not([data-status]):not(:focus-visible) {
       opacity: 0;
     }
     .group:hover .quick-add {
       opacity: 1;
     }
+  }
+
+  /* Your initial in the top bar, and the rows of its menu */
+  .account-button {
+    @apply inline-flex items-center justify-center w-9 h-9 text-sm font-bold transition-[filter] hover:brightness-110;
+    color: #ffffff;
+    background: #c9233c;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .menu-row {
+    @apply flex items-center gap-2.5 px-2.5 h-11 md:h-9 text-sm font-medium hover:bg-white/[0.06] transition-colors;
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+  .theme-switch {
+    @apply ml-auto inline-flex p-0.5 gap-0.5 text-slate-400 bg-white/[0.07];
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+  html.light .theme-switch {
+    background: #f0e6e5;
+  }
+  .theme-switch > span {
+    @apply inline-flex items-center justify-center w-7 h-6;
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+  .theme-switch > .on {
+    color: #ffffff;
+    background: #c9233c;
+  }
+  /* Places to go in the "More" menu */
+  .more-tile {
+    @apply flex flex-col items-center justify-center gap-1.5 h-[4.5rem] px-1 text-[13px] font-semibold text-center text-slate-200 bg-white/[0.06] transition-colors;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .more-tile-on {
+    color: #ff7d8c;
+    background: rgba(214, 42, 67, 0.2);
+  }
+  html.light .more-tile-on {
+    color: #a81a31;
+  }
+  /* Tabs of a page: words, and the open one in a tinted squircle */
+  .page-tabs[role='group'],
+  html.light .page-tabs[role='group'] {
+    padding: 0;
+    gap: 0.125rem;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .page-tabs[role='group'] > .segment {
+    height: 2.375rem;
+    padding: 0 0.875rem;
+    font-size: 0.9375rem;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .page-tabs[role='group'] > .segment[aria-pressed='true'] {
+    color: #ff7d8c;
+    background: rgba(214, 42, 67, 0.2);
+  }
+  html.light .page-tabs[role='group'] > .segment[aria-pressed='true'] {
+    color: #a81a31;
+    background: rgba(214, 42, 67, 0.16);
+  }
+  /* Filters and Shuffle (or the order) of a list */
+  .filter-dock {
+    @apply flex items-center gap-2.5;
+  }
+  .dock-button {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-semibold text-slate-200 hover:text-white whitespace-nowrap border border-slate-500/30 bg-white/[0.04] hover:bg-white/[0.08] transition-colors;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .filter-dock .glass-control,
+  .filter-dock select {
+    @apply h-10 px-4 text-sm font-semibold;
+  }
+  .dock-count {
+    @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[13px] font-bold;
+    color: #ffffff;
+    background: #c9233c;
+  }
+  .sheet-actions {
+    @apply sticky z-30 flex gap-2 pt-3;
+    bottom: calc(-1rem - env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    background: #1e1819;
+  }
+  html.light .sheet-actions {
+    background: #ffffff;
   }
 
   @media (max-width: 1023px) {
@@ -807,7 +937,7 @@ html.light .hover\:bg-white\/10:hover {
     .fill-row > .segment {
       flex: 1 0 auto;
     }
-    /* Tabs under a page title: words with a line below the open one, over the whole width */
+    /* Tabs under a page title go over the whole width */
     .page-header {
       gap: 0.5rem;
     }
@@ -822,33 +952,11 @@ html.light .hover\:bg-white\/10:hover {
       max-width: none;
       margin-inline: -1rem;
       padding: 0 1rem;
-      gap: 0.125rem;
-      background: none;
-      border: 0;
-      border-radius: 0;
     }
     .page-tabs[role='group'] > .segment {
       height: 2.5rem;
       padding: 0 0.75rem;
       font-size: 1rem;
-      border-color: transparent;
-      box-shadow: none;
-    }
-    .page-tabs[role='group'] > .segment[aria-pressed='true'] {
-      color: #ff7d8c;
-      background: rgba(214, 42, 67, 0.2);
-    }
-    html.light .page-tabs[role='group'] > .segment[aria-pressed='true'] {
-      color: #a81a31;
-      background: rgba(214, 42, 67, 0.16);
-    }
-    /* A card that is only a group of controls or rows needs no box here */
-    .flat-phone,
-    html.light .flat-phone {
-      padding: 0 !important;
-      background: none;
-      border: 0;
-      box-shadow: none;
     }
     /* Sections of a title's page: a line between them instead of a box around each */
     .flat-section,
@@ -923,15 +1031,6 @@ html.light .hover\:bg-white\/10:hover {
     }
     body:has(.filter-dock) .safe-bottom-toast {
       bottom: calc(8.25rem + env(safe-area-inset-bottom, 0px));
-    }
-    .sheet-actions {
-      @apply sticky z-30 flex gap-2 pt-3 pb-1;
-      bottom: calc(-1rem - env(safe-area-inset-bottom, 0px));
-      padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-      background: #1e1819;
-    }
-    html.light .sheet-actions {
-      background: #ffffff;
     }
     .nav-pill {
       @apply inline-flex items-center justify-center gap-2 h-11 px-3 text-sm font-bold whitespace-nowrap transition-colors;

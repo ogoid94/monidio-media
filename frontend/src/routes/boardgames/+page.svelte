@@ -86,10 +86,10 @@
     <SearchInput
       value={q}
       label="Search board games"
-      className="w-full lg:w-72"
+      className="w-full md:w-72"
       on:search={(e) => setUrlParams({ q: e.detail })}
     />
-    <div use:edgeFade class="control-row flex md:flex-wrap items-center gap-2 lg:justify-end md:flex-1">
+    <div use:edgeFade class="control-row flex md:flex-wrap items-center gap-2 md:basis-full">
       <select
         aria-label="Release year"
         value={olderYears ? 'older' : (year ?? '')}

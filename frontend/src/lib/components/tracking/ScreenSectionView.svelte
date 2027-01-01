@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, type ScreenCardItem } from '$lib/api';
@@ -165,12 +165,6 @@
     selectedGenres, excludedGenres, selectedLanguages, excludedLanguages, yearFrom, yearTo,
     runtimeMin, runtimeMax, ratingSource, minRating, minVotes, sortBy, sortDir
   ]);
-  let appliedSignature = '';
-  async function markApplied() {
-    await tick(); // let filterSignature catch up with the latest changes
-    appliedSignature = filterSignature;
-  }
-  $: hasPendingChanges = appliedSignature !== '' && filterSignature !== appliedSignature;
 
   function persistState() {
     if (mode !== 'discover' && mode !== 'trending') return;
@@ -220,7 +214,6 @@
     items = saved.items;
     nextCursor = saved.cursor;
     appliedQuery = saved.appliedQueryParams ?? buildQuery();
-    void markApplied();
     resolveMissingPosters(items, true);
     return true;
   }
@@ -332,7 +325,6 @@
       items = [];
       nextCursor = null;
       appliedQuery = buildQuery();
-      void markApplied();
       syncUrl();
     }
 
@@ -448,7 +440,6 @@
       <FilterPanel
         activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0)}
         {chips}
-        {hasPendingChanges}
         signature={JSON.stringify([filterSignature, hiddenStatuses, hideUnreleased])}
         on:removeChip={(e) => {
           chips.find((c) => c.id === e.detail)?.clear();

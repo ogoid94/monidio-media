@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { formatCompact, formatShortDate, formatYear, todayIso } from '$lib/utils/dates';
+  import { formatShortDate, formatYear, todayIso } from '$lib/utils/dates';
   import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import {
     KINDS,
-    LIBRARY_STATUS_DOT,
     LIBRARY_STATUS_ICON,
     LIBRARY_STATUS_TEXT,
     OWNERSHIP_LABELS,
@@ -48,7 +47,6 @@
   export let anilistScore: number | null = null;
   /** BGG or IGDB rating on a 0-10 scale. */
   export let score: number | null = null;
-  export let votes: number | null = null;
   export let isAdult = false;
   export let rank: number | null = null;
   export let episodesWatched = 0;
@@ -77,7 +75,6 @@
     statusUpdated: { status: string; mediaId: string };
   }>();
 
-  const SCORE_SOURCE: Partial<Record<MediaKind, string>> = { boardgame: 'BGG', game: 'IGDB' };
   const today = todayIso();
   const currentYear = new Date().getFullYear();
 
@@ -141,14 +138,14 @@
         ? 'bg-slate-400'
         : 'bg-accent-400';
 
-  // Phones have room for one short line. The corner of the cover already shows the status
-  $: phoneState =
+  // One short line below the title. The corner of the cover already shows the status
+  $: state =
     nextEpisode && status === 'watching'
       ? epCode(nextEpisode.season_number, nextEpisode.episode_number)
       : ownership !== 'none'
         ? OWNERSHIP_LABELS[ownership]
         : '';
-  $: phoneScore =
+  $: scoreText =
     rating != null
       ? `★ ${rating}`
       : kind === 'anime'
@@ -161,7 +158,7 @@
           ? `★ ${(imdbRating ?? tmdbRating ?? score ?? 0).toFixed(1)}`
           : '';
 
-  $: phoneFacts = [rank != null ? `#${rank}` : '', released, isUnreleased ? 'Soon' : phoneScore]
+  $: facts = [rank != null ? `#${rank}` : '', released, isUnreleased ? 'Soon' : scoreText]
     .filter(Boolean)
     .join(' · ');
 
@@ -242,43 +239,6 @@
         </div>
       {/if}
 
-      <!-- Status (on phones the corner has its symbol and colour) -->
-      {#if status}
-        <span
-          data-on-dark
-          title={formatLibraryStatus(status, kind)}
-          class="absolute top-2 left-2 h-6 px-2.5 squircle-sm hidden md:inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#120e0f]/85 border border-white/15"
-        >
-          <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-          <span>{formatLibraryStatus(status, kind)}</span>
-        </span>
-      {/if}
-
-      <!-- Rank Badge (Bottom Left on poster, lifted slightly above 3px progress bar when present) -->
-      {#if rank != null}
-        <span
-          data-on-dark
-          class="absolute left-2 {hasProgressBar
-            ? 'bottom-2.5'
-            : 'bottom-2'} h-6 px-2 squircle-sm bg-[#120e0f]/85 border border-white/15 hidden md:inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
-        >
-          #{rank}
-        </span>
-      {/if}
-
-      <!-- Owned or on the wishlist (Bottom Left, where ranked lists show the rank) -->
-      {#if ownership !== 'none' && rank == null}
-        <span
-          data-on-dark
-          class="absolute left-2 bottom-2 h-6 px-2.5 squircle-sm border hidden md:inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
-          'owned'
-            ? 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200'
-            : 'bg-amber-950/90 border-amber-400/40 text-amber-200'}"
-        >
-          {OWNERSHIP_LABELS[ownership]}
-        </span>
-      {/if}
-
       <!-- Adult Badge (Bottom Right on poster) -->
       {#if isAdult}
         <span
@@ -314,7 +274,7 @@
       {/if}
     </div>
 
-    <div class="pt-2 md:pt-2.5 flex-1 flex flex-col md:justify-between gap-1 md:gap-1.5">
+    <div class="pt-2 md:pt-2.5 flex-1 flex flex-col gap-1">
       <div>
         <h3 class="text-[13px] md:text-sm font-bold text-slate-100 line-clamp-2 group-hover:text-accent-300 transition-colors leading-snug">
           {title}
@@ -324,12 +284,6 @@
             <!-- A word joiner keeps "60–120 min" on one line -->
             {subtitle.replaceAll('–', '–\u2060')}
           </p>
-        {/if}
-        <p class="max-md:hidden text-[11px] text-slate-400 mt-0.5 truncate" title={tags.join(', ') || undefined}>
-          {released}{tags.length > 0 ? ` · ${tags.slice(0, 2).join(', ')}` : ''}
-        </p>
-        {#if details}
-          <p class="max-md:hidden text-[11px] text-slate-400 mt-0.5 truncate" title={details}>{details}</p>
         {/if}
         {#if reason}
           <p
@@ -341,90 +295,19 @@
         {/if}
       </div>
 
-      <!-- Phones: one line, the status first -->
-      <p class="md:hidden text-[11px] leading-[1.3] text-slate-400 truncate">
-        {#if phoneState}<span class="font-semibold text-slate-200">{phoneState}</span>{phoneFacts && ' · '}{/if}{phoneFacts}
+      <!-- One line: the next episode or ownership first, the rest in the tooltip -->
+      <p
+        class="text-[11px] md:text-xs leading-[1.3] text-slate-400 truncate"
+        title={[...tags, details, progressText].filter(Boolean).join(' · ') || undefined}
+      >
+        {#if state}<span class="font-semibold text-slate-200">{state}</span>{facts && ' · '}{/if}{facts}
       </p>
-
-      <div class="hidden md:flex items-center justify-between text-[11px] text-slate-300">
-        {#if isUnreleased}
-          <span class="text-slate-500 text-[10px] font-medium">Unreleased</span>
-        {:else if rating != null}
-          <span class="text-amber-400 font-semibold flex items-center gap-1">
-            <span>★</span> {rating} <span class="text-[10px] text-slate-500">/ 10</span>
-          </span>
-        {:else if kind === 'anime'}
-          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-            {#if anilistScore != null}
-              <span class="flex items-center gap-1.5 text-sky-300 font-semibold text-[11px]" title="AniList Score">
-                <Icon name="anilist" className="w-5 h-5 shrink-0" />
-                <span>{anilistScore}%</span>
-              </span>
-            {/if}
-            {#if malScore != null}
-              <span class="flex items-center gap-1.5 text-slate-200 font-semibold text-[11px]" title="MyAnimeList Score">
-                <Icon name="mal" className="w-5 h-5 shrink-0" />
-                <span>{malScore.toFixed(2)}</span>
-              </span>
-            {/if}
-            {#if anilistScore == null && malScore == null}
-              <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
-            {/if}
-          </div>
-        {:else if tmdbRating != null || imdbRating != null}
-          <div class="flex items-center justify-start gap-1.5 sm:gap-2.5 flex-wrap">
-            {#if tmdbRating != null}
-              <span class="flex items-center gap-1.5 text-cyan-300 font-semibold text-[11px]" title="TMDB Rating">
-                <Icon name="tmdb" className="w-5 h-3.5 shrink-0" />
-                <span>{tmdbRating.toFixed(1)}</span>
-              </span>
-            {/if}
-            {#if imdbRating != null}
-              <span class="flex items-center gap-1.5 text-amber-400 font-semibold text-[11px]" title="IMDb Rating">
-                <Icon name="imdb" className="w-7 h-3.5 shrink-0" />
-                <span>{imdbRating.toFixed(1)}</span>
-              </span>
-            {/if}
-          </div>
-        {:else if score != null}
-          <span class="text-cyan-300 font-semibold" title="{SCORE_SOURCE[kind]} rating">
-            <span class="text-[10px] text-slate-400 font-medium">{SCORE_SOURCE[kind]}</span>
-            {score.toFixed(1)}
-          </span>
-        {:else}
-          <span class="text-slate-500 text-[10px] font-medium">Unrated</span>
-        {/if}
-
-        {#if votes && rating == null && !isUnreleased}
-          <span
-            class="text-slate-400 text-[10px] font-medium"
-            title="{votes.toLocaleString('en-US')} votes">{formatCompact(votes)} votes</span
-          >
-        {/if}
-        {#if progressText}
-          <span class="text-slate-400 text-[10px] font-medium">{progressText}</span>
-        {:else if nextEpisode && status !== 'dropped'}
-          <span class="text-accent-300 text-[10px] font-semibold">
-            Next: {epCode(nextEpisode.season_number, nextEpisode.episode_number)}
-          </span>
-        {:else if hasEpisodes(kind) && status === 'watching' && episodesWatched > 0}
-          <span class="text-slate-400 text-[10px] font-medium">Up to date</span>
-        {:else if hasEpisodes(kind) && (episodesWatched > 0 || totalEpisodes != null)}
-          <span class="text-slate-400 text-[10px] font-medium">
-            {#if totalEpisodes != null && totalEpisodes > 0}
-              {totalEpisodes} eps
-            {:else}
-              {episodesWatched} eps
-            {/if}
-          </span>
-        {/if}
-      </div>
     </div>
   </a>
 
   {#if canQuickAdd}
-    <!-- On phones the button fills the top corner of the cover, in the colour of the status -->
-    <div class="absolute z-20 top-0 right-0 md:top-2 md:right-2">
+    <!-- The button fills the top corner of the cover, in the colour of the status -->
+    <div class="absolute z-20 top-0 right-0">
       <button
         type="button"
         data-on-dark
@@ -437,14 +320,12 @@
         title={status ? 'Change library status' : 'Quick add to library'}
         aria-haspopup="menu"
         aria-expanded={quickMenuOpen}
-        class="quick-add {status ? 'md:text-accent-300' : ''} {quickMenuOpen
-          ? 'md:!opacity-100 md:!bg-accent-600'
-          : ''}"
+        class="quick-add {quickMenuOpen ? '!opacity-100' : ''}"
       >
         {#if savingQuick}
-          <Icon name="loader" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5 animate-spin" />
+          <Icon name="loader" className="w-[18px] h-[18px] animate-spin" />
         {:else}
-          <Icon name={status ? (LIBRARY_STATUS_ICON[status] ?? 'check') : 'plus'} className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" />
+          <Icon name={status ? (LIBRARY_STATUS_ICON[status] ?? 'check') : 'plus'} className="w-[18px] h-[18px]" />
         {/if}
       </button>
 
@@ -483,5 +364,15 @@
         </Sheet>
       {/if}
     </div>
+  {:else if status && !selectable}
+    <span
+      data-on-dark
+      data-status={status}
+      title={formatLibraryStatus(status, kind)}
+      class="quick-add !absolute z-20 top-0 right-0 pointer-events-none"
+    >
+      <Icon name={LIBRARY_STATUS_ICON[status] ?? 'check'} className="w-[18px] h-[18px]" />
+      <span class="sr-only">{formatLibraryStatus(status, kind)}</span>
+    </span>
   {/if}
 </div>

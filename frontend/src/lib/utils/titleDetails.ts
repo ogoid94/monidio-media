@@ -170,7 +170,7 @@ function fromGame(game: GameDetailResponse): TitleDetail {
     type: game.game_type ?? null,
     summary: compact([
       game.release_date
-        ? `${game.is_unreleased ? 'Releases' : 'Released'} ${formatIsoDateLong(game.release_date)}`
+        ? formatIsoDateLong(game.release_date)
         : year(game.release_year)
     ]),
     peopleLabel: 'Developed by',

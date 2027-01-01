@@ -86,20 +86,17 @@
   <button
     type="button"
     on:click={() => (open = !open)}
-    class="glass-control {hasSavedLists ? 'glass-control-active' : ''}"
+    class="glass-control icon-action {hasSavedLists ? 'glass-control-active' : ''}"
     aria-haspopup="menu"
     aria-expanded={open}
+    aria-label={triggerLabel}
+    title={triggerLabel}
   >
     {#if isFavourite}
-      <span class="text-rose-400 leading-none" aria-hidden="true">♥</span>
+      <span class="text-rose-400 text-lg leading-none" aria-hidden="true">♥</span>
     {:else}
-      <Icon name="lists" className="w-3.5 h-3.5 text-slate-400" />
+      <Icon name="lists" className="w-5 h-5 {hasSavedLists ? 'text-accent-300' : ''}" />
     {/if}
-    <span>{triggerLabel}</span>
-    <Icon
-      name="chevron-down"
-      className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open ? 'rotate-180' : ''}"
-    />
   </button>
 
   {#if open}

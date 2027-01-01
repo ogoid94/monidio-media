@@ -37,7 +37,7 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 4. **SPA Architecture**: Keep `@sveltejs/adapter-static` rules (no `+page.server.ts` or
    `+server.ts`).
 5. **Component Props Preservation**: Shared components in `src/lib/components/tracking/`
-   (`MediaCard`, `StatusPicker`, `RatingInput`, `ListPicker`, `FollowToggle`,
+   (`MediaCard`, `StatusPicker`, `RatingInput`, `ListPicker`, `TrackingBar`,
    `NotesEditor`, `ProgressBar`, `FilterPanel`, `RangeSlider`,
    `EpisodeScoreHeatmap`, `AnimeSeasonComparison`, `ScreenSectionView`) must
    keep their existing exported props and dispatched events (new optional props allowed).
@@ -160,11 +160,10 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.1 `StatusPicker.svelte`
 
-- Trigger `.glass-control` with an 8px glowing dot + status label (`Add to Library` with a
-  neutral dot when `null`) + chevron.
-- Dots: `plan_to_watch` cyan-400, `watching` amber-400, `completed` emerald-400, `dropped`
-  rose-400, each with a matching `shadow-[0_0_8px_…]` glow.
-- Menu in a `Sheet` (see 2.2): allowed statuses with dot, label, check on the
+- Trigger `.status-button`: the symbol and name of the status on its colour, with the number of watches
+  from the second one; crimson `Add to Library` when `null`.
+- Symbols and colours: `LIBRARY_STATUS_ICON`, `LIBRARY_STATUS_TEXT`; `[data-status]` sets `--status`.
+- Menu in a `Sheet` (see 2.2): allowed statuses with symbol, label, check on the
   active one (`bg-indigo-500/20 border-indigo-400/30`); `Remove from Library` at the bottom
   when tracked (calls `POST /api/v1/watch-events/unwatch` with `{ media_id }` before
   `DELETE /api/v1/library/{media_id}` so all watched episodes/plays are cleared).
@@ -181,9 +180,10 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   rated → `DELETE /api/v1/ratings/{media_id}`.
 - Keyboard: stars are buttons with `aria-label="Rate N out of 10"`; Escape closes.
 
-### 5.3 `ListPicker.svelte` & `FollowToggle.svelte`
+### 5.3 `TrackingBar.svelte`
 
-- Triggers `.glass-control`, active `.glass-control-active`; the lists open in a `Sheet`.
+- One row without a box: `StatusPicker`, `ListPicker` (an icon, a heart for a favourite) and three dots,
+  whose menu holds mark as watched or watch again, follow, owned and wishlist, and unwatch.
 
 ### 5.4 `MediaCard.svelte`
 
@@ -223,9 +223,7 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
 2. **Tilt poster**: `w-36 sm:w-44 md:w-[230px]` (or `w-28 sm:w-36 md:w-44` when compact)
    `aspect-[2/3] rounded-[16px] border-white/15 shadow-2xl relative` with `use:tilt`
    (disabled on touch/coarse pointers). No overlay buttons on the poster.
-3. **Tracker bar** `.glass-inset p-2.5 relative z-30 flex flex-wrap gap-2.5`: StatusPicker,
-   FollowToggle, RatingInput, ListPicker, and the primary `Mark Watched` / `+ Rewatch`
-   (`.btn-primary-action`, `w-full sm:w-auto sm:ml-auto` wrapper with `flex-1 sm:flex-initial`). On season detail pages (`tv/[id]/season/[n]` and
+3. **Tracker bar**: see 5.3. On season detail pages (`tv/[id]/season/[n]` and
    `anime/[anilistId]/season/[n]`), the Reddit season discussion link is a compact icon-only
    `.glass-control !w-9 !px-0` button (`sm:ml-auto`), and watched episode badges (`✓ Watched` /
    `✓ {count}×`) sit in the episode's top header row next to the title rather than between the

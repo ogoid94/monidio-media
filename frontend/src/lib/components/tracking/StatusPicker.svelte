@@ -4,7 +4,8 @@
   import { errorDetail } from '$lib/utils/action';
   import {
     KINDS,
-    LIBRARY_STATUS_DOT,
+    LIBRARY_STATUS_ICON,
+    LIBRARY_STATUS_TEXT,
     statusOptions,
     type LibraryStatus,
     type MediaKind
@@ -21,6 +22,8 @@
   export let externalId: string | null = null;
   export let status: LibraryStatus | null = null;
   export let isUnreleased = false;
+  /** How often a movie was watched or a book was read, shown from the second time. */
+  export let count = 0;
 
   $: options = statusOptions(kind).filter((s) => !isUnreleased || s.id === 'plan_to_watch');
 
@@ -68,26 +71,23 @@
   }
 </script>
 
-<div class="relative inline-block text-left {open ? 'z-40' : ''}">
-  <!-- Trigger Button -->
+<div class="relative flex-1 md:flex-none min-w-0 text-left {open ? 'z-40' : ''}">
+  <!-- In the colour of the status, with its symbol -->
   <button
     type="button"
     disabled={saving}
     on:click={() => (open = !open)}
-    class="glass-control {saving ? 'cursor-wait' : 'cursor-pointer'}"
+    data-status={status}
+    class="status-button {saving ? 'cursor-wait' : 'cursor-pointer'}"
     aria-haspopup="listbox"
     aria-expanded={open}
   >
-    {#if status}
-      <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status]}"></span>
-      <span>{KINDS[kind].statuses[status]}</span>
-    {:else}
-      <span class="w-2 h-2 rounded-full shrink-0 bg-slate-500"></span>
-      <span>Add to Library</span>
-    {/if}
+    <Icon name={status ? LIBRARY_STATUS_ICON[status] : 'plus'} className="w-[18px] h-[18px] shrink-0" />
+    <span class="truncate">{status ? KINDS[kind].statuses[status] : 'Add to Library'}</span>
+    {#if count > 1}<span class="font-medium">{count}×</span>{/if}
     <Icon
       name="chevron-down"
-      className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open ? 'rotate-180' : ''}"
+      className="w-4 h-4 shrink-0 transition-transform duration-200 {open ? 'rotate-180' : ''}"
     />
   </button>
 
@@ -106,7 +106,10 @@
             : 'border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'}"
         >
           <span class="flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[option.id]}"></span>
+            <Icon
+              name={LIBRARY_STATUS_ICON[option.id]}
+              className="w-[18px] h-[18px] md:w-4 md:h-4 shrink-0 {LIBRARY_STATUS_TEXT[option.id]}"
+            />
             <span>{option.label}</span>
           </span>
           {#if isCurrent}

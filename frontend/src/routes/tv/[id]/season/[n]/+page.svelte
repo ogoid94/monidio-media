@@ -315,12 +315,7 @@
     <!-- Episodes Detailed List -->
     <div class="space-y-4">
       <div class="flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-white">Episode Details</h2>
-          <p class="text-xs text-slate-400">
-            Ratings, overview, countdowns, and tracking status per episode
-          </p>
-        </div>
+        <h2 class="text-lg font-semibold text-white">Episodes</h2>
         {#if nextEpisode}
           <button
             type="button"
@@ -333,7 +328,7 @@
       </div>
 
       {#if season.episodes && season.episodes.length > 0}
-        <div class="space-y-3">
+        <div>
           {#each season.episodes as ep (ep.episode_number)}
             {@const count = watchedCounts[ep.episode_number] ?? 0}
             {@const isWatched = count > 0}
@@ -351,7 +346,7 @@
               {isWatched}
               watchCount={count}
               isReleased={released}
-              {isFirstUnreleased}
+              isNext={ep.episode_number === unwatchedReleased[0]?.episode_number}
               {daysLeft}
               tmdbVoteAverage={ep.tmdb_vote_average}
               imdbRating={ep.imdb_rating}

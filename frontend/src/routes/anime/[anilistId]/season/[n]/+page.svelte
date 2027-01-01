@@ -14,9 +14,9 @@
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
+  import EpisodeActions from '$lib/components/tracking/EpisodeActions.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
-  import RedditLink from '$lib/components/tracking/RedditLink.svelte';
   import ScoreBadges from '$lib/components/tracking/anime/ScoreBadges.svelte';
   import SeasonMenu from '$lib/components/tracking/SeasonMenu.svelte';
   import SeasonActions from '$lib/components/tracking/SeasonActions.svelte';
@@ -343,6 +343,8 @@
 
   let unwatchingSeason = false;
 
+  const refKey = (ref: MappedEpisodeRef) => `${ref.anilist_id}-${ref.episode_number}`;
+
   function getWatchCount(ref: MappedEpisodeRef): number {
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return 0;
@@ -402,7 +404,7 @@
     const mid = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id);
     if (!mid) return;
     const earlier = unwatchedReleased.filter((e) => e.episode_number < ep.episode_number);
-    const key = `${ref.anilist_id}-${ref.episode_number}`;
+    const key = refKey(ref);
     const body = { media_id: mid, season_number: null, episode_number: ref.episode_number };
     busyKeys = { ...busyKeys, [key]: true };
     const ok =
@@ -687,12 +689,7 @@
     <!-- Episodes Detailed List -->
     <div class="space-y-4">
       <div class="flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-white">Episode Details</h2>
-          <p class="text-xs text-slate-400">
-            Ratings, overview, countdowns, and progress tracking per episode
-          </p>
-        </div>
+        <h2 class="text-lg font-semibold text-white">Episodes</h2>
         {#if nextEpisode}
           <button
             type="button"
@@ -705,9 +702,10 @@
       </div>
 
       {#if displayedEpisodes.length > 0}
-        <div class="space-y-3">
+        <div>
           {#each displayedEpisodes as ep (ep.episode_number)}
             {@const refs = getFilteredRefsForEpisode(ep)}
+            {@const singleRef = refs.length === 1 ? refs[0] : null}
             {@const isWatched = isEpisodeWatched(ep)}
             {@const released = isReleased(ep)}
             {@const isFirstUnreleased = ep.episode_number === firstUnreleasedEpNum}
@@ -722,80 +720,41 @@
               overview={ep.overview}
               {isWatched}
               isReleased={released}
-              {isFirstUnreleased}
+              isNext={ep.episode_number === unwatchedReleased[0]?.episode_number}
+              canMark={singleRef != null}
+              watchCount={singleRef ? getWatchCount(singleRef) : 0}
+              busy={singleRef != null && busyKeys[refKey(singleRef)]}
+              on:logWatch={() => singleRef && changeEpisodeWatch(ep, singleRef, 'log')}
               {daysLeft}
               tmdbVoteAverage={ep.tmdb_vote_average}
               imdbRating={ep.imdb_rating}
               imdbVotes={ep.imdb_votes}
             >
-              <svelte:fragment slot="badges">
-                {#if ep.is_mapped && refs.length > 0}
-                  {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
-                    <span class="px-2 py-0.5 squircle-sm bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-semibold">
-                      AL Ep {ref.episode_number}
-                    </span>
-                  {/each}
-                {/if}
-              </svelte:fragment>
-
               <svelte:fragment slot="footer">
-                {#if refs.length > 0}
-                  <div class="pt-2.5 border-t border-white/[0.08] space-y-2">
-                    {#each refs as ref (`${ref.anilist_id}-${ref.episode_number}`)}
-                      {@const targetMediaId = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id)}
-                      {@const count = getWatchCount(ref)}
-                      {@const epRating = getEpisodeRating(ref)}
-                      {@const key = `${ref.anilist_id}-${ref.episode_number}`}
-
-                      {#if targetMediaId}
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                          <div class="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={busyKeys[key]}
-                              on:click={() => changeEpisodeWatch(ep, ref, 'log')}
-                              class={count > 0 ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
-                            >
-                              {#if busyKeys[key]}
-                                ...
-                              {:else if count > 0}
-                                + Rewatch{refs.length > 1 ? ` Ep ${ref.episode_number}` : ''} ({count}×)
-                              {:else}
-                                Mark Watched{refs.length > 1 ? ` (AL Ep ${ref.episode_number})` : ''}
-                              {/if}
-                            </button>
-
-                            {#if count > 0}
-                              <button
-                                type="button"
-                                disabled={busyKeys[key]}
-                                on:click={() => changeEpisodeWatch(ep, ref, 'remove')}
-                                class="glass-control !h-8 !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-                              >
-                                Unwatch
-                              </button>
-                            {/if}
-
-                            <RedditLink query={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} episode ${ep.episode_number}`} small />
-                          </div>
-
-                          <RatingInput
-                            mediaId={targetMediaId}
-                            seasonNumber={null}
-                            episodeNumber={ref.episode_number}
-                            rating={epRating}
-                            label={refs.length > 1 ? `AL Ep ${ref.episode_number} Score` : 'Score'}
-                            on:change={() => refreshTrackingForMedia(targetMediaId)}
-                          />
-                        </div>
-                      {/if}
-                    {/each}
-                  </div>
+                {#if singleRef && singleRef.episode_number !== ep.episode_number}
+                  <p class="text-xs text-slate-400">AniList episode {singleRef.episode_number}</p>
+                {/if}
+                {#each refs as ref (refKey(ref))}
+                  {@const targetMediaId = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id)}
+                  {#if targetMediaId}
+                    <EpisodeActions
+                      mediaId={targetMediaId}
+                      episodeNumber={ref.episode_number}
+                      name={refs.length > 1 ? `AniList Ep ${ref.episode_number}` : null}
+                      count={getWatchCount(ref)}
+                      rating={getEpisodeRating(ref)}
+                      busy={busyKeys[refKey(ref)]}
+                      redditQuery={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} episode ${ep.episode_number}`}
+                      on:log={() => changeEpisodeWatch(ep, ref, 'log')}
+                      on:unwatch={() => changeEpisodeWatch(ep, ref, 'remove')}
+                      on:rate={() => refreshTrackingForMedia(targetMediaId)}
+                    />
+                  {/if}
                 {:else}
-                  <p class="pt-2.5 border-t border-white/[0.08] text-[11px] text-slate-400">
+                  <p class="text-xs text-slate-400">
                     Not linked to an AniList entry, so it can't be tracked.
                   </p>
-                {/if}
+                {/each}
               </svelte:fragment>
             </EpisodeRowCard>
           {/each}

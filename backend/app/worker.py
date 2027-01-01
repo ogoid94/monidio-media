@@ -109,7 +109,7 @@ SCHEDULED_JOBS_SPEC: dict[JobType, tuple[int, int]] = {
     JobType.GAME_REFRESH: (5, 15),         # Daily 05:15 Europe/Zurich
 }
 
-#: Weekly refresh, if it is switched on in Settings (R127). The bulk lane runs one job at a time,
+#: Weekly refresh, if it is switched on in Settings (R132). The bulk lane runs one job at a time,
 #: in this order.
 WEEKLY_REFRESH_JOBS: tuple[JobType, ...] = (
     JobType.ANILIST_INGEST,
@@ -191,7 +191,7 @@ async def enqueue_weekly_refresh(
     *,
     now: datetime | None = None,
 ) -> list[Job]:
-    """Enqueue the refresh of all anime data, if it is switched on (R127)."""
+    """Enqueue the refresh of all anime data, if it is switched on (R132)."""
     maker = session_factory or async_session_maker
     async with maker() as session:
         if not await get_weekly_refresh(session):

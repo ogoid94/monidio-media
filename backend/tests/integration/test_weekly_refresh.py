@@ -1,4 +1,4 @@
-"""Weekly refresh of the anime data, switched on in Settings (R127)."""
+"""Weekly refresh of the anime data, switched on in Settings (R132)."""
 
 from __future__ import annotations
 

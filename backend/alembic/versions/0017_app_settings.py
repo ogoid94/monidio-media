@@ -1,4 +1,4 @@
-"""Settings of the whole installation: weekly refresh of the anime data (R127)
+"""Settings of the whole installation: weekly refresh of the anime data (R132)
 
 Revision ID: 0017_app_settings
 Revises: 0016_ownership

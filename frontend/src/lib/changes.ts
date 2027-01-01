@@ -10,6 +10,14 @@ export interface Change {
 
 export const CHANGES: Change[] = [
   {
+    version: '1.13.0',
+    date: '2027-01-01',
+    title: 'Weekly refresh',
+    points: [
+      'Admins can have AniList, AniBridge, MyAnimeList and IMDb refreshed every Sunday at 03:00, in Settings'
+    ]
+  },
+  {
     version: '1.11.0',
     date: '2027-01-01',
     title: 'A calmer menu and Settings',

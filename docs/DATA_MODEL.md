@@ -35,7 +35,7 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
 - The partial unique index on `jobs(type)` allows one active job per type (except
   `import_file`); enqueue with `ON CONFLICT DO NOTHING` (ARCHITECTURE §5).
 - `app_settings` holds the settings of the whole installation in at most one row; without it the
-  defaults apply (R127).
+  defaults apply (R132).
 - `backup_runs` is written only by the `backup` service; rows older than 90 days are deleted
   by the backup script.
 - `show_adult` applies to discovery surfaces only (ARCHITECTURE §6, Adult content).

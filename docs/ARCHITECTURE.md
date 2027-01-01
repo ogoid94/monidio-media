@@ -169,7 +169,7 @@ Boundary rules:
 | `book_refresh` | other | Daily 05:00 (enqueued) | Stored books older than 30 days, in batches |
 | `game_refresh` | other | Daily 05:15 (enqueued) | Followed and unreleased games daily, others when older than 7 days, missing ones after a restore; in batches |
 
-**Weekly refresh (R127):** if an admin has switched it on in Settings (`app_settings.weekly_refresh`,
+**Weekly refresh (R132):** if an admin has switched it on in Settings (`app_settings.weekly_refresh`,
 off by default), Sunday 03:00 Europe/Zurich enqueues `anilist_ingest`, `anibridge_sync`, `mal_sync`
 and `imdb_refresh`, which run one after the other in that order. A scheduled job is skipped if the
 same job succeeded in the last two hours, so the daily runs of that Sunday do not repeat it.

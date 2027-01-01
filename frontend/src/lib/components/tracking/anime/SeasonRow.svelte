@@ -73,18 +73,21 @@
     {/if}
   </div>
 
+  <!-- The check is always last, so that all checks stand in one line; without one the arrow takes its place -->
+  {#if !done || !href}
+    <span class="flex justify-center shrink-0 {done ? '' : 'w-9'}">
+      <Icon
+        name={href ? 'chevron-right' : 'chevron-down'}
+        className="w-4 h-4 text-slate-400 group-hover:text-accent-300 transition-transform {expanded
+          ? 'rotate-180'
+          : ''}"
+      />
+    </span>
+  {/if}
   {#if done}
     <span class="season-done" title="Watched">
       <Icon name="check" className="w-5 h-5" />
       <span class="sr-only">Watched</span>
     </span>
-  {/if}
-  {#if !done || !href}
-    <Icon
-      name={href ? 'chevron-right' : 'chevron-down'}
-      className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-accent-300 transition-transform {expanded
-        ? 'rotate-180'
-        : ''}"
-    />
   {/if}
 </svelte:element>

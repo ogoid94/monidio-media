@@ -292,7 +292,7 @@
                   class="flex items-center justify-between gap-3 py-3 text-xs font-semibold text-accent-300 hover:text-accent-200 transition-colors"
                 >
                   <span>All {season.episode_count} episodes</span>
-                  <Icon name="chevron-right" className="w-4 h-4 shrink-0" />
+                  <Icon name="chevron-right" className="w-4 h-4 mr-2.5 shrink-0" />
                 </a>
               </div>
             {/if}
@@ -326,7 +326,7 @@
                 class="flex items-center justify-between gap-3 py-3 text-xs font-semibold text-accent-300 hover:text-accent-200 transition-colors"
               >
                 <span>All special episodes</span>
-                <Icon name="chevron-right" className="w-4 h-4 shrink-0" />
+                <Icon name="chevron-right" className="w-4 h-4 mr-2.5 shrink-0" />
               </a>
               {#if specialsSeason.unmapped_ranges && specialsSeason.unmapped_ranges.length > 0}
                 <p class="py-3 text-[11px] text-slate-400">

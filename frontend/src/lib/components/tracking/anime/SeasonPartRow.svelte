@@ -51,9 +51,8 @@
       <span class="sr-only">Watched</span>
     </span>
   {:else}
-    <Icon
-      name="chevron-right"
-      className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-accent-300"
-    />
+    <span class="flex justify-center shrink-0 w-9">
+      <Icon name="chevron-right" className="w-4 h-4 text-slate-400 group-hover:text-accent-300" />
+    </span>
   {/if}
 </a>

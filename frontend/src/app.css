@@ -969,7 +969,7 @@ html.light .hover\:bg-white\/10:hover {
     color: #120e0f;
     background: #fbbf24;
   }
-  /* A line of a list without boxes: Administration, Settings, About (R126 to R128) */
+  /* A line of a list without boxes: Administration, Settings, About (R127 to R129) */
   .line-row {
     @apply flex items-center gap-3 py-3 text-sm border-b border-slate-500/20;
   }
@@ -981,7 +981,7 @@ html.light .hover\:bg-white\/10:hover {
   html.light .soft-tile {
     background: #f5efee;
   }
-  /* Places to go in the "More" menu: one line each (R129) */
+  /* Places to go in the "More" menu: one line each (R130) */
   .more-row {
     @apply flex items-center gap-3.5 h-12 px-1 font-semibold text-slate-200 border-b border-slate-500/20 touch-manipulation;
   }
@@ -1214,7 +1214,7 @@ html.light .hover\:bg-white\/10:hover {
   .panel-hint {
     @apply pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 whitespace-nowrap text-xs text-slate-100 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100;
   }
-  /* Unfolds the tabs of a section below its link (R129) */
+  /* Unfolds the tabs of a section below its link (R130) */
   .panel-fold {
     @apply absolute right-1 inset-y-0 w-8 inline-flex items-center justify-center text-slate-500 hover:text-white outline-none focus-visible:text-white focus-visible:ring-2 focus-visible:ring-accent-400/50;
     border-radius: var(--squircle);

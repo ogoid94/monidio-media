@@ -1,4 +1,4 @@
-/** What is new in each version, newest first (R128). Every version with a new feature gets an entry,
+/** What is new in each version, newest first (R129). Every version with a new feature gets an entry,
  * in words that say what the user can see or do. Versions with only fixes are left out. */
 export interface Change {
   version: string;
@@ -10,7 +10,7 @@ export interface Change {
 
 export const CHANGES: Change[] = [
   {
-    version: '1.10.0',
+    version: '1.11.0',
     date: '2027-01-01',
     title: 'A calmer menu and Settings',
     points: [
@@ -19,6 +19,12 @@ export const CHANGES: Change[] = [
       'One line per setting, saved at once',
       'Administration starts with what needs you'
     ]
+  },
+  {
+    version: '1.10.0',
+    date: '2027-01-01',
+    title: 'Larger text on computers',
+    points: ['Text is easier to read', 'Bigger covers on Home']
   },
   {
     version: '1.9.0',

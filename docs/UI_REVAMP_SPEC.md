@@ -126,7 +126,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 ### 4.2 Side panel (`SidePanel.svelte`)
 
 - The main menu from 1024 px: a full-height panel on the left with the logo, the visible sections,
-  then Watching, Lists, Library, History, Calendar and Stats as a row of symbols (R129). The header and the page stand beside it.
+  then Watching, Lists, Library, History, Calendar and Stats as a row of symbols (R130). The header and the page stand beside it.
 - The open section unfolds to its tabs (`.panel-tab`, from `utils/sections.ts`); the chevron unfolds
   another one without opening it.
 - **Collapse** leaves only the icons, with the name beside an icon on hover or keyboard focus. Each
@@ -138,7 +138,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 ### 4.3 Phones (`MobileNav.svelte`)
 
 - Full-width bottom bar below 1024 px (R81): Home, the first three visible sections and More, which
-  opens a sheet with one line per other section and page (`.more-row`, R129). Watching, Lists and
+  opens a sheet with one line per other section and page (`.more-row`, R130). Watching, Lists and
   Calendar have a number. The page behind doesn't scroll while it is open.
 - The bar has symbols only. The open section is a crimson squircle with its name beside the symbol
   (`.nav-pill-on`, R114); the other names are only there for screen readers.
@@ -283,7 +283,7 @@ source. Unknown facts have no tile. The trailer and Reddit buttons stand below.
 5. **Lists & History** (R123, R124): `/lists` has one `Rail` of `CoverLink.svelte` per list, and `/lists/[id]`
    one list with its rows. History has one `.history-day` per day below the sticky `.week-bar`.
    Continue Watching on computers (R122) uses `.up-next-grid` and a `Rail` of `CoverLink.svelte`.
-6. **Settings, Admin, About** (R126 to R128): lists of `.line-row` without boxes, `.soft-tile` for
+6. **Settings, Admin, About** (R127 to R129): lists of `.line-row` without boxes, `.soft-tile` for
    the few tiles. A setting is a `ChoiceSetting` (a few choices, also on and off) or a `SettingRow`
    with its own content, and saves through `stores/settings.ts`. Preserve all required copy: 18+ discovery description,
    upload limits, Trakt anime skipped banner, backup 36 h warning, permanent user delete

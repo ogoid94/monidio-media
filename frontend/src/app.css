@@ -700,6 +700,47 @@ html.light .hover\:bg-white\/10:hover {
   .status-button:hover {
     filter: brightness(1.08);
   }
+  /* The statuses of the library: number and name on the left, the latest covers fading in behind */
+  .status-tiles {
+    @apply grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4;
+  }
+  .status-tile {
+    @apply relative flex flex-col justify-center h-[4.75rem] md:h-24 pl-3.5 md:pl-5 overflow-hidden text-left touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-accent-400 transition;
+    background: #1e1819;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  html.light .status-tile {
+    --status-text: color-mix(in srgb, var(--status) 45%, #1b1314);
+    background: #f0e9e8;
+  }
+  /* A line around the chosen tile, above its covers */
+  .status-tile[aria-pressed='true']::after {
+    content: '';
+    @apply absolute inset-0;
+    border: 2px solid var(--status);
+    border-radius: inherit;
+    corner-shape: inherit;
+  }
+  .status-tile:hover {
+    filter: brightness(1.12);
+  }
+  html.light .status-tile:hover {
+    filter: brightness(0.97);
+  }
+  .status-tile-count {
+    @apply relative text-2xl md:text-3xl font-extrabold leading-tight;
+    color: var(--status-text, var(--status));
+    font-stretch: 115%;
+  }
+  .status-tile-covers {
+    @apply absolute inset-y-0 right-0 flex justify-end w-[62%];
+    -webkit-mask: linear-gradient(90deg, transparent 15%, rgba(0, 0, 0, 0.85));
+    mask: linear-gradient(90deg, transparent 15%, rgba(0, 0, 0, 0.85));
+  }
+  .status-tile[data-status='dropped'] .status-tile-covers {
+    filter: grayscale(1);
+  }
   /* Days of Upcoming This Week, with a dot for each release */
   .week-strip {
     @apply grid grid-cols-7 gap-1;

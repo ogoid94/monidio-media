@@ -5717,6 +5717,57 @@
         "title": "LibraryQuickUpsertRequest",
         "type": "object"
       },
+      "LibraryStatusCover": {
+        "description": "Cover of one of the titles with a status.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "poster_path": {
+            "title": "Poster Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "poster_path"
+        ],
+        "title": "LibraryStatusCover",
+        "type": "object"
+      },
+      "LibraryStatusSummary": {
+        "description": "How many titles have a status, with the covers of those changed last.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryStatusCover"
+            },
+            "title": "Covers",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "watching",
+              "completed",
+              "plan_to_watch",
+              "dropped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "count",
+          "covers"
+        ],
+        "title": "LibraryStatusSummary",
+        "type": "object"
+      },
       "LibraryTimeLeftResponse": {
         "description": "Time left per Watching title plus totals per status.",
         "properties": {
@@ -13952,6 +14003,58 @@
           }
         },
         "summary": "Quick Add Library Entry",
+        "tags": [
+          "tracking"
+        ]
+      }
+    },
+    "/api/v1/library/summary": {
+      "get": {
+        "description": "Count the current user's titles per status, each with its latest covers.",
+        "operationId": "get_library_summary_api_v1_library_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/MediaKind"
+              },
+              "maxItems": 6,
+              "title": "Kind",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryStatusSummary"
+                  },
+                  "title": "Response Get Library Summary Api V1 Library Summary Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Library Summary",
         "tags": [
           "tracking"
         ]

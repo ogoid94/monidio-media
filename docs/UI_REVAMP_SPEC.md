@@ -282,6 +282,7 @@ source. Unknown facts have no tile. The trailer and Reddit buttons stand below.
    `rgba(255,255,255,0.06)`, warm grey ticks, Movies `#d62a43`, TV `#e3a23c`, Anime `#4f9fb8`.
 5. **Lists & History** (R123, R124): `/lists` has one `Rail` of `CoverLink.svelte` per list, and `/lists/[id]`
    one list with its rows. History has one `.history-day` per day below the sticky `.week-bar`.
+   Library (R131) is `LibraryView.svelte` with `LibraryTiles.svelte` (`.status-tile`) above the titles.
    Continue Watching on computers (R122) uses `.up-next-grid` and a `Rail` of `CoverLink.svelte`.
 6. **Settings, Admin, About** (R127 to R129): lists of `.line-row` without boxes, `.soft-tile` for
    the few tiles. A setting is a `ChoiceSetting` (a few choices, also on and off) or a `SettingRow`

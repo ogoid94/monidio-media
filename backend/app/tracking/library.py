@@ -7,7 +7,7 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, get_args
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +38,9 @@ from app.tracking.schemas import (
     LibraryPageResponse,
     LibraryQuickUpsertRequest,
     LibrarySortBy,
+    LibraryStatus,
+    LibraryStatusCover,
+    LibraryStatusSummary,
     ListItemAddRequest,
     Ownership,
     SortDir,
@@ -46,6 +49,10 @@ from app.tracking.time_left import get_library_time_left
 from app.tracking.titles import ensure_title_entry, get_title_summaries, save_title_entry
 
 logger = logging.getLogger(__name__)
+
+# Covers per status in the summary, and a few more titles in case some have no cover
+_SUMMARY_COVERS = 2
+_SPARE_COVERS = 4
 
 
 def title_matches(q: str) -> ColumnElement[bool]:
@@ -527,6 +534,53 @@ async def delete_library_entry(
 
     await session.delete(entry)
     await session.flush()
+
+
+async def summarize_library(
+    session: AsyncSession, user_id: uuid.UUID, *, kinds: Sequence[MediaKind] = ()
+) -> list[LibraryStatusSummary]:
+    """Titles per status, with the covers of the ones changed last (R131)."""
+    ranked = (
+        select(
+            LibraryEntry.id,
+            LibraryEntry.status,
+            func.count().over(partition_by=LibraryEntry.status).label("total"),
+            func.row_number()
+            .over(
+                partition_by=LibraryEntry.status,
+                order_by=(LibraryEntry.updated_at.desc(), LibraryEntry.id.desc()),
+            )
+            .label("place"),
+        )
+        .join(Media, Media.id == LibraryEntry.media_id)
+        .where(LibraryEntry.user_id == user_id)
+    )
+    if kinds:
+        ranked = ranked.where(Media.kind.in_(kinds))
+    latest = ranked.subquery()
+    rows = (
+        await session.execute(
+            select(LibraryEntry, latest.c.total)
+            .join(latest, latest.c.id == LibraryEntry.id)
+            .where(latest.c.place <= _SUMMARY_COVERS + _SPARE_COVERS)
+            .order_by(latest.c.place)
+        )
+    ).all()
+    totals = {entry.status: total for entry, total in rows}
+    hydrated = await hydrate_library_entries(session, user_id, [entry for entry, _ in rows])
+    statuses: tuple[LibraryStatus, ...] = get_args(LibraryStatus)
+    return [
+        LibraryStatusSummary(
+            status=status,
+            count=totals.get(status, 0),
+            covers=[
+                LibraryStatusCover(kind=item.kind, poster_path=item.poster_path)
+                for item in hydrated
+                if item.status == status and item.poster_path
+            ][:_SUMMARY_COVERS],
+        )
+        for status in statuses
+    ]
 
 
 async def list_library_entries(

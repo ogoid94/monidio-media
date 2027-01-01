@@ -15,6 +15,7 @@ from app.tracking.library import (
     list_library_entries,
     quick_upsert_library_entry,
     reconcile_followed_completed_entries,
+    summarize_library,
     upsert_library_entry,
 )
 from app.tracking.lists import (
@@ -68,6 +69,7 @@ __all__ = [
     "record_watch_event",
     "remove_item_from_list",
     "reorder_list_items",
+    "summarize_library",
     "unwatch_media_positions",
     "update_custom_list",
     "update_watch_event_date",

@@ -71,8 +71,8 @@ Rules for phones (below 1024 px unless noted):
 - **Menus and windows:** always `Sheet.svelte`. On phones it slides up from the bottom and closes with
   the back button, a swipe down, the X or a tap outside. The long menus (More and Filters) pass `tall` and
   share one height, 82% of the screen; short ones are as high as their content (R137). A swipe moves the
-  menu and the dark layer with the finger, and the menu leaves at the speed of the finger (`utils/swipe.ts`); on computers it is a popover or a centred
-  window. The back button works through a step in the browser history (`utils/overlay.ts`). The
+  menu and the dark layer with the finger, and the menu leaves at the speed of the finger
+  (`utils/swipe.ts`). On computers it is a popover or a centred window. The back button works through a step in the browser history (`utils/overlay.ts`). The
   search on phones uses the same step.
 - **Poster cards:** nothing but the 18+ badge covers the artwork. Status, owned and the plus
   button stand below it.

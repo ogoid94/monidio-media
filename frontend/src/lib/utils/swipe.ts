@@ -18,9 +18,9 @@ export function slideUp(node: Element, { duration }: { duration: number }): Tran
 export function slideDown(node: Element, { duration }: { duration: number }): TransitionConfig {
   const from = offsetOf(node);
   const rest = Math.max(1, node.getBoundingClientRect().height - from);
-  const speed = releaseSpeed.get(node);
+  const speed = releaseSpeed.get(node); // below zero when the finger was going up a little
   // A fast finger shortens it; a start steeper than 2.5 would shoot past the end
-  const time = speed ? Math.max(120, Math.min(duration, (2.5 * rest) / speed)) : duration;
+  const time = speed && speed > 0 ? Math.max(120, Math.min(duration, (2.5 * rest) / speed)) : duration;
   const pace = speed === undefined ? 1.5 : Math.max(0.5, Math.min(2.5, (speed * time) / rest));
   return {
     duration: duration && time,
@@ -34,6 +34,16 @@ interface SwipeDownOptions {
   close: () => void;
   /** The dark layer behind the panel, which gets lighter as the panel goes down. */
   backdrop?: HTMLElement;
+}
+
+/** True when the finger is on a list inside the panel that is scrolled down itself. */
+function inScrolledList(target: EventTarget | null, panel: HTMLElement): boolean {
+  let element = target instanceof Element ? target : null;
+  while (element && element !== panel) {
+    if (element.scrollTop > 0) return true;
+    element = element.parentElement;
+  }
+  return false;
 }
 
 /** Svelte action for a panel at the bottom of the screen: it follows the finger down and calls
@@ -58,8 +68,9 @@ export function swipeDown(node: HTMLElement, options: SwipeDownOptions) {
       settle();
       return;
     }
-    // A menu that is scrolled down scrolls up first
-    state = event.touches.length === 1 && node.scrollTop <= 0 ? 'undecided' : 'idle';
+    // A menu, or a list in it, that is scrolled down scrolls up first
+    const free = node.scrollTop <= 0 && !inScrolledList(event.target, node);
+    state = event.touches.length === 1 && free ? 'undecided' : 'idle';
     startX = event.touches[0].clientX;
     startY = event.touches[0].clientY;
     trail = [{ y: startY, time: event.timeStamp }];

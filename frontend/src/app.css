@@ -698,6 +698,8 @@ html.light .hover\:bg-white\/10:hover {
   }
   .sheet-tall .filter-sheet > .sheet-actions:last-child {
     margin-top: auto;
+    /* Its own padding reaches the edge, so that it does not move up at the end of the list */
+    margin-bottom: calc(-1rem - env(safe-area-inset-bottom, 0px));
   }
   /* Rows of "More" share the height, up to a limit when there are few */
   .sheet-tall .more-group {

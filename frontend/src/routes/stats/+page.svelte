@@ -60,6 +60,7 @@
 
     <SegmentedTabs
       label="Stats view"
+      className="line-tabs"
       tabs={[
         { id: 'overview', label: 'All-Time Overview' },
         { id: 'recap', label: 'Yearly Recap' }

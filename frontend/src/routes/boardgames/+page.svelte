@@ -6,6 +6,7 @@
   import TitleResults from '$lib/components/tracking/TitleResults.svelte';
   import SearchInput from '$lib/components/ui/SearchInput.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import { edgeFade } from '$lib/utils/edgeFade';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { isAdmin } from '$lib/stores/auth';
   import { parseLibraryStatus } from '$lib/utils/media';
@@ -88,7 +89,7 @@
       className="w-full lg:w-72"
       on:search={(e) => setUrlParams({ q: e.detail })}
     />
-    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 lg:justify-end flex-1">
+    <div use:edgeFade class="control-row flex md:flex-wrap items-center gap-2 lg:justify-end md:flex-1">
       <select
         aria-label="Release year"
         value={olderYears ? 'older' : (year ?? '')}
@@ -111,7 +112,7 @@
         aria-label="Complexity"
         value={complexity?.id ?? ''}
         on:change={pick('complexity')}
-        class="glass-input col-span-2"
+        class="glass-input"
       >
         <option value="">Any complexity</option>
         {#each COMPLEXITIES as c (c.id)}
@@ -135,7 +136,7 @@
         type="button"
         aria-expanded={adding}
         on:click={() => (adding = !adding)}
-        class="glass-control col-span-2"
+        class="glass-control"
       >
         <Icon name={adding ? 'x' : 'plus'} className="w-3.5 h-3.5" />
         {adding ? 'Close' : 'Add a Game'}

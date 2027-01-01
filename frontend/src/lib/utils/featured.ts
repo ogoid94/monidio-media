@@ -16,7 +16,7 @@ export interface FeaturedSlide {
   status: string | null;
   unreleased: boolean;
   tmdbId: number | null;
-  /** Only for titles watched last: their library entry, for the next episode. */
+  /** Only for titles in progress: their library entry, for the next episode. */
   entry: LibraryEntryResponse | null;
 }
 
@@ -93,38 +93,47 @@ function screenDetails(
   };
 }
 
-/** The titles watched last, without those already in the carousel (`skip`, their keys). */
-export async function lastWatchedSlides(
+/** The titles of Continue Watching that were watched last. Shown at once with what the library
+ * knows; `withDetails` adds the rest. */
+export async function watchingSlides(
   kinds: MediaKind[],
   count: number,
-  skip: string[]
+  keep: (entry: LibraryEntryResponse) => boolean
 ): Promise<FeaturedSlide[]> {
   if (kinds.length === 0) return [];
   const { data } = await api.GET('/api/v1/library', {
     params: {
-      query: { kind: kinds, limit: count + skip.length + 4, sort_by: 'last_watched', sort_dir: 'desc' }
+      query: {
+        kind: kinds,
+        status: 'watching',
+        limit: 20,
+        sort_by: 'last_watched',
+        sort_dir: 'desc'
+      }
     }
   });
-  const entries = (data?.items ?? [])
-    .filter((e) => (e.play_count > 0 || e.episodes_watched > 0) && !e.is_adult)
-    .filter((e) => !skip.includes(slideKey(e)))
-    .slice(0, count);
-  return Promise.all(
-    entries.map(async (entry) => ({
+  return (data?.items ?? [])
+    .filter((entry) => !entry.is_adult && keep(entry))
+    .slice(0, count)
+    .map((entry) => ({
       key: slideKey(entry),
-      label: 'Last watched',
+      label: 'Continue watching',
       kind: entry.kind,
       title: entry.title,
       href: mediaHref(entry),
       posterPath: entry.poster_path ?? null,
-      backdropUrl: null,
+      backdropUrl: tmdbImageUrl(entry.backdrop_path, 'w1280'),
       facts: facts(null, entry.release_year),
       scores: [],
       status: entry.status,
       unreleased: false,
       tmdbId: entry.tmdb_id ?? null,
-      entry,
-      ...(await details(entry).catch(() => ({})))
-    }))
-  );
+      entry
+    }));
+}
+
+export async function withDetails(slide: FeaturedSlide): Promise<FeaturedSlide> {
+  if (!slide.entry) return slide;
+  const more = await details(slide.entry).catch(() => ({}) as Partial<FeaturedSlide>);
+  return { ...slide, ...more, backdropUrl: more.backdropUrl ?? slide.backdropUrl };
 }

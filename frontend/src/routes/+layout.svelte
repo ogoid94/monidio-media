@@ -41,7 +41,7 @@
 
   <div class="relative z-10 flex flex-col flex-1">
     <!-- Routed page content (bottom padding clears the bottom bar + safe area) -->
-    <main class="flex-1 p-4 md:p-8 safe-pb-main md:pb-8 max-w-[1536px] w-full mx-auto">
+    <main class="flex-1 p-4 md:p-8 safe-pb-main md:pb-8 w-full">
       <slot />
     </main>
   </div>

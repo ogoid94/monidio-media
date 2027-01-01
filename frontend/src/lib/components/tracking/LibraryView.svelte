@@ -11,6 +11,7 @@
     type MediaKind,
     type Ownership
   } from '$lib/utils/media';
+  import { edgeFade } from '$lib/utils/edgeFade';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
@@ -155,7 +156,7 @@
   }
 </script>
 
-<div class="glass-card p-3.5 space-y-3">
+<div class="glass-card flat-phone p-3.5 space-y-3">
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <SegmentedTabs
       label="Library status"
@@ -178,8 +179,8 @@
     </div>
   </div>
 
-  <div class="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 w-full sm:w-auto">
+  <div use:edgeFade class="control-row md:pt-3 md:border-t border-white/[0.08] flex md:flex-wrap items-center justify-between gap-3">
+    <div class="max-md:contents flex flex-wrap items-center gap-x-4 gap-y-2">
       {#if canFollow}
         <ToggleSwitch bind:checked={followedOnly} label="Following only" on:change={reload} />
       {/if}
@@ -189,7 +190,7 @@
           aria-label="Owned or wishlist"
           bind:value={ownership}
           on:change={reload}
-          class="glass-input !py-1.5 max-sm:w-full"
+          class="glass-input !py-1.5"
         >
           <option value="">Owned or not</option>
           {#each Object.entries(OWNERSHIP_LABELS).reverse() as [id, label] (id)}
@@ -199,7 +200,7 @@
       {/if}
     </div>
 
-    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
+    <div class="max-md:contents flex flex-wrap items-center gap-2 ml-auto">
       <SortControl
         label="Sort library by"
         options={SORTS}
@@ -221,12 +222,12 @@
       />
 
       {#if items.length > 0}
-        <button type="button" on:click={pickRandomItem} class="glass-control max-sm:flex-auto max-sm:!px-2 whitespace-nowrap">Random Pick</button>
+        <button type="button" on:click={pickRandomItem} class="glass-control whitespace-nowrap">Random Pick</button>
         <button
           type="button"
           aria-pressed={selectionMode}
           on:click={() => setSelectionMode(!selectionMode)}
-          class="glass-control max-sm:flex-1 {selectionMode ? 'glass-control-active' : ''}"
+          class="glass-control {selectionMode ? 'glass-control-active' : ''}"
         >
           {selectionMode ? 'Done' : 'Select'}
         </button>

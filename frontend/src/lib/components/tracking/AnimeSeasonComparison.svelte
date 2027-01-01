@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Rail from '$lib/components/ui/Rail.svelte';
   import { onDestroy } from 'svelte';
   import {
     api,
@@ -413,7 +414,7 @@
           </span>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <div class="media-grid-compact">
           {#each franchiseParts as part (part.anilist_id)}
             <RelatedCard entry={part} />
           {/each}
@@ -431,7 +432,7 @@
           <span class="text-xs text-slate-400 shrink-0">{otherRelated.length} {otherRelated.length === 1 ? 'entry' : 'entries'}</span>
         </div>
 
-        <div class="rail gap-3">
+        <Rail label="Related entries" inset>
           {#each visibleRelated as entry (entry.anilist_id)}
             <div class="w-36 sm:w-40 grid">
               <RelatedCard {entry} />
@@ -448,7 +449,7 @@
               <span class="text-[11px] text-slate-400">Show all &rarr;</span>
             </button>
           {/if}
-        </div>
+        </Rail>
       </div>
     {/if}
   {/if}

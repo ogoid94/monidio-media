@@ -233,6 +233,10 @@
   <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65">
     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
   </svg>
+{:else if name === 'filter'}
+  <svg class={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <path d="M4 7h16M7 12h10M10 17h4" />
+  </svg>
 {:else if name === 'plus'}
   <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65">
     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />

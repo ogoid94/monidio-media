@@ -249,7 +249,7 @@
   </div>
 
   <!-- Subheader: Current Period Label + Section Filter Pills -->
-  <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <div class="glass-card flat-phone p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <h2 class="text-base sm:text-lg font-bold text-white">
         {formatCalendarPeriodHeading(calendarData, view)}

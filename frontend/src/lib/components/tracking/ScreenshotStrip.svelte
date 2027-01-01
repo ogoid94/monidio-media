@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Rail from '$lib/components/ui/Rail.svelte';
+
   /** Pictures of a video game; each opens in full size on its own page. */
   export let title: string;
   export let screenshots: { thumbnail_url: string; url: string }[];
@@ -6,7 +8,7 @@
 
 <section class="glass-card p-4 md:p-6">
   <h2 class="bento-label mb-3.5">Screenshots</h2>
-  <div class="rail gap-3 -mb-2">
+  <Rail label="Screenshots" inset>
     {#each screenshots as shot, i (shot.url)}
       <a
         href={shot.url}
@@ -24,5 +26,5 @@
         />
       </a>
     {/each}
-  </div>
+  </Rail>
 </section>

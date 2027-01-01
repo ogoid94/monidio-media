@@ -442,100 +442,102 @@
   on:libraryStatusChange={syncUrl}
   on:filterChange={() => load(true)}
 >
-  {#if mode === 'discover'}
-    <FilterPanel
-      activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0)}
-      {chips}
-      {hasPendingChanges}
-      on:removeChip={(e) => {
-        chips.find((c) => c.id === e.detail)?.clear();
-        load(true);
-      }}
-      on:apply={() => load(true)}
-      on:reset={resetFilters}
-    >
-      <svelte:fragment slot="actions">
-        {#if appliedQuery?.sort_by === DEFAULT_SORT && items.length > 0}
-          <ShuffleBar {loading} on:shuffle={() => load(true)} />
-        {/if}
-      </svelte:fragment>
-      <div class="space-y-5">
-        <FilterChips
-          label="Genres"
-          options={genres.map((g) => ({ id: g, label: g }))}
-          bind:included={selectedGenres}
-          bind:excluded={excludedGenres}
-        />
-        <FilterChips
-          label="Original Language"
-          options={LANGUAGES.map((l) => ({ id: l.code, label: l.label }))}
-          bind:included={selectedLanguages}
-          bind:excluded={excludedLanguages}
-        />
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <RangeSlider
-            label="Release Year"
-            min={MIN_YEAR}
-            max={MAX_YEAR}
-            bind:valueMin={yearFrom}
-            bind:valueMax={yearTo}
+  <svelte:fragment slot="filters">
+    {#if mode === 'discover'}
+      <FilterPanel
+        activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0)}
+        {chips}
+        {hasPendingChanges}
+        on:removeChip={(e) => {
+          chips.find((c) => c.id === e.detail)?.clear();
+          load(true);
+        }}
+        on:apply={() => load(true)}
+        on:reset={resetFilters}
+      >
+        <svelte:fragment slot="actions">
+          {#if appliedQuery?.sort_by === DEFAULT_SORT && items.length > 0}
+            <ShuffleBar {loading} on:shuffle={() => load(true)} />
+          {/if}
+        </svelte:fragment>
+        <div class="space-y-5">
+          <FilterChips
+            label="Genres"
+            options={genres.map((g) => ({ id: g, label: g }))}
+            bind:included={selectedGenres}
+            bind:excluded={excludedGenres}
           />
-          <RangeSlider
-            label="Runtime (Minutes)"
-            min={0}
-            max={MAX_RUNTIME}
-            step={5}
-            unit="min"
-            bind:valueMin={runtimeMin}
-            bind:valueMax={runtimeMax}
+          <FilterChips
+            label="Original Language"
+            options={LANGUAGES.map((l) => ({ id: l.code, label: l.label }))}
+            bind:included={selectedLanguages}
+            bind:excluded={excludedLanguages}
           />
-        </div>
 
-        <RatingVotesPresetFilter
-          source={ratingSource}
-          bind:minRating
-          bind:minVotes
-          on:sourceChange={(e) => switchRatingSource(e.detail)}
-        />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <RangeSlider
+              label="Release Year"
+              min={MIN_YEAR}
+              max={MAX_YEAR}
+              bind:valueMin={yearFrom}
+              bind:valueMax={yearTo}
+            />
+            <RangeSlider
+              label="Runtime (Minutes)"
+              min={0}
+              max={MAX_RUNTIME}
+              step={5}
+              unit="min"
+              bind:valueMin={runtimeMin}
+              bind:valueMax={runtimeMax}
+            />
+          </div>
 
-        <div class="pt-2">
-          <label for="discover-sort" class="block text-[11px] font-medium text-slate-400 mb-1">
-            Sort By &amp; Direction
-          </label>
-          <div class="flex items-center gap-2 max-w-md">
-            <select
-              id="discover-sort"
-              bind:value={sortBy}
-              class="glass-input flex-1"
-            >
-              <option value="mix">Random Mix</option>
-              <option value="popularity">Popularity</option>
-              {#if ratingSource === 'imdb'}
-                <option value="imdb_wr">IMDb Weighted Rating</option>
-                <option value="imdb_rating">IMDb Rating</option>
-                <option value="imdb_votes">IMDb Vote Count</option>
-              {:else}
-                <option value="tmdb_rating">TMDB Rating</option>
-                <option value="tmdb_votes">TMDB Vote Count</option>
-              {/if}
-              <option value="release_date">Release Date</option>
-            </select>
-            <select
-              id="discover-sort-dir"
-              bind:value={sortDir}
-              disabled={sortBy === DEFAULT_SORT}
-              aria-label="Sort direction"
-              class="glass-input w-28 disabled:opacity-50"
-            >
-              <option value="desc">Desc ↓</option>
-              <option value="asc">Asc ↑</option>
-            </select>
+          <RatingVotesPresetFilter
+            source={ratingSource}
+            bind:minRating
+            bind:minVotes
+            on:sourceChange={(e) => switchRatingSource(e.detail)}
+          />
+
+          <div class="pt-2">
+            <label for="discover-sort" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Sort By &amp; Direction
+            </label>
+            <div class="flex items-center gap-2 max-w-md">
+              <select
+                id="discover-sort"
+                bind:value={sortBy}
+                class="glass-input flex-1"
+              >
+                <option value="mix">Random Mix</option>
+                <option value="popularity">Popularity</option>
+                {#if ratingSource === 'imdb'}
+                  <option value="imdb_wr">IMDb Weighted Rating</option>
+                  <option value="imdb_rating">IMDb Rating</option>
+                  <option value="imdb_votes">IMDb Vote Count</option>
+                {:else}
+                  <option value="tmdb_rating">TMDB Rating</option>
+                  <option value="tmdb_votes">TMDB Vote Count</option>
+                {/if}
+                <option value="release_date">Release Date</option>
+              </select>
+              <select
+                id="discover-sort-dir"
+                bind:value={sortDir}
+                disabled={sortBy === DEFAULT_SORT}
+                aria-label="Sort direction"
+                class="glass-input w-28 disabled:opacity-50"
+              >
+                <option value="desc">Desc ↓</option>
+                <option value="asc">Asc ↑</option>
+              </select>
+            </div>
           </div>
         </div>
-      </div>
-    </FilterPanel>
-  {/if}
+      </FilterPanel>
+    {/if}
+  </svelte:fragment>
 
   <ResultsGrid
     {loading}

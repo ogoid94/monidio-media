@@ -90,7 +90,7 @@
 <svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
 
 <header
-  class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-8 flex items-center justify-between gap-4 md:gap-6 border-b select-none motion-safe:transition duration-200 ease-out {seeThrough
+  class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-8 flex items-center justify-between gap-3 md:gap-6 border-b select-none motion-safe:transition duration-200 ease-out {seeThrough
     ? 'bg-white dark:bg-[#120e0f] md:bg-white/85 md:dark:bg-[#120e0f]/80 md:backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06] md:!bg-transparent md:!backdrop-blur-none md:!border-transparent'
     : 'bg-white dark:bg-[#120e0f] md:bg-white/85 md:dark:bg-[#120e0f]/80 md:backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06]'} {headerHidden &&
   !mobileSearchOpen
@@ -98,10 +98,10 @@
     : ''}"
 >
   <!-- On computers the logo is in the side panel -->
-  <div class="md:hidden flex items-center min-w-0 shrink sm:flex-1 sm:min-w-fit">
+  <div class="md:hidden flex items-center shrink-0">
     <a
       href="/"
-      class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50 rounded-[6px] pr-1"
+      class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50 rounded-[6px] "
       aria-label="Monidio Media home"
       title="Monidio Media"
     >
@@ -110,24 +110,21 @@
         alt=""
         class="w-9 h-9 object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
       />
-      <span class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate" style="font-stretch: 110%;">
-        Monidio Media
-      </span>
     </a>
   </div>
 
+  <button
+    type="button"
+    on:click={() => (mobileSearchOpen = true)}
+    class="search-field sm:hidden"
+  >
+    <Icon name="search" className="w-4 h-4 shrink-0" />
+    Search titles and people
+  </button>
+
   <SpotlightSearch bind:mobileOpen={mobileSearchOpen} on:close={() => (mobileSearchOpen = false)} />
 
-  <div class="flex items-center justify-end gap-2.5 shrink-0 sm:flex-1 md:flex-none">
-    <button
-      type="button"
-      on:click={() => (mobileSearchOpen = true)}
-      class="sm:hidden glass-control !w-9 !px-0"
-      aria-label="Open search"
-    >
-      <Icon name="search" className="w-4 h-4 text-accent-400" />
-    </button>
-
+  <div class="flex items-center justify-end gap-2.5 shrink-0">
     <button
       type="button"
       on:click={toggleTheme}

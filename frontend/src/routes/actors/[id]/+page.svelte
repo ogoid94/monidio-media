@@ -304,7 +304,7 @@
           No credits found for this filter.
         </div>
       {:else}
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div class="media-grid-compact">
           {#each visibleCredits as credit (`${credit.kind}-${credit.tmdb_id}`)}
             <div class="flex flex-col h-full space-y-1.5">
               <MediaCard

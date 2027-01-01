@@ -1,16 +1,13 @@
 <script lang="ts">
   import type { StatsResponse } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import Rail from '$lib/components/ui/Rail.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import { tmdbImageUrl } from '$lib/utils/media';
 
   export let people: StatsResponse['people'];
 
   let tab: 'actors' | 'directors' = 'actors';
-  let rail: HTMLDivElement | undefined;
-
-  const scroll = (direction: -1 | 1) =>
-    rail?.scrollBy({ left: direction * rail.clientWidth * 0.8, behavior: 'smooth' });
 
   $: active = people?.[tab] ?? [];
 </script>
@@ -19,27 +16,6 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 class="text-base font-bold text-white">Most-Watched Cast & Crew</h2>
     <div class="flex items-center gap-2">
-      {#if active.length > 0}
-        <div class="hidden sm:inline-flex items-center gap-1">
-          <button
-            type="button"
-            on:click={() => scroll(-1)}
-            aria-label="Scroll cast and crew left"
-            class="glass-control !h-8 !w-8 !px-0"
-          >
-            <Icon name="chevron-left" className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            on:click={() => scroll(1)}
-            aria-label="Scroll cast and crew right"
-            class="glass-control !h-8 !w-8 !px-0"
-          >
-            <Icon name="chevron-right" className="w-4 h-4" />
-          </button>
-        </div>
-      {/if}
-
       <SegmentedTabs
         label="People"
         tabs={[
@@ -54,10 +30,8 @@
   {#if active.length === 0}
     <p class="text-xs text-slate-500 py-6 text-center">No {tab} recorded in your watch history yet.</p>
   {:else}
-    <div
-      bind:this={rail}
-      class="rail gap-3.5"
-    >
+    {#key tab}
+    <Rail label="Cast and crew" inset>
       {#each active as person, idx (person.person_id ?? person.name)}
         <svelte:element
           this={person.person_id ? 'a' : 'div'}
@@ -102,6 +76,7 @@
           </div>
         </svelte:element>
       {/each}
-    </div>
+    </Rail>
+    {/key}
   {/if}
 </div>

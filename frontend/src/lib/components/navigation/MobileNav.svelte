@@ -60,7 +60,9 @@
         ? 'text-accent-400'
         : 'text-slate-400 hover:text-slate-200'}"
     >
-      <Icon name={item.icon} className="w-5 h-5 mb-0.5 " />
+      <span class="nav-pill {active ? 'bg-accent-500/20' : ''}">
+        <Icon name={item.icon} className="w-5 h-5" />
+      </span>
       <span class="text-[12.5px] font-semibold leading-tight whitespace-nowrap">{item.label}</span>
     </a>
   {/each}
@@ -77,10 +79,9 @@
     aria-label="Toggle navigation drawer"
     aria-expanded={isDrawerOpen}
   >
-    <Icon
-      name={isDrawerOpen ? 'x' : 'menu'}
-      className="w-5 h-5 mb-0.5"
-    />
+    <span class="nav-pill {isMoreActive && !isDrawerOpen ? 'bg-accent-500/20' : ''}">
+      <Icon name={isDrawerOpen ? 'x' : 'menu'} className="w-5 h-5" />
+    </span>
     <span class="text-[12.5px] font-semibold leading-tight whitespace-nowrap">More</span>
   </button>
 </nav>

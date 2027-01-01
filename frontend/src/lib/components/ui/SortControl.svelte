@@ -21,7 +21,7 @@
   }
 </script>
 
-<div class="flex items-center gap-1.5 max-sm:w-full">
+<div class="sort-control flex items-center gap-1.5 max-sm:w-full">
   <select aria-label={label} {value} on:change={choose} class="glass-input !py-1.5 max-sm:flex-1 min-w-0">
     {#each options as option (option.id)}
       <option value={option.id}>{option.label}</option>

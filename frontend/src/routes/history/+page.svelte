@@ -273,9 +273,10 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <h1 class="page-title">History</h1>
 
-    <div class="flex items-center gap-2 flex-wrap">
+    <div class="flex items-center gap-2 max-md:gap-y-3 flex-wrap min-w-0">
       <SegmentedTabs
         label="Section"
+        className="line-tabs"
         tabs={kindTabs($visibleKinds)}
         bind:value={kindFilter}
         on:change={() => loadHistory(true)}
@@ -391,7 +392,7 @@
           </div>
 
           {#if viewMode === 'grid'}
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-5">
+            <div class="wide-grid">
               {#each bucket.events as ev (ev.id)}
                 <HistoryCard
                   event={ev}

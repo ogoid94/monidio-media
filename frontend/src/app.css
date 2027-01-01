@@ -283,11 +283,7 @@
   .round-action {
     @apply w-10 h-10 sm:w-9 sm:h-9 rounded-[6px] border border-white/15 bg-white/[0.04] text-slate-200 inline-flex items-center justify-center touch-manipulation transition-colors duration-150 disabled:opacity-50;
   }
-  .shelf-arrow {
-    @apply w-8 h-8 rounded-[6px] border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 inline-flex items-center justify-center transition-colors;
-  }
-  html.light .round-action,
-  html.light .shelf-arrow {
+  html.light .round-action {
     border-color: rgba(27, 19, 20, 0.15);
     background-color: rgba(27, 19, 20, 0.03);
     color: #4f4445;
@@ -306,11 +302,40 @@
   }
 
   /* Poster grids */
-  .media-grid {
-    @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5;
-  }
+  /* Three posters in a row on phones; wider screens get more posters, not only bigger ones */
+  .media-grid,
   .media-grid-compact {
-    @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4;
+    @apply grid grid-cols-3 gap-x-2.5 gap-y-4;
+  }
+  /* Wide cards (titles in progress, seasons) and wide pictures (history) */
+  .row-grid {
+    @apply grid grid-cols-1 gap-4;
+  }
+  .wide-grid {
+    @apply grid grid-cols-2 gap-x-3 gap-y-5;
+  }
+  @media (min-width: 640px) {
+    .media-grid,
+    .media-grid-compact {
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+    .row-grid {
+      grid-template-columns: repeat(auto-fill, minmax(clamp(300px, 18vw, 420px), 1fr));
+    }
+    .wide-grid {
+      grid-template-columns: repeat(auto-fill, minmax(clamp(190px, 12vw, 290px), 1fr));
+      column-gap: 1rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .media-grid {
+      grid-template-columns: repeat(auto-fill, minmax(clamp(180px, 9.5vw, 230px), 1fr));
+      gap: 1.25rem;
+    }
+    .media-grid-compact {
+      grid-template-columns: repeat(auto-fill, minmax(clamp(145px, 8vw, 200px), 1fr));
+      gap: 1rem;
+    }
   }
 
   /* 8. Bento card section heading */
@@ -583,7 +608,7 @@ html.light .hover\:bg-white\/10:hover {
 
   /* Button on a poster card: beside the title on phones, on the poster on computers */
   .quick-add {
-    @apply w-10 h-10 rounded-[6px] border inline-flex items-center justify-center touch-manipulation transition-colors;
+    @apply w-9 h-9 rounded-full border inline-flex items-center justify-center touch-manipulation transition-colors;
     background-color: rgba(255, 255, 255, 0.05);
     border-color: rgba(255, 255, 255, 0.13);
   }
@@ -613,6 +638,11 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
 
+  @media (max-width: 389px) {
+    .quick-add {
+      @apply w-8 h-8;
+    }
+  }
   @media (max-width: 1023px) {
     /* Top of a title's page */
     .hero-body {
@@ -636,21 +666,105 @@ html.light .hover\:bg-white\/10:hover {
     .tracking-bar > .relative > button:first-child {
       width: 100%;
     }
-    /* Tabs under a page title fill the row */
-    .page-header > [role='group'],
     .fill-row {
       align-self: stretch;
       min-width: 0;
     }
-    .page-header > [role='group'] > .segment,
     .fill-row > .segment {
       flex: 1 0 auto;
     }
-    .hide-row {
-      --rail-edge: 0.75rem !important;
-      width: calc(100% + 1.5rem);
-      padding-bottom: 0 !important;
-      flex: none;
+    /* Tabs under a page title: words with a line below the open one, over the whole width */
+    .page-header {
+      gap: 0.25rem;
+    }
+    .page-title {
+      font-size: 1.625rem;
+      line-height: 2rem;
+    }
+    .line-tabs[role='group'],
+    html.light .line-tabs[role='group'] {
+      align-self: auto;
+      flex: 1 0 calc(100% + 2rem);
+      max-width: none;
+      margin-inline: -1rem;
+      padding: 0 1rem;
+      gap: 1.375rem;
+      background: none;
+      border-width: 0 0 1px;
+      border-radius: 0;
+    }
+    .line-tabs[role='group'] > .segment {
+      height: 2.75rem;
+      padding: 0;
+      font-size: 1rem;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .line-tabs[role='group'] > .segment[aria-pressed='true'] {
+      color: #f7f3f3;
+      border-color: #e0344f;
+    }
+    html.light .line-tabs[role='group'] > .segment[aria-pressed='true'] {
+      color: #1b1314;
+      border-color: #c9233c;
+    }
+    /* A card that is only a group of controls or rows needs no box here */
+    .flat-phone,
+    html.light .flat-phone {
+      padding: 0 !important;
+      background: none;
+      border: 0;
+      box-shadow: none;
+    }
+    /* Controls of a list in one row that scrolls sideways */
+    .control-row {
+      @apply flex-nowrap overflow-x-auto no-scrollbar gap-2;
+      overscroll-behavior-x: contain;
+      margin-inline: -1rem;
+      padding-inline: 1rem;
+    }
+    .control-row > *,
+    .control-row > .contents > * {
+      flex-shrink: 0;
+    }
+    .control-row [role='switch'] {
+      @apply h-9 px-3 rounded-full border border-slate-500/30;
+    }
+    /* Chips in the row of filters */
+    .rail > .filter-chip,
+    .rail > .glass-control,
+    .rail > .sort-control > * {
+      height: 2.25rem;
+      border-radius: 999px;
+      font-size: 14px;
+    }
+    .rail > .glass-control {
+      padding-inline: 0.875rem;
+    }
+    .rail > .sort-control {
+      width: auto;
+    }
+    .sheet-actions {
+      @apply sticky flex gap-2 pt-3 pb-1;
+      bottom: calc(-1rem - env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+      background: #1e1819;
+    }
+    html.light .sheet-actions {
+      background: #ffffff;
+    }
+    .nav-pill {
+      @apply inline-flex items-center justify-center w-14 h-7 rounded-full transition-colors;
+    }
+    .search-field {
+      @apply flex-1 min-w-0 h-10 px-3.5 flex items-center gap-2.5 rounded-full text-sm text-slate-400 whitespace-nowrap overflow-hidden;
+      background: #241d1e;
+    }
+    html.light .search-field {
+      background: #f2ebea;
     }
   }
 
@@ -746,22 +860,67 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
 
-  /* Row that scrolls sideways. On phones it runs to the edges of the screen (or of its card), so
-     it is clear that there is more, and settles on a card without stopping a fast swipe. */
-  .rail {
+  /* A row of cards that scrolls sideways (Rail.svelte). It reaches the edges of the page, or of its
+     card with `rail-inset`. Without snapping, so that a swipe runs out freely. */
+  .rail,
+  .rail-frame {
     --rail-edge: 1rem;
-    @apply flex overflow-x-auto no-scrollbar snap-x snap-proximity pb-2;
+  }
+  .rail {
+    /* Relative, so that hidden labels inside scroll with it */
+    @apply relative flex overflow-x-auto overflow-y-hidden no-scrollbar pb-1;
     overscroll-behavior-x: contain;
     margin-inline: calc(-1 * var(--rail-edge));
     padding-inline: var(--rail-edge);
     scroll-padding-inline: var(--rail-edge);
   }
   .rail > * {
-    @apply snap-start shrink-0;
+    @apply shrink-0;
+  }
+  .rail-arrow {
+    display: none;
   }
   @media (min-width: 1024px) {
-    .rail {
-      --rail-edge: 0px;
+    .rail,
+    .rail-frame {
+      --rail-edge: 2rem;
+    }
+    .rail-inset,
+    .rail-inset .rail {
+      --rail-edge: 1.5rem;
+    }
+  }
+  /* With a mouse: a slim scrollbar, and arrows while the pointer is on the row */
+  @media (min-width: 1024px) and (hover: hover) {
+    .rail-frame > .rail {
+      padding-bottom: 0.875rem;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    }
+    html.light .rail-frame > .rail {
+      scrollbar-color: rgba(27, 19, 20, 0.22) transparent;
+    }
+    .rail-arrow {
+      @apply absolute z-20 top-[38%] -translate-y-1/2 w-11 h-11 rounded-full inline-flex items-center justify-center opacity-0;
+      color: #f5efee;
+      background-color: rgba(18, 14, 15, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      transition:
+        opacity 0.15s,
+        background-color 0.15s;
+    }
+    .rail-arrow-left {
+      left: calc(0.5rem - var(--rail-edge));
+    }
+    .rail-arrow-right {
+      right: calc(0.5rem - var(--rail-edge));
+    }
+    .rail-frame:hover .rail-arrow,
+    .rail-arrow:focus-visible {
+      opacity: 1;
+    }
+    .rail-arrow:hover {
+      background-color: #c9233c;
     }
   }
 }

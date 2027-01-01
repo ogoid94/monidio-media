@@ -11,6 +11,8 @@
   import FeaturedCarousel from '$lib/components/tracking/FeaturedCarousel.svelte';
   import Cover from '$lib/components/tracking/Cover.svelte';
   import MediaShelf from '$lib/components/tracking/MediaShelf.svelte';
+  import UpNextCard from '$lib/components/tracking/UpNextCard.svelte';
+  import Rail from '$lib/components/ui/Rail.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -22,7 +24,7 @@
   import { formatTimeAgo } from '$lib/utils/dates';
   import { animeCard, screenCard } from '$lib/utils/cards';
   import { epCode } from '$lib/utils/episodes';
-  import { lastWatchedSlides, trendingSlide, type FeaturedSlide } from '$lib/utils/featured';
+  import { trendingSlide, watchingSlides, withDetails, type FeaturedSlide } from '$lib/utils/featured';
   import { isPhone } from '$lib/utils/overlay';
   import { currentEntry, markNextWatched } from '$lib/utils/quickWatch';
   import {
@@ -35,7 +37,7 @@
   } from '$lib/utils/media';
 
   const SHELF_SIZE = 14;
-  /** Titles of each group in the carousel: shows, movies and watched last. */
+  /** Titles of each group in the carousel: shows, movies and in progress. */
   const FEATURED_EACH = 2;
 
   let loading = true;
@@ -48,8 +50,8 @@
   let shows: ScreenCardItem[] = [];
   /** Stay in the carousel after they were marked as watched, until the page is opened again. */
   let savedFeatured: string[] = [];
-  let lastWatched: FeaturedSlide[] = [];
-  let lastWatchedRequested = false;
+  let inProgress: FeaturedSlide[] = [];
+  let inProgressRequested = false;
   let featuredLoading = true;
   let trendingAnime: ReturnType<typeof animeCard>[] = [];
   let recentEvents: WatchEventResponse[] = [];
@@ -60,34 +62,37 @@
     ...watchingItems.filter((i) => i.next_episode != null),
     ...watchingItems.filter((i) => i.next_episode == null)
   ];
-  $: visibleWatchingItems = (
-    $hideFutureContinueWatching
-      ? sortedWatchingItems.filter((i) => i.kind === 'movie' || i.next_episode != null)
-      : sortedWatchingItems
-  ).slice(0, 8);
+  /** Without titles that wait for a new episode, if the user hides those. */
+  const inContinueWatching = (i: LibraryEntryResponse, hideFuture: boolean) =>
+    !hideFuture || i.kind === 'movie' || i.next_episode != null;
+  $: visibleWatchingItems = sortedWatchingItems
+    .filter((i) => inContinueWatching(i, $hideFutureContinueWatching))
+    .slice(0, 12);
 
   /** The most popular titles that aren't finished or dropped. */
-  function pickTrending(kind: 'movie' | 'tv', items: ScreenCardItem[], saved: string[]) {
+  function pickTrending(
+    kind: 'movie' | 'tv',
+    items: ScreenCardItem[],
+    saved: string[],
+    watching: FeaturedSlide[]
+  ) {
     if (!$visibleKinds.includes(kind)) return [];
     return items
       .map(trendingSlide)
+      .filter((s) => !watching.some((w) => w.key === s.key))
       .filter((s) => saved.includes(s.key) || !['completed', 'dropped'].includes(s.status ?? ''))
       .slice(0, FEATURED_EACH);
   }
   $: trendingSlides = [
-    ...pickTrending('tv', $visibleKinds && shows, savedFeatured),
-    ...pickTrending('movie', $visibleKinds && movies, savedFeatured)
+    ...pickTrending('tv', $visibleKinds && shows, savedFeatured, inProgress),
+    ...pickTrending('movie', $visibleKinds && movies, savedFeatured, inProgress)
   ];
   // Together, so that the first title doesn't change while the page loads
-  $: featured = loading
-    ? []
-    : [
-        ...trendingSlides,
-        ...lastWatched.filter(
-          (s) => $visibleKinds.includes(s.kind) && !trendingSlides.some((t) => t.key === s.key)
-        )
-      ];
-  $: if (!loading && !$isPhone && !lastWatchedRequested) void loadLastWatched();
+  $: featured =
+    loading || featuredLoading
+      ? []
+      : [...trendingSlides, ...inProgress.filter((s) => $visibleKinds.includes(s.kind))];
+  $: if (!$isPhone && !inProgressRequested) void loadFeaturedInProgress();
   $: trendingMovies = movies.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'movie'));
   $: trendingShows = shows.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'tv'));
 
@@ -113,16 +118,23 @@
     if (data) timeLeft = data.items;
   }
 
-  async function loadLastWatched() {
-    lastWatchedRequested = true;
+  async function loadFeaturedInProgress() {
+    inProgressRequested = true;
     try {
-      lastWatched = await lastWatchedSlides(
+      inProgress = await watchingSlides(
         WATCHED_KINDS.filter((kind) => $visibleKinds.includes(kind)),
         FEATURED_EACH,
-        trendingSlides.map((s) => s.key)
+        (entry) => inContinueWatching(entry, $hideFutureContinueWatching)
       );
     } finally {
       featuredLoading = false;
+    }
+    for (const slide of inProgress) {
+      void withDetails(slide).then(({ facts, scores, backdropUrl }) => {
+        inProgress = inProgress.map((s) =>
+          s.key === slide.key ? { ...s, facts, scores, backdropUrl } : s
+        );
+      });
     }
   }
 
@@ -133,7 +145,7 @@
       i.tmdb_id === slide.tmdbId ? { ...i, library_status: status, in_library: true } : i;
     if (slide.kind === 'tv') shows = shows.map(update);
     else movies = movies.map(update);
-    lastWatched = lastWatched.map((s) => (s.key === slide.key ? { ...s, status } : s));
+    inProgress = inProgress.map((s) => (s.key === slide.key ? { ...s, status } : s));
     void loadHistory();
   }
 
@@ -142,7 +154,7 @@
     await markNextWatched(slide.entry, async () => {
       const entry = await currentEntry(slide.entry?.media_id ?? '');
       if (entry) {
-        lastWatched = lastWatched.map((s) =>
+        inProgress = inProgress.map((s) =>
           s.key === slide.key ? { ...s, entry, status: entry.status } : s
         );
       }
@@ -216,9 +228,9 @@
 
 <h1 class="sr-only">Home</h1>
 
-<section class="flex flex-col gap-10">
+<section class="flex flex-col gap-8 md:gap-10">
   <!-- Phones start with Continue Watching, without the featured titles -->
-  {#if !$isPhone && (featured.length > 0 || featuredLoading)}
+  {#if !$isPhone && (featured.length > 0 || loading || featuredLoading)}
     <FeaturedCarousel slides={featured} onSaved={featuredSaved} onMarkNext={featuredMarkNext} />
   {/if}
 
@@ -238,16 +250,18 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <Rail label="Continue Watching">
         {#each visibleWatchingItems as item (item.media_id)}
-          <ContinueWatchingCard
-            {item}
-            busy={busyWatchMediaId === item.media_id}
-            timeLeft={timeLeft.find((t) => t.media_id === item.media_id) ?? null}
-            on:markNext={(e) => handleQuickWatchNext(e.detail)}
-          />
+          <div class="w-[68vw] max-w-[300px] md:w-[clamp(270px,17vw,380px)] md:max-w-none shrink-0">
+            <UpNextCard
+              {item}
+              busy={busyWatchMediaId === item.media_id}
+              timeLeft={timeLeft.find((t) => t.media_id === item.media_id) ?? null}
+              on:markNext={(e) => handleQuickWatchNext(e.detail)}
+            />
+          </div>
         {/each}
-      </div>
+      </Rail>
     </div>
   {/if}
 
@@ -258,7 +272,7 @@
           Reading &amp; Playing <Icon name="chevron-right" className="section-link-arrow" />
         </a>
       </h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div class="row-grid">
         {#each currentTitles as item (item.media_id)}
           <ContinueWatchingCard
             {item}
@@ -283,7 +297,7 @@
   <!-- Bottom Section: Recent Activity & Upcoming Releases (Item 10) -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-white/[0.08]">
     <!-- Recent Activity Timeline (with posters & links) -->
-    <div class="glass-card p-6 space-y-4">
+    <div class="glass-card flat-phone p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3>
           <a href="/history" class="section-link !text-base">
@@ -334,7 +348,7 @@
     </div>
 
     <!-- Upcoming Releases This Week -->
-    <div class="glass-card p-6 space-y-4">
+    <div class="glass-card flat-phone p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3>
           <a href="/calendar" class="section-link !text-base">

@@ -1,7 +1,11 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { isPhone } from '$lib/utils/overlay';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
+  /** Filters of a list: a card on computers; on phones chips for the row of SectionPage, and the
+   * filters themselves in a menu from the bottom. */
   export let title = 'Filters & Sorting';
   export let activeCount = 0;
   export let isOpen = false;
@@ -15,6 +19,58 @@
   }>();
 </script>
 
+{#if $isPhone}
+  <button
+    type="button"
+    on:click={() => (isOpen = true)}
+    aria-haspopup="dialog"
+    class="filter-chip font-semibold"
+  >
+    <Icon name="filter" className="w-4 h-4" />
+    Filters{activeCount > 0 ? ` (${activeCount})` : ''}
+  </button>
+  <slot name="actions" />
+  {#each chips as chip (chip.id)}
+    <button
+      type="button"
+      aria-pressed="true"
+      on:click={() => dispatch('removeChip', chip.id)}
+      aria-label="Remove filter {chip.label}"
+      class="filter-chip bg-accent-500/15 border-accent-400/30 text-accent-200"
+    >
+      {chip.label} ✕
+    </button>
+  {/each}
+  {#if isOpen}
+    <Sheet {title} on:close={() => (isOpen = false)}>
+      <div class="space-y-4">
+        <slot />
+        <div class="sheet-actions">
+          <button
+            type="button"
+            on:click={() => {
+              isOpen = false;
+              dispatch('reset');
+            }}
+            class="glass-control flex-1"
+          >
+            Reset All
+          </button>
+          <button
+            type="button"
+            on:click={() => {
+              isOpen = false;
+              dispatch('apply');
+            }}
+            class="btn-primary-action flex-1"
+          >
+            Apply Filters
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  {/if}
+{:else}
 <div class="glass-card overflow-hidden transition-all duration-200">
   <div class="flex flex-wrap items-center justify-between gap-2.5 p-3.5 sm:p-4">
     <button
@@ -105,3 +161,4 @@
     </div>
   {/if}
 </div>
+{/if}

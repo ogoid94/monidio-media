@@ -269,7 +269,7 @@
           </p>
         {/if}
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 pt-2">
+        <div class="media-grid-compact pt-2">
           {#each movie.collection.parts as part (part.tmdb_id)}
             {@const isCurrent = part.tmdb_id === movie.tmdb_id}
             <a

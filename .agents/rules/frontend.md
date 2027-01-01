@@ -12,10 +12,12 @@ description: Frontend conventions for the SvelteKit SPA
 - Shared components: MediaCard, Cover (small covers with a fallback icon), RatingInput (1–10), StatusPicker,
   FollowToggle, ListPicker, NotesEditor, FilterPanel, RangeSlider,
   ProgressBar, FeaturedCarousel (top of Home), EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
+  UpNextCard, WideCover (16:9 picture of a title),
   TrackingBar, ExternalRatingsRow (site logos), TrailerLink, BoxCover (board game covers),
   OwnershipPicker, TitleResults and TitleDetailPage (books, board games, video games); generic ones
   in `components/ui/` (SegmentedTabs, ResultsGrid, ShuffleBar, FilterChips, SearchInput,
-  ToggleSwitch, ConfirmButton, Sheet for every menu and window). Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
+  ToggleSwitch, ConfirmButton, Sheet for every menu and window, Rail for every row that
+  scrolls sideways). Pages have no maximum width; use the grids in `app.css`, which add columns. Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
   mediaId (+ optional season/episode), never section-specific IDs for user actions.
 - No login/sign-up pages; logout links to
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.

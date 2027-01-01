@@ -77,6 +77,8 @@
   }>();
 
   const SCORE_SOURCE: Partial<Record<MediaKind, string>> = { boardgame: 'BGG', game: 'IGDB' };
+  /** For the narrow cards on phones. */
+  const SHORT_STATUS: Record<string, string> = { completed: 'Done', plan_to_watch: 'Planned' };
   const today = todayIso();
   const currentYear = new Date().getFullYear();
 
@@ -140,6 +142,25 @@
         ? 'bg-slate-400'
         : 'bg-accent-400';
 
+  // Phones have room for one short line: where you are, or else the score
+  $: phoneState = !status
+    ? OWNERSHIP_LABELS[ownership]
+    : nextEpisode && status === 'watching'
+      ? epCode(nextEpisode.season_number, nextEpisode.episode_number)
+      : (SHORT_STATUS[status] ?? formatLibraryStatus(status, kind));
+  $: phoneScore =
+    rating != null
+      ? `★ ${rating}`
+      : kind === 'anime'
+        ? anilistScore != null
+          ? `★ ${anilistScore}%`
+          : malScore != null
+            ? `★ ${malScore.toFixed(1)}`
+            : ''
+        : (imdbRating ?? tmdbRating ?? score) != null
+          ? `★ ${(imdbRating ?? tmdbRating ?? score ?? 0).toFixed(1)}`
+          : '';
+
   function handleCardClick(e: MouseEvent) {
     if (selectable) {
       e.preventDefault();
@@ -189,7 +210,7 @@
         <img
           src={posterUrl}
           srcset={posterSet}
-          sizes="(max-width: 1023px) 45vw, 240px"
+          sizes="(max-width: 1023px) 31vw, 240px"
           alt={title}
           loading="lazy"
           decoding="async"
@@ -286,9 +307,9 @@
       {/if}
     </div>
 
-    <div class="pt-2.5 flex-1 flex flex-col justify-between space-y-1.5">
-      <div class={canQuickAdd ? 'max-md:pr-11 max-md:min-h-10' : ''}>
-        <h3 class="text-sm font-bold text-slate-100 line-clamp-2 group-hover:text-accent-300 transition-colors leading-snug">
+    <div class="pt-2 md:pt-2.5 flex-1 flex flex-col justify-between gap-1 md:gap-1.5">
+      <div>
+        <h3 class="text-[13px] md:text-sm font-bold text-slate-100 line-clamp-2 group-hover:text-accent-300 transition-colors leading-snug">
           {title}
         </h3>
         {#if subtitle}
@@ -297,30 +318,15 @@
             {subtitle.replaceAll('–', '–\u2060')}
           </p>
         {/if}
-        <p class="text-[11px] text-slate-400 mt-0.5 truncate" title={tags.join(', ') || undefined}>
-          {#if rank != null}<span class="md:hidden font-bold text-slate-200">#{rank}{" · "}</span>{/if}{released}{tags.length > 0 ? ` · ${tags.slice(0, 2).join(', ')}` : ''}
+        <p class="max-md:hidden text-[11px] text-slate-400 mt-0.5 truncate" title={tags.join(', ') || undefined}>
+          {released}{tags.length > 0 ? ` · ${tags.slice(0, 2).join(', ')}` : ''}
         </p>
         {#if details}
-          <p class="text-[11px] text-slate-400 mt-0.5 truncate max-md:line-clamp-2 max-md:whitespace-normal" title={details}>{details}</p>
-        {/if}
-        {#if status || ownership !== 'none'}
-          <p class="md:hidden flex items-center gap-1.5 text-[11px] font-semibold text-slate-200 mt-0.5">
-            {#if status}
-              <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-            {/if}
-            <span class="line-clamp-2">
-              {[
-                status && formatLibraryStatus(status, kind),
-                ownership !== 'none' && OWNERSHIP_LABELS[ownership]
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          </p>
+          <p class="max-md:hidden text-[11px] text-slate-400 mt-0.5 truncate" title={details}>{details}</p>
         {/if}
         {#if reason}
           <p
-            class="text-[10px] leading-snug text-accent-300/90 mt-1 truncate"
+            class="max-md:hidden text-[10px] leading-snug text-accent-300/90 mt-1 truncate"
             title={reason}
           >
             {reason}
@@ -328,7 +334,30 @@
         {/if}
       </div>
 
-      <div class="flex items-center justify-between text-[11px] text-slate-300">
+      <!-- Phones: two short lines beside the button -->
+      <div
+        class="md:hidden text-[11px] leading-[1.3] text-slate-400 {canQuickAdd
+          ? 'pr-9 min-h-9'
+          : ''} flex flex-col justify-center"
+      >
+        <span class="truncate">
+          {#if rank != null}<span class="font-bold text-slate-200">#{rank}{' '}</span>{/if}{released}
+        </span>
+        {#if status || ownership !== 'none'}
+          <span class="flex items-center gap-1 font-semibold text-slate-200 min-w-0">
+            {#if status}
+              <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
+            {/if}
+            <span class="truncate">{phoneState}</span>
+          </span>
+        {:else if isUnreleased}
+          <span class="truncate">Soon</span>
+        {:else if phoneScore}
+          <span class="truncate font-semibold text-slate-200">{phoneScore}</span>
+        {/if}
+      </div>
+
+      <div class="hidden md:flex items-center justify-between text-[11px] text-slate-300">
         {#if isUnreleased}
           <span class="text-slate-500 text-[10px] font-medium">Unreleased</span>
         {:else if rating != null}
@@ -405,67 +434,59 @@
   </a>
 
   {#if canQuickAdd}
-    <!-- On phones the button stands beside the title instead of on the artwork -->
-    <div
-      class="absolute inset-x-0 top-0 z-20 pointer-events-none {square
-        ? 'aspect-square'
-        : 'aspect-[2/3]'}"
-    >
-      <div
-        class="absolute right-0 top-full mt-2 md:top-2 md:right-2 md:mt-0 pointer-events-auto"
+    <!-- On phones the button stands below the artwork, in the corner of the card -->
+    <div class="absolute z-20 right-0 bottom-0 md:bottom-auto md:top-2 md:right-2">
+      <button
+        type="button"
+        data-on-dark={$isPhone ? undefined : true}
+        disabled={savingQuick}
+        on:click={() => (quickMenuOpen = !quickMenuOpen)}
+        aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
+        title={status ? 'Change library status' : 'Quick add to library'}
+        aria-haspopup="menu"
+        aria-expanded={quickMenuOpen}
+        class="quick-add {status ? 'text-accent-300' : 'text-slate-200'} {quickMenuOpen
+          ? 'md:!opacity-100 md:!bg-accent-600'
+          : ''}"
       >
-        <button
-          type="button"
-          data-on-dark={$isPhone ? undefined : true}
-          disabled={savingQuick}
-          on:click={() => (quickMenuOpen = !quickMenuOpen)}
-          aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
-          title={status ? 'Change library status' : 'Quick add to library'}
-          aria-haspopup="menu"
-          aria-expanded={quickMenuOpen}
-          class="quick-add {status ? 'text-accent-300' : 'text-slate-200'} {quickMenuOpen
-            ? 'md:!opacity-100 md:!bg-accent-600'
-            : ''}"
-        >
-          {#if savingQuick}
-            <Icon name="loader" className="w-4 h-4 md:w-3.5 md:h-3.5 animate-spin" />
-          {:else}
-            <Icon name={status ? 'check' : 'plus'} className="w-4 h-4 md:w-3.5 md:h-3.5" />
-          {/if}
-        </button>
-
-        {#if quickMenuOpen}
-          <Sheet {title} role="menu" width={160} align="right" on:close={() => (quickMenuOpen = false)}>
-            <div slot="header" class="flex items-center gap-3 min-w-0">
-              <Cover path={posterPath} {kind} className="w-11 h-16 rounded-[6px] shrink-0" />
-              <div class="min-w-0">
-                <p class="text-base font-bold text-white line-clamp-2 leading-snug">{title}</p>
-                <p class="text-xs text-slate-400 mt-0.5">{released}</p>
-              </div>
-            </div>
-            {#each quickStatuses as opt (opt.id)}
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={status === opt.id}
-                disabled={savingQuick}
-                on:click={() => applyQuickStatus(opt.id)}
-                class="menu-item {status === opt.id
-                  ? 'bg-accent-500/20 border-accent-400/30 text-white font-semibold'
-                  : 'border-transparent text-slate-200 hover:bg-white/[0.06]'}"
-              >
-                <span class="flex items-center gap-2.5">
-                  <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[opt.id]}"></span>
-                  {opt.label}
-                </span>
-                {#if status === opt.id}
-                  <Icon name="check" className="w-3.5 h-3.5 text-accent-300" />
-                {/if}
-              </button>
-            {/each}
-          </Sheet>
+        {#if savingQuick}
+          <Icon name="loader" className="w-4 h-4 md:w-3.5 md:h-3.5 animate-spin" />
+        {:else}
+          <Icon name={status ? 'check' : 'plus'} className="w-4 h-4 md:w-3.5 md:h-3.5" />
         {/if}
-      </div>
+      </button>
+
+      {#if quickMenuOpen}
+        <Sheet {title} role="menu" width={160} align="right" on:close={() => (quickMenuOpen = false)}>
+          <div slot="header" class="flex items-center gap-3 min-w-0">
+            <Cover path={posterPath} {kind} className="w-11 h-16 rounded-[6px] shrink-0" />
+            <div class="min-w-0">
+              <p class="text-base font-bold text-white line-clamp-2 leading-snug">{title}</p>
+              <p class="text-xs text-slate-400 mt-0.5">{released}</p>
+            </div>
+          </div>
+          {#each quickStatuses as opt (opt.id)}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={status === opt.id}
+              disabled={savingQuick}
+              on:click={() => applyQuickStatus(opt.id)}
+              class="menu-item {status === opt.id
+                ? 'bg-accent-500/20 border-accent-400/30 text-white font-semibold'
+                : 'border-transparent text-slate-200 hover:bg-white/[0.06]'}"
+            >
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[opt.id]}"></span>
+                {opt.label}
+              </span>
+              {#if status === opt.id}
+                <Icon name="check" className="w-3.5 h-3.5 text-accent-300" />
+              {/if}
+            </button>
+          {/each}
+        </Sheet>
+      {/if}
     </div>
   {/if}
 </div>

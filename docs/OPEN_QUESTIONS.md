@@ -18,7 +18,7 @@ Each chosen by Diogo out of five designs.
 | R128 | Settings | One line per setting with its value on the right, in three groups: General, Watching, Apps and data. A click opens a menu or window. Every change is saved at once, so there is no Save button; when saving fails, the old value comes back. |
 | R129 | About | A tile per data source, which opens its website, the required TMDB and IMDb sentences, and what is new in each version. The texts are in `frontend/src/lib/changes.ts`; every version with a new feature adds an entry, versions with only fixes don't. Keyboard shortcuts show only on computers. |
 | R130 | Menu | Amends R111 and R116. On computers a section unfolds to its tabs (Discover, Trending, For You, My Library), one section at a time, and the own pages are a row of symbols. On phones, More has one line per page, with the number of titles being watched, of lists, and of releases today. |
-| R132 | Weekly refresh | Asked for by Diogo: a switch in Settings refreshes AniList, AniBridge, MyAnimeList and IMDb every Sunday at 03:00 Europe/Zurich. It applies to the whole app, so only admins see it, and it is off until switched on. The daily AniList and AniBridge runs stay. Replaces R4 and R52 for MAL and IMDb. |
+| R132 | Weekly refresh | Asked for by Diogo: a switch in Settings refreshes AniList, AniBridge, MyAnimeList and IMDb every Sunday at 03:00, in the time zone of the admin who switched it on. It applies to the whole app, so only admins see it, and it is off until switched on. The daily AniList and AniBridge runs stay. Replaces R4 and R52 for MAL and IMDb. |
 
 ### 2027-01-01 — Simpler covers and title pages
 

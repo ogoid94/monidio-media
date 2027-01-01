@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.schemas import (
     AdminSettings,
+    AdminSettingsUpdate,
     AdminUserItem,
     AdminUsersResponse,
     AdminUserUpdate,
@@ -27,6 +28,7 @@ from app.admin.service import (
     check_admin_api_keys,
     delete_admin_tmdb_override,
     delete_admin_user,
+    get_admin_app_settings,
     get_admin_backup_history,
     get_admin_cache_metrics,
     get_admin_ingestion_runs,
@@ -39,7 +41,7 @@ from app.admin.service import (
     trigger_admin_job,
     upsert_admin_tmdb_override,
 )
-from app.core.app_settings import get_weekly_refresh, set_weekly_refresh
+from app.core.app_settings import set_weekly_refresh
 from app.core.cache import CacheMetrics
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
@@ -66,19 +68,19 @@ async def get_settings_of_app(
     session: AsyncSession = Depends(get_db_session),
 ) -> AdminSettings:
     """Return the settings of the whole installation."""
-    return AdminSettings(weekly_refresh=await get_weekly_refresh(session))
+    return await get_admin_app_settings(session, admin_user_id=current_admin.id)
 
 
 @router.patch("/settings", response_model=AdminSettings)
 async def update_settings_of_app(
-    body: AdminSettings,
+    body: AdminSettingsUpdate,
     current_admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ) -> AdminSettings:
     """Change the settings of the whole installation."""
-    await set_weekly_refresh(session, body.weekly_refresh)
+    await set_weekly_refresh(session, body.weekly_refresh, admin_id=current_admin.id)
     await session.commit()
-    return body
+    return await get_admin_app_settings(session, admin_user_id=current_admin.id)
 
 
 @router.post("/jobs", status_code=status.HTTP_201_CREATED, response_model=EnqueueJobResponse)

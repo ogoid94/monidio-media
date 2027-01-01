@@ -24,6 +24,8 @@ def upgrade() -> None:
         "app_settings",
         sa.Column("id", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         sa.Column("weekly_refresh", sa.Boolean(), server_default=sa.text("false"), nullable=False),
+        sa.Column("weekly_refresh_by", sa.UUID(), nullable=True),
+        sa.ForeignKeyConstraint(["weekly_refresh_by"], ["users.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
         sa.CheckConstraint("id", name="ck_app_settings_one_row"),
     )

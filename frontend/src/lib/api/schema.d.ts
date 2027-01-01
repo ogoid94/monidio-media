@@ -1598,6 +1598,16 @@ export interface components {
         AdminSettings: {
             /** Weekly Refresh */
             weekly_refresh: boolean;
+            /** Weekly Refresh Timezone */
+            weekly_refresh_timezone: string;
+        };
+        /**
+         * AdminSettingsUpdate
+         * @description Change of the settings of the whole installation.
+         */
+        AdminSettingsUpdate: {
+            /** Weekly Refresh */
+            weekly_refresh: boolean;
         };
         /**
          * AdminUserItem
@@ -6056,7 +6066,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminSettings"];
+                "application/json": components["schemas"]["AdminSettingsUpdate"];
             };
         };
         responses: {

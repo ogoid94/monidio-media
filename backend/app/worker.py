@@ -34,6 +34,7 @@ from app.boardgames.service import run_boardgame_import
 from app.books.service import close_openlibrary_client, run_book_refresh
 from app.core.app_settings import get_weekly_refresh
 from app.core.config import get_settings
+from app.core.datetime_utils import resolve_user_tz
 from app.core.db import assert_db_at_head, async_session_maker, engine
 from app.core.jobs import (
     BULK_LANE_CONCURRENCY,
@@ -119,9 +120,24 @@ WEEKLY_REFRESH_JOBS: tuple[JobType, ...] = (
 )
 
 
-def build_weekly_refresh_trigger() -> CronTrigger:
-    """Sunday 03:00 Europe/Zurich. That hour exists once on both days the clocks change."""
-    return CronTrigger(day_of_week="sun", hour=3, minute=0, timezone=SCHEDULER_TIMEZONE)
+#: How often to look whether it is Sunday 03:00 in the time zone of the admin. All time zones are a
+#: multiple of 15 minutes away from UTC.
+WEEKLY_REFRESH_CHECK_MINUTES = 15
+
+
+def is_weekly_refresh_due(now: datetime, timezone: ZoneInfo) -> bool:
+    """Whether Sunday 03:00 in this time zone fell in the quarter of an hour that holds now.
+
+    If the clocks skip that hour, it is the moment right after; if they repeat it, the first one.
+    """
+    utc = now.astimezone(UTC)
+    start = utc.replace(
+        minute=utc.minute - utc.minute % WEEKLY_REFRESH_CHECK_MINUTES, second=0, microsecond=0
+    )
+    local = start.astimezone(timezone)
+    due = datetime(local.year, local.month, local.day, 3, tzinfo=timezone).astimezone(UTC)
+    window = timedelta(minutes=WEEKLY_REFRESH_CHECK_MINUTES)
+    return local.isoweekday() == 7 and start <= due < start + window
 
 
 def build_scheduled_triggers() -> dict[JobType, CronTrigger]:
@@ -191,12 +207,14 @@ async def enqueue_weekly_refresh(
     *,
     now: datetime | None = None,
 ) -> list[Job]:
-    """Enqueue the refresh of all anime data, if it is switched on (R132)."""
+    """Enqueue the refresh of all anime data, if it is switched on and Sunday 03:00 for the admin
+    who did that (R132)."""
     maker = session_factory or async_session_maker
     async with maker() as session:
-        if not await get_weekly_refresh(session):
-            return []
+        enabled, timezone = await get_weekly_refresh(session)
     start = now or datetime.now(UTC)
+    if not enabled or not is_weekly_refresh_due(start, resolve_user_tz(timezone)[0]):
+        return []
     jobs: list[Job] = []
     for position, job_type in enumerate(WEEKLY_REFRESH_JOBS):
         # Jobs are claimed by run_after, so one second apart keeps them in order
@@ -219,7 +237,7 @@ def setup_scheduler(
     - anibridge_sync: Daily 04:45 Europe/Zurich
     - book_refresh: Daily 05:00 Europe/Zurich
     - game_refresh: Daily 05:15 Europe/Zurich
-    - weekly refresh: Sunday 03:00 Europe/Zurich, if it is switched on
+    - weekly refresh: every 15 minutes, if it is switched on and Sunday 03:00 for its admin
     - remote_sync: every 5 minutes, if a connected account is due
     """
     if scheduler.running:
@@ -238,11 +256,11 @@ def setup_scheduler(
         )
     scheduler.add_job(
         enqueue_weekly_refresh,
-        trigger=build_weekly_refresh_trigger(),
+        trigger=CronTrigger(minute=f"*/{WEEKLY_REFRESH_CHECK_MINUTES}", timezone=UTC),
         args=[session_factory],
         id="job_weekly_refresh",
         name="Enqueue the weekly refresh",
-        misfire_grace_time=3600,  # a busy worker may be late; the next chance is in a week
+        misfire_grace_time=600,  # a busy worker may be late; the next chance is in a week
         replace_existing=True,
     )
     scheduler.add_job(

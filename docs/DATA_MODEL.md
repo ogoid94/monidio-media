@@ -20,7 +20,8 @@ jobs(id, type, payload jsonb, status[queued|running|done|failed], attempts,
      created_by, lane text NULL, created_at timestamptz,
      INDEX(status, run_after, id),
      UNIQUE(type) WHERE status IN ('queued','running') AND type <> 'import_file')
-app_settings(id bool PK, always true, weekly_refresh bool default false)
+app_settings(id bool PK, always true, weekly_refresh bool default false,
+             weekly_refresh_by NULL FK users ON DELETE SET NULL)
 backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
             file_name NULL, size_bytes bigint NULL, duration_ms int NULL,
             error_message text NULL, created_at timestamptz,

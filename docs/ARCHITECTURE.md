@@ -170,8 +170,10 @@ Boundary rules:
 | `game_refresh` | other | Daily 05:15 (enqueued) | Followed and unreleased games daily, others when older than 7 days, missing ones after a restore; in batches |
 
 **Weekly refresh (R132):** if an admin has switched it on in Settings (`app_settings.weekly_refresh`,
-off by default), Sunday 03:00 Europe/Zurich enqueues `anilist_ingest`, `anibridge_sync`, `mal_sync`
-and `imdb_refresh`, which run one after the other in that order. A scheduled job is skipped if the
+off by default), Sunday 03:00 in the time zone of that admin (`weekly_refresh_by`; Europe/Zurich if
+the account is deleted) enqueues `anilist_ingest`, `anibridge_sync`, `mal_sync`
+and `imdb_refresh`, which run one after the other in that order. The scheduler checks every 15 minutes
+whether it is that time. A scheduled job is skipped if the
 same job succeeded in the last two hours, so the daily runs of that Sunday do not repeat it.
 
 ### Lanes

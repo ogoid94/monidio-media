@@ -7,16 +7,18 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.app_settings import set_weekly_refresh
 from app.core.jobs import Job, JobStatus, JobType, claim_next_job
+from app.users.models import User, UserSettings
+from app.users.service import get_or_create_user
 from app.worker import (
     WEEKLY_REFRESH_JOBS,
-    build_weekly_refresh_trigger,
     enqueue_scheduled_job,
     enqueue_weekly_refresh,
+    is_weekly_refresh_due,
     setup_scheduler,
 )
 
@@ -27,9 +29,13 @@ URL = "/api/v1/admin/settings"
 SUNDAY = datetime(2027, 1, 3, 2, 0, tzinfo=UTC)  # 03:00 in Zurich
 
 
-async def _switch(maker: Maker, enabled: bool) -> None:
+async def _switch(maker: Maker, enabled: bool, timezone: str = "Europe/Zurich") -> None:
     async with maker() as session:
-        await set_weekly_refresh(session, enabled)
+        admin = await get_or_create_user(session, email="admin@example.com")
+        await session.execute(
+            update(UserSettings).where(UserSettings.user_id == admin.id).values(timezone=timezone)
+        )
+        await set_weekly_refresh(session, enabled, admin_id=admin.id)
         await session.commit()
 
 
@@ -38,20 +44,62 @@ async def _job_types(maker: Maker) -> list[str]:
         return list(await session.scalars(select(Job.type).order_by(Job.run_after)))
 
 
-def test_runs_sundays_at_three_in_zurich() -> None:
-    assert setup_scheduler().get_job("job_weekly_refresh") is not None
-    trigger = build_weekly_refresh_trigger()
+def _due_times(timezone: str, first_day: datetime, days: int) -> list[datetime]:
+    """Every check of the scheduler in these days that starts the refresh."""
+    checks = (first_day + timedelta(minutes=15 * i) for i in range(days * 96))
+    return [check for check in checks if is_weekly_refresh_due(check, ZoneInfo(timezone))]
+
+
+@pytest.mark.parametrize(
+    ("timezone", "first_day", "expected"),
+    [
+        # Two weeks in winter
+        ("Europe/Zurich", (2027, 1, 1), ["2027-01-03T02:00", "2027-01-10T02:00"]),
+        ("America/New_York", (2027, 1, 1), ["2027-01-03T08:00", "2027-01-10T08:00"]),
+        ("Asia/Tokyo", (2027, 1, 1), ["2027-01-02T18:00", "2027-01-09T18:00"]),
+        ("Asia/Kathmandu", (2027, 1, 1), ["2027-01-02T21:15", "2027-01-09T21:15"]),
+        # The clocks change on the first Sunday
+        ("Europe/Zurich", (2027, 3, 27), ["2027-03-28T01:00", "2027-04-04T01:00"]),
+        ("Europe/Zurich", (2027, 10, 30), ["2027-10-31T02:00", "2027-11-07T02:00"]),
+        # Athens has no 03:00 on that day
+        ("Europe/Athens", (2027, 3, 27), ["2027-03-28T01:00", "2027-04-04T00:00"]),
+        # And has it twice on this one
+        ("Europe/Athens", (2027, 10, 30), ["2027-10-31T00:00", "2027-11-07T01:00"]),
+    ],
+)
+def test_due_sundays_at_three_in_the_time_zone(
+    timezone: str, first_day: tuple[int, int, int], expected: list[str]
+) -> None:
+    due = _due_times(timezone, datetime(*first_day, tzinfo=UTC), 14)
+    assert [d.strftime("%Y-%m-%dT%H:%M") for d in due] == expected
+
+
+def test_checked_every_quarter_of_an_hour_even_if_a_little_late() -> None:
+    job = setup_scheduler().get_job("job_weekly_refresh")
+    assert job is not None
+    first = job.trigger.get_next_fire_time(None, SUNDAY - timedelta(minutes=5))
+    assert first == SUNDAY
+    assert job.trigger.get_next_fire_time(first, first + timedelta(seconds=1)) == (
+        SUNDAY + timedelta(minutes=15)
+    )
     zurich = ZoneInfo("Europe/Zurich")
-    # A week in winter, then the Sundays on which the clocks change
-    for after, expected in (
-        (datetime(2027, 1, 1, 16, tzinfo=zurich), SUNDAY),
-        (datetime(2027, 3, 27, 12, tzinfo=zurich), datetime(2027, 3, 28, 1, tzinfo=UTC)),
-        (datetime(2027, 10, 30, 12, tzinfo=zurich), datetime(2027, 10, 31, 2, tzinfo=UTC)),
-    ):
-        first = trigger.get_next_fire_time(None, after)
-        assert first is not None and first == expected
-        second = trigger.get_next_fire_time(first, first + timedelta(seconds=1))
-        assert second is not None and (second.date() - first.date()).days == 7
+    assert is_weekly_refresh_due(SUNDAY + timedelta(minutes=9, seconds=30), zurich)
+    assert not is_weekly_refresh_due(SUNDAY - timedelta(seconds=1), zurich)
+
+
+async def test_follows_the_time_zone_of_the_admin(session_factory: Maker) -> None:
+    await _switch(session_factory, True, timezone="America/New_York")
+    assert await enqueue_weekly_refresh(session_factory, now=SUNDAY) == []
+    new_york = SUNDAY + timedelta(hours=6)
+    assert len(await enqueue_weekly_refresh(session_factory, now=new_york)) == 4
+
+
+async def test_stays_on_in_swiss_time_when_the_admin_is_deleted(session_factory: Maker) -> None:
+    await _switch(session_factory, True, timezone="America/New_York")
+    async with session_factory() as session:
+        await session.execute(delete(User))
+        await session.commit()
+    assert len(await enqueue_weekly_refresh(session_factory, now=SUNDAY)) == 4
 
 
 async def test_off_until_switched_on_and_off_again(session_factory: Maker) -> None:
@@ -105,9 +153,16 @@ async def test_only_admins_read_and_change_it(
     body = {"weekly_refresh": True}
     assert (await async_client.patch(URL, json=body, headers=user_headers)).status_code == 403
     first = await async_client.get(URL, headers=admin_headers)
-    assert first.json() == {"weekly_refresh": False}
+    assert first.json() == {
+        "weekly_refresh": False,
+        "weekly_refresh_timezone": "Europe/Zurich",
+    }
     for enabled in (True, False, True):
         body = {"weekly_refresh": enabled}
         res = await async_client.patch(URL, json=body, headers=admin_headers)
-        assert res.status_code == 200 and res.json() == body
-        assert (await async_client.get(URL, headers=admin_headers)).json() == body
+        assert res.status_code == 200 and res.json()["weekly_refresh"] is enabled
+        assert (await async_client.get(URL, headers=admin_headers)).json() == res.json()
+    zone = {"timezone": "Asia/Tokyo"}
+    await async_client.patch("/api/v1/me/settings", json=zone, headers=admin_headers)
+    shown = (await async_client.get(URL, headers=admin_headers)).json()
+    assert shown == {"weekly_refresh": True, "weekly_refresh_timezone": "Asia/Tokyo"}

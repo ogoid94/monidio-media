@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { api } from '$lib/api';
+  import { currentUser } from '$lib/stores/auth';
   import { toast } from '$lib/stores/toast';
   import ChoiceSetting from './ChoiceSetting.svelte';
 
@@ -8,15 +8,23 @@
   export let options: readonly { id: boolean; label: string }[];
 
   let isOn: boolean | undefined;
+  let timezone = '';
   let isSaving = false;
 
-  onMount(async () => {
+  async function load() {
     try {
-      isOn = (await api.GET('/api/v1/admin/settings')).data?.weekly_refresh;
+      const { data } = await api.GET('/api/v1/admin/settings');
+      if (!data || isSaving) return;
+      isOn = data.weekly_refresh;
+      timezone = data.weekly_refresh_timezone;
     } catch {
       // Without an answer the line stays away
     }
-  });
+  }
+
+  // Again when the admin changes their time zone: 03:00 may follow it
+  $: ownTimezone = $currentUser?.settings?.timezone;
+  $: if (ownTimezone) void load();
 
   async function save(value: boolean) {
     if (isSaving) return;
@@ -24,10 +32,11 @@
     isOn = value;
     let isSaved = false;
     try {
-      const { response } = await api.PATCH('/api/v1/admin/settings', {
+      const { data, response } = await api.PATCH('/api/v1/admin/settings', {
         body: { weekly_refresh: value }
       });
       isSaved = response.ok;
+      if (data) timezone = data.weekly_refresh_timezone;
     } catch {
       // Reported below
     }
@@ -43,7 +52,9 @@
   <ChoiceSetting
     icon="refresh"
     label="Refresh every Sunday"
-    help="Gets new data from AniList, AniBridge, MyAnimeList and IMDb at 03:00 Swiss time, for everyone."
+    help={`Gets new data from AniList, AniBridge, MyAnimeList and IMDb at 03:00 (${timezone}), for everyone. ${
+      isOn ? 'This is the time zone of the admin who turned it on.' : 'This is your time zone.'
+    }`}
     {options}
     value={isOn}
     on:change={(e) => save(e.detail)}

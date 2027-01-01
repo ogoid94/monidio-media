@@ -196,8 +196,27 @@
         "type": "object"
       },
       "AdminSettings": {
-        "additionalProperties": false,
         "description": "Settings of the whole installation.",
+        "properties": {
+          "weekly_refresh": {
+            "title": "Weekly Refresh",
+            "type": "boolean"
+          },
+          "weekly_refresh_timezone": {
+            "title": "Weekly Refresh Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekly_refresh",
+          "weekly_refresh_timezone"
+        ],
+        "title": "AdminSettings",
+        "type": "object"
+      },
+      "AdminSettingsUpdate": {
+        "additionalProperties": false,
+        "description": "Change of the settings of the whole installation.",
         "properties": {
           "weekly_refresh": {
             "title": "Weekly Refresh",
@@ -207,7 +226,7 @@
         "required": [
           "weekly_refresh"
         ],
-        "title": "AdminSettings",
+        "title": "AdminSettingsUpdate",
         "type": "object"
       },
       "AdminUserItem": {
@@ -11397,7 +11416,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminSettings"
+                "$ref": "#/components/schemas/AdminSettingsUpdate"
               }
             }
           },

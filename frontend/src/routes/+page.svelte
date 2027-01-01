@@ -8,7 +8,7 @@
     type ScreenCardItem,
     type TimeLeftItem
   } from '$lib/api';
-  import FeaturedTitle from '$lib/components/tracking/FeaturedTitle.svelte';
+  import FeaturedCarousel from '$lib/components/tracking/FeaturedCarousel.svelte';
   import Cover from '$lib/components/tracking/Cover.svelte';
   import MediaShelf from '$lib/components/tracking/MediaShelf.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
@@ -22,7 +22,9 @@
   import { formatTimeAgo } from '$lib/utils/dates';
   import { animeCard, screenCard } from '$lib/utils/cards';
   import { epCode } from '$lib/utils/episodes';
-  import { markNextWatched } from '$lib/utils/quickWatch';
+  import { lastWatchedSlides, trendingSlide, type FeaturedSlide } from '$lib/utils/featured';
+  import { isPhone } from '$lib/utils/overlay';
+  import { currentEntry, markNextWatched } from '$lib/utils/quickWatch';
   import {
     TITLE_KINDS,
     WATCHED_KINDS,
@@ -33,6 +35,8 @@
   } from '$lib/utils/media';
 
   const SHELF_SIZE = 14;
+  /** Titles of each group in the carousel: shows, movies and watched last. */
+  const FEATURED_EACH = 2;
 
   let loading = true;
   let calendarLoading = true;
@@ -42,11 +46,11 @@
   let currentTitles: LibraryEntryResponse[] = [];
   let movies: ScreenCardItem[] = [];
   let shows: ScreenCardItem[] = [];
-  let featured: ScreenCardItem | null;
-  /** Stays on top after it was marked as watched, until the page is opened again. */
-  let savedFeaturedId: number | null = null;
-  let moviesLoading = true;
-  let showsLoading = true;
+  /** Stay in the carousel after they were marked as watched, until the page is opened again. */
+  let savedFeatured: string[] = [];
+  let lastWatched: FeaturedSlide[] = [];
+  let lastWatchedRequested = false;
+  let featuredLoading = true;
   let trendingAnime: ReturnType<typeof animeCard>[] = [];
   let recentEvents: WatchEventResponse[] = [];
   let upcomingReleases: CalendarReleaseItemType[] = [];
@@ -62,18 +66,28 @@
       : sortedWatchingItems
   ).slice(0, 8);
 
-  // The most popular title that isn't finished or dropped
-  $: featuredFrom = $visibleKinds.includes('movie')
-    ? movies
-    : $visibleKinds.includes('tv')
-      ? shows
-      : [];
-  $: featuredLoading = $visibleKinds.includes('movie')
-    ? moviesLoading
-    : $visibleKinds.includes('tv') && showsLoading;
-  $: featured =
-    featuredFrom.find((i) => i.tmdb_id === savedFeaturedId) ??
-    featuredFrom.find((i) => !['completed', 'dropped'].includes(i.library_status ?? '')) ?? null;
+  /** The most popular titles that aren't finished or dropped. */
+  function pickTrending(kind: 'movie' | 'tv', items: ScreenCardItem[], saved: string[]) {
+    if (!$visibleKinds.includes(kind)) return [];
+    return items
+      .map(trendingSlide)
+      .filter((s) => saved.includes(s.key) || !['completed', 'dropped'].includes(s.status ?? ''))
+      .slice(0, FEATURED_EACH);
+  }
+  $: trendingSlides = [
+    ...pickTrending('tv', $visibleKinds && shows, savedFeatured),
+    ...pickTrending('movie', $visibleKinds && movies, savedFeatured)
+  ];
+  // Together, so that the first title doesn't change while the page loads
+  $: featured = loading
+    ? []
+    : [
+        ...trendingSlides,
+        ...lastWatched.filter(
+          (s) => $visibleKinds.includes(s.kind) && !trendingSlides.some((t) => t.key === s.key)
+        )
+      ];
+  $: if (!loading && !$isPhone && !lastWatchedRequested) void loadLastWatched();
   $: trendingMovies = movies.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'movie'));
   $: trendingShows = shows.slice(0, SHELF_SIZE).map((i) => screenCard(i, 'tv'));
 
@@ -99,14 +113,41 @@
     if (data) timeLeft = data.items;
   }
 
+  async function loadLastWatched() {
+    lastWatchedRequested = true;
+    try {
+      lastWatched = await lastWatchedSlides(
+        WATCHED_KINDS.filter((kind) => $visibleKinds.includes(kind)),
+        FEATURED_EACH,
+        trendingSlides.map((s) => s.key)
+      );
+    } finally {
+      featuredLoading = false;
+    }
+  }
+
   /** Shows the new status on the title's card in the shelf as well. */
-  function featuredSaved(tmdbId: number, status: string) {
+  function featuredSaved(slide: FeaturedSlide, status: string) {
+    savedFeatured = [...savedFeatured, slide.key];
     const update = (i: ScreenCardItem) =>
-      i.tmdb_id === tmdbId ? { ...i, library_status: status, in_library: true } : i;
-    savedFeaturedId = tmdbId;
-    if (featured?.kind === 'tv') shows = shows.map(update);
+      i.tmdb_id === slide.tmdbId ? { ...i, library_status: status, in_library: true } : i;
+    if (slide.kind === 'tv') shows = shows.map(update);
     else movies = movies.map(update);
+    lastWatched = lastWatched.map((s) => (s.key === slide.key ? { ...s, status } : s));
     void loadHistory();
+  }
+
+  async function featuredMarkNext(slide: FeaturedSlide) {
+    if (!slide.entry) return;
+    await markNextWatched(slide.entry, async () => {
+      const entry = await currentEntry(slide.entry?.media_id ?? '');
+      if (entry) {
+        lastWatched = lastWatched.map((s) =>
+          s.key === slide.key ? { ...s, entry, status: entry.status } : s
+        );
+      }
+      await Promise.all([refreshWatching(), loadHistory()]);
+    });
   }
 
   const refreshWatching = () => Promise.all([loadWatching(), loadTimeLeft()]);
@@ -118,14 +159,12 @@
         .GET('/api/v1/movies', { params: { query } })
         .then(({ data }) => {
           movies = data?.items ?? [];
-        })
-        .finally(() => (moviesLoading = false)),
+        }),
       api
         .GET('/api/v1/tv', { params: { query } })
         .then(({ data }) => {
           shows = data?.items ?? [];
-        })
-        .finally(() => (showsLoading = false)),
+        }),
       api
         .GET('/api/v1/anime/trending', { params: { query: { limit: SHELF_SIZE } } })
         .then(({ data }) => {
@@ -175,14 +214,12 @@
   <title>Home - Monidio Media</title>
 </svelte:head>
 
-<!-- Phones start with Continue Watching, without the featured title -->
-<h1 class="sr-only {featured ? 'md:hidden' : ''}">Home</h1>
+<h1 class="sr-only">Home</h1>
 
 <section class="flex flex-col gap-10">
-  {#if featured || featuredLoading}
-    <div class="hidden md:block">
-      <FeaturedTitle item={featured} onSaved={featuredSaved} />
-    </div>
+  <!-- Phones start with Continue Watching, without the featured titles -->
+  {#if !$isPhone && (featured.length > 0 || featuredLoading)}
+    <FeaturedCarousel slides={featured} onSaved={featuredSaved} onMarkNext={featuredMarkNext} />
   {/if}
 
   <!-- Continue Watching Section -->

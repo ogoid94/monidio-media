@@ -11,7 +11,7 @@ description: Frontend conventions for the SvelteKit SPA
   (`npm run gen:api`).
 - Shared components: MediaCard, Cover (small covers with a fallback icon), RatingInput (1–10), StatusPicker,
   FollowToggle, ListPicker, NotesEditor, FilterPanel, RangeSlider,
-  ProgressBar, FeaturedTitle (top of Home), EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
+  ProgressBar, FeaturedCarousel (top of Home), EpisodeScoreHeatmap, ScreenSectionView, SectionPage, LibraryView, MediaShelf,
   TrackingBar, ExternalRatingsRow (site logos), TrailerLink, BoxCover (board game covers),
   OwnershipPicker, TitleResults and TitleDetailPage (books, board games, video games); generic ones
   in `components/ui/` (SegmentedTabs, ResultsGrid, ShuffleBar, FilterChips, SearchInput,

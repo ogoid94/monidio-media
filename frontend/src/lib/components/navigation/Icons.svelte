@@ -135,6 +135,10 @@
   <svg class={className} viewBox="0 0 24 24" fill="currentColor">
     <path d="M8 5v14l11-7z" />
   </svg>
+{:else if name === 'pause'}
+  <svg class={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+  </svg>
 {:else if name === 'chevron-left'}
   <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65">
     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />

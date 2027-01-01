@@ -183,8 +183,8 @@
 <div
   bind:this={searchContainerEl}
   class={mobileOpen
-    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white dark:bg-[#120e0f] border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl md:flex-none md:w-56 xl:w-64 sm:block'
-    : 'relative flex-1 max-w-xl md:flex-none md:w-56 xl:w-64 hidden sm:block'}
+    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white dark:bg-[#120e0f] border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl md:flex-none md:w-96 sm:block'
+    : 'relative flex-1 max-w-xl md:flex-none md:w-96 hidden sm:block'}
 >
   <div
     class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 rounded-[6px] bg-slate-100/90 dark:bg-[#1a1415]/90 border border-slate-900/10 dark:border-white/[0.12] transition-all focus-within:border-accent-500/60 focus-within:ring-2 focus-within:ring-accent-500/15"
@@ -235,7 +235,7 @@
   {/if}
 
   {#if (isSearchFocused || mobileOpen) && searchQuery.trim().length >= 2}
-    <div class="glass-popover absolute left-3 right-3 sm:left-0 sm:right-0 md:left-auto md:w-96 top-full mt-2 !rounded-[6px] overflow-hidden z-50">
+    <div class="glass-popover absolute left-3 right-3 sm:left-0 sm:right-0 top-full mt-2 !rounded-[6px] overflow-hidden z-50">
       <div class="px-3.5 py-2 border-b border-white/[0.07] flex items-center justify-between">
         <span class="bento-label !text-[10px]">Results</span>
         {#if isSearching}

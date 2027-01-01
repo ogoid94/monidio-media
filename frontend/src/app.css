@@ -823,6 +823,49 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
 
+  /* Your initial in the top bar, and the rows of its menu */
+  .account-button {
+    @apply inline-flex items-center justify-center w-9 h-9 text-sm font-bold transition-[filter] hover:brightness-110;
+    color: #ffffff;
+    background: #c9233c;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .menu-row {
+    @apply flex items-center gap-2.5 px-2.5 h-11 md:h-9 text-sm font-medium hover:bg-white/[0.06] transition-colors;
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+  .theme-switch {
+    @apply ml-auto inline-flex p-0.5 gap-0.5 text-slate-400 bg-white/[0.07];
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+  html.light .theme-switch {
+    background: #f0e6e5;
+  }
+  .theme-switch > span {
+    @apply inline-flex items-center justify-center w-7 h-6;
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+  .theme-switch > .on {
+    color: #ffffff;
+    background: #c9233c;
+  }
+  /* Places to go in the "More" menu */
+  .more-tile {
+    @apply flex flex-col items-center justify-center gap-1.5 h-[4.5rem] px-1 text-[13px] font-semibold text-center text-slate-200 bg-white/[0.06] transition-colors;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .more-tile-on {
+    color: #ff7d8c;
+    background: rgba(214, 42, 67, 0.2);
+  }
+  html.light .more-tile-on {
+    color: #a81a31;
+  }
   /* Tabs of a page: words, and the open one in a tinted squircle */
   .page-tabs[role='group'],
   html.light .page-tabs[role='group'] {

@@ -1,14 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { visibleKinds } from '$lib/stores/preferences';
-  import {
-    ADMIN_NAV_ITEM,
-    FOOTER_NAV_ITEMS,
-    TRACKING_NAV_ITEMS,
-    catalogNavItems,
-    isPathActive
-  } from './NavLinks';
+  import { TRACKING_NAV_ITEMS, catalogNavItems, isPathActive } from './NavLinks';
   import Icon from './Icons.svelte';
   import Sheet from '$lib/components/ui/Sheet.svelte';
 
@@ -18,10 +11,9 @@
   const BAR_ITEMS = 4;
   $: catalogItems = catalogNavItems($visibleKinds);
   $: mobileTabs = catalogItems.slice(0, BAR_ITEMS);
-  $: secondaryTabs = [...catalogItems.slice(BAR_ITEMS), ...TRACKING_NAV_ITEMS];
-  $: adminItems = $isAdmin ? [ADMIN_NAV_ITEM] : [];
+  $: moreSections = catalogItems.slice(BAR_ITEMS);
   $: isMoreActive =
-    [...secondaryTabs, ...adminItems, ...FOOTER_NAV_ITEMS].some((item) =>
+    [...moreSections, ...TRACKING_NAV_ITEMS].some((item) =>
       isPathActive(item.path, $page.url.pathname)
     ) || $page.url.pathname.startsWith('/actors');
 
@@ -38,10 +30,6 @@
 
   function closeDrawer() {
     isDrawerOpen = false;
-  }
-
-  function handleLogout() {
-    authStore.logoutLocal();
   }
 </script>
 
@@ -83,65 +71,23 @@
 
 <!-- Mobile "More" drawer -->
 {#if isDrawerOpen}
-  <Sheet title="All sections" on:close={closeDrawer}>
-    <div slot="header" class="flex items-center gap-2.5">
-      <img src="/logo-mark.png?v=2" alt="" class="w-8 h-8 object-contain shrink-0" />
-      <span class="font-bold text-sm text-slate-100">Monidio Media</span>
-    </div>
-    <div class="space-y-4">
-      <!-- Secondary navigation grid -->
-      <div class="grid grid-cols-2 gap-2">
-        {#each secondaryTabs as item (item.path)}
-          {@const active = isPathActive(item.path, $page.url.pathname)}
-          <a
-            href={item.path}
-            aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 squircle text-sm font-medium border transition-colors {active
-              ? 'bg-accent-500/15 border-accent-400/30 text-white'
-              : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.07]'}"
-          >
-            <Icon name={item.icon} className="w-4 h-4 {active ? 'text-accent-300' : 'text-slate-400'}" />
-            <span>{item.label}</span>
-          </a>
-        {/each}
-
-        {#each adminItems as item (item.path)}
-          {@const active = isPathActive(item.path, $page.url.pathname)}
-          <a
-            href={item.path}
-            aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 squircle text-sm font-medium border transition-colors {active
-              ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
-              : 'bg-amber-500/[0.05] border-amber-400/15 text-amber-200/90 hover:bg-amber-500/10'}"
-          >
-            <Icon name={item.icon} className="w-4 h-4 text-amber-400" />
-            <span>{item.label}</span>
-          </a>
-        {/each}
-      </div>
-
-      <!-- Footer links -->
-      <div class="pt-3 flex gap-2 border-t border-white/[0.08]">
-        {#each FOOTER_NAV_ITEMS as item (item.path)}
-          <a href={item.path} class="glass-control flex-1">
-            <Icon name={item.icon} className="w-4 h-4 text-slate-400" />
-            {item.label}
-          </a>
-        {/each}
-      </div>
-
-      <!-- Cloudflare Access logout -->
-      <div class="pt-3 border-t border-white/[0.08]">
-        <a
-          href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
-          rel="external"
-          on:click={handleLogout}
-          class="w-full h-10 flex items-center justify-center gap-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 squircle transition-colors"
-        >
-          <Icon name="logout" className="w-4 h-4" />
-          <span class="truncate">Sign out ({$currentUser?.email ?? 'Cloudflare Access'})</span>
-        </a>
-      </div>
+  <Sheet title="More" bare on:close={closeDrawer}>
+    <div class="space-y-3">
+      {#each [moreSections, TRACKING_NAV_ITEMS].filter((items) => items.length > 0) as items, i}
+        <div class="grid grid-cols-3 gap-2 {i > 0 ? 'pt-3 border-t border-white/[0.08]' : ''}">
+          {#each items as item (item.path)}
+            {@const active = isPathActive(item.path, $page.url.pathname)}
+            <a
+              href={item.path}
+              aria-current={active ? 'page' : undefined}
+              class="more-tile {active ? 'more-tile-on' : ''}"
+            >
+              <Icon name={item.icon} className="w-[22px] h-[22px]" />
+              <span>{item.label}</span>
+            </a>
+          {/each}
+        </div>
+      {/each}
     </div>
   </Sheet>
 {/if}

@@ -28,13 +28,6 @@ export const TRACKING_NAV_ITEMS: NavItem[] = [
   { path: '/stats', label: 'Stats', icon: 'stats' }
 ];
 
-export const ADMIN_NAV_ITEM: NavItem = { path: '/admin', label: 'Admin', icon: 'admin' };
-
-export const FOOTER_NAV_ITEMS: NavItem[] = [
-  { path: '/settings', label: 'Settings', icon: 'settings' },
-  { path: '/about', label: 'About', icon: 'about' }
-];
-
 export function isPathActive(path: string, currentPath: string): boolean {
   if (path === '/') return currentPath === '/';
   return currentPath === path || currentPath.startsWith(path + '/');

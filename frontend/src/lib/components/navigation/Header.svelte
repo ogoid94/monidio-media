@@ -33,6 +33,7 @@
     }
     if (currentY - lastScrollY > SCROLL_DELTA) {
       headerHidden = true;
+      profileMenuOpen = false;
       lastScrollY = currentY;
     } else if (lastScrollY - currentY > SCROLL_DELTA) {
       headerHidden = false;
@@ -125,17 +126,7 @@
   <SpotlightSearch bind:mobileOpen={mobileSearchOpen} on:close={() => (mobileSearchOpen = false)} />
 
   <div class="flex items-center justify-end gap-2.5 shrink-0">
-    <button
-      type="button"
-      on:click={toggleTheme}
-      class="glass-control !w-9 !px-0"
-      title={$resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      aria-label={$resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-    >
-      <Icon name={$resolvedTheme === 'dark' ? 'sun' : 'moon'} className="w-4 h-4" />
-    </button>
-
-    <div bind:this={profileMenuEl} class="relative hidden md:inline-block">
+    <div bind:this={profileMenuEl} class="relative">
       <button
         type="button"
         on:click={() => (profileMenuOpen = !profileMenuOpen)}
@@ -143,14 +134,14 @@
         aria-expanded={profileMenuOpen}
         aria-label="Account menu"
         title={userLabel}
-        class="glass-control !w-9 !px-0 !font-bold"
+        class="account-button"
       >
         {userInitial}
       </button>
 
       {#if profileMenuOpen}
         <div
-          class="glass-popover absolute right-0 top-full mt-2 w-56 p-1.5 z-50 space-y-0.5"
+          class="glass-popover absolute right-0 top-full mt-2 w-60 p-1.5 z-50 space-y-0.5"
           role="menu"
           aria-label="Account menu"
         >
@@ -160,12 +151,41 @@
             </div>
           {/if}
 
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={$resolvedTheme === 'dark'}
+            aria-label="Dark mode"
+            on:click={toggleTheme}
+            class="menu-row w-full text-slate-200"
+          >
+            <Icon
+              name={$resolvedTheme === 'dark' ? 'moon' : 'sun'}
+              className="w-4 h-4 text-slate-400 shrink-0"
+            />
+            <span>{$resolvedTheme === 'dark' ? 'Dark' : 'Light'}</span>
+            <span class="theme-switch" aria-hidden="true">
+              <span class={$resolvedTheme === 'dark' ? 'on' : ''}><Icon name="moon" className="w-3.5 h-3.5" /></span>
+              <span class={$resolvedTheme === 'light' ? 'on' : ''}><Icon name="sun" className="w-3.5 h-3.5" /></span>
+            </span>
+          </button>
+
+          <a
+            href="/settings"
+            role="menuitem"
+            on:click={() => (profileMenuOpen = false)}
+            class="menu-row text-slate-200"
+          >
+            <Icon name="settings" className="w-4 h-4 text-slate-400 shrink-0" />
+            <span>Settings</span>
+          </a>
+
           {#if $isAdmin}
             <a
               href="/admin"
               role="menuitem"
               on:click={() => (profileMenuOpen = false)}
-              class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-amber-300 hover:bg-white/[0.06] transition-colors"
+              class="menu-row text-amber-300"
             >
               <Icon name="admin" className="w-4 h-4 shrink-0" />
               <span>Admin</span>
@@ -173,23 +193,13 @@
           {/if}
 
           <a
-            href="/settings"
-            role="menuitem"
-            on:click={() => (profileMenuOpen = false)}
-            class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
-          >
-            <Icon name="settings" className="w-4 h-4 text-slate-400 shrink-0" />
-            <span>Settings</span>
-          </a>
-
-          <a
             href="/about"
             role="menuitem"
             on:click={() => (profileMenuOpen = false)}
-            class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
+            class="menu-row text-slate-200"
           >
             <Icon name="about" className="w-4 h-4 text-slate-400 shrink-0" />
-            <span>About &amp; Shortcuts</span>
+            <span>About<span class="max-md:hidden"> &amp; Shortcuts</span></span>
           </a>
 
           <div class="pt-1 mt-1 border-t border-white/[0.08]">
@@ -198,7 +208,7 @@
               rel="external"
               role="menuitem"
               on:click={handleLogout}
-              class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-rose-400 hover:bg-rose-500/15 transition-colors"
+              class="menu-row text-rose-400"
             >
               <Icon name="logout" className="w-4 h-4 shrink-0" />
               <span>Sign out</span>

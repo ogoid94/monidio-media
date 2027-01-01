@@ -222,7 +222,8 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    Continue Watching.
    - Up to six: the first two trending shows, the first two trending movies (without completed and dropped
      ones) and the two titles watched last, skipping any already shown. Hidden sections are left out.
-   - It changes every 8 seconds, and waits while the pointer or the keyboard is on it, while the browser
+   - It changes every 6 seconds; the bar of the shown title fills up until then. It waits while the
+     pointer is on the title's buttons, while the keyboard is in the carousel, while the browser
      tab is hidden and while something is saved. Arrows, bars and a stop button; with reduced motion it
      starts stopped.
    - Buttons: Mark Watched and Plan to Watch, or the next episode of a title watched last.

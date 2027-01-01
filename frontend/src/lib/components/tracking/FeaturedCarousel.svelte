@@ -17,14 +17,15 @@
   /** Marks the next episode of a title watched last. */
   export let onMarkNext: (slide: FeaturedSlide) => Promise<unknown> = async () => {};
 
-  const SECONDS = 8;
+  const SECONDS = 6;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const duration = calm ? 0 : 500;
 
   let currentKey: string | null = null;
   let busy: string | null = null;
   let paused = calm;
-  /** The pointer or the keyboard is on it. */
+  /** The pointer is on the title's buttons, which must not change under it, or the keyboard is in
+   * the carousel. */
   let hovered = false;
   let focused = false;
   let tabHidden = false;
@@ -36,25 +37,23 @@
   // A show is finished episode by episode
   $: canFinish = slide?.kind === 'movie' && !slide.unreleased && status !== 'completed';
   $: nextEpisode = slide?.entry?.next_episode ?? null;
-  $: running =
-    slides.length > 1 && !paused && !hovered && !focused && !tabHidden && busy === null;
+  $: waiting = hovered || focused || tabHidden || busy !== null;
 
   /** A title without a wide picture gets its poster, blurred. */
   const backdrop = (s: FeaturedSlide) => s.backdropUrl ?? tmdbImageUrl(s.posterPath, 'w500');
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  $: schedule(running, index);
-  function schedule(run: boolean, at: number) {
-    clearTimeout(timer);
-    if (!run) return;
+  $: changeTo(index);
+  function changeTo(at: number) {
+    // The buttons of the last title went away without a mouseleave
+    hovered = false;
     // Load the next picture now, so it is there when it is shown
-    const url = backdrop(slides[(at + 1) % slides.length]);
+    const next = slides[(at + 1) % slides.length];
+    const url = next && backdrop(next);
     if (url) {
       const picture = new Image();
       picture.referrerPolicy = 'no-referrer';
       picture.src = url;
     }
-    timer = setTimeout(() => show(at + 1), SECONDS * 1000);
   }
 
   function show(at: number) {
@@ -64,10 +63,7 @@
   // The page header is see-through while this is behind it
   onMount(() => {
     featuredOnTop.set(true);
-    return () => {
-      clearTimeout(timer);
-      featuredOnTop.set(false);
-    };
+    return () => featuredOnTop.set(false);
   });
 
   async function save(next: LibraryStatus) {
@@ -104,8 +100,6 @@
   class="relative min-h-[362px] flex flex-col justify-end gap-3"
   aria-roledescription="carousel"
   aria-label="Featured titles"
-  on:mouseenter={() => (hovered = true)}
-  on:mouseleave={() => (hovered = false)}
   on:focusin={onFocusIn}
   on:focusout={() => (focused = false)}
 >
@@ -166,7 +160,12 @@
             <p class="text-base text-slate-200 truncate">{slide.facts.join(' · ')}</p>
           {/if}
 
-          <div class="flex flex-wrap items-center gap-3 pt-1">
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="flex flex-wrap items-center gap-3 pt-1 w-fit max-w-full"
+            on:mouseenter={() => (hovered = true)}
+            on:mouseleave={() => (hovered = false)}
+          >
             {#if nextEpisode}
               <button
                 type="button"
@@ -241,10 +240,22 @@
             on:click={() => show(i)}
           >
             <span
-              class="h-1 rounded-full transition-all duration-300 {i === index
-                ? 'w-8 bg-accent-500'
-                : 'w-5 bg-slate-500/60 group-hover:bg-slate-400'}"
-            ></span>
+              class="h-1 rounded-full overflow-hidden transition-all duration-300 bg-slate-500/60 {i ===
+              index
+                ? 'w-10'
+                : 'w-5 group-hover:bg-slate-400'}"
+            >
+              {#if i === index}
+                <!-- Fills up until the next title; that is also the clock -->
+                <span
+                  class="block h-full rounded-full bg-accent-500 {paused ? '' : 'carousel-progress'}"
+                  style="animation-duration: {SECONDS}s; animation-play-state: {waiting
+                    ? 'paused'
+                    : 'running'};"
+                  on:animationend={() => show(index + 1)}
+                ></span>
+              {/if}
+            </span>
           </button>
         {/each}
         <button

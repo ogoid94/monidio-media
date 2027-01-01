@@ -195,6 +195,40 @@
         "title": "ActorCreditItem",
         "type": "object"
       },
+      "AdminSettings": {
+        "description": "Settings of the whole installation.",
+        "properties": {
+          "weekly_refresh": {
+            "title": "Weekly Refresh",
+            "type": "boolean"
+          },
+          "weekly_refresh_timezone": {
+            "title": "Weekly Refresh Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekly_refresh",
+          "weekly_refresh_timezone"
+        ],
+        "title": "AdminSettings",
+        "type": "object"
+      },
+      "AdminSettingsUpdate": {
+        "additionalProperties": false,
+        "description": "Change of the settings of the whole installation.",
+        "properties": {
+          "weekly_refresh": {
+            "title": "Weekly Refresh",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "weekly_refresh"
+        ],
+        "title": "AdminSettingsUpdate",
+        "type": "object"
+      },
       "AdminUserItem": {
         "description": "Serialized user record for administrative user management (U-5).",
         "properties": {
@@ -11404,6 +11438,68 @@
           }
         },
         "summary": "Delete Tmdb Override",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "description": "Return the settings of the whole installation.",
+        "operationId": "get_settings_of_app_api_v1_admin_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings Of App",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Change the settings of the whole installation.",
+        "operationId": "update_settings_of_app_api_v1_admin_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Settings Of App",
         "tags": [
           "admin"
         ]

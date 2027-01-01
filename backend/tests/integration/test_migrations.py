@@ -102,6 +102,7 @@ async def test_alembic_upgrade_downgrade_cycle(tmp_path: Path) -> None:
                 "users",
                 "user_settings",
                 "jobs",
+                "app_settings",
                 "backup_runs",
                 "media",
                 "lists",

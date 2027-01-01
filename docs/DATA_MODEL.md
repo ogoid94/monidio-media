@@ -20,6 +20,8 @@ jobs(id, type, payload jsonb, status[queued|running|done|failed], attempts,
      created_by, lane text NULL, created_at timestamptz,
      INDEX(status, run_after, id),
      UNIQUE(type) WHERE status IN ('queued','running') AND type <> 'import_file')
+app_settings(id bool PK, always true, weekly_refresh bool default false,
+             weekly_refresh_by NULL FK users ON DELETE SET NULL)
 backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
             file_name NULL, size_bytes bigint NULL, duration_ms int NULL,
             error_message text NULL, created_at timestamptz,
@@ -33,6 +35,8 @@ backup_runs(id, started_at, finished_at NULL, status[running|done|failed],
   in `jobs.lane` (derived from `type` in code at enqueue).
 - The partial unique index on `jobs(type)` allows one active job per type (except
   `import_file`); enqueue with `ON CONFLICT DO NOTHING` (ARCHITECTURE §5).
+- `app_settings` holds the settings of the whole installation in at most one row; without it the
+  defaults apply (R132).
 - `backup_runs` is written only by the `backup` service; rows older than 90 days are deleted
   by the backup script.
 - `show_adult` applies to discovery surfaces only (ARCHITECTURE §6, Adult content).

@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.schemas import (
+    AdminSettings,
     AdminUserItem,
     AdminUsersResponse,
     ApiKeyItem,
@@ -30,9 +31,11 @@ from app.admin.schemas import (
     JobFailuresResponse,
     LatestRunsResponse,
 )
+from app.core.app_settings import get_weekly_refresh
 from app.core.backup.models import BackupRun
 from app.core.cache import get_cache_stats
 from app.core.config import Settings, get_settings
+from app.core.datetime_utils import resolve_user_tz
 from app.core.jobs import (
     InvalidJobTypeError,
     Job,
@@ -52,7 +55,7 @@ from app.screen.schemas import (
     TmdbOverridesResponse,
 )
 from app.screen.service import get_mdblist_client, get_tmdb_client
-from app.users.models import User
+from app.users.models import User, UserSettings
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +90,20 @@ async def check_admin_api_keys(settings: Settings) -> ApiKeysResponse:
                 check_igdb_keys,
             ),
         )
+    )
+
+
+async def get_admin_app_settings(
+    session: AsyncSession, *, admin_user_id: uuid.UUID
+) -> AdminSettings:
+    """Return the settings of the whole installation."""
+    enabled, timezone = await get_weekly_refresh(session)
+    if not enabled:  # it would follow the admin who switches it on
+        timezone = await session.scalar(
+            select(UserSettings.timezone).where(UserSettings.user_id == admin_user_id)
+        )
+    return AdminSettings(
+        weekly_refresh=enabled, weekly_refresh_timezone=resolve_user_tz(timezone)[1]
     )
 
 

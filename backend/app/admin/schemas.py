@@ -31,6 +31,23 @@ class EnqueueJobResponse(BaseModel):
     created_at: datetime
 
 
+class AdminSettingsUpdate(BaseModel):
+    """Change of the settings of the whole installation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Refresh AniList, AniBridge, MyAnimeList and IMDb every Sunday at 03:00
+    weekly_refresh: bool
+
+
+class AdminSettings(BaseModel):
+    """Settings of the whole installation."""
+
+    weekly_refresh: bool
+    #: Time zone of that 03:00: of who switched it on, or of the admin asking while it is off
+    weekly_refresh_timezone: str
+
+
 class LaneJobItem(BaseModel):
     """Operational item representation for an active job in a lane."""
 

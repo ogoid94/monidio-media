@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { currentUser } from '$lib/stores/auth';
+  import { currentUser, isAdmin } from '$lib/stores/auth';
   import { clearAllResults } from '$lib/stores/discoverState';
   import { themePreference, setTheme } from '$lib/stores/theme';
   import { saveSettings, shownSettings } from '$lib/stores/settings';
@@ -22,6 +22,7 @@
   import ImportPanel from '$lib/components/settings/ImportPanel.svelte';
   import SettingRow from '$lib/components/settings/SettingRow.svelte';
   import TimezoneSetting from '$lib/components/settings/TimezoneSetting.svelte';
+  import WeeklyRefreshSetting from '$lib/components/settings/WeeklyRefreshSetting.svelte';
   import PageTop from '$lib/components/ui/PageTop.svelte';
 
   const ON_OFF = [
@@ -213,6 +214,7 @@
         <h2 class="text-base font-bold text-white mb-1">Apps and data</h2>
         <ConnectionsPanel bind:this={connectionsPanel} />
         <ImportPanel bind:this={importPanel} />
+        {#if $isAdmin}<WeeklyRefreshSetting options={ON_OFF} />{/if}
         <DataPanel
           on:deleted={() => {
             importPanel?.refresh();

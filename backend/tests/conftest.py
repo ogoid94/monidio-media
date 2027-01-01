@@ -80,7 +80,8 @@ async def session_factory(
     async with db_engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE TABLE users, media, jobs, backup_runs, ingestion_runs, "
+                "TRUNCATE TABLE users, media, jobs, app_settings, "
+                "backup_runs, ingestion_runs, "
                 "tmdb_overrides, tmdb_external, imdb_ratings, imdb_episodes, imdb_tmdb_map, "
                 "mal_stats, anibridge_dataset_meta, anibridge_mappings RESTART IDENTITY CASCADE"
             )

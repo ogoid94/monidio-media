@@ -3,8 +3,9 @@
 All catalog data is written **directly to Postgres** by worker jobs. No SQLite, no
 subprocess, no HTML scraping (except MAL seasonal HTML scraping in `app/ingestion/mal/`).
 BoardGameGeek is never accessed by the app (§6).
-Bulk jobs are started from the Admin page; `anilist_ingest` also runs daily at 04:30 (enqueued by
-APScheduler in the worker).
+Bulk jobs are started from the Admin page; `anilist_ingest` (04:30) and `anibridge_sync` (04:45) also
+run daily, and the weekly refresh runs all but the board games every Sunday at 03:00 if it is switched
+on (ARCHITECTURE §5; enqueued by APScheduler in the worker).
 
 | Job | Lane | Source | Writes |
 |---|---|---|---|

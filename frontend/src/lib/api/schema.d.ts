@@ -288,6 +288,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settings Of App
+         * @description Return the settings of the whole installation.
+         */
+        get: operations["get_settings_of_app_api_v1_admin_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Settings Of App
+         * @description Change the settings of the whole installation.
+         */
+        patch: operations["update_settings_of_app_api_v1_admin_settings_patch"];
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -1586,6 +1610,24 @@ export interface components {
             tmdb_vote_average?: number | null;
             /** Tmdb Vote Count */
             tmdb_vote_count?: number | null;
+        };
+        /**
+         * AdminSettings
+         * @description Settings of the whole installation.
+         */
+        AdminSettings: {
+            /** Weekly Refresh */
+            weekly_refresh: boolean;
+            /** Weekly Refresh Timezone */
+            weekly_refresh_timezone: string;
+        };
+        /**
+         * AdminSettingsUpdate
+         * @description Change of the settings of the whole installation.
+         */
+        AdminSettingsUpdate: {
+            /** Weekly Refresh */
+            weekly_refresh: boolean;
         };
         /**
          * AdminUserItem
@@ -6028,6 +6070,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_of_app_api_v1_admin_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettings"];
+                };
+            };
+        };
+    };
+    update_settings_of_app_api_v1_admin_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettings"];
+                };
             };
             /** @description Validation Error */
             422: {

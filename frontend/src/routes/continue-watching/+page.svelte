@@ -3,6 +3,12 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, type LibraryEntryResponse, type LibraryTimeLeftResponse } from '$lib/api';
+  import CoverLink from '$lib/components/tracking/CoverLink.svelte';
+  import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
+  import UpNextCard from '$lib/components/tracking/UpNextCard.svelte';
+  import Rail from '$lib/components/ui/Rail.svelte';
+  import SortControl from '$lib/components/ui/SortControl.svelte';
+  import { isPhone } from '$lib/utils/overlay';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
   import { edgeFade } from '$lib/utils/edgeFade';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -48,6 +54,23 @@
       ? ordered.filter((i) => i.kind === 'movie' || i.next_episode != null)
       : ordered;
   })();
+
+  // Computers show what can be watched now as wide pictures, and the rest as small covers
+  const SORTS = [
+    { id: 'last_watched', label: 'Last Watched' },
+    { id: 'created_at', label: 'Last Added' },
+    { id: 'updated_at', label: 'Recently Updated' },
+    { id: 'title', label: 'Title' },
+    { id: 'rating', label: 'Your Rating' },
+    { id: 'release_year', label: 'Release Year' }
+  ] as const;
+  $: ready = sortedItems.filter((i) => i.next_episode != null || i.kind === 'movie');
+  $: upToDate = sortedItems.filter((i) => i.next_episode == null && i.kind !== 'movie');
+
+  function applyFilters() {
+    syncUrl();
+    fetchWatching(true);
+  }
 
   $: timeLeftById = new Map((timeLeft?.items ?? []).map((t) => [t.media_id, t]));
   $: forgottenCount = (timeLeft?.items ?? []).filter((t) => t.is_forgotten).length;
@@ -181,18 +204,60 @@
       {/if}
     </div>
 
-    <SegmentedTabs
-      label="Section"
-      className="page-tabs"
-      tabs={kindTabs($visibleKinds.filter((k) => WATCHED_KINDS.includes(k)))}
-      bind:value={kindFilter}
-      on:change={() => {
-        syncUrl();
-        fetchWatching(true);
-      }}
-    />
+    <div class="page-tools">
+      <SegmentedTabs
+        label="Section"
+        className="page-tabs"
+        tabs={kindTabs($visibleKinds.filter((k) => WATCHED_KINDS.includes(k)))}
+        bind:value={kindFilter}
+        on:change={applyFilters}
+      />
+      {#if !$isPhone}
+        <div class="relative w-64">
+          <input
+            type="text"
+            bind:value={searchQuery}
+            on:input={handleSearchInput}
+            placeholder="Filter watching titles..."
+            aria-label="Filter watching titles"
+            class="glass-input w-full !pl-9"
+          />
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+            <Icon name="search" className="w-3.5 h-3.5" />
+          </span>
+        </div>
+        <FilterPanel
+          title="Filters"
+          activeCount={Number(followedOnly) + Number(forgottenOnly)}
+          signature={JSON.stringify([followedOnly, forgottenOnly])}
+          on:apply={applyFilters}
+          on:reset={() => {
+            followedOnly = forgottenOnly = false;
+            applyFilters();
+          }}
+        >
+          <SortControl
+            slot="actions"
+            label="Sort watching by"
+            options={SORTS}
+            value={sortBy}
+            dir={sortDir}
+            on:change={(e) => {
+              sortBy = e.detail.value;
+              sortDir = e.detail.dir;
+              fetchWatching(true);
+            }}
+          />
+          <div class="flex flex-col items-start gap-4">
+            <ToggleSwitch bind:checked={followedOnly} label="Following only" />
+            <ToggleSwitch bind:checked={forgottenOnly} label="Forgotten ({forgottenCount})" />
+          </div>
+        </FilterPanel>
+      {/if}
+    </div>
   </div>
 
+  {#if $isPhone}
   <!-- Filters, Sort & Search -->
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div use:edgeFade class="control-row flex md:flex-wrap items-center gap-4">
@@ -267,6 +332,7 @@
       />
     </div>
   </div>
+  {/if}
 
   {#if loading && items.length === 0}
     <div class="row-grid animate-pulse">
@@ -310,23 +376,57 @@
       on:retry={() => fetchWatching(true)}
       on:loadMore={() => fetchWatching(false)}
     >
-      <div
-        class={viewMode === 'list'
-          ? 'space-y-2.5'
-          : 'row-grid'}
-      >
-        {#each sortedItems as item (item.media_id)}
-          <ContinueWatchingCard
-            {item}
-            busy={busyMediaId === item.media_id}
-            compact={viewMode === 'list'}
-            timeLeft={timeLeftById.get(item.media_id) ?? null}
-            showDrop={forgottenOnly}
-            on:drop={(e) => dropItem(e.detail)}
-            on:markNext={(e) => markNextEpisodeWatched(e.detail)}
-          />
-        {/each}
-      </div>
+      {#if $isPhone || forgottenOnly}
+        <div
+          class={viewMode === 'list'
+            ? 'space-y-2.5'
+            : 'row-grid'}
+        >
+          {#each sortedItems as item (item.media_id)}
+            <ContinueWatchingCard
+              {item}
+              busy={busyMediaId === item.media_id}
+              compact={viewMode === 'list'}
+              timeLeft={timeLeftById.get(item.media_id) ?? null}
+              showDrop={forgottenOnly}
+              on:drop={(e) => dropItem(e.detail)}
+              on:markNext={(e) => markNextEpisodeWatched(e.detail)}
+            />
+          {/each}
+        </div>
+      {:else}
+        <div class="space-y-8">
+          {#if ready.length > 0}
+            <div class="space-y-3">
+              <h2 class="text-base font-bold text-white">
+                Ready to watch <span class="text-slate-400 font-semibold">{ready.length}</span>
+              </h2>
+              <div class="up-next-grid">
+                {#each ready as item (item.media_id)}
+                  <UpNextCard
+                    {item}
+                    busy={busyMediaId === item.media_id}
+                    timeLeft={timeLeftById.get(item.media_id) ?? null}
+                    on:markNext={(e) => markNextEpisodeWatched(e.detail)}
+                  />
+                {/each}
+              </div>
+            </div>
+          {/if}
+          {#if upToDate.length > 0}
+            <div class="space-y-3">
+              <h2 class="text-base font-bold text-white">
+                Up to date <span class="text-slate-400 font-semibold">{upToDate.length}</span>
+              </h2>
+              <Rail label="Up to date">
+                {#each upToDate as item (item.media_id)}
+                  <CoverLink {item} note="up to date" />
+                {/each}
+              </Rail>
+            </div>
+          {/if}
+        </div>
+      {/if}
     </ResultsGrid>
   {/if}
 </section>

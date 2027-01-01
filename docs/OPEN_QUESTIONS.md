@@ -21,6 +21,10 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | R119 | Giving a score | Chosen by Diogo out of four designs: ten numbers in two rows of five instead of ten stars; one tap gives the score. |
 | R120 | List of seasons | Chosen by Diogo out of four designs for anime, and used for TV shows too: one row per season without boxes, with the year, the episodes, the user's score and one score of a site (IMDb, else TMDB, MyAnimeList or AniList). A watched season has a green tick, and only a season in progress has a progress line. All scores are on the page of the season. |
 | R121 | Top of Board Games | Chosen by Diogo out of four designs: like Movies, only the tabs stand above the titles. Filters holds the category, players, play time, complexity and year, next to the sort order. Search (on phones) and adding a game are buttons beside the title. |
+| R122 | Continue Watching on computers | Chosen by Diogo out of five designs: "Ready to watch" shows wide pictures with the next episode, and "Up to date" is one row of small covers. Following only and Forgotten are in Filters, next to the sort order. Forgotten titles keep the cards with the drop button. Phones keep their cards. |
+| R123 | Lists | Chosen by Diogo out of five designs, for phones and computers: one row of covers per list, Favourites first. A click on the name opens the list on its own page, where titles are added, moved and removed. |
+| R124 | History | Chosen by Diogo out of five designs: on computers each day is a row, with the day on the left and its titles beside it. The dates below the week bar are gone on all sizes. |
+| R125 | Calendar | Chosen by Diogo out of five designs, for phones and computers: covers fill the days of the month, stand below their day in the week (beside it on phones), and form a grid in the list. The period is the title. Filter holds the section and, in the list, how many days to look ahead. A click on a day of the month opens its releases. |
 
 ### 2026-12-31 — Reel theme
 

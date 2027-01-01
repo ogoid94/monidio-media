@@ -48,8 +48,8 @@
     }
   }}
   on:dragend={() => canDrag && dispatch('dragEnd')}
-  class="glass-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors {selected
-    ? 'ring-1 ring-accent-400 border-accent-400/60'
+  class="py-3 border-b border-slate-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors {selected
+    ? 'bg-accent-500/10'
     : isDragOver
       ? 'border-accent-400 bg-accent-500/10'
       : ''}"
@@ -103,7 +103,7 @@
     </div>
   </div>
 
-  <div class="flex items-center justify-end gap-1.5 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-white/[0.06]">
+  <div class="flex items-center justify-end gap-1.5 shrink-0 w-full sm:w-auto">
     {#if index !== null}
       <button
         type="button"

@@ -172,7 +172,6 @@
     d.setDate(d.getDate() + i);
     return d;
   });
-  $: weekRangeLabel = `${weekDays[0].toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${weekDays[6].toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
   const todayKey = localIso(new Date());
 
@@ -309,7 +308,7 @@
 
   {#if items.length > 0}
     <!-- Sticky week strip -->
-    <div class="below-header sticky z-20 glass-card p-2">
+    <div class="below-header week-bar">
       <div class="flex items-center gap-2">
         <button
           type="button"
@@ -332,9 +331,9 @@
                 ? 'bg-accent-500/20 border-accent-400/40 text-accent-300'
                 : count > 0
                   ? 'border-transparent hover:bg-white/[0.06] text-slate-100'
-                  : 'border-transparent text-slate-600 cursor-default'} {!isActive && key === todayKey ? 'bg-white/[0.05]' : ''}"
+                  : 'border-transparent text-slate-400 cursor-default'} {!isActive && key === todayKey ? 'bg-white/[0.05]' : ''}"
             >
-              <span class="text-[10px] font-semibold {isActive ? 'text-accent-300' : 'text-slate-500'}">
+              <span class="text-xs font-semibold {isActive ? 'text-accent-300' : count > 0 ? 'text-slate-300' : 'text-slate-400'}">
                 {d.toLocaleDateString([], { weekday: 'short' })}
               </span>
               <span class="text-base font-bold leading-none">{d.getDate()}</span>
@@ -358,37 +357,34 @@
           <Icon name="chevron-right" className="w-4 h-4" />
         </button>
       </div>
-      <p class="text-center text-[10px] text-slate-500 mt-1">{weekRangeLabel}</p>
     </div>
   {/if}
 
   {#if items.length > 0}
-    <div class="space-y-8">
+    <div class="space-y-8 md:space-y-0">
       {#each dayBuckets as bucket (bucket.key)}
-        <section id="day-{bucket.key}" class="space-y-4 scroll-mt-44">
-          <div class="flex items-center gap-3">
-            <div
-              class="w-11 h-11 squircle bg-white/[0.05] border border-white/10 flex items-center justify-center text-lg font-bold text-white"
-            >
+        <section id="day-{bucket.key}" class="history-day scroll-mt-36">
+          <div class="history-date">
+            <p class="text-2xl md:text-3xl font-extrabold leading-none text-white">
               {bucket.date ? bucket.date.getDate() : '?'}
-            </div>
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-semibold text-white leading-tight">
+            </p>
+            <div>
+              <h2 class="text-sm font-semibold text-white">
                 {bucket.date
                   ? bucket.key === todayKey
                     ? 'Today'
                     : bucket.date.toLocaleDateString([], { weekday: 'long' })
                   : 'Unknown date'}
-              </p>
+              </h2>
               {#if bucket.date}
-                <p class="text-[11px] text-slate-500">
-                  {bucket.date.toLocaleDateString([], { month: 'long', year: 'numeric' })}
+                <p class="text-xs text-slate-400">
+                  {bucket.date.toLocaleDateString([], {
+                    month: 'long',
+                    year: bucket.date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+                  })}
                 </p>
               {/if}
             </div>
-            <span class="text-[11px] text-slate-500">
-              {bucket.events.length} {bucket.events.length === 1 ? 'item' : 'items'}
-            </span>
           </div>
 
           {#if viewMode === 'grid'}

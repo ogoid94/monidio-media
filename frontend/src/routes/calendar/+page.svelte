@@ -9,7 +9,8 @@
     type CalendarReleaseItem as ReleaseItem
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import CalendarDayCard from '$lib/components/tracking/CalendarDayCard.svelte';
+  import CalendarCover from '$lib/components/tracking/CalendarCover.svelte';
+  import Cover from '$lib/components/tracking/Cover.svelte';
   import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
   import {
     calendarLookaheadDays,
@@ -26,9 +27,11 @@
     addMonthsIso,
     addDaysIso,
     formatFullDayLabel,
-    formatCalendarPeriodHeading
+    formatCalendarPeriodHeading,
+    formatShortDay
   } from '$lib/utils/calendarGrid';
   import { kindTabs, type MediaKind } from '$lib/utils/media';
+  import PresetChips from '$lib/components/ui/PresetChips.svelte';
   import Sheet from '$lib/components/ui/Sheet.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
@@ -71,7 +74,7 @@
   function syncUrl() {
     const params = new URLSearchParams();
     if (view !== 'month') params.set('view', view);
-    if (anchorDate) params.set('date', anchorDate);
+    if (anchorDate && view !== 'list') params.set('date', anchorDate);
     if (view === 'list') params.set('days', String(lookaheadDays));
     const qs = params.toString();
     goto(qs ? `?${qs}` : '/calendar', { replaceState: true, noScroll: true, keepFocus: true });
@@ -82,7 +85,7 @@
     loading = true;
     error = null;
 
-    const listStart = view === 'list' ? (anchorDate || todayIso()) : undefined;
+    const listStart = view === 'list' ? todayIso() : undefined;
     const listEnd = listStart ? addDaysIso(listStart, lookaheadDays) : undefined;
 
     try {
@@ -144,11 +147,7 @@
   function navigatePeriod(delta: number) {
     const base = anchorDate || calendarData?.reference_date || todayIso();
     anchorDate =
-      view === 'week'
-        ? addDaysIso(base, delta * 7)
-        : view === 'list'
-          ? addDaysIso(base, delta * lookaheadDays)
-          : addMonthsIso(base, delta);
+      view === 'week' ? addDaysIso(base, delta * 7) : addMonthsIso(base, delta);
     syncUrl();
     loadCalendar();
   }
@@ -166,16 +165,21 @@
 
   $: releaseOnlyDays = filteredDays.filter((d) => d.items.length > 0);
 
-  // On phones the month list starts at today; earlier days are one tap away
-  let showEarlier = false;
-  $: earlierDays = releaseOnlyDays.filter((d) => d.date < today);
-  $: hidesEarlier =
-    !showEarlier && earlierDays.length > 0 && earlierDays.length < releaseOnlyDays.length;
-  $: agendaDays = hidesEarlier
-    ? releaseOnlyDays.filter((d) => d.date >= today)
-    : releaseOnlyDays;
+  let filterOpen = false;
+  $: holdsToday =
+    !calendarData ||
+    (view === 'month'
+      ? calendarData.reference_date.slice(0, 7) === today.slice(0, 7)
+      : calendarData.start_date <= today && today <= calendarData.end_date);
 
-  $: totalVisibleReleases = filteredDays.reduce((acc, d) => acc + d.items.length, 0);
+  const weekday = (iso: string) => WEEKDAYS[(new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7];
+
+  $: releaseProps = (item: ReleaseItem) => ({
+    item,
+    canQuickWatch: item.can_mark_watched && item.release_date <= today,
+    watched: item.is_watched || Boolean(watchedItemIds[item.id]),
+    busy: Boolean(busyItemIds[item.id])
+  });
 
   onMount(() => {
     const urlView = $page.url.searchParams.get('view');
@@ -198,81 +202,95 @@
   <title>Calendar - Monidio Media</title>
 </svelte:head>
 
-<section class="space-y-6">
-  <!-- Header & View Controls -->
-  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-    <div>
-      <h1 class="page-title">Release Calendar</h1>
-    </div>
-
-    <div class="flex md:flex-wrap items-center gap-2 md:gap-3">
-      <!-- Period Navigation -->
-      <div class="glass-inset p-1 inline-flex items-center md:gap-1 shrink-0">
-        <button
-          type="button"
-          on:click={() => navigatePeriod(-1)}
-          aria-label="Previous period"
-          class="p-2 sm:p-1.5 squircle text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
-        >
-          <Icon name="chevron-left" className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          on:click={goToToday}
-          class="px-3 h-8 sm:h-7 squircle text-xs font-semibold text-slate-200 hover:text-accent-300 hover:bg-white/[0.06] transition-colors"
-        >
-          Today
-        </button>
-        <button
-          type="button"
-          on:click={() => navigatePeriod(1)}
-          aria-label="Next period"
-          class="p-2 sm:p-1.5 squircle text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
-        >
-          <Icon name="chevron-right" className="w-4 h-4" />
-        </button>
-      </div>
-
-      <!-- Month / Week / List View Switcher -->
-      <SegmentedTabs
-        label="Calendar view"
-        className="max-md:flex-1 fill-row"
-        tabs={[
-          { id: 'month', label: 'Month' },
-          { id: 'week', label: 'Week' },
-          { id: 'list', label: 'List' }
-        ]}
-        value={view}
-        on:change={(e) => handleViewChange(e.detail)}
-      />
-    </div>
-  </div>
-
-  <!-- Subheader: Current Period Label + Section Filter Pills -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <h2 class="text-base sm:text-lg font-bold text-white">
+<section class="space-y-4 md:space-y-6">
+  <div class="page-header">
+    <div class="flex items-center justify-between gap-2">
+      <h1 class="page-title truncate {view === 'week' ? 'max-md:!text-lg' : ''}" aria-live="polite">
         {formatCalendarPeriodHeading(calendarData, view)}
-      </h2>
-      {#if !loading}
-        <span class="px-2.5 py-0.5 squircle-sm text-xs font-semibold bg-accent-500/20 text-accent-300 border border-accent-400/30">
-          {totalVisibleReleases} {totalVisibleReleases === 1 ? 'release' : 'releases'}
-        </span>
-      {/if}
+      </h1>
+      <div class="flex items-center gap-1.5 shrink-0">
+        {#if view !== 'list'}
+          {#if !holdsToday}
+            <button type="button" on:click={goToToday} class="glass-control">Today</button>
+          {/if}
+          <button
+            type="button"
+            on:click={() => navigatePeriod(-1)}
+            aria-label="Previous {view}"
+            class="period-arrow"
+          >
+            <Icon name="chevron-left" className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            on:click={() => navigatePeriod(1)}
+            aria-label="Next {view}"
+            class="period-arrow"
+          >
+            <Icon name="chevron-right" className="w-5 h-5" />
+          </button>
+        {/if}
+        <div class="relative">
+          <button
+            type="button"
+            on:click={() => (filterOpen = !filterOpen)}
+            aria-haspopup="dialog"
+            aria-expanded={filterOpen}
+            aria-label={sectionFilter ? 'Filter, 1 in use' : 'Filter'}
+            title="Filter"
+            class="glass-control icon-action {sectionFilter ? 'glass-control-active' : ''}"
+          >
+            <Icon name="filter" className="w-[18px] h-[18px]" />
+          </button>
+          {#if filterOpen}
+            <Sheet
+              title="Filter"
+              width={320}
+              align="right"
+              className="md:!p-4"
+              on:close={() => (filterOpen = false)}
+            >
+              <div class="space-y-4">
+                <PresetChips
+                  label="Section"
+                  options={sectionTabs.filter((t) => t.id).map((t) => ({ value: t.id, label: t.label }))}
+                  bind:value={sectionFilter}
+                />
+                {#if view === 'list'}
+                  <div role="group" aria-label="Look ahead">
+                    <span class="block text-xs font-semibold text-slate-300 mb-1.5">Look ahead</span>
+                    <div class="flex flex-wrap gap-1.5">
+                      {#each CALENDAR_LOOKAHEAD_OPTIONS as days (days)}
+                        <button
+                          type="button"
+                          aria-pressed={lookaheadDays === days}
+                          on:click={() => handleLookaheadChange(days)}
+                          class="filter-chip {lookaheadDays === days ? 'glass-control-active font-bold' : ''}"
+                        >
+                          {days} days
+                        </button>
+                      {/each}
+                    </div>
+                  </div>
+                {/if}
+              </div>
+            </Sheet>
+          {/if}
+        </div>
+      </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2.5">
-      {#if view === 'list'}
-        <SegmentedTabs
-          label="Look-ahead window"
-          tabs={CALENDAR_LOOKAHEAD_OPTIONS.map((days) => ({ id: days, label: `${days}d` }))}
-          value={lookaheadDays}
-          on:change={(e) => handleLookaheadChange(e.detail)}
-        />
-      {/if}
-
-      <SegmentedTabs label="Section" tabs={sectionTabs} bind:value={sectionFilter} />
-    </div>
+    <SegmentedTabs
+      label="Calendar view"
+      className="page-tabs"
+      tabs={[
+        { id: 'month', label: 'Month' },
+        { id: 'week', label: 'Week' },
+        { id: 'list', label: 'List' }
+      ]}
+      value={view}
+      on:change={(e) => handleViewChange(e.detail)}
+    />
   </div>
 
   {#if loading}
@@ -293,118 +311,93 @@
       </button>
     </div>
   {:else if view === 'month'}
-    <!-- Desktop 7-Column Month Grid -->
-    <div class="hidden md:block space-y-2">
-      <div class="grid grid-cols-7 gap-2 px-1">
+    <div>
+      <div class="calendar-month mb-1.5" aria-hidden="true">
         {#each WEEKDAYS as dayName}
-          <div class="text-center bento-label py-1">
-            {dayName}
-          </div>
+          <div class="text-center text-xs font-semibold text-slate-400">{dayName}</div>
         {/each}
       </div>
-
-      <div class="grid grid-cols-7 gap-2">
+      <div class="calendar-month">
         {#each filteredDays as day (day.date)}
-          {@const dayNum = Number(day.date.slice(8, 10))}
-          <div
-            class="glass-card p-2.5 squircle min-h-[132px] flex flex-col gap-1.5 transition-all {day.is_today
-              ? 'border-accent-400/50 bg-accent-500/10 ring-1 ring-accent-400/30'
-              : day.is_current_month
-                ? ''
-                : 'opacity-75'}"
+          {@const count = day.items.length}
+          <svelte:element
+            this={count > 0 ? 'button' : 'div'}
+            type={count > 0 ? 'button' : undefined}
+            role={count > 0 ? 'button' : undefined}
+            on:click={() => count > 0 && (expandedDayDate = day.date)}
+            aria-label={count > 0
+              ? `${formatFullDayLabel(day.date)}: ${day.items.map((i) => i.title).join(', ')}`
+              : undefined}
+            data-on-dark={count > 0 || undefined}
+            class="calendar-day {day.is_current_month ? '' : 'calendar-day-other'} {day.is_today
+              ? 'calendar-day-today'
+              : ''}"
           >
-            <div class="flex items-center justify-between">
-              <span
-                class="text-xs font-bold {day.is_today
-                  ? 'px-2 py-0.5 squircle-sm bg-accent-500 text-white'
-                  : day.is_current_month
-                    ? 'text-slate-200'
-                    : 'text-slate-300'}"
-              >
-                {dayNum}
+            {#if count > 0}
+              <span class="absolute inset-0 flex gap-0.5">
+                {#each day.items.slice(0, 2) as item, i (item.id)}
+                  <Cover
+                    path={item.poster_path}
+                    kind={item.kind}
+                    size="w300"
+                    className="flex-1 min-w-0 h-full !border-0 {i > 0 ? 'max-md:hidden' : ''}"
+                    imageClass="object-[50%_25%]"
+                  />
+                {/each}
               </span>
-              {#if day.items.length > 0}
-                <span class="text-[10px] text-slate-400">{day.items.length}</span>
-              {/if}
-            </div>
-
-            <div class="space-y-1.5">
-              {#each day.items.slice(0, 3) as item (item.id)}
-                <CalendarReleaseItem {item} variant="cell" />
-              {/each}
-              {#if day.items.length > 3}
-                <button
-                  type="button"
-                  on:click={() => (expandedDayDate = day.date)}
-                  class="w-full text-left px-1.5 py-1 squircle text-[10px] font-semibold text-accent-300 hover:bg-accent-500/15 transition-colors"
-                >
-                  +{day.items.length - 3} more
-                </button>
-              {/if}
-            </div>
-          </div>
+              <span class="calendar-shade"></span>
+            {/if}
+            <span class="calendar-number">{Number(day.date.slice(8, 10))}</span>
+            {#if count > 1}
+              <span class="calendar-more md:hidden">+{count - 1}</span>
+            {/if}
+            {#if count > 2}
+              <span class="calendar-more max-md:hidden">+{count - 2}</span>
+            {/if}
+          </svelte:element>
         {/each}
       </div>
-    </div>
-
-    <!-- Mobile Month Agenda View (< md) -->
-    <div class="md:hidden space-y-3">
       {#if releaseOnlyDays.length === 0}
-        <div class="glass-card p-8 text-center space-y-2">
-          <p class="text-sm font-semibold text-white">No upcoming releases this month</p>
-          <p class="text-xs text-slate-400">
-            Follow airing TV shows, anime, or upcoming movies and video games to see them on your calendar.
-          </p>
-        </div>
-      {:else}
-        {#if hidesEarlier}
-          <button
-            type="button"
-            on:click={() => (showEarlier = true)}
-            class="glass-control w-full justify-center"
-          >
-            Show {earlierDays.length} earlier {earlierDays.length === 1 ? 'day' : 'days'}
-          </button>
-        {/if}
-        {#each agendaDays as day (day.date)}
-          <CalendarDayCard {day} compact>
-            {#each day.items as item (item.id)}
-              <CalendarReleaseItem
-                {item}
-                variant="agenda"
-                canQuickWatch={item.can_mark_watched && item.release_date <= today}
-                watched={item.is_watched || Boolean(watchedItemIds[item.id])}
-                busy={Boolean(busyItemIds[item.id])}
-                on:quickWatch={(e) => handleQuickWatch(e.detail)}
-              />
-            {/each}
-          </CalendarDayCard>
-        {/each}
+        <p class="pt-5 text-center text-sm text-slate-400">
+          No releases this month. Follow shows, anime, movies or video games to see them here.
+        </p>
       {/if}
     </div>
-  {:else if view === 'list' && releaseOnlyDays.length === 0}
+  {:else if view === 'week'}
+    <div class="calendar-week">
+      {#each filteredDays as day (day.date)}
+        <div class="calendar-week-day">
+          <h2 class="calendar-week-date" aria-label={formatFullDayLabel(day.date)}>
+            <span class="text-slate-400 font-medium">{weekday(day.date)}</span>
+            <span class="text-lg font-bold {day.is_today ? 'calendar-today' : 'text-white'}">
+              {Number(day.date.slice(8, 10))}
+            </span>
+          </h2>
+          <div class="calendar-week-covers">
+            {#each day.items as item (item.id)}
+              <CalendarCover {...releaseProps(item)} on:quickWatch={(e) => handleQuickWatch(e.detail)} />
+            {/each}
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else if releaseOnlyDays.length === 0}
     <div class="glass-card p-10 text-center space-y-2">
-      <p class="text-sm font-semibold text-white">No releases scheduled in this period</p>
+      <p class="text-sm font-semibold text-white">No releases in the next {lookaheadDays} days</p>
       <p class="text-xs text-slate-400">
         Follow airing TV shows, anime, or upcoming movies and video games to see them here.
       </p>
     </div>
   {:else}
-    <!-- Week: every day. List: only days with releases. -->
-    <div class="space-y-3">
-      {#each view === 'week' ? filteredDays : releaseOnlyDays as day (day.date)}
-        <CalendarDayCard {day}>
-          {#each day.items as item (item.id)}
-            <CalendarReleaseItem
-              {item}
-              variant="row"
-              canQuickWatch={item.can_mark_watched && item.release_date <= today}
-              watched={item.is_watched || Boolean(watchedItemIds[item.id])}
-              busy={Boolean(busyItemIds[item.id])}
-              on:quickWatch={(e) => handleQuickWatch(e.detail)}
-            />
-          {/each}
-        </CalendarDayCard>
+    <div class="calendar-list">
+      {#each releaseOnlyDays as day (day.date)}
+        {#each day.items as item (item.id)}
+          <CalendarCover
+            {...releaseProps(item)}
+            day={formatShortDay(day.date, today)}
+            on:quickWatch={(e) => handleQuickWatch(e.detail)}
+          />
+        {/each}
       {/each}
     </div>
   {/if}
@@ -414,18 +407,11 @@
   <Sheet title={formatFullDayLabel(expandedDay.date)} modal on:close={() => (expandedDayDate = null)}>
     <div slot="header" class="min-w-0">
       <p class="text-base font-bold text-white truncate">{formatFullDayLabel(expandedDay.date)}</p>
-      <p class="text-xs text-slate-400">{expandedDay.items.length} releases</p>
+      <p class="text-xs text-slate-400">{expandedDay.items.length} {expandedDay.items.length === 1 ? 'release' : 'releases'}</p>
     </div>
     <div class="space-y-2">
       {#each expandedDay.items as item (item.id)}
-        <CalendarReleaseItem
-          {item}
-          variant="row"
-          canQuickWatch={item.can_mark_watched && item.release_date <= today}
-          watched={item.is_watched || watchedItemIds[item.id]}
-          busy={Boolean(busyItemIds[item.id])}
-          on:quickWatch={(e) => handleQuickWatch(e.detail)}
-        />
+        <CalendarReleaseItem {...releaseProps(item)} on:quickWatch={(e) => handleQuickWatch(e.detail)} />
       {/each}
     </div>
   </Sheet>

@@ -2,6 +2,7 @@
   import { tilt } from '$lib/actions/tilt';
   import { tmdbImageUrl } from '$lib/utils/media';
   import BoxCover from './BoxCover.svelte';
+  import Overview from './Overview.svelte';
 
   export let title: string;
   export let posterPath: string | null | undefined = null;
@@ -9,7 +10,6 @@
   export let status: string | null | undefined = null;
   export let type: string | null | undefined = null;
   export let isAdult = false;
-  export let tagline: string | null | undefined = null;
   export let subtitle: string | null | undefined = null;
   export let overview: string | null | undefined = null;
   export let genres: string[] = [];
@@ -20,13 +20,6 @@
   /** Show the whole picture in a square frame: the covers of board games have no common shape. */
   export let boxCover = false;
   export let blurOverview = false;
-
-  let overviewRevealed = false;
-  let lastTitle = '';
-  $: if (title !== lastTitle) {
-    lastTitle = title;
-    overviewRevealed = false;
-  }
 
   $: backdropUrl = tmdbImageUrl(backdropPath, 'original');
   $: posterUrl = tmdbImageUrl(posterPath, compactPoster ? 'w300' : 'w500');
@@ -71,7 +64,7 @@
     <!-- Interactive 3D Tilt Poster (2:3 or square, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-24 sm:w-36 md:w-44' : boxCover ? 'w-32 sm:w-56 md:w-[270px]' : 'w-28 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-start bg-[#181213]"
+      class="{compactPoster ? 'w-24 sm:w-36 md:w-44' : boxCover ? 'max-sm:cover-half sm:w-56 md:w-[270px]' : 'max-sm:cover-half sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-start bg-[#181213]"
     >
       {#if posterUrl && !posterFailed && boxCover}
         <BoxCover url={posterUrl} alt={title} on:error={() => (posterFailed = true)} />
@@ -105,7 +98,8 @@
               18+
             </span>
           {/if}
-          {#if status}
+          <!-- "Released" says nothing beside a date -->
+          {#if status && status !== 'Released'}
             <span class="meta-chip">{status}</span>
           {/if}
           {#if type && type !== 'Scripted'}
@@ -119,11 +113,13 @@
           <p class="text-sm text-slate-400 mt-1">{subtitle}</p>
         {/if}
 
-        {#if tagline}
-          <p class="text-sm italic text-accent-300/85 mt-1 font-medium">"{tagline}"</p>
+        <slot name="meta-top" />
+
+        {#if genres.length > 0}
+          <p class="text-xs text-slate-400 mt-1 line-clamp-3" title={genres.join(', ')}>{genres.join(', ')}</p>
         {/if}
 
-        <slot name="meta-top" />
+        <slot name="meta-bottom" />
       </div>
 
       <slot name="badges" />
@@ -136,37 +132,8 @@
       <!-- Community Ratings Consensus Row -->
       <slot name="ratings" />
 
-      <!-- Genres -->
-      {#if genres && genres.length > 0}
-        <div class="flex flex-wrap gap-1.5">
-          {#each genres as g (g)}
-            <span class="meta-chip">{g}</span>
-          {/each}
-        </div>
-      {/if}
-
       {#if cleanedOverview}
-        {#if blurOverview && !overviewRevealed}
-          <div class="pt-1 max-w-4xl">
-            <button
-              type="button"
-              on:click={() => (overviewRevealed = true)}
-              title="Click to reveal description"
-              class="text-left block w-full group"
-            >
-              <p class="text-sm text-slate-300 leading-relaxed whitespace-pre-line blur-sm select-none group-hover:opacity-85 transition-all">
-                {cleanedOverview}
-              </p>
-              <span class="inline-block mt-1.5 meta-chip !text-[11px] text-accent-300">
-                Spoiler hidden — click to reveal
-              </span>
-            </button>
-          </div>
-        {:else}
-          <p class="text-sm text-slate-300 leading-relaxed pt-1 max-w-4xl whitespace-pre-line">
-            {cleanedOverview}
-          </p>
-        {/if}
+        <Overview text={cleanedOverview} spoiler={blurOverview} />
       {/if}
 
       {#if directorsOrCreators && directorsOrCreators.length > 0}

@@ -126,9 +126,10 @@ export function getDaysUntilAirDate(airDate: string | null | undefined): number 
   return days >= 0 ? days : null;
 }
 
+/** Short amount, e.g. "$910M" or "$1.2B". */
 export function formatUsdCurrency(amount: number | null | undefined): string | null {
   if (!amount || amount <= 0) return null;
-  return `$${amount.toLocaleString('en-US')}`;
+  return `$${formatCompact(amount)}`;
 }
 
 /** Format a watch duration, e.g. "45 min", "6 h 20 min" or "42 h". */

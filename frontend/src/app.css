@@ -101,6 +101,7 @@
   .back-pill,
   .season-pill,
   .quick-add,
+  .status-button,
   .rail-arrow,
   .nav-pill,
   .search-field,
@@ -344,6 +345,10 @@
   .media-grid,
   .media-grid-compact {
     @apply grid grid-cols-2 gap-x-3.5 gap-y-5;
+  }
+  /* A cover as wide as in .media-grid on phones: half of the page */
+  .cover-half {
+    width: calc((100vw - 2rem - 0.875rem) / 2);
   }
   /* Wide cards (titles in progress, seasons) and wide pictures (history) */
   .row-grid {
@@ -643,7 +648,36 @@ html.light .hover\:bg-white\/10:hover {
   }
 
   /* Button on a poster card: beside the title on phones, on the poster on computers */
-  /* On phones the top corner of the cover, in the colours of LIBRARY_STATUS_DOT */
+  /* The colour of each status, as in LIBRARY_STATUS_DOT */
+  [data-status] {
+    --status: #94a3b8;
+  }
+  [data-status='plan_to_watch'] {
+    --status: #22d3ee;
+  }
+  [data-status='watching'] {
+    --status: #fbbf24;
+  }
+  [data-status='completed'] {
+    --status: #34d399;
+  }
+  /* The main button of a title's page; crimson until the title has a status */
+  .status-button {
+    @apply w-full md:w-auto md:min-w-[13rem] h-11 md:h-10 px-4 inline-flex items-center justify-center gap-2 text-sm font-bold touch-manipulation transition;
+    color: #ffffff;
+    background-color: #c9233c;
+  }
+  .status-button[data-status] {
+    color: #120e0f;
+    background-color: var(--status);
+  }
+  .status-button:hover {
+    filter: brightness(1.08);
+  }
+  .glass-control.icon-action {
+    @apply w-12 h-11 md:w-11 md:h-10 px-0 shrink-0;
+  }
+  /* On phones the top corner of the cover, in the colour of the status */
   .quick-add {
     @apply relative w-11 h-11 inline-flex items-center justify-center touch-manipulation transition-colors;
     color: #f5efee;
@@ -656,16 +690,7 @@ html.light .hover\:bg-white\/10:hover {
     }
     .quick-add[data-status] {
       color: #120e0f;
-      background-color: #94a3b8;
-    }
-    .quick-add[data-status='plan_to_watch'] {
-      background-color: #22d3ee;
-    }
-    .quick-add[data-status='watching'] {
-      background-color: #fbbf24;
-    }
-    .quick-add[data-status='completed'] {
-      background-color: #34d399;
+      background-color: var(--status);
     }
     /* Shelves have smaller cards */
     .rail .quick-add {
@@ -702,17 +727,6 @@ html.light .hover\:bg-white\/10:hover {
     .hero-body > .hero-title {
       grid-column: 2;
       align-self: center;
-    }
-    /* Buttons of a title in even rows */
-    .tracking-bar > * {
-      flex: 1 1 40%;
-    }
-    .tracking-bar > .mark-row {
-      flex-basis: 100%;
-    }
-    .tracking-bar > * > button:only-child,
-    .tracking-bar > .relative > button:first-child {
-      width: 100%;
     }
     .fill-row {
       align-self: stretch;
@@ -898,33 +912,39 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
 
-  /* Scores of a title: two even columns on phones, one row on larger screens */
-  .score-row {
-    @apply grid grid-cols-2 gap-2 items-center sm:flex sm:flex-wrap sm:gap-2.5;
+  /* Facts of a title: two tiles in a row on phones, all in one row on larger screens */
+  .fact-tiles {
+    @apply grid grid-cols-2 md:grid-flow-col md:auto-cols-fr md:grid-cols-none gap-2.5 md:gap-4;
   }
-  .score-votes {
-    @apply text-[11px] text-slate-400;
-  }
-  @media (max-width: 639px) {
-    .score-row > .rating-input {
+  @media (max-width: 1023px) {
+    .fact-tiles > :last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
+  }
+
+  /* Scores of a title: a grid of four columns without boxes on phones, one row on larger screens */
+  .score-row {
+    @apply grid grid-cols-4 gap-x-2 gap-y-1 items-center sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2;
+  }
+  .score {
+    @apply inline-flex items-center gap-1.5 min-h-9 min-w-0 text-[15px] font-bold text-slate-100 whitespace-nowrap transition-opacity;
+  }
+  a.score:hover {
+    opacity: 0.75;
+  }
+  @media (max-width: 639px) {
+    .score-row > .rating-input,
     .score-row > .glass-control {
-      justify-content: flex-start;
-      padding: 0 0.625rem;
-      min-width: 0;
-      white-space: nowrap;
+      grid-column: 1 / -1;
     }
-    .score-row > .glass-control .score-logo {
-      display: flex;
-      justify-content: center;
-      width: 2.5rem;
-      flex-shrink: 0;
+    /* Your score: a plain line above the sites, the number at its end */
+    .score-row > .rating-input > .glass-control {
+      @apply w-full h-11 px-0 justify-start text-[15px];
+      background: none;
+      border-color: transparent;
     }
-    .score-row .score-votes {
-      margin-left: auto;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .score-row > .rating-input .rating-value {
+      @apply ml-auto text-[17px];
     }
   }
 
@@ -1060,8 +1080,7 @@ html.light .hover\:bg-white\/10:hover {
     font-size: 13px;
   }
   .text-\[11px\],
-  .filter-chip,
-  .score-votes {
+  .filter-chip {
     font-size: 13.5px;
   }
   .text-\[13px\] {

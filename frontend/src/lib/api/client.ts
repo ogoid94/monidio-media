@@ -50,7 +50,6 @@ export type IngestionRunsResponse = components['schemas']['IngestionRunsResponse
 export type ScreenCardItem = components['schemas']['ScreenCardItem'];
 export type ScreenRecommendationItem = components['schemas']['ScreenRecommendationItem'];
 export type ExternalRatingItem = components['schemas']['ExternalRatingItem'];
-export type WatchProvidersResponse = components['schemas']['WatchProvidersResponse'];
 export type MovieDetailResponse = components['schemas']['MovieDetailResponse'];
 export type ShowDetailResponse = components['schemas']['ShowDetailResponse'];
 export type ActorCreditItem = components['schemas']['ActorCreditItem'];

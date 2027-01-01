@@ -10,7 +10,7 @@ Status: approved 2026-10-22 (R64). Implemented phase by phase on `feat/ui-revamp
 |---|---|---|
 | 1 | Design tokens, tilt action, app shell (layout, desktop dock, mobile nav, header/search) | §2–§4 |
 | 2 | Shared tracking components | §5 |
-| 3 | Detail pages (hero, tilt poster, bento grid) | §6 |
+| 3 | Detail pages (hero, tilt poster, fact tiles) | §6 |
 | 4 | Discovery, catalog, calendar, stats, lists, history, settings, admin, about | §7 |
 
 Decisions taken when adopting this spec (R64, updated by R69):
@@ -37,7 +37,7 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 4. **SPA Architecture**: Keep `@sveltejs/adapter-static` rules (no `+page.server.ts` or
    `+server.ts`).
 5. **Component Props Preservation**: Shared components in `src/lib/components/tracking/`
-   (`MediaCard`, `StatusPicker`, `RatingInput`, `ListPicker`, `FollowToggle`,
+   (`MediaCard`, `StatusPicker`, `RatingInput`, `ListPicker`, `TrackingBar`,
    `NotesEditor`, `ProgressBar`, `FilterPanel`, `RangeSlider`,
    `EpisodeScoreHeatmap`, `AnimeSeasonComparison`, `ScreenSectionView`) must
    keep their existing exported props and dispatched events (new optional props allowed).
@@ -64,8 +64,9 @@ Rules for phones (below 1024 px unless noted):
   and rows take two lines before they are cut.
 - **Rows that scroll sideways** (tabs, Hide) fade out at the right end while there is more
   (`edgeFade.ts`).
-- **Scores:** `.score-row` puts the scores of a title in two even columns below 640 px, with short
-  vote counts (`ScoreVotes.svelte`).
+- **Scores:** `.score-row` shows the scores of a title as logo and number without boxes
+  (`Score.svelte`), four in a row below 640 px, with the user's own score on a line above. Votes and
+  the scale are in the tooltip.
 - **Sideways rows:** use `.rail`. It runs to the edges of the screen or card.
 - **Menus and windows:** always `Sheet.svelte`. On phones it slides up from the bottom and closes with
   the back button, a swipe down, the X or a tap outside; on computers it is a popover or a centred
@@ -142,6 +143,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   (`.flat-phone`), so that the titles start high on the screen.
 - The sections of a title's page have a line between them instead of a box around each
   (`.flat-section`).
+- On a title's page the cover is as wide as in a list (`.cover-half`), with the date, length, genres
+  and scenes in the credits beside it. The summary shows three lines until it is clicked (`Overview.svelte`). The cast comes next.
 - `<main>` keeps clear of the bar and the safe area (`safe-pb-main`).
 
 ### 4.4 Width and rows
@@ -158,11 +161,10 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.1 `StatusPicker.svelte`
 
-- Trigger `.glass-control` with an 8px glowing dot + status label (`Add to Library` with a
-  neutral dot when `null`) + chevron.
-- Dots: `plan_to_watch` cyan-400, `watching` amber-400, `completed` emerald-400, `dropped`
-  rose-400, each with a matching `shadow-[0_0_8px_…]` glow.
-- Menu in a `Sheet` (see 2.2): allowed statuses with dot, label, check on the
+- Trigger `.status-button`: the symbol and name of the status on its colour, with the number of watches
+  from the second one; crimson `Add to Library` when `null`.
+- Symbols and colours: `LIBRARY_STATUS_ICON`, `LIBRARY_STATUS_TEXT`; `[data-status]` sets `--status`.
+- Menu in a `Sheet` (see 2.2): allowed statuses with symbol, label, check on the
   active one (`bg-indigo-500/20 border-indigo-400/30`); `Remove from Library` at the bottom
   when tracked (calls `POST /api/v1/watch-events/unwatch` with `{ media_id }` before
   `DELETE /api/v1/library/{media_id}` so all watched episodes/plays are cleared).
@@ -179,9 +181,10 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   rated → `DELETE /api/v1/ratings/{media_id}`.
 - Keyboard: stars are buttons with `aria-label="Rate N out of 10"`; Escape closes.
 
-### 5.3 `ListPicker.svelte` & `FollowToggle.svelte`
+### 5.3 `TrackingBar.svelte`
 
-- Triggers `.glass-control`, active `.glass-control-active`; the lists open in a `Sheet`.
+- One row without a box: `StatusPicker`, `ListPicker` (an icon, a heart for a favourite) and three dots,
+  whose menu holds mark as watched or watch again, follow, owned and wishlist, and unwatch.
 
 ### 5.4 `MediaCard.svelte`
 
@@ -189,10 +192,11 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
 - Overlaid badges: `bg-[#06070b]/85 border-white/15` pills (and `bg-rose-600/90` for 18+).
-- Phones: the quick add button fills the top right corner of the cover (`.quick-add`). Its colour is the
-  status (planned cyan, watching amber, completed green, dropped grey; dark with a plus when the title is
-  not in the library). Below it stand the title in two lines and one line with the next episode or the
-  status in a short form, the year and the score.
+- Phones: the quick add button fills the top right corner of the cover (`.quick-add`). Its symbol
+  and colour are the status: planned a cyan bookmark, watching a filled amber bookmark, completed a green
+  check, dropped a grey X on a faded cover without colour; dark with a plus when the title is not in the
+  library (`LIBRARY_STATUS_ICON`). The menu shows the same symbols. Below the cover stand the title in two
+  lines and one line with the next episode, the year and the score.
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 
@@ -207,7 +211,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   `bg-emerald-500/14`, `bg-teal-500/14`, `bg-sky-500/14`, `bg-amber-500/14`,
   `bg-orange-500/14`, `bg-rose-500/15`) with glowing borders and light text.
 
-## 6. Detail Pages — Hero & Bento Grid
+## 6. Detail Pages — Hero & Facts
 
 Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
 `tv/[id]/season/[n]`, `anime/[anilistId]/season/[n]`.
@@ -220,9 +224,7 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
 2. **Tilt poster**: `w-36 sm:w-44 md:w-[230px]` (or `w-28 sm:w-36 md:w-44` when compact)
    `aspect-[2/3] rounded-[16px] border-white/15 shadow-2xl relative` with `use:tilt`
    (disabled on touch/coarse pointers). No overlay buttons on the poster.
-3. **Tracker bar** `.glass-inset p-2.5 relative z-30 flex flex-wrap gap-2.5`: StatusPicker,
-   FollowToggle, RatingInput, ListPicker, and the primary `Mark Watched` / `+ Rewatch`
-   (`.btn-primary-action`, `w-full sm:w-auto sm:ml-auto` wrapper with `flex-1 sm:flex-initial`). On season detail pages (`tv/[id]/season/[n]` and
+3. **Tracker bar**: see 5.3. On season detail pages (`tv/[id]/season/[n]` and
    `anime/[anilistId]/season/[n]`), the Reddit season discussion link is a compact icon-only
    `.glass-control !w-9 !px-0` button (`sm:ml-auto`), and watched episode badges (`✓ Watched` /
    `✓ {count}×`) sit in the episode's top header row next to the title rather than between the
@@ -231,18 +233,12 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    for Anime) as `.glass-control` links. Trailer and Reddit move to §6.2 card 3.
 5. **Genres** as `.meta-chip`; synopsis below.
 
-### 6.2 3-Column Bento Row (Movie, TV, Anime)
+### 6.2 Facts (Movie, TV, Anime)
 
-`grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch`; each card
-`glass-card p-6 flex flex-col justify-start` (content top-aligned under `.bento-label`).
-
-1. **Box Office** (Movies): Budget / Revenue rows; when both > 0, a divider and a
-   `{(revenue / budget).toFixed(2)}x ROI` badge with a thin bar. **TV / Anime**: broadcast
-   metrics (status, episodes, runtime, season/year, source).
-2. **Production**: companies / studios / networks as `.meta-chip`, then countries.
-3. **Audio & Languages** (spoken languages / origin country as `.meta-chip`), then
-   **Watch & Discuss** (`pt-4 mt-4 border-t border-white/[0.07]`): `Watch Trailer` (if
-   `trailer_url`) and `Reddit` (Google search scoped to Reddit) as `.glass-control` buttons.
+`FactTiles.svelte`: up to four `.glass-inset` tiles (two in a row on phones, one row on computers), each a
+label, a value and a line of smaller facts. Movies: box office with its ratio to the budget, budget, makers
+and countries, languages. TV: first aired, episodes, makers, languages. Anime: season, episodes, makers,
+source. Unknown facts have no tile. The trailer and Reddit buttons stand below.
 
 ## 7. Catalog, Discovery, Calendar, Stats & Utility Routes
 

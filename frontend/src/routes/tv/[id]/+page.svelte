@@ -13,10 +13,9 @@
   import TrackingBar from '$lib/components/tracking/TrackingBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
-  import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
+  import FactTiles from '$lib/components/tracking/FactTiles.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
-  import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
@@ -141,28 +140,25 @@
       backdropPath={show.backdrop_path}
       status={show.status}
       type={show.type}
-      tagline={show.tagline}
       overview={show.overview}
       genres={show.genres ?? []}
       directorsOrCreators={show.creators ?? []}
       directorsOrCreatorsLabel="Created by:"
     >
       <svelte:fragment slot="meta-top">
-        <p class="text-xs text-slate-400 mt-2 flex items-center gap-2 flex-wrap">
-          {#if show.first_air_date}
-            <span>First aired {show.first_air_date.slice(0, 4)}</span>
-          {:else if show.release_year}
-            <span>{show.release_year}</span>
-          {/if}
-          {#if show.number_of_seasons}
-            <span>·</span><span>{show.number_of_seasons} {show.number_of_seasons === 1 ? 'Season' : 'Seasons'}</span>
-          {/if}
-          {#if show.number_of_episodes}
-            <span>·</span><span>{show.number_of_episodes} {show.number_of_episodes === 1 ? 'Episode' : 'Episodes'}</span>
-          {/if}
-          {#if show.networks && show.networks.length > 0}
-            <span>·</span><span>{show.networks.join(', ')}</span>
-          {/if}
+        <p class="text-xs text-slate-400 mt-2">
+          {[
+            show.first_air_date ? show.first_air_date.slice(0, 4) : show.release_year,
+            show.number_of_seasons
+              ? `${show.number_of_seasons} ${show.number_of_seasons === 1 ? 'Season' : 'Seasons'}`
+              : null,
+            show.number_of_episodes
+              ? `${show.number_of_episodes} ${show.number_of_episodes === 1 ? 'Episode' : 'Episodes'}`
+              : null,
+            ...(show.networks ?? [])
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </svelte:fragment>
 
@@ -248,32 +244,31 @@
       </svelte:fragment>
     </MediaDetailHero>
 
-    <WhereToWatch kind="tv" tmdbId={show.tmdb_id} />
+    <CastStrip cast={show.cast ?? []} />
 
-    <!-- 3-Column Bento Metadata Row -->
-    <MediaBentoMeta
+    <FactTiles
       title={show.name}
       trailerUrl={show.trailer_url}
-      languages={show.spoken_languages ?? show.origin_country ?? []}
-      factsTitle="Broadcast & Format"
       facts={[
-        { label: 'Status', value: show.status },
-        { label: 'Type', value: show.type },
-        { label: 'Seasons', value: show.number_of_seasons },
-        { label: 'Episodes', value: show.number_of_episodes },
         {
-          label: 'Runtime',
-          value: show.episode_run_time?.[0] ? `${show.episode_run_time[0]} min` : null
+          label: 'First aired',
+          value: show.first_air_date ? formatIsoDateLong(show.first_air_date) : null,
+          sub: show.first_air_date ? show.status : null
         },
         {
-          label: 'First Aired',
-          value: show.first_air_date ? formatIsoDateLong(show.first_air_date) : null
+          label: 'Episodes',
+          value: show.number_of_episodes,
+          sub: show.episode_run_time?.[0] ? `${show.episode_run_time[0]} min each` : null
+        },
+        {
+          label: 'Made by',
+          value: (show.production_companies ?? []).map((c) => c.name).join(', '),
+          sub: (show.production_countries ?? []).join(', ')
+        },
+        {
+          label: 'Languages',
+          value: (show.spoken_languages ?? show.origin_country ?? []).join(', ')
         }
-      ]}
-      production={[
-        { label: 'Networks', items: show.networks ?? [] },
-        { label: 'Companies', items: (show.production_companies ?? []).map((c) => c.name) },
-        { label: 'Countries', items: show.production_countries ?? [] }
       ]}
     />
 
@@ -363,9 +358,6 @@
         </div>
       </div>
     {/if}
-
-    <!-- Cast Section with Portrait Cards -->
-    <CastStrip cast={show.cast ?? []} />
 
     <!-- More Like This Section -->
     <SimilarMediaGrid items={show.similar ?? []} kind="tv" />

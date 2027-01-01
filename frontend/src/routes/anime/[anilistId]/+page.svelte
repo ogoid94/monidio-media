@@ -15,9 +15,8 @@
   import CommunityRating from '$lib/components/tracking/CommunityRating.svelte';
   import TrackingBar from '$lib/components/tracking/TrackingBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
-  import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
+  import FactTiles from '$lib/components/tracking/FactTiles.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
-  import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
@@ -264,7 +263,7 @@
 
           {#if showMetadata?.external_ratings?.length}
             <span
-              class="col-span-2 max-sm:pt-1.5 text-[11px] font-semibold text-slate-400"
+              class="col-span-full max-sm:pt-1.5 text-[11px] font-semibold text-slate-400"
               title="These ratings cover the whole show, not just this season"
             >
               Whole show
@@ -275,33 +274,31 @@
       </svelte:fragment>
     </MediaDetailHero>
 
-    {#if showMetadata}
-      <WhereToWatch kind="tv" tmdbId={showMetadata.tmdb_id} wholeShow />
-    {/if}
-
-    <!-- 3-Column Bento Metadata Row -->
-    <MediaBentoMeta
+    <FactTiles
       title={anime.display_title}
       trailerUrl={showMetadata?.trailer_url}
-      languages={[
-        anime.country_of_origin ? `Origin: ${anime.country_of_origin}` : '',
-        anime.title_native ?? ''
-      ].filter(Boolean)}
-      factsTitle="Format & Broadcast"
       facts={[
-        { label: 'Format', value: anime.format?.replace('_', ' ') },
-        { label: 'Status', value: titleCase(anime.status) },
-        { label: 'Episodes', value: anime.episodes },
-        { label: 'Runtime', value: anime.duration_min != null ? `${anime.duration_min} min` : null },
         {
           label: 'Season',
-          value: [titleCase(anime.season), anime.season_year].filter(Boolean).join(' ')
+          value: [titleCase(anime.season), anime.season_year].filter(Boolean).join(' '),
+          sub: anime.season_year ? titleCase(anime.status) : null
         },
-        { label: 'Source', value: titleCase(anime.source) }
-      ]}
-      production={[
-        { label: 'Studios', items: anime.studios ?? [] },
-        { label: 'Countries', items: anime.country_of_origin ? [anime.country_of_origin] : [] }
+        {
+          label: 'Episodes',
+          value: anime.episodes,
+          sub: [
+            anime.format?.replace('_', ' '),
+            anime.duration_min != null ? `${anime.duration_min} min` : null
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        },
+        {
+          label: 'Made by',
+          value: (anime.studios ?? []).join(', '),
+          sub: anime.country_of_origin
+        },
+        { label: 'Source', value: titleCase(anime.source), sub: anime.title_native }
       ]}
     />
 

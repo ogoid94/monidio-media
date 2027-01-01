@@ -87,8 +87,8 @@
     aria-label="{label}: {rating != null ? `${rating} out of 10` : 'Unrated'}"
   >
     <span class="text-amber-400 leading-none" aria-hidden="true">★</span>
-    <span class="text-slate-300">{label}:</span>
-    <span class="text-amber-400 font-bold">
+    <span class="text-slate-300">{label}</span>
+    <span class="rating-value text-amber-400 font-bold">
       {rating != null ? `${rating} / 10` : 'Unrated'}
     </span>
     <Icon

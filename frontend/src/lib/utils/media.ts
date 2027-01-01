@@ -257,6 +257,21 @@ export const LIBRARY_STATUS_DOT: Record<string, string> = {
   dropped: 'bg-slate-400'
 };
 
+/** The symbol of each status (Icons.svelte): one meaning each, so that it needs no words. */
+export const LIBRARY_STATUS_ICON: Record<string, string> = {
+  plan_to_watch: 'bookmark',
+  watching: 'bookmark-filled',
+  completed: 'check',
+  dropped: 'x'
+};
+
+export const LIBRARY_STATUS_TEXT: Record<string, string> = {
+  plan_to_watch: 'text-cyan-400',
+  watching: 'text-amber-400',
+  completed: 'text-emerald-400',
+  dropped: 'text-slate-400'
+};
+
 export const OWNERSHIP_LABELS: Record<Ownership, string> = {
   none: 'Not owned',
   owned: 'Owned',

@@ -596,7 +596,7 @@
 
       <svelte:fragment slot="meta-top">
         <p class="text-xs text-slate-400 mt-1">
-          {#if mainSeason?.air_date}Premiered {formatShortDate(mainSeason.air_date)} · {/if}
+          {#if mainSeason?.air_date}{formatShortDate(mainSeason.air_date)} · {/if}
           {#if countKnown}
             {displayedEpisodes.length} {displayedEpisodes.length === 1 ? 'Episode' : 'Episodes'}
           {:else}

@@ -8,6 +8,13 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2027-01-01 — Continue Watching order and Anime start
+
+| ID | Topic | Decision |
+|---|---|---|
+| R135 | Order of Continue Watching | Asked for by Diogo, like Trakt: the title watched last comes first. Plays without a date (MAL and Stremio imports) no longer count as watched on the day of the import; titles with only such plays go last. A title in Watching without any play counts from the moment it got that status. Titles with an episode to watch still stand before those that are up to date (R122), and the other choice in Settings (last added first) stays. |
+| R136 | Anime opens on Discover | Asked for by Diogo: Anime opens on Discover like Movies and TV Shows, instead of on Trending. |
+
 ### 2027-01-01 — Administration, Settings, About and menu
 
 Each chosen by Diogo out of five designs.

@@ -42,7 +42,7 @@
   /** The 400 most popular matches in random order. */
   const DEFAULT_SORT = 'mix';
 
-  let mode: SectionMode = 'trending';
+  let mode: SectionMode = 'discover';
   let libraryStatus = parseLibraryStatus($page.url.searchParams.get('status'));
 
   // Filters
@@ -193,7 +193,7 @@
 
   function syncUrl() {
     const params = new URLSearchParams();
-    if (mode !== 'trending') params.set('tab', mode);
+    if (mode !== 'discover') params.set('tab', mode);
     if (mode === 'library' && libraryStatus) params.set('status', libraryStatus);
     const search = params.size > 0 ? `?${params}` : '';
     if (window.location.search !== search) {
@@ -273,7 +273,7 @@
     mode =
       parseMode($page.url.searchParams.get('tab')) ??
       parseMode(getDiscoverState('anime')?.mode ?? null) ??
-      'trending';
+      'discover';
     const restored = restoreState();
     if (!restored && (mode === 'discover' || mode === 'trending')) load(true);
   });

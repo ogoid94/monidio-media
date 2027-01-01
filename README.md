@@ -51,7 +51,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
   - Per-section on-the-fly recommendations combining positive seeds (ratings `>= 7`, Favourites, completed titles), taste profiles, and negative penalties (dropped / ratings `<= 4`), with `"Because you liked ..."` explanations.
 - **Rich Data Sources & Anime Segregation**:
   - **Movies & TV**: TMDB API + local IMDb Non-Commercial Datasets (`title.ratings`, `title.basics`, `title.episode`) with precomputed IMDb weighted ratings, plus optional MDBList detail ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert).
-  - **Anime**: One-time AniList Kaggle dataset seed + daily AniList GraphQL sync, on-demand MAL seasonal stats, and AniBridge mappings for TV/episode air dates.
+  - **Anime**: One-time AniList Kaggle dataset seed + daily AniList GraphQL sync, MAL seasonal stats on demand or every Sunday, and AniBridge mappings for TV/episode air dates.
   - **Strict Anime Segregation**: TMDB anime titles are filtered out server-side from Movies/TV search, discover, trending, and imports.
 - **Imports**: Idempotent **Trakt** (ZIP/JSON), **MyAnimeList** (XML / `.xml.gz`) and **HowLongToBeat** (CSV, video games) imports with most-recent-change-wins conflict resolution and detailed import reports. Anime in a Trakt export is saved on the matching AniList entries.
 - **Connected Apps**: connect your **Stremio** or **Nuvio** account in **Settings**; what you watch or save there is added every 30 minutes, anime included. Optionally your changes are sent back. Nothing is ever deleted, and Settings shows the status and every title that could not be matched.

@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.boardgames.service import run_boardgame_import
 from app.books.service import close_openlibrary_client, run_book_refresh
+from app.core.app_settings import get_weekly_refresh
 from app.core.config import get_settings
 from app.core.db import assert_db_at_head, async_session_maker, engine
 from app.core.jobs import (
@@ -108,6 +109,20 @@ SCHEDULED_JOBS_SPEC: dict[JobType, tuple[int, int]] = {
     JobType.GAME_REFRESH: (5, 15),         # Daily 05:15 Europe/Zurich
 }
 
+#: Weekly refresh, if it is switched on in Settings (R127). The bulk lane runs one job at a time,
+#: in this order.
+WEEKLY_REFRESH_JOBS: tuple[JobType, ...] = (
+    JobType.ANILIST_INGEST,
+    JobType.ANIBRIDGE_SYNC,
+    JobType.MAL_SYNC,
+    JobType.IMDB_REFRESH,
+)
+
+
+def build_weekly_refresh_trigger() -> CronTrigger:
+    """Sunday 03:00 Europe/Zurich. That hour exists once on both days the clocks change."""
+    return CronTrigger(day_of_week="sun", hour=3, minute=0, timezone=SCHEDULER_TIMEZONE)
+
 
 def build_scheduled_triggers() -> dict[JobType, CronTrigger]:
     """Build DST-aware Europe/Zurich CronTriggers for all scheduled daily jobs."""
@@ -126,12 +141,14 @@ async def enqueue_scheduled_job(
     job_type: JobType = JobType.TMDB_REFRESH_LIBRARY,
     *,
     now: datetime | None = None,
-    slot_dedupe_seconds: int = 1800,
+    slot_dedupe_seconds: int = 7200,
 ) -> Job | None:
     """Enqueue a scheduled job at most once per scheduled window.
 
     - Guards against duplicate execution if the worker restarts around 04:00 after a fast run
       already finished (`status='done'`) within the same window.
+    - The window of two hours also covers the weekly refresh: what it did on Sunday at 03:00 is
+      not repeated by the daily runs at 04:30 and 04:45.
     - Uses `enqueue_job` (`INSERT ... ON CONFLICT DO NOTHING`) to atomically deduplicate
       against any `queued` or `running` job.
     """
@@ -169,6 +186,28 @@ async def enqueue_scheduled_job(
             return None
 
 
+async def enqueue_weekly_refresh(
+    session_factory: SessionFactory | None = None,
+    *,
+    now: datetime | None = None,
+) -> list[Job]:
+    """Enqueue the refresh of all anime data, if it is switched on (R127)."""
+    maker = session_factory or async_session_maker
+    async with maker() as session:
+        if not await get_weekly_refresh(session):
+            return []
+    start = now or datetime.now(UTC)
+    jobs: list[Job] = []
+    for position, job_type in enumerate(WEEKLY_REFRESH_JOBS):
+        # Jobs are claimed by run_after, so one second apart keeps them in order
+        job = await enqueue_scheduled_job(
+            maker, job_type, now=start + timedelta(seconds=position)
+        )
+        if job is not None:
+            jobs.append(job)
+    return jobs
+
+
 def setup_scheduler(
     session_factory: SessionFactory | None = None,
 ) -> AsyncIOScheduler:
@@ -180,6 +219,7 @@ def setup_scheduler(
     - anibridge_sync: Daily 04:45 Europe/Zurich
     - book_refresh: Daily 05:00 Europe/Zurich
     - game_refresh: Daily 05:15 Europe/Zurich
+    - weekly refresh: Sunday 03:00 Europe/Zurich, if it is switched on
     - remote_sync: every 5 minutes, if a connected account is due
     """
     if scheduler.running:
@@ -196,6 +236,15 @@ def setup_scheduler(
             name=f"Daily {job_type.value} enqueue",
             replace_existing=True,
         )
+    scheduler.add_job(
+        enqueue_weekly_refresh,
+        trigger=build_weekly_refresh_trigger(),
+        args=[session_factory],
+        id="job_weekly_refresh",
+        name="Enqueue the weekly refresh",
+        misfire_grace_time=3600,  # a busy worker may be late; the next chance is in a week
+        replace_existing=True,
+    )
     scheduler.add_job(
         enqueue_due_sync,
         trigger=IntervalTrigger(minutes=SYNC_CHECK_MINUTES, timezone=SCHEDULER_TIMEZONE),

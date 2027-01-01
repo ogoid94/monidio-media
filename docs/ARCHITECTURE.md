@@ -158,16 +158,21 @@ Boundary rules:
 
 | Job | Lane | Trigger | Notes |
 |---|---|---|---|
-| `anilist_ingest` | bulk | Daily 04:30 (enqueued) + admin button + admin upload | INGESTION §1 (one-time Kaggle seed + incremental GraphQL sync) |
-| `mal_sync` | bulk | Admin button + admin upload | INGESTION §2 (MAL seasonal HTML scraper) |
-| `imdb_refresh` | bulk | Admin button | INGESTION §3 |
-| `anibridge_sync` | bulk | Daily 04:45 (enqueued) + admin button | INGESTION §4 (AniBridge mappings.json) |
+| `anilist_ingest` | bulk | Daily 04:30 (enqueued) + weekly refresh + admin button + admin upload | INGESTION §1 (one-time Kaggle seed + incremental GraphQL sync) |
+| `mal_sync` | bulk | Weekly refresh + admin button + admin upload | INGESTION §2 (MAL seasonal HTML scraper) |
+| `imdb_refresh` | bulk | Weekly refresh + admin button | INGESTION §3 |
+| `anibridge_sync` | bulk | Daily 04:45 (enqueued) + weekly refresh + admin button | INGESTION §4 (AniBridge mappings.json) |
 | `tmdb_refresh_library` | other | Daily 04:00 (enqueued) | §6; followed/airing daily, others weekly |
 | `import_file` | other | User upload | Trakt/MAL/HowLongToBeat |
 | `boardgame_import` | other | Admin upload | INGESTION §6 (CSV) |
 | `remote_sync` | other | Every 5 minutes if an account is due (each one every 30 minutes), connecting, **Sync now** | INGESTION §8. One job for all users, one account after the other; its finished rows are deleted after a day |
 | `book_refresh` | other | Daily 05:00 (enqueued) | Stored books older than 30 days, in batches |
 | `game_refresh` | other | Daily 05:15 (enqueued) | Followed and unreleased games daily, others when older than 7 days, missing ones after a restore; in batches |
+
+**Weekly refresh (R127):** if an admin has switched it on in Settings (`app_settings.weekly_refresh`,
+off by default), Sunday 03:00 Europe/Zurich enqueues `anilist_ingest`, `anibridge_sync`, `mal_sync`
+and `imdb_refresh`, which run one after the other in that order. A scheduled job is skipped if the
+same job succeeded in the last two hours, so the daily runs of that Sunday do not repeat it.
 
 ### Lanes
 

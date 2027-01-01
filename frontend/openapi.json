@@ -195,6 +195,21 @@
         "title": "ActorCreditItem",
         "type": "object"
       },
+      "AdminSettings": {
+        "additionalProperties": false,
+        "description": "Settings of the whole installation.",
+        "properties": {
+          "weekly_refresh": {
+            "title": "Weekly Refresh",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "weekly_refresh"
+        ],
+        "title": "AdminSettings",
+        "type": "object"
+      },
       "AdminUserItem": {
         "description": "Serialized user record for administrative user management (U-5).",
         "properties": {
@@ -11256,6 +11271,68 @@
           }
         },
         "summary": "Delete Tmdb Override",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "description": "Return the settings of the whole installation.",
+        "operationId": "get_settings_of_app_api_v1_admin_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings Of App",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Change the settings of the whole installation.",
+        "operationId": "update_settings_of_app_api_v1_admin_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Settings Of App",
         "tags": [
           "admin"
         ]

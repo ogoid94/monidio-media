@@ -142,6 +142,7 @@ Stats count every stored watch event (no de-duplication in stats).
 ## 10. Admin
 
 - On-demand data jobs: **AniList sync** (`anilist_ingest`), **MAL sync** (`mal_sync`), **IMDb refresh** (`imdb_refresh`), **AniBridge sync** (`anibridge_sync`); run history, counts, errors, logs.
+- **Weekly refresh** (R127): a switch in Settings, shown to admins only and off by default, runs these four every Sunday at 03:00 Europe/Zurich.
 - Manage users (list, disable, delete — with a "this is permanent" confirmation, U-5).
 - TMDB anime override list.
 - Background jobs per lane (incl. heartbeat age, lost leases) and failures.
@@ -172,7 +173,7 @@ Stats count every stored watch event (no de-duplication in stats).
 
 Social, notifications, LLMs/embeddings, offline, native apps,
 push-back to Trakt or MAL, off-site backups, scheduled **bulk** ingestion jobs (AniList dataset, MAL,
-IMDb), AniList list import, tags, anime season grouping, voice actors, other IMDb files
+IMDb) other than the weekly refresh (§10), AniList list import, tags, anime season grouping, voice actors, other IMDb files
 (principals, crew, akas, names), app-managed passwords, precomputed recommendation tables,
 HTML scraping, TMDB `/changes`-based refresh, adult TMDB results. For books, board games and
 video games also: For You, reading progress by page, copies, prices or shops of owned titles, players and scores of a play,

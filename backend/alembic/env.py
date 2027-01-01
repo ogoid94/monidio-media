@@ -18,6 +18,7 @@ from app.anime.models import (
 from app.boardgames.models import BoardGame
 from app.books.models import Book
 from app.catalog.models import Media
+from app.core.app_settings import AppSettings
 from app.core.backup.models import BackupRun
 from app.core.config import get_settings
 from app.core.db import Base
@@ -43,6 +44,7 @@ from app.users.models import List, User, UserSettings
 
 # Explicitly reference imported models to populate Base.metadata
 _models = (
+    AppSettings,
     AniBridgeDatasetMeta,
     AniBridgeMapping,
     AnimeEntry,

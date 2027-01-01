@@ -48,7 +48,10 @@
 
 <section class="space-y-4 md:space-y-6">
   <div class="page-header">
-    <h1 class="page-title">{title}</h1>
+    <div class="flex items-center justify-between gap-3">
+      <h1 class="page-title">{title}</h1>
+      {#if mode !== 'library'}<slot name="title-actions" />{/if}
+    </div>
     <div class="page-tools">
       <SegmentedTabs
         className="page-tabs"

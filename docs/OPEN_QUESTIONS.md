@@ -18,6 +18,9 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | R116 | Account menu on top | Chosen by Diogo out of five designs. The user's initial replaces the light/dark button and opens light or dark, Settings, Admin, About and Sign out, on phones and computers. More on phones only holds places to go. |
 | R117 | Open episode | Asked by Diogo: a click anywhere on an open episode closes it, except on its buttons. |
 | R118 | Less clutter on anime pages and covers | Asked for by Diogo. **Covers:** no place numbers ("#1") in Trending and Board Games; the order stays the same. Ranks from BoardGameGeek stay on a board game's own page. **Title pages:** the progress of a show or anime takes the whole width beside or below the cover. **Anime seasons:** the AniBridge version, date and refresh error are gone; the Admin page still shows failed syncs. |
+| R119 | Giving a score | Chosen by Diogo out of four designs: ten numbers in two rows of five instead of ten stars; one tap gives the score. |
+| R120 | List of seasons | Chosen by Diogo out of four designs for anime, and used for TV shows too: one row per season without boxes, with the year, the episodes, the user's score and one score of a site (IMDb, else TMDB, MyAnimeList or AniList). A watched season has a green tick, and only a season in progress has a progress line. All scores are on the page of the season. |
+| R121 | Top of Board Games | Chosen by Diogo out of four designs: like Movies, only the tabs stand above the titles. Filters holds the category, players, play time, complexity and year, next to the sort order. Search (on phones) and adding a game are buttons beside the title. |
 
 ### 2026-12-31 — Reel theme
 

@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { page } from '$app/stores';
+  import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
+  import PresetChips from '$lib/components/ui/PresetChips.svelte';
   import type { BoardGameSubdomain } from '$lib/api';
   import AddBoardGame from '$lib/components/tracking/AddBoardGame.svelte';
   import SectionPage, { type SectionMode } from '$lib/components/tracking/SectionPage.svelte';
   import TitleResults from '$lib/components/tracking/TitleResults.svelte';
   import SearchInput from '$lib/components/ui/SearchInput.svelte';
-  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
-  import { edgeFade } from '$lib/utils/edgeFade';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { isAdmin } from '$lib/stores/auth';
   import { parseLibraryStatus } from '$lib/utils/media';
@@ -62,6 +63,43 @@
     q || olderYears || year || players || playtime || complexity || subdomain.id
   );
 
+  const CATEGORY_CHIPS = SUBDOMAINS.slice(1).map((s) => ({ value: s.id as string, label: s.label }));
+  const PLAYER_CHIPS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: String(n) }));
+  const TIME_CHIPS = [30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: `Up to ${n} min` }));
+  const COMPLEXITY_CHIPS = COMPLEXITIES.map((c) => ({ value: c.id, label: c.label }));
+
+  // The filters in the address are in use; the panel edits a copy until it closes
+  $: draft = {
+    type: subdomain.id as string,
+    players: players ? String(players) : '',
+    time: playtime ? String(playtime) : '',
+    complexity: complexity?.id ?? '',
+    year: olderYears ? 'older' : year ? String(year) : ''
+  };
+  $: chips = [
+    { id: 'type', label: subdomain.id ? subdomain.label : '' },
+    { id: 'players', label: players ? `${players} ${players === 1 ? 'player' : 'players'}` : '' },
+    { id: 'time', label: playtime ? `Up to ${playtime} min` : '' },
+    { id: 'complexity', label: complexity?.label ?? '' },
+    { id: 'year', label: olderYears ? `Before ${FIRST_YEAR}` : year ? String(year) : '' }
+  ].filter((chip) => chip.label);
+
+  // On phones the search field opens from a button next to the title
+  let searchBox: HTMLElement;
+  let searchOpen = false;
+  $: searching = searchOpen || Boolean(q);
+
+  async function toggleSearch() {
+    if (searching) {
+      searchOpen = false;
+      if (q) void setUrlParams({ q: null });
+      return;
+    }
+    searchOpen = true;
+    await tick();
+    searchBox.querySelector('input')?.focus();
+  }
+
   const clearFilters = () =>
     setUrlParams({ q: null, year: null, players: null, time: null, complexity: null, type: null });
 
@@ -82,49 +120,48 @@
   on:modeChange={(e) => setUrlParams({ tab: e.detail === 'library' ? 'library' : null })}
   on:libraryStatusChange={() => setUrlParams({ status: libraryStatus })}
 >
-  <svelte:fragment slot="search">
+  <div slot="title-actions" class="flex items-center gap-2 shrink-0">
+    <button
+      type="button"
+      aria-label="Search board games"
+      aria-expanded={searching}
+      on:click={toggleSearch}
+      class="glass-control icon-action md:!hidden"
+    >
+      <Icon name={searching ? 'x' : 'search'} className="w-[18px] h-[18px]" />
+    </button>
+    <button
+      type="button"
+      aria-label={adding ? 'Close' : 'Add a game'}
+      aria-expanded={adding}
+      on:click={() => (adding = !adding)}
+      class="glass-control shrink-0 max-md:!w-12 max-md:!h-11 max-md:!px-0"
+    >
+      <Icon name={adding ? 'x' : 'plus'} className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" />
+      <span class="max-md:hidden">{adding ? 'Close' : 'Add a Game'}</span>
+    </button>
+  </div>
+
+  <div slot="search" bind:this={searchBox} class="w-full md:w-64 {searching ? '' : 'max-md:hidden'}">
     <SearchInput
       value={q}
       label="Search board games"
-      className="w-full md:w-72"
+      className="w-full"
       on:search={(e) => setUrlParams({ q: e.detail })}
     />
-    <div use:edgeFade class="control-row flex md:flex-wrap items-center gap-2 md:basis-full">
-      <select
-        aria-label="Release year"
-        value={olderYears ? 'older' : (year ?? '')}
-        on:change={pick('year')}
-        class="glass-input"
-      >
-        <option value="">Any year</option>
-        {#each YEARS as y (y)}
-          <option value={y}>{y}</option>
-        {/each}
-        <option value="older">Before {FIRST_YEAR}</option>
-      </select>
-      <select aria-label="Players" value={players ?? ''} on:change={pick('players')} class="glass-input">
-        <option value="">Any players</option>
-        {#each [1, 2, 3, 4, 5, 6, 7, 8] as n (n)}
-          <option value={n}>{n} {n === 1 ? 'player' : 'players'}</option>
-        {/each}
-      </select>
-      <select
-        aria-label="Complexity"
-        value={complexity?.id ?? ''}
-        on:change={pick('complexity')}
-        class="glass-input"
-      >
-        <option value="">Any complexity</option>
-        {#each COMPLEXITIES as c (c.id)}
-          <option value={c.id}>{c.label}</option>
-        {/each}
-      </select>
-      <select aria-label="Play time" value={playtime ?? ''} on:change={pick('time')} class="glass-input">
-        <option value="">Any play time</option>
-        {#each [30, 60, 90, 120, 180] as minutes (minutes)}
-          <option value={minutes}>Up to {minutes} min</option>
-        {/each}
-      </select>
+  </div>
+
+  <FilterPanel
+    slot="filters"
+    title="Filters"
+    activeCount={chips.length}
+    {chips}
+    signature={JSON.stringify(draft)}
+    on:removeChip={(e) => setUrlParams({ [e.detail]: null })}
+    on:apply={() => setUrlParams(draft)}
+    on:reset={clearFilters}
+  >
+    <div slot="actions" class="sort-control">
       <select aria-label="Sort by" value={sort} on:change={pick('sort')} class="glass-input">
         {#each SORTS as option (option.id)}
           <option value={option.id}>
@@ -132,28 +169,28 @@
           </option>
         {/each}
       </select>
-      <button
-        type="button"
-        aria-expanded={adding}
-        on:click={() => (adding = !adding)}
-        class="glass-control"
-      >
-        <Icon name={adding ? 'x' : 'plus'} className="w-3.5 h-3.5" />
-        {adding ? 'Close' : 'Add a Game'}
-      </button>
     </div>
-  </svelte:fragment>
+    <div class="space-y-5">
+      <PresetChips label="Category" options={CATEGORY_CHIPS} bind:value={draft.type} />
+      <PresetChips label="Players" options={PLAYER_CHIPS} bind:value={draft.players} />
+      <PresetChips label="Play Time" options={TIME_CHIPS} bind:value={draft.time} />
+      <PresetChips label="Complexity" options={COMPLEXITY_CHIPS} bind:value={draft.complexity} />
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold text-slate-300">Release Year</span>
+        <select bind:value={draft.year} class="glass-input w-full md:w-48">
+          <option value="">Any year</option>
+          {#each YEARS as y (y)}
+            <option value={String(y)}>{y}</option>
+          {/each}
+          <option value="older">Before {FIRST_YEAR}</option>
+        </select>
+      </label>
+    </div>
+  </FilterPanel>
 
   {#if adding}
     <AddBoardGame title={q} on:cancel={() => (adding = false)} />
   {/if}
-
-  <SegmentedTabs
-    label="Subdomain"
-    tabs={SUBDOMAINS}
-    value={subdomain.id}
-    on:change={(e) => setUrlParams({ type: e.detail })}
-  />
 
   <TitleResults
     kind="boardgame"

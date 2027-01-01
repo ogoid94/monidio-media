@@ -172,17 +172,17 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   when tracked (calls `POST /api/v1/watch-events/unwatch` with `{ media_id }` before
   `DELETE /api/v1/library/{media_id}` so all watched episodes/plays are cleared).
 
-### 5.2 `RatingInput.svelte` (10-star popover, no word labels)
+### 5.2 `RatingInput.svelte` (ten numbers, no word labels)
 
 - Keeps props (`mediaId`, `seasonNumber`, `episodeNumber`, `rating`, `label`) and the
   `change` event; adds optional `compact = false`.
 - Trigger `.glass-control` (or `h-7 px-2.5 text-[11px]` when compact): gold star,
   `{label}:`, amber mono `{rating} / 10` or `Unrated`, chevron.
-- Stars in a `Sheet` (280 px wide on computers); header (label left; amber
-  `{hoverRating ?? rating} / 10` right), divider, 10 star buttons. Hover `N` lights `1..N`;
-  click `N` → `PUT /api/v1/ratings` with `rating: N`, closes. `Clear rating` footer when
-  rated → `DELETE /api/v1/ratings/{media_id}`.
-- Keyboard: stars are buttons with `aria-label="Rate N out of 10"`; Escape closes.
+- Ten numbers in a `Sheet` (280 px wide on computers), two rows of five (`.score-button`, R119). The
+  header has the label on the left and the saved score on the right. A click on `N` sends
+  `PUT /api/v1/ratings` with `rating: N` and closes. `Clear score` below when rated →
+  `DELETE /api/v1/ratings/{media_id}`.
+- Keyboard: the numbers are buttons with `aria-label="Rate N out of 10"`; Escape closes.
 
 ### 5.3 `TrackingBar.svelte`
 
@@ -209,6 +209,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   (`.page-tools`), with the filters in use below (R115). Filters opens a `Sheet modal` with Hide at the top; closing it
   applies what was changed.
   It goes in the `filters` slot of `SectionPage`.
+  Board Games uses it too, with its search and add buttons in the `title-actions` slot (R121).
+- `SeasonRow`, `SeasonPartRow`: the seasons of a show or anime in a `.season-list`, without boxes (R120).
 - Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
   `.meta-chip` / `.glass-control-active` when selected.
 - RangeSlider uses `touch-none` on the track and larger thumbs (`w-5 h-5 sm:w-4 sm:h-4`) on touch screens.

@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, get_args
 
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select, text
+from sqlalchemy import ColumnElement, and_, case, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
@@ -714,12 +714,12 @@ async def list_library_entries(
                 LibraryEntry.id.desc(),
             )
         elif sort_by == "last_watched":
+            # Plays without a date (MAL, Stremio) say nothing about when, so they don't count as
+            # watched on the day of the import. A title without any play counts from its status.
             last_watch_sq = (
                 select(
                     WatchEvent.media_id.label("lw_media_id"),
-                    func.max(
-                        func.coalesce(WatchEvent.watched_at, WatchEvent.created_at)
-                    ).label("last_watched_at"),
+                    func.max(WatchEvent.watched_at).label("last_watched_at"),
                 )
                 .where(WatchEvent.user_id == user_id)
                 .group_by(WatchEvent.media_id)
@@ -729,10 +729,20 @@ async def list_library_entries(
                 last_watch_sq,
                 last_watch_sq.c.lw_media_id == LibraryEntry.media_id,
             )
+            last_active = case(
+                (
+                    and_(
+                        last_watch_sq.c.lw_media_id.is_(None),
+                        LibraryEntry.status == "watching",
+                    ),
+                    LibraryEntry.status_updated_at,
+                ),
+                else_=last_watch_sq.c.last_watched_at,
+            )
             lw_col = (
-                last_watch_sq.c.last_watched_at.asc().nullslast()
+                last_active.asc().nullslast()
                 if sort_dir == "asc"
-                else last_watch_sq.c.last_watched_at.desc().nullslast()
+                else last_active.desc().nullslast()
             )
             stmt = stmt.order_by(
                 lw_col,

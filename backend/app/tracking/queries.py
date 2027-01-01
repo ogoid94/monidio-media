@@ -303,7 +303,7 @@ def _recency_factor(last_watched: date | None, day: date) -> float:
     if last_watched is None:
         return 1.0
     age_days = max(0, (day - last_watched).days)
-    return 1.0 + _RECENCY_BOOST * 0.5 ** (age_days / _RECENCY_HALF_LIFE_DAYS)
+    return 1.0 + _RECENCY_BOOST * math.pow(0.5, age_days / _RECENCY_HALF_LIFE_DAYS)
 
 
 def pick_lookup_seeds(
@@ -390,6 +390,8 @@ async def fetch_user_recommendation_profile(
             .group_by(ext_col)
         )
         for ext_val, average in (await session.execute(season_stmt)).all():
+            if ext_val is None:
+                continue
             season_scores[int(ext_val)] = math.floor(float(average) + 0.5)
 
     # 5. Last watch date and number of different episodes seen
@@ -408,6 +410,8 @@ async def fetch_user_recommendation_profile(
     last_watched_by_ext: dict[int, date] = {}
     episodes_by_ext: dict[int, int] = {}
     for ext_val, last_watched_at, episodes in (await session.execute(watch_stmt)).all():
+        if ext_val is None:
+            continue
         episodes_by_ext[int(ext_val)] = int(episodes)
         if last_watched_at is not None:
             last_watched_by_ext[int(ext_val)] = last_watched_at.astimezone(UTC).date()

@@ -114,8 +114,9 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.1 Header (`Header.svelte`)
 
-- Sticky bar: search, theme button and account menu (Admin, Settings, About, Sign out). Below
-  1024 px it starts with the logo and wordmark; from 1024 px those are in the side panel.
+- Sticky bar: search and the user's initial, which opens the account menu on every size: light or
+  dark, Settings, Admin, About and Sign out (R116). Below 1024 px it starts with the logo; from
+  1024 px that is in the side panel.
 - See-through while the featured titles of Home are behind it (`featuredOnTop` in `stores/ui.ts`).
 - On phones it hides on scroll down and returns on scroll up; the search button opens
   `SpotlightSearch` over the whole width.
@@ -135,11 +136,12 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 ### 4.3 Phones (`MobileNav.svelte`)
 
 - Full-width bottom bar below 1024 px (R81): Home, the first three visible sections and More, which
-  opens a sheet with everything else. The page behind doesn't scroll while it is open.
+  opens a sheet with the other sections and pages as tiles, three in a row (`.more-tile`, R116). The page behind doesn't scroll while it is open.
 - The bar has symbols only. The open section is a crimson squircle with its name beside the symbol
   (`.nav-pill-on`, R114); the other names are only there for screen readers.
-- The header has the logo and a search field over the width; the name is only in More and on computers.
-- Tabs under a page title stand without a box; the open one is a tinted squircle (`.page-tabs`). Controls above a list stand
+- The header has the logo, a search field and the account menu; the name is only on computers.
+- Tabs under a page title stand without a box; the open one is a tinted squircle (`.page-tabs`, on
+  computers too, R115). Controls above a list stand
   in one row that scrolls sideways (`.control-row`, or `.rail` in `SectionPage`), without a card
   (`.flat-phone`), so that the titles start high on the screen.
 - The sections of a title's page have a line between them instead of a box around each
@@ -192,8 +194,9 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Poster with 6 px corners and the text below it, without a box (R111).
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
-- Overlaid badges: `bg-[#06070b]/85 border-white/15` pills (and `bg-rose-600/90` for 18+).
-- Phones: the quick add button fills the top right corner of the cover (`.quick-add`). Its symbol
+- The only badge on the cover is 18+ (`bg-rose-600/90`).
+- The quick add button fills the top right corner of the cover (`.quick-add`), on computers too (R115); there
+  a title that is not in the library shows it on hover. Its symbol
   and colour are the status: planned a cyan bookmark, watching a filled amber bookmark, completed a green
   check, dropped a grey X on a faded cover without colour; dark with a plus when the title is not in the
   library (`LIBRARY_STATUS_ICON`). The menu shows the same symbols. Below the cover stand the title in two
@@ -201,16 +204,18 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 
-- FilterPanel on phones: **Filters**, with the number in use, and Shuffle or the sort order in one crimson button that
-  floats above the bottom bar (`.filter-dock`, R114). It opens the filters in a `Sheet`, with Hide at the top; closing the
-  sheet applies what was changed.
+- FilterPanel: **Filters**, with the number in use, and Shuffle or the sort order (`.filter-dock`). On phones they are
+  one crimson button that floats above the bottom bar (R114); on computers they stand at the end of the row of tabs
+  (`.page-tools`), with the filters in use below (R115). Filters opens a `Sheet modal` with Hide at the top; closing it
+  applies what was changed.
   It goes in the `filters` slot of `SectionPage`.
-- On computers: `.glass-card` (header wraps cleanly on 375 px), Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
+- Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
   `.meta-chip` / `.glass-control-active` when selected.
 - RangeSlider uses `touch-none` on the track and larger thumbs (`w-5 h-5 sm:w-4 sm:h-4`) on touch screens.
 - ProgressBar track `bg-white/[0.08] border-white/[0.05] rounded-full`; fill crimson (watching) or emerald-400 (completed).
 - NotesEditor textarea `.glass-input`, Save `.glass-control`.
-- EpisodeScoreHeatmap tiles use dark translucent glass tints (`bg-emerald-500/20`,
+- EpisodeScoreHeatmap stands beside the episodes from 1280 px (`.season-columns`, R115), else above them.
+  Its tiles use dark translucent glass tints (`bg-emerald-500/20`,
   `bg-emerald-500/14`, `bg-teal-500/14`, `bg-sky-500/14`, `bg-amber-500/14`,
   `bg-orange-500/14`, `bg-rose-500/15`) with glowing borders and light text.
 

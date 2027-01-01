@@ -27,6 +27,7 @@ from app.tracking.schemas import (
     LibraryQuickUpsertRequest,
     LibrarySortBy,
     LibraryStatus,
+    LibraryStatusSummary,
     LibraryTimeLeftResponse,
     ListBulkRemoveRequest,
     ListCreateRequest,
@@ -72,6 +73,7 @@ from app.tracking.service import (
     record_watch_event,
     remove_item_from_list,
     reorder_list_items,
+    summarize_library,
     unwatch_media_positions,
     update_custom_list,
     update_watch_event_date,
@@ -121,6 +123,16 @@ async def get_library(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
+
+
+@router.get("/library/summary", response_model=list[LibraryStatusSummary])
+async def get_library_summary(
+    kind: list[MediaKind] = Query(default=[], max_length=6),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> list[LibraryStatusSummary]:
+    """Count the current user's titles per status, each with its latest covers."""
+    return await summarize_library(session, current_user.id, kinds=kind)
 
 
 @router.get("/library/time-left", response_model=LibraryTimeLeftResponse)

@@ -26,6 +26,7 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | R124 | History | Chosen by Diogo out of five designs: on computers each day is a row, with the day on the left and its titles beside it. The dates below the week bar are gone on all sizes. |
 | R125 | Calendar | Chosen by Diogo out of five designs, for phones and computers: covers fill the days of the month, stand below their day in the week (beside it on phones), and form a grid in the list. The period is the title. Filter holds the section and, in the list, how many days to look ahead. A click on a day of the month opens its releases. |
 | R126 | Larger text and covers on computers | Asked for by Diogo: text is about one pixel larger on computers, with nothing below 11 px, and the covers and wide pictures on Home are bigger and grow with the window. Phones keep their sizes. |
+| R131 | Library | Chosen by Diogo out of five designs, for phones and computers, and also used for My Library in each section. The four statuses are tiles with their number and the two covers changed last; a tap shows only that status, a second tap shows everything. Filters holds Following only, Unrated and Owned (on phones also the sort order), and "…" holds the table, Select and Random Pick, which floats next to Filters on phones. `GET /api/v1/library/summary?kind=` returns the numbers and covers. |
 
 ### 2026-12-31 — Reel theme
 

@@ -57,6 +57,7 @@ export type PersonDetailResponse = components['schemas']['PersonDetailResponse']
 export type SeasonDetailResponse = components['schemas']['SeasonDetailResponse'];
 export type EpisodeItem = components['schemas']['EpisodeItem'];
 export type TmdbOverrideItem = components['schemas']['TmdbOverrideItem'];
+export type LibraryStatusSummary = components['schemas']['LibraryStatusSummary'];
 export type LibraryEntryResponse = components['schemas']['LibraryEntryResponse'];
 export type LibraryTimeLeftResponse = components['schemas']['LibraryTimeLeftResponse'];
 export type TimeLeftItem = components['schemas']['TimeLeftItem'];

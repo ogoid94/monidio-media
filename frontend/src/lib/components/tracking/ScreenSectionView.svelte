@@ -10,6 +10,7 @@
   import { screenCard } from '$lib/utils/cards';
   import { parseLibraryStatus } from '$lib/utils/media';
   import FilterPanel from './FilterPanel.svelte';
+  import HideChips from './HideChips.svelte';
   import MediaCard from './MediaCard.svelte';
   import RangeSlider from './RangeSlider.svelte';
   import RatingVotesPresetFilter from './RatingVotesPresetFilter.svelte';
@@ -448,6 +449,7 @@
         activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0)}
         {chips}
         {hasPendingChanges}
+        signature={JSON.stringify([filterSignature, hiddenStatuses, hideUnreleased])}
         on:removeChip={(e) => {
           chips.find((c) => c.id === e.detail)?.clear();
           load(true);
@@ -460,6 +462,13 @@
             <ShuffleBar {loading} on:shuffle={() => load(true)} />
           {/if}
         </svelte:fragment>
+        <HideChips
+          slot="hide"
+          kind={section}
+          bind:hiddenStatuses
+          bind:hideUnreleased
+          showUnreleased
+        />
         <div class="space-y-5">
           <FilterChips
             label="Genres"

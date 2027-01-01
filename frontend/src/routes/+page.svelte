@@ -3,27 +3,27 @@
   import {
     api,
     type LibraryEntryResponse,
-    type WatchEventResponse,
-    type CalendarReleaseItem as CalendarReleaseItemType,
+    type CalendarResponse,
     type ScreenCardItem,
     type TimeLeftItem
   } from '$lib/api';
   import FeaturedCarousel from '$lib/components/tracking/FeaturedCarousel.svelte';
-  import Cover from '$lib/components/tracking/Cover.svelte';
   import MediaShelf from '$lib/components/tracking/MediaShelf.svelte';
   import UpNextCard from '$lib/components/tracking/UpNextCard.svelte';
   import Rail from '$lib/components/ui/Rail.svelte';
   import ContinueWatchingCard from '$lib/components/tracking/ContinueWatchingCard.svelte';
-  import CalendarReleaseItem from '$lib/components/tracking/CalendarReleaseItem.svelte';
+  import TitleRow from '$lib/components/tracking/TitleRow.svelte';
+  import WeekStrip from '$lib/components/tracking/WeekStrip.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import {
     continueWatchingSort,
     hideFutureContinueWatching,
     visibleKinds
   } from '$lib/stores/preferences';
-  import { formatTimeAgo } from '$lib/utils/dates';
+  import { groupActivity, type ActivityGroup } from '$lib/utils/activity';
+  import { addDaysIso } from '$lib/utils/calendarGrid';
+  import { formatTimeAgo, todayIso } from '$lib/utils/dates';
   import { animeCard, screenCard } from '$lib/utils/cards';
-  import { epCode } from '$lib/utils/episodes';
   import { trendingSlide, watchingSlides, withDetails, type FeaturedSlide } from '$lib/utils/featured';
   import { isPhone } from '$lib/utils/overlay';
   import { currentEntry, markNextWatched } from '$lib/utils/quickWatch';
@@ -37,6 +37,8 @@
   } from '$lib/utils/media';
 
   const SHELF_SIZE = 14;
+  /** Episode labels in a row of Recent Activity. */
+  const MAX_CODES = 4;
   /** Titles of each group in the carousel: shows, movies and in progress. */
   const FEATURED_EACH = 2;
 
@@ -54,8 +56,8 @@
   let inProgressRequested = false;
   let featuredLoading = true;
   let trendingAnime: ReturnType<typeof animeCard>[] = [];
-  let recentEvents: WatchEventResponse[] = [];
-  let upcomingReleases: CalendarReleaseItemType[] = [];
+  let recentActivity: ActivityGroup[] = [];
+  let upcomingDays: NonNullable<CalendarResponse['days']> = [];
   let busyWatchMediaId: string | null = null;
 
   $: sortedWatchingItems = [
@@ -187,17 +189,17 @@
   }
 
   async function loadHistory() {
-    const { data } = await api.GET('/api/v1/watch-events', { params: { query: { limit: 5 } } });
-    if (data) recentEvents = data.items;
+    const { data } = await api.GET('/api/v1/watch-events', { params: { query: { limit: 100 } } });
+    if (data) recentActivity = groupActivity(data.items, 5);
   }
 
   async function loadCalendar() {
     try {
-      const { data } = await api.GET('/api/v1/calendar', { params: { query: { view: 'week' } } });
-      upcomingReleases = (data?.days ?? [])
-        .filter((day) => day.date >= (data?.today ?? ''))
-        .flatMap((day) => day.items ?? [])
-        .slice(0, 5);
+      const today = todayIso();
+      const { data } = await api.GET('/api/v1/calendar', {
+        params: { query: { start_date: today, end_date: addDaysIso(today, 6) } }
+      });
+      upcomingDays = data?.days ?? [];
     } finally {
       calendarLoading = false;
     }
@@ -296,7 +298,7 @@
 
   <!-- Bottom Section: Recent Activity & Upcoming Releases (Item 10) -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-white/[0.08]">
-    <!-- Recent Activity Timeline (with posters & links) -->
+    <!-- Recent Activity: one row per title -->
     <div class="glass-card flat-phone p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3>
@@ -306,48 +308,43 @@
         </h3>
       </div>
 
-      {#if recentEvents.length === 0}
+      {#if recentActivity.length === 0}
         <p class="text-xs text-slate-500 py-10 text-center">
           Nothing in your history yet.
         </p>
       {:else}
-        <div class="space-y-2.5">
-          {#each recentEvents as ev (ev.id)}
-            {@const href = mediaHref(ev)}
-            <a
-              {href}
-              class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-accent-400/40 transition-all group squircle"
+        <div>
+          {#each recentActivity as { latest, episodes, codes } (latest.media_id)}
+            <TitleRow
+              href={mediaHref(latest)}
+              path={latest.poster_path}
+              kind={latest.kind}
+              title={latest.title}
+              note={formatTimeAgo(latest.watched_at)}
+              coverClass="w-[62px]"
             >
-              <div class="flex items-center gap-3 min-w-0">
-                <Cover
-                  path={ev.poster_path}
-                  kind={ev.kind}
-                  alt={ev.title}
-                  className="w-8 h-12 rounded-[6px]"
-                />
-                <div class="min-w-0 space-y-0.5">
-                  <p class="text-slate-100 font-semibold group-hover:text-accent-300 transition-colors truncate">
-                    {ev.title}
-                  </p>
-                  {#if epCode(ev.season_number, ev.episode_number)}
-                    <span class="inline-block px-1.5 py-0.5 squircle-sm bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-bold">
-                      {epCode(ev.season_number, ev.episode_number)}
-                    </span>
-                  {:else}
-                    <span class="text-[11px] text-slate-400">{kindLabel(ev.kind)}</span>
+              <p class="text-slate-400 mt-0.5">
+                {episodes === 0
+                  ? kindLabel(latest.kind)
+                  : `${episodes} ${episodes === 1 ? 'episode' : 'episodes'}`}
+              </p>
+              {#if codes.length > 0}
+                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                  {#each codes.slice(0, MAX_CODES) as code (code)}
+                    <span class="activity-code">{code}</span>
+                  {/each}
+                  {#if codes.length > MAX_CODES}
+                    <span class="activity-code">+{codes.length - MAX_CODES}</span>
                   {/if}
                 </div>
-              </div>
-              <span class="text-slate-400 text-[11px] shrink-0">
-                {formatTimeAgo(ev.watched_at)}
-              </span>
-            </a>
+              {/if}
+            </TitleRow>
           {/each}
         </div>
       {/if}
     </div>
 
-    <!-- Upcoming Releases This Week -->
+    <!-- Releases of the next seven days -->
     <div class="glass-card flat-phone p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3>
@@ -362,7 +359,7 @@
           <div class="h-14 glass-card squircle"></div>
           <div class="h-14 glass-card squircle"></div>
         </div>
-      {:else if upcomingReleases.length === 0}
+      {:else if !upcomingDays.some((day) => day.items?.length)}
         <div class="py-10 text-center space-y-1">
           <p class="text-xs text-slate-400">
             No upcoming releases scheduled for your followed titles this week.
@@ -372,11 +369,7 @@
           </p>
         </div>
       {:else}
-        <div class="space-y-2">
-          {#each upcomingReleases as item (item.id)}
-            <CalendarReleaseItem {item} variant="agenda" showDate={true} />
-          {/each}
-        </div>
+        <WeekStrip days={upcomingDays} />
       {/if}
     </div>
   </div>

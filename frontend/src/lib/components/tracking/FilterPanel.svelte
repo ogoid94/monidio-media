@@ -4,64 +4,62 @@
   import Sheet from '$lib/components/ui/Sheet.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
-  /** Filters of a list: a card on computers; on phones chips for the row of SectionPage, and the
-   * filters themselves in a menu from the bottom. */
+  /** Filters of a list: a card on computers; on phones a button that floats above the bottom bar,
+   * next to `actions`, and opens the filters in a menu from the bottom. The slot `hide` shows only
+   * there, because on computers SectionPage has its own row for it. */
   export let title = 'Filters & Sorting';
   export let activeCount = 0;
   export let isOpen = false;
   export let chips: { id: string; label: string }[] = [];
   export let hasPendingChanges = false;
+  /** Changes with the chosen filters, so that closing the menu on a phone applies them too. */
+  export let signature = '';
 
   const dispatch = createEventDispatcher<{
     apply: void;
     reset: void;
     removeChip: string;
   }>();
+
+  let signatureBefore = '';
+
+  function openSheet() {
+    signatureBefore = signature;
+    isOpen = true;
+  }
+
+  function closeSheet(action: 'apply' | 'reset' | null) {
+    isOpen = false;
+    if (action) dispatch(action);
+    else if (signature !== signatureBefore) dispatch('apply');
+  }
 </script>
 
 {#if $isPhone}
-  <button
-    type="button"
-    on:click={() => (isOpen = true)}
-    aria-haspopup="dialog"
-    class="filter-chip font-semibold"
-  >
-    <Icon name="filter" className="w-4 h-4" />
-    Filters{activeCount > 0 ? ` (${activeCount})` : ''}
-  </button>
-  <slot name="actions" />
-  {#each chips as chip (chip.id)}
-    <button
-      type="button"
-      aria-pressed="true"
-      on:click={() => dispatch('removeChip', chip.id)}
-      aria-label="Remove filter {chip.label}"
-      class="filter-chip bg-accent-500/15 border-accent-400/30 text-accent-200"
-    >
-      {chip.label} ✕
+  <div class="filter-dock" role="group" aria-label="Filters">
+    <button type="button" on:click={openSheet} aria-haspopup="dialog" class="dock-button">
+      <Icon name="filter" className="w-4 h-4" />
+      Filters
+      {#if activeCount > 0}<span class="dock-count">{activeCount}</span>{/if}
     </button>
-  {/each}
+    <slot name="actions" />
+  </div>
   {#if isOpen}
-    <Sheet {title} on:close={() => (isOpen = false)}>
+    <Sheet {title} on:close={() => closeSheet(null)}>
       <div class="space-y-4">
+        <slot name="hide" />
         <slot />
         <div class="sheet-actions">
           <button
             type="button"
-            on:click={() => {
-              isOpen = false;
-              dispatch('reset');
-            }}
+            on:click={() => closeSheet('reset')}
             class="glass-control flex-1"
           >
             Reset All
           </button>
           <button
             type="button"
-            on:click={() => {
-              isOpen = false;
-              dispatch('apply');
-            }}
+            on:click={() => closeSheet('apply')}
             class="btn-primary-action flex-1"
           >
             Apply Filters

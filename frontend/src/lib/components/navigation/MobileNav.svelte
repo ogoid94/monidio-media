@@ -45,7 +45,7 @@
   }
 </script>
 
-<!-- Bottom bar (visible only on < md) -->
+<!-- Bottom bar (visible only on < md): symbols, and only the open page shows its name -->
 <nav
   class="md:hidden fixed inset-x-0 bottom-0 safe-bottom-bar bottom-bar z-40 flex items-center justify-around select-none"
   aria-label="Primary navigation"
@@ -56,14 +56,13 @@
       href={item.path}
       on:click={(e) => openTab(e, item.path)}
       aria-current={active ? 'page' : undefined}
-      class="relative flex flex-col items-center justify-center flex-1 h-12 squircle touch-manipulation transition-colors {active
-        ? 'text-accent-400'
-        : 'text-slate-400 hover:text-slate-200'}"
+      aria-label={item.label}
+      class="bar-item"
     >
-      <span class="nav-pill {active ? 'bg-accent-500/20' : ''}">
-        <Icon name={item.icon} className="w-5 h-5" />
+      <span class="nav-pill {active ? 'nav-pill-on' : ''}">
+        <Icon name={item.icon} className="w-[22px] h-[22px] shrink-0" />
+        {#if active}<span>{item.label}</span>{/if}
       </span>
-      <span class="text-[12.5px] font-semibold leading-tight whitespace-nowrap">{item.label}</span>
     </a>
   {/each}
 
@@ -71,18 +70,14 @@
   <button
     type="button"
     on:click={toggleDrawer}
-    class="relative flex flex-col items-center justify-center flex-1 h-12 squircle touch-manipulation transition-colors {isDrawerOpen
-      ? 'text-white'
-      : isMoreActive
-        ? 'text-accent-400'
-        : 'text-slate-400 hover:text-slate-200'}"
-    aria-label="Toggle navigation drawer"
+    class="bar-item"
+    aria-label="More"
     aria-expanded={isDrawerOpen}
   >
-    <span class="nav-pill {isMoreActive && !isDrawerOpen ? 'bg-accent-500/20' : ''}">
-      <Icon name={isDrawerOpen ? 'x' : 'menu'} className="w-5 h-5" />
+    <span class="nav-pill {isMoreActive || isDrawerOpen ? 'nav-pill-on' : ''}">
+      <Icon name={isDrawerOpen ? 'x' : 'menu'} className="w-[22px] h-[22px] shrink-0" />
+      {#if isMoreActive || isDrawerOpen}<span>More</span>{/if}
     </span>
-    <span class="text-[12.5px] font-semibold leading-tight whitespace-nowrap">More</span>
   </button>
 </nav>
 

@@ -60,9 +60,9 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 Rules for phones (below 1024 px unless noted):
 
 - **Text:** `text-xs` is 14 px, `text-sm` 16, `text-base` 17 and `text-lg` 19 (12, 14, 16 and 18 px on
-  computers), set by variables in `app.css`; no text below 13 px except the bottom bar. Titles in cards
+  computers), set by variables in `app.css`; no text below 13 px. Titles in cards
   and rows take two lines before they are cut.
-- **Rows that scroll sideways** (tabs, Hide) fade out at the right end while there is more
+- **Rows that scroll sideways** (tabs, sort and filter controls) fade out at the right end while there is more
   (`edgeFade.ts`).
 - **Scores:** `.score-row` shows the scores of a title as logo and number without boxes
   (`Score.svelte`), four in a row below 640 px, with the user's own score on a line above. Votes and
@@ -136,7 +136,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 - Full-width bottom bar below 1024 px (R81): Home, the first three visible sections and More, which
   opens a sheet with everything else. The page behind doesn't scroll while it is open.
-- The open section has a tinted pill behind its icon.
+- The bar has symbols only. The open section is a crimson squircle with its name beside the symbol
+  (`.nav-pill-on`, R114); the other names are only there for screen readers.
 - The header has the logo and a search field over the width; the name is only in More and on computers.
 - Tabs under a page title stand without a box; the open one is a tinted squircle (`.page-tabs`). Controls above a list stand
   in one row that scrolls sideways (`.control-row`, or `.rail` in `SectionPage`), without a card
@@ -200,7 +201,9 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 
-- FilterPanel on phones: a **Filters** chip that opens the filters in a `Sheet`, and a chip for each one in use.
+- FilterPanel on phones: **Filters**, with the number in use, and Shuffle or the sort order in one crimson button that
+  floats above the bottom bar (`.filter-dock`, R114). It opens the filters in a `Sheet`, with Hide at the top; closing the
+  sheet applies what was changed.
   It goes in the `filters` slot of `SectionPage`.
 - On computers: `.glass-card` (header wraps cleanly on 375 px), Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
   `.meta-chip` / `.glass-control-active` when selected.
@@ -228,7 +231,9 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    `anime/[anilistId]/season/[n]`), the Reddit season discussion link is a compact icon-only
    `.glass-control !w-9 !px-0` button (`sm:ml-auto`), and watched episode badges (`✓ Watched` /
    `✓ {count}×`) sit in the episode's top header row next to the title rather than between the
-   action buttons. Episode rows (`EpisodeRowCard`) hide the empty still placeholder on `< md`.
+   action buttons. Season pages use `SeasonMenu` (title that changes the season) and `SeasonActions` (progress
+   button, score, menu). Home uses `TitleRow` and `WeekStrip` (R114). Episodes
+   (`EpisodeRowCard`) are a checklist whose lines open; the next one shows its picture (R114).
 4. **Community ratings row**: only rating badges (TMDB + IMDb for Movies/TV, MAL + AniList
    for Anime) as `.glass-control` links. Trailer and Reddit move to §6.2 card 3.
 5. **Genres** as `.meta-chip`; synopsis below.

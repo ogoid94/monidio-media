@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { api, type AnimeCardItem, type paths } from '$lib/api';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
+  import HideChips from '$lib/components/tracking/HideChips.svelte';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import SectionPage, {
@@ -330,6 +331,7 @@
         activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0) + (scoreSource !== 'anilist' ? 1 : 0)}
         {chips}
         {hasPendingChanges}
+        signature={JSON.stringify([filterSignature, hiddenStatuses, hideUnreleased])}
         on:removeChip={(e) => {
           chips.find((c) => c.id === e.detail)?.clear();
           load(true);
@@ -342,6 +344,13 @@
             <ShuffleBar {loading} on:shuffle={() => load(true)} />
           {/if}
         </svelte:fragment>
+        <HideChips
+          slot="hide"
+          kind="anime"
+          bind:hiddenStatuses
+          bind:hideUnreleased
+          showUnreleased
+        />
         <div class="space-y-4">
           <!-- Prominent Season & Year Focus Row -->
           <div class="glass-inset p-4 space-y-4">

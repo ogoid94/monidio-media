@@ -99,7 +99,7 @@
   .menu-item,
   .round-action,
   .back-pill,
-  .season-pill,
+  .season-progress,
   .quick-add,
   .status-button,
   .rail-arrow,
@@ -198,16 +198,6 @@
   a.back-pill:hover {
     @apply text-white;
     background: rgba(18, 14, 15, 0.75);
-  }
-  /* Season links, over the same image: darker, because they hold red text */
-  .season-pill {
-    @apply relative z-30 inline-flex items-center gap-1 px-2 py-1 text-xs;
-    background: rgba(18, 14, 15, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  html.light .season-pill {
-    background: rgba(255, 255, 255, 0.92);
-    border-color: rgba(27, 19, 20, 0.1);
   }
   html.light input::file-selector-button {
     color: #a81a31;
@@ -674,6 +664,88 @@ html.light .hover\:bg-white\/10:hover {
   .status-button:hover {
     filter: brightness(1.08);
   }
+  /* Days of Upcoming This Week, with a dot for each release */
+  .week-strip {
+    @apply grid grid-cols-7 gap-1;
+  }
+  .week-strip button {
+    @apply flex flex-col items-center gap-0.5 pt-2 pb-1.5 touch-manipulation transition-colors text-slate-400 hover:bg-white/[0.06];
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .week-strip i {
+    background: #ff7d8c;
+  }
+  html.light .week-strip i {
+    background: #c9233c;
+  }
+  .week-strip button[aria-pressed='true'],
+  html.light .week-strip button[aria-pressed='true'] {
+    color: #ffffff !important;
+    background: #c9233c;
+  }
+  .week-strip button[aria-pressed='true'] i {
+    background: #ffffff !important;
+  }
+  .activity-code {
+    @apply px-2 py-0.5 squircle-sm bg-accent-500/15 text-accent-300 text-xs font-bold;
+  }
+  /* Checklist of a season's episodes (EpisodeRowCard.svelte) */
+  .episode {
+    @apply relative py-1.5 border-b border-slate-500/20;
+  }
+  .episode-big {
+    @apply my-2.5 p-3 flex flex-col md:flex-row gap-3 md:gap-5;
+    background: #1e1819;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  html.light .episode-big {
+    background: #ffffff;
+    border-color: rgba(27, 19, 20, 0.12);
+  }
+  .episode-still {
+    @apply relative w-full md:w-64 aspect-video shrink-0 self-start rounded-[6px] overflow-hidden;
+    background: #181213;
+  }
+  .episode-line {
+    @apply flex-1 min-w-0 min-h-11 flex items-center gap-2 text-left text-sm touch-manipulation;
+  }
+  .episode-tick {
+    @apply w-11 h-11 shrink-0 inline-flex items-center justify-center touch-manipulation transition-colors text-slate-400 hover:text-white border border-slate-500/50;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  html.light .episode-tick:hover {
+    color: #1b1314;
+  }
+  .episode-tick[data-watched],
+  html.light .episode-tick[data-watched] {
+    color: #120e0f !important;
+    background: #34d399;
+    border-color: #34d399;
+  }
+  /* The watched part of a season, filled from the left, with the button to mark the rest */
+  .season-progress {
+    @apply flex-1 md:flex-none md:w-80 min-w-0 h-11 md:h-10 px-4 inline-flex items-center justify-between gap-2 text-sm font-bold whitespace-nowrap touch-manipulation transition;
+    --fill: #1d6b50;
+    --rest: #2b2324;
+    color: #ffffff;
+    background: linear-gradient(90deg, var(--fill) var(--progress), var(--rest) var(--progress));
+  }
+  html.light .season-progress {
+    --fill: #a5e8cc;
+    --rest: #ebe2e1;
+    color: #1b1314;
+  }
+  .season-progress[data-completed] {
+    --fill: #34d399;
+    color: #120e0f;
+  }
+  button.season-progress:hover {
+    filter: brightness(1.08);
+  }
   .glass-control.icon-action {
     @apply w-12 h-11 md:w-11 md:h-10 px-0 shrink-0;
   }
@@ -810,27 +882,50 @@ html.light .hover\:bg-white\/10:hover {
     .control-row [role='switch'] {
       @apply h-9 px-3 border border-slate-500/30;
     }
-    /* Chips in the row of filters */
-    .rail > .filter-chip,
-    .rail > .glass-control,
-    .rail > .sort-control > * {
-      height: 2.25rem;
-      font-size: 14px;
+    /* Filters and the order of a list, floating above the bottom bar */
+    .filter-dock {
+      @apply fixed left-1/2 z-30 flex items-center h-12 max-w-[calc(100vw-2rem)];
+      transform: translateX(-50%);
+      bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+      border-radius: var(--squircle);
+      corner-shape: superellipse(1.5);
+      background: #c9233c;
+      color: #ffffff;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
     }
-    .rail > .glass-control {
-      padding-inline: 0.875rem;
-      background: rgba(255, 255, 255, 0.04);
-      border-color: rgba(255, 255, 255, 0.09);
+    .dock-button,
+    .filter-dock .glass-control,
+    .filter-dock select {
+      @apply flex items-center justify-center gap-2 h-12 px-4 text-sm font-bold whitespace-nowrap;
+      color: #ffffff !important;
+      background: none !important;
+      border: 0 !important;
+      box-shadow: none !important;
     }
-    html.light .rail > .glass-control {
-      background: rgba(27, 19, 20, 0.04);
-      border-color: rgba(27, 19, 20, 0.1);
+    .filter-dock > :not(:first-child) {
+      border-left: 1px solid rgba(255, 255, 255, 0.35) !important;
+      border-radius: 0;
     }
-    .rail > .sort-control {
-      width: auto;
+    .filter-dock .sort-control {
+      @apply w-auto gap-0 min-w-0;
+    }
+    .filter-dock option {
+      color: #1b1314;
+    }
+    .dock-count {
+      @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[13px];
+      color: #a81a31;
+      background: #ffffff;
+    }
+    /* Room for it under the list, and messages above it */
+    main:has(.filter-dock) {
+      padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+    }
+    body:has(.filter-dock) .safe-bottom-toast {
+      bottom: calc(8.25rem + env(safe-area-inset-bottom, 0px));
     }
     .sheet-actions {
-      @apply sticky flex gap-2 pt-3 pb-1;
+      @apply sticky z-30 flex gap-2 pt-3 pb-1;
       bottom: calc(-1rem - env(safe-area-inset-bottom, 0px));
       padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
       background: #1e1819;
@@ -839,7 +934,20 @@ html.light .hover\:bg-white\/10:hover {
       background: #ffffff;
     }
     .nav-pill {
-      @apply inline-flex items-center justify-center w-14 h-7 transition-colors;
+      @apply inline-flex items-center justify-center gap-2 h-11 px-3 text-sm font-bold whitespace-nowrap transition-colors;
+    }
+    .nav-pill-on {
+      @apply px-4;
+      background: #c9233c;
+      color: #ffffff;
+    }
+    @media (max-width: 359px) {
+      .nav-pill {
+        @apply gap-1.5 px-2.5;
+      }
+    }
+    .bar-item {
+      @apply flex items-center justify-center h-full touch-manipulation text-slate-400 hover:text-slate-200 transition-colors;
     }
     .search-field {
       @apply flex-1 min-w-0 h-10 px-3.5 flex items-center gap-2.5 text-sm text-slate-400 whitespace-nowrap overflow-hidden;
@@ -1029,7 +1137,7 @@ html.light .hover\:bg-white\/10:hover {
   }
   .safe-top-header {
     padding-top: env(safe-area-inset-top, 0px);
-    height: calc(4rem + env(safe-area-inset-top, 0px));
+    height: calc(3.75rem + env(safe-area-inset-top, 0px));
   }
   /* iOS always draws a white clock over the page: keep that strip dark in both themes */
   .safe-top-strip {
@@ -1041,15 +1149,15 @@ html.light .hover\:bg-white\/10:hover {
     padding-right: env(safe-area-inset-right, 0px);
   }
   .safe-bottom-bar {
-    height: calc(4rem + env(safe-area-inset-bottom, 0px));
+    height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
     padding: 0 max(0.5rem, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px)
       max(0.5rem, env(safe-area-inset-left, 0px));
   }
   .safe-bottom-toast {
-    bottom: calc(4.75rem + max(0.75rem, env(safe-area-inset-bottom, 0px)));
+    bottom: calc(4.5rem + max(0.75rem, env(safe-area-inset-bottom, 0px)));
   }
   .safe-pb-main {
-    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

@@ -1,237 +1,211 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import RedditLink from './RedditLink.svelte';
-  import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import { hideSpoilers } from '$lib/stores/preferences';
   import { formatShortDate } from '$lib/utils/dates';
   import { tmdbImageUrl } from '$lib/utils/media';
+  import EpisodeActions from './EpisodeActions.svelte';
 
+  /** An episode in the checklist of a season: one line with a tick, which opens the picture, the
+   * summary and the actions. The next episode shows its picture from the start. */
   export let episodeNumber: number;
   export let name: string;
   export let stillPath: string | null | undefined = null;
   export let airDate: string | null | undefined = null;
   export let runtime: number | null | undefined = null;
   export let overview: string | null | undefined = null;
+  export let isNext = false;
   export let isWatched = false;
   export let watchCount = 0;
   export let isReleased = true;
-  export let isFirstUnreleased = false;
+  /** Days until the first episode that is not out yet. */
   export let daysLeft: number | null = null;
   export let tmdbVoteAverage: number | null | undefined = null;
   export let imdbRating: number | null | undefined = null;
   export let imdbVotes: number | null | undefined = null;
   export let busy = false;
   export let redditSearchQuery = '';
+  /** Without it the episode has no actions of its own (see the `footer` slot). */
   export let mediaId: string | null = null;
   export let seasonNumber: number | null = null;
   export let userRating: number | null = null;
+  /** False when the tick can't mark the episode, such as one that belongs to several entries. */
+  export let canMark = true;
 
   const dispatch = createEventDispatcher<{
     logWatch: number;
     unwatch: number;
-    ratingChange: number | null;
+    ratingChange: void;
   }>();
 
-  $: stillUrl = tmdbImageUrl(stillPath, 'w300');
+  $: stillUrl = tmdbImageUrl(stillPath, 'w780');
 
+  let open = false;
   let revealed = false;
-  let lastEpKey = '';
-  $: epKey = `${mediaId ?? ''}:${seasonNumber ?? ''}:${episodeNumber}`;
-  $: if (epKey !== lastEpKey) {
-    lastEpKey = epKey;
-    revealed = false;
-  }
-  $: if (isWatched) {
+  let lastKey = '';
+  $: key = `${mediaId ?? ''}:${seasonNumber ?? ''}:${episodeNumber}`;
+  $: if (key !== lastKey) {
+    lastKey = key;
+    open = false;
     revealed = false;
   }
   $: spoilerHidden = $hideSpoilers && !isWatched && !revealed;
+  $: big = open || isNext;
+
+  $: date = formatShortDate(airDate);
+  $: facts = [
+    date,
+    runtime ? `${runtime} min` : null,
+    watchCount > 1 ? `watched ${watchCount}×` : null
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  $: score = imdbRating ?? tmdbVoteAverage;
+  $: release =
+    daysLeft === 0
+      ? 'Today'
+      : daysLeft === 1
+        ? 'Tomorrow'
+        : daysLeft != null
+          ? `In ${daysLeft} days`
+          : (date ?? 'Not out yet');
+
+  function tick() {
+    if (isWatched || !canMark) open = !open;
+    else dispatch('logWatch', episodeNumber);
+  }
 </script>
 
 <div
   id={`episode-${episodeNumber}`}
-  class="glass-card relative focus-within:z-30 p-3.5 sm:p-4 transition-all duration-200 flex flex-col md:flex-row gap-3.5 md:gap-5 {isReleased
-    ? isWatched
-      ? '!border-emerald-400/25'
-      : ''
-    : '!border-dashed'}"
+  class="episode {big ? 'episode-big' : ''} {open ? 'focus-within:z-30' : ''}"
 >
-  {#if stillUrl}
-    <div class="relative w-full md:w-52 aspect-video rounded-[6px] overflow-hidden border border-white/10 shrink-0 bg-[#181213]">
+  {#if big && stillUrl}
+    <div class="episode-still">
       <img
         src={stillUrl}
-        alt={spoilerHidden ? `Episode ${episodeNumber}` : name}
-        class="w-full h-full object-cover transition-all duration-200 {isReleased ? '' : 'filter grayscale opacity-60'} {spoilerHidden ? 'blur-md scale-105' : ''}"
+        alt=""
+        loading="lazy"
+        class="w-full h-full object-cover {isReleased ? '' : 'grayscale opacity-60'} {spoilerHidden
+          ? 'blur-md scale-105'
+          : ''}"
       />
-      {#if !isReleased}
-        <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
-          <span class="text-[10px] font-semibold text-slate-200 bg-black/70 px-2 py-1 squircle-sm border border-white/15">
-            Unreleased
-          </span>
-        </div>
-      {:else if spoilerHidden}
+      {#if spoilerHidden}
         <button
           type="button"
           data-on-dark
           on:click={() => (revealed = true)}
-          class="absolute inset-0 bg-black/35 hover:bg-black/45 flex items-center justify-center transition-colors"
-          aria-label="Reveal episode {episodeNumber} still"
+          class="absolute inset-0 bg-black/35 flex items-center justify-center"
+          aria-label="Reveal episode {episodeNumber}"
         >
-          <span class="px-2.5 py-1 squircle-sm bg-black/75 border border-white/20 text-[10px] font-semibold text-white">
-            Click to reveal
+          <span class="px-2.5 py-1 squircle-sm bg-black/75 border border-white/20 text-xs font-semibold text-white">
+            Reveal
           </span>
         </button>
       {/if}
     </div>
-  {:else}
-    <div class="hidden md:flex md:w-52 aspect-video rounded-[6px] bg-[#181213] border border-white/10 items-center justify-center text-xs text-slate-500 shrink-0">
-      Ep {episodeNumber}
-    </div>
   {/if}
 
-  <div class="flex-1 flex flex-col justify-between space-y-3">
-    <div class="space-y-1.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 flex-wrap">
-          <h3 class="text-sm font-semibold {isReleased ? 'text-white' : 'text-slate-400'}">
-            <span class="text-accent-300">E{episodeNumber}</span> ·
-            {#if spoilerHidden}
-              <button
-                type="button"
-                on:click={() => (revealed = true)}
-                title="Click to reveal episode title"
-                class="inline text-left blur-sm select-none hover:opacity-80 transition-all"
-              >
-                {name}
-              </button>
-            {:else}
-              {name}
-            {/if}
-          </h3>
-
-          {#if isWatched}
-            <span class="px-2 py-0.5 squircle-sm bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-semibold">
-              {watchCount > 1 ? `✓ ${watchCount}×` : '✓ Watched'}
-            </span>
+  <div class="min-w-0 flex-1">
+    <div class="flex items-center gap-3">
+      <button
+        type="button"
+        on:click={() => (open = !open)}
+        aria-expanded={open}
+        class="episode-line"
+      >
+        {#if !big}<span class="w-8 shrink-0 font-bold text-accent-300">E{episodeNumber}</span>{/if}
+        <span class="min-w-0 flex-1">
+          {#if isNext}
+            <span class="block text-xs font-bold text-accent-300">Next</span>
           {/if}
-
-          {#if isFirstUnreleased && daysLeft !== null}
-            <span class="px-2.5 py-0.5 squircle-sm bg-accent-500/15 border border-accent-400/35 text-accent-300 text-xs font-semibold">
-              {#if daysLeft === 0}
-                Releases today
-              {:else if daysLeft === 1}
-                Releases tomorrow
-              {:else}
-                Releases in {daysLeft} days
-              {/if}
-            </span>
-          {:else if !isReleased}
-            <span class="meta-chip !text-[10px] !text-slate-400">
-              Unreleased
-            </span>
+          <span class="line-clamp-2 {big ? 'font-semibold' : ''} {isReleased ? 'text-slate-100' : 'text-slate-400'}">
+            {#if big}<span class="text-accent-300">E{episodeNumber}</span>{' '}{/if}{spoilerHidden
+              ? `Episode ${episodeNumber}`
+              : name}
+          </span>
+          {#if big && facts}
+            <span class="block text-xs text-slate-400 mt-0.5">{facts}</span>
           {/if}
-
-          <slot name="badges" />
-        </div>
-
-        <!-- Episode Scores (TMDB & IMDb) -->
-        {#if isReleased}
-          <div class="flex items-center gap-2">
-            {#if tmdbVoteAverage != null}
-              <div class="meta-chip !" title="TMDB Episode Score">
-                <Icon name="tmdb" className="w-[22px] h-4 shrink-0" />
-                <span class="font-bold text-slate-100">{tmdbVoteAverage.toFixed(1)}</span>
-              </div>
-            {/if}
-            {#if imdbRating != null}
-              <div class="meta-chip !" title="IMDb Episode Score">
-                <Icon name="imdb" className="w-8 h-4 shrink-0" />
-                <span class="font-bold text-slate-100">{imdbRating.toFixed(1)}</span>
-                {#if imdbVotes}
-                  <span class="text-[10px] text-slate-400">({imdbVotes.toLocaleString()})</span>
-                {/if}
-              </div>
-            {/if}
-          </div>
+        </span>
+        {#if !isReleased}
+          <span class="text-xs text-slate-400 shrink-0">{release}</span>
+        {:else if score != null && !open}
+          <span class="text-xs text-slate-400 shrink-0">
+            <span class="sr-only">Score</span>
+            {score.toFixed(1)}
+          </span>
         {/if}
-      </div>
+      </button>
 
-      <p class="text-[11px] text-slate-400">
-        {[formatShortDate(airDate), runtime ? `${runtime} min` : null].filter(Boolean).join(' · ')}
-      </p>
-
-      {#if overview}
-        {#if spoilerHidden}
-          <button
-            type="button"
-            on:click={() => (revealed = true)}
-            title="Click to reveal episode summary"
-            class="block text-left text-xs text-slate-300 leading-relaxed line-clamp-3 md:line-clamp-none blur-sm select-none hover:opacity-85 transition-all"
-          >
-            {overview}
-          </button>
-        {:else}
-          <p class="text-xs text-slate-300 leading-relaxed line-clamp-3 md:line-clamp-none">
-            {overview}
-          </p>
-        {/if}
+      {#if isReleased && (canMark || isWatched)}
+        <button
+          type="button"
+          disabled={busy}
+          on:click={tick}
+          class="episode-tick"
+          data-watched={isWatched || undefined}
+          aria-label={isWatched
+            ? `Episode ${episodeNumber} is watched, show actions`
+            : `Mark episode ${episodeNumber} watched`}
+        >
+          <Icon name={busy ? 'loader' : 'check'} className="w-5 h-5 {busy ? 'animate-spin' : ''}" />
+        </button>
       {/if}
     </div>
 
-    <!-- Episode Tracking, Reddit & Personal Rating Row -->
-    {#if isReleased}
-      <slot name="footer">
-        <div class="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
+    {#if open}
+      <div class="space-y-3 pt-2 pb-1">
+        {#if isReleased && (tmdbVoteAverage != null || imdbRating != null)}
+          <div class="flex items-center gap-4 text-xs font-semibold text-slate-200">
+            {#if tmdbVoteAverage != null}
+              <span class="inline-flex items-center gap-1.5" title="TMDB score">
+                <Icon name="tmdb" className="w-[22px] h-4 shrink-0" />
+                {tmdbVoteAverage.toFixed(1)}
+              </span>
+            {/if}
+            {#if imdbRating != null}
+              <span
+                class="inline-flex items-center gap-1.5"
+                title={imdbVotes ? `IMDb score, ${imdbVotes.toLocaleString()} votes` : 'IMDb score'}
+              >
+                <Icon name="imdb" className="w-8 h-4 shrink-0" />
+                {imdbRating.toFixed(1)}
+              </span>
+            {/if}
+          </div>
+        {/if}
+        {#if overview}
+          {#if spoilerHidden}
             <button
               type="button"
-              disabled={busy}
-              on:click={() => dispatch('logWatch', episodeNumber)}
-              class={isWatched ? 'glass-control !h-8' : 'btn-primary-action !h-8'}
+              on:click={() => (revealed = true)}
+              class="text-xs font-semibold text-accent-300"
             >
-              {#if busy}
-                <span>...</span>
-              {:else if isWatched}
-                <span>+ Rewatch ({watchCount}×)</span>
-              {:else}
-                <Icon name="check" className="w-3.5 h-3.5 shrink-0" />
-                <span>Mark Watched</span>
-              {/if}
+              Show the summary
             </button>
-
-            {#if isWatched}
-              <button
-                type="button"
-                disabled={busy}
-                on:click={() => dispatch('unwatch', episodeNumber)}
-                class="glass-control !h-8 !text-rose-300 !border-rose-400/30 hover:!bg-rose-500/15"
-              >
-                Unwatch
-              </button>
-            {/if}
-
-            {#if redditSearchQuery}
-              <RedditLink query={redditSearchQuery} small />
-            {/if}
-
-            <slot name="actions" />
-          </div>
-
-          {#if mediaId}
-            <RatingInput
-              {mediaId}
-              {seasonNumber}
-              {episodeNumber}
-              rating={userRating ?? null}
-              label="Score"
-              on:change={(e) => dispatch('ratingChange', e.detail.rating)}
-            />
+          {:else}
+            <p class="text-xs text-slate-300 leading-relaxed">{overview}</p>
           {/if}
-        </div>
-      </slot>
-    {:else}
-      <div class="pt-2 border-t border-white/[0.06] text-[11px] text-slate-400 italic">
-        Airs on {formatShortDate(airDate) ?? 'a future date'} — tracking available upon release
+        {/if}
+        {#if isReleased}
+          <slot name="footer">
+            {#if mediaId}
+              <EpisodeActions
+                {mediaId}
+                {seasonNumber}
+                {episodeNumber}
+                count={watchCount}
+                rating={userRating}
+                {busy}
+                redditQuery={redditSearchQuery}
+                on:log={() => dispatch('logWatch', episodeNumber)}
+                on:unwatch={() => dispatch('unwatch', episodeNumber)}
+                on:rate={() => dispatch('ratingChange')}
+              />
+            {/if}
+          </slot>
+        {/if}
       </div>
     {/if}
   </div>

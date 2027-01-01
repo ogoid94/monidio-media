@@ -4,12 +4,10 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { kindLabel, mediaHref } from '$lib/utils/media';
   import { formatCalendarBadge } from '$lib/utils/calendarGrid';
-  import { getRelativeDayKey } from '$lib/utils/dates';
   import Cover from './Cover.svelte';
 
   export let item: ReleaseItem;
   export let variant: 'cell' | 'agenda' | 'row' = 'row';
-  export let showDate: boolean = false;
   export let canQuickWatch = false;
   export let watched = false;
   export let busy = false;
@@ -25,7 +23,6 @@
     game: 'text-emerald-400'
   };
   $: badgeColor = BADGE_COLORS[item.kind];
-  $: dateLabel = item.release_date ? getRelativeDayKey(item.release_date) : null;
 </script>
 
 {#if variant === 'cell'}
@@ -83,11 +80,6 @@
         </p>
       {/if}
     </div>
-    {#if showDate && dateLabel}
-      <span class="text-slate-400 text-[11px] shrink-0">
-        {dateLabel}
-      </span>
-    {/if}
     {#if canQuickWatch}
       <button
         type="button"

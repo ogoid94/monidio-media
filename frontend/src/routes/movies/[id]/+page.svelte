@@ -34,7 +34,9 @@
   const todayStr = todayIso();
   $: isUnreleased = !movie?.release_date || movie.release_date > todayStr;
 
-  $: if ($page.params.id) load($page.params.id);
+  // Through a variable, so that only another title loads: closing a menu on phones also updates $page
+  $: rawTitleId = $page.params.id;
+  $: if (rawTitleId) load(rawTitleId);
 
   async function load(rawId: string) {
     loading = true;

@@ -35,7 +35,9 @@
   const todayStr = todayIso();
   $: isUnreleased = (!show?.first_air_date || show.first_air_date > todayStr) && (totalEpisodes ?? 0) === 0;
 
-  $: if ($page.params.id) load($page.params.id);
+  // Through a variable, so that only another title loads: closing a menu on phones also updates $page
+  $: rawTitleId = $page.params.id;
+  $: if (rawTitleId) load(rawTitleId);
 
   async function load(rawId: string) {
     loading = true;

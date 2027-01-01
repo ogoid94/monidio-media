@@ -1,11 +1,11 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import { get } from 'svelte/store';
-  import { fade, fly } from 'svelte/transition';
+  import { fade } from 'svelte/transition';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import { computePopoverOffset, reveal } from '$lib/utils/media';
   import { closeOnBack, isPhone, lockScroll, overlayLinks, portal } from '$lib/utils/overlay';
-  import { swipeDown } from '$lib/utils/swipe';
+  import { slideDown, slideUp, swipeDown } from '$lib/utils/swipe';
 
   /** A menu or window. On phones it slides up from the bottom; on computers it is a popover at its
    * button (put both in one `relative` element) or, with `modal`, a window in the middle.
@@ -18,6 +18,8 @@
   export let align: 'left' | 'right' = 'left';
   /** Only for phones: leave out the title row, when the content brings its own. */
   export let bare = false;
+  /** Only for phones: the height that all long menus share, however much is in them. */
+  export let tall = false;
   export let className = '';
 
   const dispatch = createEventDispatcher<{ close: void }>();
@@ -28,9 +30,10 @@
   const covers = asSheet || modal;
   const calm =
     typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const duration = calm ? 0 : 200;
+  const duration = calm ? 0 : asSheet ? 280 : 200;
 
   let panel: HTMLElement;
+  let backdrop: HTMLElement;
   let left = 0;
   let release = () => {};
   const opener = typeof document !== 'undefined' ? (document.activeElement as HTMLElement) : null;
@@ -82,6 +85,7 @@
   >
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div
+      bind:this={backdrop}
       transition:fade|global={{ duration }}
       on:click={close}
       class="absolute inset-0 bg-black/60"
@@ -89,14 +93,15 @@
     {#if asSheet}
       <div
         bind:this={panel}
-        use:swipeDown={close}
-        transition:fly|global={{ y: 400, duration }}
+        use:swipeDown={{ close, backdrop }}
+        in:slideUp|global={{ duration }}
+        out:slideDown|global={{ duration }}
         on:outrostart={leave}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabindex="-1"
-        class="sheet glass-popover relative w-full max-w-xl outline-none {className}"
+        class="sheet {tall ? 'sheet-tall' : ''} glass-popover relative w-full max-w-xl outline-none {className}"
       >
         <div class="mx-auto w-10 h-1 rounded-full bg-slate-500/60" aria-hidden="true"></div>
         {#if !bare}

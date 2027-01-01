@@ -682,6 +682,32 @@ html.light .hover\:bg-white\/10:hover {
     border-bottom-right-radius: 0;
     overscroll-behavior: contain;
   }
+  /* The long menus (More, Filters) open at the same height; the content fills it */
+  .sheet-tall {
+    @apply flex flex-col;
+    height: 82vh;
+  }
+  .sheet-tall > * {
+    flex-shrink: 0;
+  }
+  .sheet-tall > :last-child {
+    @apply flex flex-col grow;
+  }
+  .sheet-tall .filter-sheet {
+    @apply flex flex-col grow;
+  }
+  .sheet-tall .filter-sheet > .sheet-actions:last-child {
+    margin-top: auto;
+  }
+  /* Rows of "More" share the height, up to a limit when there are few */
+  .sheet-tall .more-group {
+    @apply flex flex-col;
+    flex: var(--rows) 0 auto;
+    max-height: calc(var(--rows) * 4.5rem);
+  }
+  .sheet-tall .more-row {
+    flex: 1 0 3rem;
+  }
 
   /* Button on a poster card: beside the title on phones, on the poster on computers */
   /* The colour of each status, as in LIBRARY_STATUS_DOT */

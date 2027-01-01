@@ -75,9 +75,9 @@
 
 <!-- Mobile "More" drawer -->
 {#if isDrawerOpen}
-  <Sheet title="More" bare on:close={closeDrawer}>
+  <Sheet title="More" bare tall on:close={closeDrawer}>
     {#each [moreSections, TRACKING_NAV_ITEMS].filter((items) => items.length > 0) as items, i}
-      <div class={i > 0 ? 'mt-4' : ''}>
+      <div class="more-group {i > 0 ? 'mt-4' : ''}" style="--rows: {items.length}">
         {#each items as item (item.path)}
           {@const active = isPathActive(item.path, $page.url.pathname)}
           <a

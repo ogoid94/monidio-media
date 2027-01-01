@@ -63,8 +63,8 @@
 {/if}
 
 {#if isOpen}
-  <Sheet {title} modal className="md:!max-w-3xl" on:close={() => close(null)}>
-    <div class="space-y-4">
+  <Sheet {title} modal tall className="md:!max-w-3xl" on:close={() => close(null)}>
+    <div class="filter-sheet space-y-4">
       <slot name="hide" />
       <slot />
       <div class="sheet-actions">

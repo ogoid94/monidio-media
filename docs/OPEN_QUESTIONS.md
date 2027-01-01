@@ -8,6 +8,17 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2027-01-01 — Administration, Settings, About and menu
+
+Each chosen by Diogo out of five designs.
+
+| ID | Topic | Decision |
+|---|---|---|
+| R127 | Administration | Five tabs instead of one long page: Overview, Sources, Runs, Users and System, with the open tab in the address. The overview has four tiles (jobs, last backup, API keys, failed), what needs the admin, and the latest runs. A job counts as failed only while its last finished run failed (`GET /api/v1/admin/latest-runs`); imports and syncs of users are left out, because users see those themselves. Sources has one row per source with its last result and Run or Upload. |
+| R128 | Settings | One line per setting with its value on the right, in three groups: General, Watching, Apps and data. A click opens a menu or window. Every change is saved at once, so there is no Save button; when saving fails, the old value comes back. |
+| R129 | About | A tile per data source, which opens its website, the required TMDB and IMDb sentences, and what is new in each version. The texts are in `frontend/src/lib/changes.ts`; every version with a new feature adds an entry, versions with only fixes don't. Keyboard shortcuts show only on computers. |
+| R130 | Menu | Amends R111 and R116. On computers a section unfolds to its tabs (Discover, Trending, For You, My Library), one section at a time, and the own pages are a row of symbols. On phones, More has one line per page, with the number of titles being watched, of lists, and of releases today. |
+
 ### 2027-01-01 — Simpler covers and title pages
 
 | ID | Topic | Decision |

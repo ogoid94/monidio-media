@@ -4,7 +4,7 @@
   import { currentUser } from '$lib/stores/auth';
   import { toast } from '$lib/stores/toast';
   import { runAction } from '$lib/utils/action';
-  import { formatDateTime } from './format';
+  import { formatShortTime } from './format';
 
   let users: AdminUserItem[] = [];
   let updatingUserId: string | null = null;
@@ -50,19 +50,12 @@
   onMount(refresh);
 </script>
 
-<div class="glass-card p-6 space-y-4">
-  <div>
-    <h3 class="text-base font-bold text-white">User Management</h3>
-    <p class="text-xs text-slate-400 mt-0.5">
-      Disable accounts or permanently delete users and all their tracking data.
-    </p>
-  </div>
-
+<div class="space-y-4">
   {#if users.length > 0}
-    <div class="space-y-2">
+    <div>
       {#each users as user (user.id)}
         {@const isSelf = $currentUser?.id === user.id}
-        <div class="glass-inset p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="line-row flex-wrap justify-between">
           <div class="space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-semibold text-white">{user.email}</span>
@@ -85,8 +78,8 @@
                 </span>
               {/if}
             </div>
-            <div class="text-[11px] text-slate-500 font-mono">
-              Created: {formatDateTime(user.created_at)} · Last seen: {formatDateTime(user.last_seen_at)}
+            <div class="text-xs text-slate-400">
+              Last seen {formatShortTime(user.last_seen_at) || 'never'} · Joined {formatShortTime(user.created_at)}
             </div>
           </div>
 
@@ -96,7 +89,7 @@
                 type="button"
                 disabled={updatingUserId === user.id}
                 on:click={() => toggleDisabled(user)}
-                class="glass-control !h-8 !px-2.5 !text-[11px] disabled:opacity-50"
+                class="glass-control !h-8 !px-3 disabled:opacity-50"
               >
                 {updatingUserId === user.id
                   ? 'Saving...'
@@ -107,7 +100,7 @@
               <button
                 type="button"
                 on:click={() => (confirmDeleteUser = user)}
-                class="glass-control !h-8 !px-2.5 !text-[11px] !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
+                class="glass-control !h-8 !px-3 !border-rose-500/35 !text-rose-300 hover:!bg-rose-500/20"
               >
                 Delete
               </button>
@@ -117,7 +110,7 @@
       {/each}
     </div>
   {:else}
-    <p class="text-xs text-slate-500">No users registered yet.</p>
+    <p class="text-xs text-slate-500">No users yet.</p>
   {/if}
 
   {#if confirmDeleteUser}

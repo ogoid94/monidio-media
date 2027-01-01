@@ -102,3 +102,13 @@ async def list_ingestion_runs(
     )
     res = await session.execute(stmt)
     return list(res.scalars().all())
+
+
+async def latest_ingestion_runs(session: AsyncSession) -> list[IngestionRun]:
+    """Return the most recent run of every source."""
+    stmt = (
+        select(IngestionRun)
+        .distinct(IngestionRun.source)
+        .order_by(IngestionRun.source, IngestionRun.started_at.desc())
+    )
+    return list((await session.execute(stmt)).scalars().all())

@@ -21,6 +21,7 @@ from app.admin.schemas import (
     IngestionRunsResponse,
     JobFailuresResponse,
     LanesStatusResponse,
+    LatestRunsResponse,
 )
 from app.admin.service import (
     check_admin_api_keys,
@@ -31,6 +32,7 @@ from app.admin.service import (
     get_admin_ingestion_runs,
     get_admin_job_failures,
     get_admin_lanes_status,
+    get_admin_latest_runs,
     list_admin_tmdb_overrides,
     list_admin_users,
     set_admin_user_disabled,
@@ -192,6 +194,15 @@ async def get_ingestion_runs(
 ) -> IngestionRunsResponse:
     """Return recent catalog ingestion runs."""
     return await get_admin_ingestion_runs(session, limit=limit)
+
+
+@router.get("/latest-runs", response_model=LatestRunsResponse)
+async def get_latest_runs(
+    current_admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> LatestRunsResponse:
+    """Return how the last job of every type and the last run of every source ended."""
+    return await get_admin_latest_runs(session)
 
 
 @router.get("/overrides", response_model=TmdbOverridesResponse)

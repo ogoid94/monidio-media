@@ -14,7 +14,8 @@
   import MediaCard from './MediaCard.svelte';
   import RangeSlider from './RangeSlider.svelte';
   import RatingVotesPresetFilter from './RatingVotesPresetFilter.svelte';
-  import SectionPage, { parseMode, type SectionMode } from './SectionPage.svelte';
+  import SectionPage from './SectionPage.svelte';
+  import { parseMode, type SectionMode } from '$lib/utils/sections';
 
   /** The Movies and TV pages. */
   export let section: 'movie' | 'tv';

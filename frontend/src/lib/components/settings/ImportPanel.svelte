@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { api, type ImportRunResponse } from '$lib/api';
-  import Icon from '$lib/components/navigation/Icons.svelte';
+  import SettingRow from './SettingRow.svelte';
 
   /** Upload an export of another tracker and read the reports of past imports. */
 
@@ -17,6 +17,7 @@
   let uploadError: string | null = null;
   let uploadSuccess: string | null = null;
   let importRuns: ImportRunResponse[] = [];
+  let loaded = false;
   let expandedRunId: string | null = null;
   let importPollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -32,12 +33,13 @@
     });
     if (data) {
       importRuns = data.items;
+      loaded = true;
     }
   }
 
   async function submitImport() {
     if (!selectedFile) {
-      uploadError = 'Please choose a file to upload.';
+      uploadError = 'Choose a file first.';
       return;
     }
     const fileToUpload = selectedFile;
@@ -57,7 +59,7 @@
       });
 
       if (response.status === 413) {
-        uploadError = 'File exceeds the 50 MB upload limit (413 Payload Too Large).';
+        uploadError = 'The file is larger than 50 MB.';
         return;
       }
 
@@ -70,11 +72,11 @@
         return;
       }
 
-      uploadSuccess = `Uploaded "${fileToUpload.name}". Import job queued.`;
+      uploadSuccess = `Uploaded "${fileToUpload.name}". The import starts in a moment.`;
       selectedFile = null;
       await refresh();
     } catch {
-      uploadError = 'Network error while uploading import file.';
+      uploadError = "Can't reach the server.";
     } finally {
       uploading = false;
     }
@@ -99,20 +101,39 @@
     stopImportPolling();
   }
 
+  $: lastImport = importRuns[0];
+  $: value = !lastImport
+    ? loaded
+      ? 'No file yet'
+      : ''
+    : hasActiveImport
+      ? 'Importing…'
+      : `${SOURCES[lastImport.source].name}, ${new Date(lastImport.started_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+
+  const COUNTS = ['imported', 'updated', 'skipped', 'unmatched', 'ambiguous'] as const;
+  /** "120 imported, 3 unmatched" */
+  function describe(run: ImportRunResponse): string {
+    if (run.status === 'failed') return 'Failed';
+    if (run.status !== 'done') return run.status === 'queued' ? 'Waiting to start' : 'Running';
+    const parts = COUNTS.filter((key) => run.counts?.[key]).map(
+      (key) => `${run.counts?.[key]?.toLocaleString()} ${key}`
+    );
+    if (run.counts?.anime_skipped) parts.push(`${run.counts.anime_skipped} anime left out`);
+    return parts.join(', ') || 'Nothing new';
+  }
+
   onMount(refresh);
   onDestroy(stopImportPolling);
 </script>
 
-<!-- Data Imports Section -->
-<div class="glass-card p-6 space-y-5">
-  <div>
-    <h2 class="text-base font-bold text-white">Import Watch History &amp; Lists</h2>
-    <p class="text-xs text-slate-400 mt-0.5">
-      Re-uploading is idempotent. Most recent change wins; watch events within ±1h are deduplicated.
-    </p>
-  </div>
+<SettingRow modal className="md:!max-w-3xl" icon="upload" label="Import" {value} alert={lastImport?.status === 'failed'}>
+  <div class="space-y-6">
+  <p class="text-sm text-slate-400">
+    Load your history from another app. Uploading a file again adds nothing twice, and the most
+    recent change wins.
+  </p>
 
-  <form on:submit|preventDefault={submitImport} class="glass-inset p-4 space-y-4">
+  <form on:submit|preventDefault={submitImport} class="space-y-4">
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div>
         <label for="import-source" class="block text-xs font-medium text-slate-300 mb-1.5">Source</label>
@@ -129,7 +150,7 @@
 
       <div class="sm:col-span-2">
         <label for="import-file" class="block text-xs font-medium text-slate-300 mb-1.5">
-          Export File
+          File
           <span class="text-slate-400 font-normal">
             ({SOURCES[importSource].accept.replace(',', ', ')} · max 50 MB)
           </span>
@@ -160,115 +181,49 @@
       disabled={uploading}
       class="btn-primary-action disabled:opacity-50"
     >
-      {uploading ? 'Uploading...' : `Upload ${SOURCES[importSource].name} Export`}
+      {uploading ? 'Uploading...' : `Upload`}
     </button>
   </form>
-</div>
 
-<!-- Recent Import Runs -->
-<div class="glass-card p-6 space-y-4">
-  <div class="flex items-center justify-between">
-    <div>
-      <h2 class="text-base font-bold text-white">Recent Import Runs</h2>
-      <p class="text-xs text-slate-400 mt-0.5">
-        Execution history and reconciliation reports for your uploaded exports.
-      </p>
-    </div>
-    <div class="flex items-center gap-2">
-      {#if hasActiveImport}
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 squircle-sm text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Live
-        </span>
-      {/if}
-      <button
-        type="button"
-        on:click={refresh}
-        class="glass-control !h-8 !px-3"
-      >
-        Refresh
-      </button>
-    </div>
-  </div>
-
-  {#if importRuns.length === 0}
-    <div class="glass-inset p-6 text-center text-xs text-slate-500">
-      No import runs recorded yet.
-    </div>
-  {:else}
-    <div class="divide-y divide-white/[0.06] border border-white/[0.08] squircle overflow-hidden bg-[#181213]/60">
-      {#each importRuns as run (run.id)}
-        {@const isExpanded = expandedRunId === run.id}
-        <div class="transition-colors hover:bg-white/[0.02]">
-          <div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <!-- Left: Status dot, Source, Filename, Timestamp -->
-            <div class="flex items-start sm:items-center gap-3 min-w-0">
-              <span
-                class="mt-1.5 sm:mt-0 w-2 h-2 rounded-full shrink-0 {run.status === 'done'
-                  ? 'bg-emerald-400'
-                  : run.status === 'failed'
-                    ? 'bg-rose-400'
-                    : 'bg-amber-400 animate-pulse'}"
-                title={run.status}
-              ></span>
-
-              <div class="min-w-0 space-y-0.5">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-300">
-                    {SOURCES[run.source].name}
-                  </span>
-                  <span class="text-slate-600">·</span>
-                  <span class="text-xs font-semibold text-slate-100 break-all">
-                    {run.file_name}
-                  </span>
-                  <span class="text-[11px] text-slate-500 capitalize">
-                    ({run.status})
-                  </span>
-                </div>
-                <p class="text-[11px] text-slate-500">
-                  {new Date(run.started_at).toLocaleString()}
-                </p>
-              </div>
-            </div>
-
-            <!-- Right: Uniform Monochrome Metric Strip + Report Toggle -->
-            <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-              <div class="w-full sm:w-auto grid grid-cols-3 sm:flex divide-x divide-white/[0.07] border border-white/[0.07] squircle bg-black/30 text-[11px]">
-                {#each [
-                  { label: 'Imported', val: run.counts?.imported ?? 0 },
-                  { label: 'Updated', val: run.counts?.updated ?? 0 },
-                  { label: 'Skipped', val: run.counts?.skipped ?? 0 },
-                  { label: 'Unmatched', val: run.counts?.unmatched ?? 0 },
-                  { label: 'Ambiguous', val: run.counts?.ambiguous ?? 0 },
-                  ...(run.source === 'trakt'
-                    ? [{ label: 'Anime Skip', val: run.counts?.anime_skipped ?? 0 }]
-                    : [])
-                ] as stat (stat.label)}
-                  <div class="px-2.5 py-1.5 flex flex-col items-center justify-center">
-                    <span class="text-[10px] text-slate-500">{stat.label}</span>
-                    <span class="font-semibold {stat.val > 0 ? 'text-slate-100' : 'text-slate-600'}">
-                      {stat.val}
-                    </span>
-                  </div>
-                {/each}
-              </div>
-
-              <button
-                type="button"
-                on:click={() => (expandedRunId = isExpanded ? null : run.id)}
-                class="glass-control !h-8 !px-3"
-              >
-                <span>{isExpanded ? 'Hide Report' : 'Report'}</span>
-                <Icon
-                  name="chevron-down"
-                  className="w-3.5 h-3.5 text-slate-400 transition-transform duration-150 {isExpanded ? 'rotate-180' : ''}"
-                />
-              </button>
-            </div>
+  <section>
+    <h3 class="text-base font-bold text-white mb-1">Past imports</h3>
+    {#each importRuns as run (run.id)}
+      {@const isExpanded = expandedRunId === run.id}
+      <div class="line-row !block">
+        <div class="flex items-center gap-3">
+          <span
+            class="w-2 h-2 rounded-full shrink-0 {run.status === 'done'
+              ? 'bg-emerald-400'
+              : run.status === 'failed'
+                ? 'bg-rose-400'
+                : 'bg-amber-400 animate-pulse'}"
+            role="img"
+            aria-label={run.status}
+          ></span>
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold text-white break-all">{run.file_name}</p>
+            <p class="text-xs text-slate-400">
+              {SOURCES[run.source].name} · {new Date(run.started_at).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short'
+              })}
+            </p>
+            <p class="text-xs text-slate-300">{describe(run)}</p>
           </div>
-
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            on:click={() => (expandedRunId = isExpanded ? null : run.id)}
+            class="glass-control !h-8 !px-3 shrink-0"
+          >
+            {isExpanded ? 'Hide' : 'Report'}
+          </button>
+        </div>
           {#if isExpanded}
-            <div class="px-4 pb-4 pt-3 border-t border-white/[0.06] bg-black/25 space-y-3 text-xs">
+            <div class="mt-3 space-y-3 text-xs">
+              {#if !run.report?.error && !run.report?.warnings?.length && !run.report?.anime_skipped?.length && !run.report?.ambiguous?.length && !run.report?.unmatched?.length}
+                <p class="text-slate-400">Nothing was left out.</p>
+              {/if}
               {#if run.report?.error}
                 <div class="p-3 squircle border border-rose-500/30 bg-rose-500/10 text-rose-200 text-[11px]">
                   {run.report.error}
@@ -284,9 +239,9 @@
               {/if}
 
               {#each [
-                { label: 'Anime Not Imported', items: run.report?.anime_skipped },
-                { label: 'Ambiguous Entries', items: run.report?.ambiguous },
-                { label: 'Unmatched Entries', items: run.report?.unmatched }
+                { label: 'Anime not imported', items: run.report?.anime_skipped },
+                { label: 'More than one match', items: run.report?.ambiguous },
+                { label: 'Not found', items: run.report?.unmatched }
               ] as group (group.label)}
                 {#if group.items?.length}
                   <div class="space-y-1.5">
@@ -317,8 +272,10 @@
               {/each}
             </div>
           {/if}
-        </div>
-      {/each}
-    </div>
-  {/if}
-</div>
+      </div>
+    {:else}
+      <p class="py-3 text-sm text-slate-400">No file yet.</p>
+    {/each}
+  </section>
+  </div>
+</SettingRow>

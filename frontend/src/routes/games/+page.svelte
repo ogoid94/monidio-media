@@ -5,7 +5,8 @@
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
   import HideChips from '$lib/components/tracking/HideChips.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
-  import SectionPage, { parseMode, type SectionMode } from '$lib/components/tracking/SectionPage.svelte';
+  import SectionPage from '$lib/components/tracking/SectionPage.svelte';
+  import { parseMode, type SectionMode } from '$lib/utils/sections';
   import TitleResults from '$lib/components/tracking/TitleResults.svelte';
   import FilterChips from '$lib/components/ui/FilterChips.svelte';
   import PresetChips from '$lib/components/ui/PresetChips.svelte';
@@ -199,11 +200,6 @@
   kind="game"
   title="Video Games"
   {mode}
-  modes={[
-    { id: 'discover', label: 'Discover' },
-    { id: 'trending', label: 'Trending' },
-    { id: 'library', label: 'My Library' }
-  ]}
   bind:libraryStatus
   bind:hiddenStatuses={draft.hiddenStatuses}
   bind:hideUnreleased={draft.hideUnreleased}

@@ -1,45 +1,59 @@
 <script lang="ts">
-  /** One job, backup or data run, with its log or error folded to one line. */
+  /** One job, backup or data run in a line; its log, error and numbers open below it. */
   export let status: string;
+  export let name: string;
+  export let text = '';
   export let details = '';
   export let log: string | null | undefined = null;
+  export let counts: Record<string, unknown> | null | undefined = null;
 
   let expanded = false;
 
-  const STYLES: Record<string, string> = {
-    done: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35',
-    failed: 'bg-rose-500/15 text-rose-300 border-rose-400/35'
-  };
-  $: badge = STYLES[status] ?? 'bg-amber-500/15 text-amber-300 border-amber-400/35';
-  $: logColor = status === 'failed' ? 'text-rose-300' : 'text-slate-400';
+  const DOTS: Record<string, string> = { done: 'bg-emerald-400', failed: 'bg-rose-400' };
+  $: numbers = Object.entries(counts ?? {});
+  $: canOpen = Boolean(log) || numbers.length > 0;
 </script>
 
-<div class="glass-inset p-3 text-xs space-y-2">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-    <div class="flex items-center gap-2 flex-wrap">
-      <span class="font-bold uppercase px-1.5 py-0.5 squircle-sm text-[10px] border {badge}">
-        {status}
-      </span>
-      <slot />
+<div class="line-row !block">
+  <div class="flex items-center gap-3">
+    <span
+      class="w-2 h-2 rounded-full shrink-0 {DOTS[status] ?? 'bg-amber-400 animate-pulse'}"
+      role="img"
+      aria-label={status}
+    ></span>
+    <div class="min-w-0 flex-1 md:flex md:gap-4">
+      <p class="font-semibold text-white break-words md:w-52 md:shrink-0">{name}</p>
+      <p class="text-slate-400 min-w-0 truncate {status === 'failed' ? '!text-rose-300' : ''}">{text}</p>
+      <p class="text-slate-400 md:hidden">{details}</p>
     </div>
-    <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 font-mono sm:whitespace-nowrap">
-      <span>{details}</span>
-      {#if log}
+    <p class="hidden md:block text-slate-400 whitespace-nowrap">{details}</p>
+    <div class="w-16 shrink-0 flex justify-end">
+      {#if canOpen}
         <button
           type="button"
           aria-expanded={expanded}
+          aria-label="{expanded ? 'Hide' : 'Show'} details of {name}"
           on:click={() => (expanded = !expanded)}
-          class="glass-control !h-7 !px-2 !text-[10px]"
+          class="glass-control !h-8 !px-3"
         >
-          {expanded ? 'Hide' : 'Show'} {status === 'failed' ? 'error' : 'log'}
+          {expanded ? 'Hide' : 'Show'}
         </button>
       {/if}
     </div>
   </div>
-  {#if log && expanded}
-    <pre
-      class="p-2.5 rounded bg-black/40 border border-white/10 text-[11px] font-mono whitespace-pre-wrap break-words max-h-56 overflow-y-auto {logColor}">{log}</pre>
-  {:else if log}
-    <p class="text-[11px] font-mono truncate {logColor}">{log}</p>
+  {#if expanded}
+    <div class="mt-3 ml-5 space-y-2 text-xs">
+      {#if log}
+        <pre
+          class="font-mono whitespace-pre-wrap break-words max-h-56 overflow-y-auto {status === 'failed'
+            ? 'text-rose-300'
+            : 'text-slate-300'}">{log}</pre>
+      {/if}
+      {#if numbers.length}
+        <p class="font-mono text-slate-400 break-words">
+          {numbers.map(([key, value]) => `${key}: ${value}`).join(' · ')}
+        </p>
+      {/if}
+    </div>
   {/if}
 </div>

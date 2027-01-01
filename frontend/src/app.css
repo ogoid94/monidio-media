@@ -634,7 +634,7 @@ html.light .hover\:bg-white\/10:hover {
     .hide-row {
       --rail-edge: 0.75rem !important;
       width: calc(100% + 1.5rem);
-      padding-bottom: 0;
+      padding-bottom: 0 !important;
       flex: none;
     }
   }

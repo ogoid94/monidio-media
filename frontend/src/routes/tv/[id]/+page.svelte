@@ -278,7 +278,7 @@
     />
 
     <!-- Personal Notes Editor -->
-    <div class="glass-card p-6">
+    <div class="glass-card flat-section p-6">
       <NotesEditor
         mediaId={show.media_id}
         notes={tracking?.library_entry?.notes ?? null}

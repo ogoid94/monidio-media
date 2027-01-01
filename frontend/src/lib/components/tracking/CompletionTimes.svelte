@@ -26,7 +26,7 @@
 </script>
 
 {#if times.length > 0}
-  <div class="glass-card p-6">
+  <div class="glass-card flat-section p-6">
     <h2 class="bento-label mb-3.5">Time to Beat</h2>
     <dl class="grid grid-cols-3 gap-x-6 gap-y-3 text-xs">
       {#each times as time (time.label)}

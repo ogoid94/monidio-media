@@ -6,7 +6,7 @@
   export let screenshots: { thumbnail_url: string; url: string }[];
 </script>
 
-<section class="glass-card p-4 md:p-6">
+<section class="glass-card flat-section p-4 md:p-6">
   <h2 class="bento-label mb-3.5">Screenshots</h2>
   <Rail label="Screenshots" inset>
     {#each screenshots as shot, i (shot.url)}

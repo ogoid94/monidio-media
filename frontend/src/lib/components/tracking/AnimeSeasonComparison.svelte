@@ -180,7 +180,7 @@
   $: updatedDateLabel = formatShortDate(comparison?.dataset_status?.last_updated_at);
 </script>
 
-<div class="glass-card p-4 md:p-6 space-y-5">
+<div class="glass-card flat-section p-4 md:p-6 space-y-5">
   <!-- Header & Dataset Updated Indicator -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
     <div class="space-y-1">

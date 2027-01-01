@@ -136,6 +136,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Tabs under a page title are words with a crimson line (`.line-tabs`). Controls above a list stand
   in one row that scrolls sideways (`.control-row`, or `.rail` in `SectionPage`), without a card
   (`.flat-phone`), so that the titles start high on the screen.
+- The sections of a title's page have a line between them instead of a box around each
+  (`.flat-section`).
 - `<main>` keeps clear of the bar and the safe area (`safe-pb-main`).
 
 ### 4.4 Width and rows

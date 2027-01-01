@@ -37,11 +37,11 @@
             <div class="absolute inset-0 bg-gradient-to-t from-[#0c0909]/80 via-transparent to-transparent pointer-events-none"></div>
           </div>
           <div class="p-2.5 md:p-3 flex-1 flex flex-col justify-between">
-            <p class="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-accent-300 transition-colors line-clamp-1">
+            <p class="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-accent-300 transition-colors line-clamp-2 md:line-clamp-1">
               {c.name}
             </p>
             {#if c.character}
-              <p class="text-xs text-accent-300/90 font-medium line-clamp-1 mt-0.5">{c.character}</p>
+              <p class="text-xs text-accent-300/90 font-medium line-clamp-2 md:line-clamp-1 mt-0.5">{c.character}</p>
             {/if}
           </div>
         </svelte:element>

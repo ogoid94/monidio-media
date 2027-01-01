@@ -5,6 +5,7 @@
   import { tilt } from '$lib/actions/tilt';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
+  import { edgeFade } from '$lib/utils/edgeFade';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
@@ -250,7 +251,7 @@
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3 min-w-0">
           <div class="relative w-full sm:w-48">
             <input
               type="text"
@@ -265,6 +266,7 @@
             </span>
           </div>
 
+          <div use:edgeFade class="control-row flex items-center gap-3 max-md:w-[calc(100%+2rem)]">
           <ToggleSwitch
             bind:checked={inLibraryOnly}
             label="In my library"
@@ -296,6 +298,7 @@
             <option value="newest">Newest First</option>
             <option value="rating">Highest Rated</option>
           </select>
+          </div>
         </div>
       </div>
 

@@ -18,7 +18,7 @@
 </script>
 
 <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-  <div class="glass-card p-6">
+  <div class="glass-card flat-section p-6">
     <h2 class="bento-label mb-3.5">{factsTitle}</h2>
     <dl class="space-y-1.5">
       {#each shownFacts as fact (fact.label)}
@@ -31,7 +31,7 @@
     <slot name="facts-extra" />
   </div>
 
-  <div class="glass-card p-6">
+  <div class="glass-card flat-section p-6">
     <h2 class="bento-label mb-3.5">Production</h2>
     <div class="space-y-3 text-xs">
       {#each shownGroups as group (group.label)}
@@ -49,7 +49,7 @@
     </div>
   </div>
 
-  <div class="glass-card p-6">
+  <div class="glass-card flat-section p-6">
     <h2 class="bento-label mb-3.5">Audio &amp; Languages</h2>
     <div class="flex flex-wrap gap-1.5">
       {#each languages as language, i (i)}

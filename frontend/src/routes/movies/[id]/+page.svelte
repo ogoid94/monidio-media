@@ -252,7 +252,7 @@
 
     <!-- Collection / Franchise Section (if part of a collection) -->
     {#if movie.collection && movie.collection.parts && movie.collection.parts.length > 0}
-      <div class="glass-card p-6 space-y-5">
+      <div class="glass-card flat-section p-6 space-y-5">
         <div class="flex items-center justify-between">
           <div>
             <span class="bento-label !text-accent-300">Part of the Franchise</span>
@@ -274,6 +274,7 @@
             {@const isCurrent = part.tmdb_id === movie.tmdb_id}
             <a
               href="/movies/{part.tmdb_id}"
+              aria-current={isCurrent ? 'page' : undefined}
               class="glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group {isCurrent
                 ? '!border-accent-400/60 ring-1 ring-accent-500/40'
                 : 'hover:-translate-y-1'}"
@@ -291,16 +292,16 @@
                   </div>
                 {/if}
                 {#if isCurrent}
-                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-accent-600 border border-white/25 text-white font-bold text-[9px] uppercase">
+                  <span class="hidden md:inline absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-accent-600 border border-white/25 text-white font-bold text-[9px] uppercase">
                     Current
                   </span>
                 {/if}
               </div>
-              <div class="p-2.5 flex-1 flex flex-col justify-between">
-                <p class="text-xs font-semibold text-slate-100 line-clamp-1 group-hover:text-accent-300">
+              <div class="p-2 md:p-2.5 flex-1 flex flex-col justify-between">
+                <p class="text-xs font-semibold text-slate-100 line-clamp-2 md:line-clamp-1 group-hover:text-accent-300">
                   {part.title}
                 </p>
-                <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1 pt-1.5 border-t border-white/[0.07]">
+                <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1 pt-1.5 border-t border-white/[0.07] max-md:flex-wrap">
                   <span>{part.release_year ?? 'TBA'}</span>
                   <div class="flex items-center gap-2">
                     {#if part.tmdb_vote_average != null}
@@ -325,7 +326,7 @@
     {/if}
 
     <!-- Personal Notes Editor -->
-    <div class="glass-card p-6">
+    <div class="glass-card flat-section p-6">
       <NotesEditor
         mediaId={movie.media_id}
         notes={tracking?.library_entry?.notes ?? null}

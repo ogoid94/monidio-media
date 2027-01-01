@@ -210,7 +210,7 @@
         }}
       />
 
-      <div class="flex items-center gap-1.5">
+      <div class="sort-control flex items-center gap-1.5">
         <select
           aria-label="Sort watching by"
           bind:value={sortBy}

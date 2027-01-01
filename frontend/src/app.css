@@ -719,6 +719,15 @@ html.light .hover\:bg-white\/10:hover {
       border: 0;
       box-shadow: none;
     }
+    /* Sections of a title's page: a line between them instead of a box around each */
+    .flat-section,
+    html.light .flat-section {
+      padding: 1.25rem 0 0 !important;
+      background: none;
+      border-width: 1px 0 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
     /* Controls of a list in one row that scrolls sideways */
     .control-row {
       @apply flex-nowrap overflow-x-auto no-scrollbar gap-2;
@@ -729,6 +738,16 @@ html.light .hover\:bg-white\/10:hover {
     .control-row > *,
     .control-row > .contents > * {
       flex-shrink: 0;
+    }
+    .control-row select,
+    .control-row .glass-control {
+      height: 2.25rem !important;
+      border-radius: 999px;
+    }
+    /* The order is changed more often than the rest */
+    .control-row .sort-control {
+      order: -1;
+      width: auto;
     }
     .control-row [role='switch'] {
       @apply h-9 px-3 rounded-full border border-slate-500/30;
@@ -743,6 +762,12 @@ html.light .hover\:bg-white\/10:hover {
     }
     .rail > .glass-control {
       padding-inline: 0.875rem;
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+    html.light .rail > .glass-control {
+      background: rgba(27, 19, 20, 0.04);
+      border-color: rgba(27, 19, 20, 0.1);
     }
     .rail > .sort-control {
       width: auto;

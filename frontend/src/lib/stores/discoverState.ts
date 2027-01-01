@@ -2,15 +2,21 @@ import { browser } from '$app/environment';
 import type { TitleCardItem } from '$lib/api';
 import type { TitleKind } from '$lib/utils/media';
 
-// Clear sessionStorage caches on hard browser refresh so F5 always fetches fresh data
+/** The page with the list of each section. */
+const LIST_PAGES = { movie: '/movies', tv: '/tv', anime: '/anime' };
+
+// Refreshing a list in the browser fetches fresh data. Refreshing another page, such as that of a
+// title, keeps the list to go back to.
 if (browser) {
   try {
     const navEntries = performance.getEntriesByType?.('navigation') as
       | PerformanceNavigationTiming[]
       | undefined;
     if (navEntries?.[0]?.type === 'reload') {
-      for (const s of ['movie', 'tv', 'anime']) {
-        sessionStorage.removeItem(`discover_state_${s}`);
+      // Not the current address: this may run later, on the page opened after the refreshed one
+      const refreshed = new URL(navEntries[0].name).pathname;
+      for (const [section, path] of Object.entries(LIST_PAGES)) {
+        if (refreshed === path) sessionStorage.removeItem(`discover_state_${section}`);
       }
     }
   } catch {

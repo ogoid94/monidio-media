@@ -64,8 +64,9 @@ Rules for phones (below 1024 px unless noted):
   and rows take two lines before they are cut.
 - **Rows that scroll sideways** (tabs, Hide) fade out at the right end while there is more
   (`edgeFade.ts`).
-- **Scores:** `.score-row` puts the scores of a title in two even columns below 640 px, with short
-  vote counts (`ScoreVotes.svelte`).
+- **Scores:** `.score-row` shows the scores of a title as logo and number without boxes
+  (`Score.svelte`), four in a row below 640 px, with the user's own score on a line above. Votes and
+  the scale are in the tooltip.
 - **Sideways rows:** use `.rail`. It runs to the edges of the screen or card.
 - **Menus and windows:** always `Sheet.svelte`. On phones it slides up from the bottom and closes with
   the back button, a swipe down, the X or a tap outside; on computers it is a popover or a centred

@@ -12,7 +12,7 @@
   import MediaDetailHero from './MediaDetailHero.svelte';
   import NotesEditor from './NotesEditor.svelte';
   import RatingInput from './RatingInput.svelte';
-  import ScoreVotes from './ScoreVotes.svelte';
+  import Score from './Score.svelte';
   import ScreenshotStrip from './ScreenshotStrip.svelte';
   import TrackingBar from './TrackingBar.svelte';
   import TrailerLink from './TrailerLink.svelte';
@@ -153,18 +153,12 @@
           />
         {/if}
         {#each detail.scores as score, i (score.source)}
-          {@const url = i === 0 ? detail.sourceUrl : null}
-          <svelte:element
-            this={url ? 'a' : 'span'}
-            href={url || undefined}
-            target={url ? '_blank' : undefined}
-            rel={url ? 'noopener noreferrer' : undefined}
-            class="glass-control"
-          >
-            <span class="text-slate-400">{score.source}</span>
-            <span class="font-bold text-white">★ {score.value.toFixed(1)}</span>
-            <ScoreVotes votes={score.votes} />
-          </svelte:element>
+          <Score
+            name={score.source}
+            text={score.value.toFixed(1)}
+            votes={score.votes}
+            url={i === 0 ? detail.sourceUrl : null}
+          />
         {/each}
         {#if detail.trailerUrl}
           <TrailerLink url={detail.trailerUrl} />

@@ -912,33 +912,29 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
 
-  /* Scores of a title: two even columns on phones, one row on larger screens */
+  /* Scores of a title: a grid of four columns without boxes on phones, one row on larger screens */
   .score-row {
-    @apply grid grid-cols-2 gap-2 items-center sm:flex sm:flex-wrap sm:gap-2.5;
+    @apply grid grid-cols-4 gap-x-2 gap-y-1 items-center sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2;
   }
-  .score-votes {
-    @apply text-[11px] text-slate-400;
+  .score {
+    @apply inline-flex items-center gap-1.5 min-h-9 min-w-0 text-[15px] font-bold text-slate-100 whitespace-nowrap transition-opacity;
+  }
+  a.score:hover {
+    opacity: 0.75;
   }
   @media (max-width: 639px) {
-    .score-row > .rating-input {
+    .score-row > .rating-input,
+    .score-row > .glass-control {
       grid-column: 1 / -1;
     }
-    .score-row > .glass-control {
-      justify-content: flex-start;
-      padding: 0 0.625rem;
-      min-width: 0;
-      white-space: nowrap;
+    /* Your score: a plain line above the sites, the number at its end */
+    .score-row > .rating-input > .glass-control {
+      @apply w-full h-11 px-0 justify-start text-[15px];
+      background: none;
+      border-color: transparent;
     }
-    .score-row > .glass-control .score-logo {
-      display: flex;
-      justify-content: center;
-      width: 2.5rem;
-      flex-shrink: 0;
-    }
-    .score-row .score-votes {
-      margin-left: auto;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .score-row > .rating-input .rating-value {
+      @apply ml-auto text-[17px];
     }
   }
 
@@ -1074,8 +1070,7 @@ html.light .hover\:bg-white\/10:hover {
     font-size: 13px;
   }
   .text-\[11px\],
-  .filter-chip,
-  .score-votes {
+  .filter-chip {
     font-size: 13.5px;
   }
   .text-\[13px\] {

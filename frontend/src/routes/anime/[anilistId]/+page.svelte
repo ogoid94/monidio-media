@@ -263,7 +263,7 @@
 
           {#if showMetadata?.external_ratings?.length}
             <span
-              class="col-span-2 max-sm:pt-1.5 text-[11px] font-semibold text-slate-400"
+              class="col-span-full max-sm:pt-1.5 text-[11px] font-semibold text-slate-400"
               title="These ratings cover the whole show, not just this season"
             >
               Whole show

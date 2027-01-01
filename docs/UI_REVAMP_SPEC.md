@@ -60,7 +60,15 @@ Rules for phones (below 1024 px unless noted):
 - **Scores:** `.score-row` puts the scores of a title in two even columns below 640 px, with short
   vote counts (`ScoreVotes.svelte`).
 - **Sideways rows:** use `.rail`. It runs to the edges of the screen or card.
-- **More menu:** closes with a swipe down (`utils/swipe.ts`), the X, Escape or a tap outside.
+- **Menus and windows:** always `Sheet.svelte`. On phones it slides up from the bottom and closes with
+  the back button, a swipe down, the X or a tap outside; on computers it is a popover or a centred
+  window. The back button works through a step in the browser history (`utils/overlay.ts`). The
+  search on phones uses the same step.
+- **Poster cards:** nothing but the 18+ badge covers the artwork. Status, rank, owned and the plus
+  button stand below it.
+- **Long lists:** the next titles load shortly before the end scrolls into view (`nearEnd`); the
+  Load More button stays for when that fails.
+- **Top of a title's page:** the title stands beside the poster, everything else below both.
 - **Seasons of an anime:** parts are rows with a line between them, not boxes inside boxes.
 
 Every card, control, popover and chip across all routes uses these tokens:
@@ -127,7 +135,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   neutral dot when `null`) + chevron.
 - Dots: `plan_to_watch` cyan-400, `watching` amber-400, `completed` emerald-400, `dropped`
   rose-400, each with a matching `shadow-[0_0_8px_…]` glow.
-- Menu `.glass-popover w-52 p-1.5 mt-2 z-50`: allowed statuses with dot, label, check on the
+- Menu in a `Sheet` (see 2.2): allowed statuses with dot, label, check on the
   active one (`bg-indigo-500/20 border-indigo-400/30`); `Remove from Library` at the bottom
   when tracked (calls `POST /api/v1/watch-events/unwatch` with `{ media_id }` before
   `DELETE /api/v1/library/{media_id}` so all watched episodes/plays are cleared).
@@ -138,7 +146,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   `change` event; adds optional `compact = false`.
 - Trigger `.glass-control` (or `h-7 px-2.5 text-[11px]` when compact): gold star,
   `{label}:`, amber mono `{rating} / 10` or `Unrated`, chevron.
-- Popover `.glass-popover w-[280px] p-3.5 z-50`: horizontal offset clamped to the viewport via `computePopoverOffset()` so it never clips off narrow mobile screens; header (mono uppercase label left; amber
+- Stars in a `Sheet` (280 px wide on computers); header (label left; amber
   `{hoverRating ?? rating} / 10` right), divider, 10 star buttons. Hover `N` lights `1..N`;
   click `N` → `PUT /api/v1/ratings` with `rating: N`, closes. `Clear rating` footer when
   rated → `DELETE /api/v1/ratings/{media_id}`.
@@ -146,9 +154,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.3 `ListPicker.svelte` & `FollowToggle.svelte`
 
-- Triggers `.glass-control`, active `.glass-control-active`; `StatusPicker` (`w-52`) and `ListPicker`
-  (`.glass-popover w-60 p-2 mt-2 z-50`) also clamp their horizontal offset to the viewport via
-  `computePopoverOffset()` on mobile and desktop.
+- Triggers `.glass-control`, active `.glass-control-active`; the lists open in a `Sheet`.
 
 ### 5.4 `MediaCard.svelte`
 

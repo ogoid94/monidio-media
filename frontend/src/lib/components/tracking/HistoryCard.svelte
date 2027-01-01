@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { createEventDispatcher } from 'svelte';
   import type { WatchEventResponse } from '$lib/api';
   import { kindLabel, mediaHref } from '$lib/utils/media';
   import { toDatetimeLocalValue } from '$lib/utils/dates';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
   import Cover from './Cover.svelte';
 
   export let event: WatchEventResponse;
@@ -15,7 +16,6 @@
   let menuOpen = false;
   let editing = false;
   let editDateVal = '';
-  let rootEl: HTMLDivElement | null = null;
 
   $: subtitle =
     event.episode_number != null
@@ -28,33 +28,21 @@
   function openEdit() {
     editDateVal = toDatetimeLocalValue(event.watched_at);
     editing = true;
-    menuOpen = false;
   }
 
   function submitDate() {
     const iso = editDateVal ? new Date(editDateVal).toISOString() : null;
     dispatch('saveDate', { eventId: event.id, iso });
+    close();
+  }
+
+  function close() {
+    menuOpen = false;
     editing = false;
   }
-
-  function onDocClick(e: MouseEvent) {
-    if (rootEl && !rootEl.contains(e.target as Node)) {
-      menuOpen = false;
-      editing = false;
-    }
-  }
-
-  $: if (typeof document !== 'undefined') {
-    if (menuOpen || editing) document.addEventListener('click', onDocClick);
-    else document.removeEventListener('click', onDocClick);
-  }
-
-  onDestroy(() => {
-    if (typeof document !== 'undefined') document.removeEventListener('click', onDocClick);
-  });
 </script>
 
-<div bind:this={rootEl} class="group relative min-w-0">
+<div class="group relative min-w-0">
   <a href={mediaHref(event)} class="block">
     <div
       data-on-dark
@@ -70,7 +58,7 @@
       />
       <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
       <span
-        class="absolute left-2 bottom-2 px-2 py-0.5 rounded-[4px] bg-black/60 backdrop-blur-sm text-[10px] font-semibold text-white"
+        class="absolute left-2 bottom-2 px-2 py-0.5 rounded-[4px] bg-black/60 text-[10px] font-semibold text-white"
       >
         {timeLabel}
       </span>
@@ -84,16 +72,16 @@
     </div>
   </a>
 
+  <div class="absolute top-1.5 right-1.5 {menuOpen ? 'z-30' : ''}">
   <button
     type="button"
     data-on-dark
     aria-label="Options for {event.title}"
     on:click|stopPropagation={() => {
-      menuOpen = !menuOpen;
-      editing = false;
+      if (menuOpen) close();
+      else menuOpen = true;
     }}
-    class="absolute top-1.5 right-1.5 w-9 h-9 md:w-7 md:h-7 rounded-full bg-black/45 hover:bg-black/75 text-white inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {menuOpen ||
-    editing
+    class="w-9 h-9 md:w-7 md:h-7 rounded-full bg-black/45 hover:bg-black/75 text-white inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {menuOpen
       ? '!opacity-100'
       : ''}"
   >
@@ -102,47 +90,39 @@
     </svg>
   </button>
 
-  {#if menuOpen}
-    <div
-      data-on-dark
-      role="menu"
-      class="absolute top-12 md:top-10 right-1.5 z-30 w-40 rounded-[6px] bg-[#1e1819]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1"
-    >
-      <button
-        type="button"
-        role="menuitem"
-        on:click|stopPropagation={openEdit}
-        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[6px] text-xs font-medium text-slate-200 hover:bg-white/10"
-      >
-        Edit date
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        on:click|stopPropagation={() => {
-          menuOpen = false;
-          dispatch('deleteEvent', event.id);
-        }}
-        class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[6px] text-xs font-medium text-rose-300 hover:bg-rose-500/15"
-      >
-        Remove from history
-      </button>
-    </div>
-  {/if}
-
-  {#if editing}
-    <form
-      data-on-dark
-      on:submit|preventDefault={submitDate}
-      class="absolute top-10 right-1.5 left-1.5 z-30 rounded-[6px] bg-[#1e1819]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-2 space-y-2"
-    >
-      <input type="datetime-local" bind:value={editDateVal} class="glass-input w-full" />
-      <div class="flex justify-end gap-1.5">
-        <button type="button" on:click={() => (editing = false)} class="glass-control !h-7 !text-xs">Cancel</button>
-        <button type="submit" class="btn-primary-action !h-7 !text-xs">Save</button>
-      </div>
-    </form>
-  {/if}
+    {#if menuOpen}
+      <Sheet title={editing ? 'Edit date' : event.title} width={editing ? 232 : 176} align="right" on:close={close}>
+        {#if editing}
+          <form on:submit|preventDefault={submitDate} class="p-1 space-y-3">
+            <input
+              type="datetime-local"
+              aria-label="Date and time"
+              bind:value={editDateVal}
+              class="glass-input w-full"
+            />
+            <div class="flex justify-end gap-2">
+              <button type="button" on:click={close} class="glass-control">Cancel</button>
+              <button type="submit" class="btn-primary-action">Save</button>
+            </div>
+          </form>
+        {:else}
+          <button type="button" on:click={openEdit} class="menu-item border-transparent text-slate-200 hover:bg-white/[0.06]">
+            Edit date
+          </button>
+          <button
+            type="button"
+            on:click={() => {
+              close();
+              dispatch('deleteEvent', event.id);
+            }}
+            class="menu-item border-transparent text-rose-300 hover:bg-rose-500/15"
+          >
+            Remove from history
+          </button>
+        {/if}
+      </Sheet>
+    {/if}
+  </div>
 
   <div class="mt-2 min-w-0">
     <a

@@ -179,7 +179,7 @@
   </div>
 
   <div class="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 w-full sm:w-auto">
       {#if canFollow}
         <ToggleSwitch bind:checked={followedOnly} label="Following only" on:change={reload} />
       {/if}
@@ -189,7 +189,7 @@
           aria-label="Owned or wishlist"
           bind:value={ownership}
           on:change={reload}
-          class="glass-input !py-1.5"
+          class="glass-input !py-1.5 max-sm:w-full"
         >
           <option value="">Owned or not</option>
           {#each Object.entries(OWNERSHIP_LABELS).reverse() as [id, label] (id)}
@@ -199,7 +199,7 @@
       {/if}
     </div>
 
-    <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
       <SortControl
         label="Sort library by"
         options={SORTS}
@@ -221,12 +221,12 @@
       />
 
       {#if items.length > 0}
-        <button type="button" on:click={pickRandomItem} class="glass-control">Random Pick</button>
+        <button type="button" on:click={pickRandomItem} class="glass-control max-sm:flex-1 max-sm:!px-2 whitespace-nowrap">Random Pick</button>
         <button
           type="button"
           aria-pressed={selectionMode}
           on:click={() => setSelectionMode(!selectionMode)}
-          class="glass-control {selectionMode ? 'glass-control-active' : ''}"
+          class="glass-control max-sm:flex-1 {selectionMode ? 'glass-control-active' : ''}"
         >
           {selectionMode ? 'Done' : 'Select'}
         </button>
@@ -254,6 +254,7 @@
   {loadingMore}
   {error}
   empty={items.length === 0}
+  count={items.length}
   emptyMessage={isFiltered ? 'No titles match these filters.' : emptyMessage}
   emptySubMessage={isFiltered ? null : emptySubMessage}
   emptyActionLabel={isFiltered ? 'Clear Filters' : emptyActionLabel}

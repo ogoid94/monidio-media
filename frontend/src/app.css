@@ -553,6 +553,103 @@ html.light .hover\:bg-white\/10:hover {
 }
 
 @layer components {
+  /* Row of a menu: finger-sized in the phone layout */
+  .menu-item {
+    @apply w-full min-h-12 md:min-h-0 text-left px-3 md:px-2.5 py-2 rounded-[6px] text-sm md:text-xs flex items-center justify-between gap-3 border touch-manipulation transition-colors;
+  }
+  /* Menu from the bottom of the screen (Sheet.svelte) */
+  .sheet {
+    @apply space-y-3 p-4 overflow-y-auto;
+    max-height: 82vh;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 12px 12px 0 0;
+    overscroll-behavior: contain;
+  }
+
+  /* Button on a poster card: beside the title on phones, on the poster on computers */
+  .quick-add {
+    @apply w-10 h-10 rounded-[6px] border inline-flex items-center justify-center touch-manipulation transition-colors;
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.13);
+  }
+  html.light .quick-add {
+    background-color: #ffffff;
+    border-color: rgba(27, 19, 20, 0.15);
+  }
+  @media (min-width: 1024px) {
+    .quick-add,
+    html.light .quick-add {
+      @apply w-6 h-6 rounded-full;
+      color: #f5efee;
+      background-color: rgba(18, 14, 15, 0.85);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .quick-add:hover,
+    html.light .quick-add:hover {
+      background-color: #c9233c;
+    }
+  }
+  @media (min-width: 1024px) and (hover: hover) {
+    .quick-add:not(:focus-visible) {
+      opacity: 0;
+    }
+    .group:hover .quick-add {
+      opacity: 1;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    /* Top of a title's page */
+    .hero-body {
+      display: contents;
+    }
+    .hero-body > * {
+      grid-column: 1 / -1;
+    }
+    .hero-body > .hero-title {
+      grid-column: 2;
+      align-self: center;
+    }
+    /* Buttons of a title in even rows */
+    .tracking-bar > * {
+      flex: 1 1 40%;
+    }
+    .tracking-bar > .mark-row {
+      flex-basis: 100%;
+    }
+    .tracking-bar > * > button:only-child,
+    .tracking-bar > .relative > button:first-child {
+      width: 100%;
+    }
+    /* Tabs under a page title fill the row */
+    .page-header > [role='group'],
+    .fill-row {
+      align-self: stretch;
+      min-width: 0;
+    }
+    .page-header > [role='group'] > .segment,
+    .fill-row > .segment {
+      flex: 1 0 auto;
+    }
+    .hide-row {
+      --rail-edge: 0.75rem !important;
+      width: calc(100% + 1.5rem);
+      padding-bottom: 0;
+      flex: none;
+    }
+  }
+
+  /* Bars that stick below the header, and move up when it hides on phones */
+  .below-header {
+    top: calc(4rem + env(safe-area-inset-top, 0px));
+    transition: transform 0.2s ease-out;
+  }
+  @media (max-width: 1023px) {
+    .header-hidden .below-header {
+      transform: translateY(-3.5rem);
+    }
+  }
+
   /* Scores of a title: two even columns on phones, one row on larger screens */
   .score-row {
     @apply grid grid-cols-2 gap-2 items-center sm:flex sm:flex-wrap sm:gap-2.5;
@@ -637,9 +734,6 @@ html.light .hover\:bg-white\/10:hover {
   }
   .safe-bottom-toast {
     bottom: calc(4.75rem + max(0.75rem, env(safe-area-inset-bottom, 0px)));
-  }
-  .safe-pb-drawer {
-    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   }
   .safe-pb-main {
     padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));

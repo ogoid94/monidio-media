@@ -51,6 +51,7 @@
   {loading}
   {error}
   empty={cards.length === 0}
+  count={cards.length}
   emptyMessage={missing
     ? `Rate or complete at least ${missing.need} ${title.toLowerCase()} to unlock personalized recommendations (${missing.have}/${missing.need}).`
     : `No personalized ${title.toLowerCase()} recommendations found yet.`}

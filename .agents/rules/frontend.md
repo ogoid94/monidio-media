@@ -15,7 +15,7 @@ description: Frontend conventions for the SvelteKit SPA
   TrackingBar, ExternalRatingsRow (site logos), TrailerLink, BoxCover (board game covers),
   OwnershipPicker, TitleResults and TitleDetailPage (books, board games, video games); generic ones
   in `components/ui/` (SegmentedTabs, ResultsGrid, ShuffleBar, FilterChips, SearchInput,
-  ToggleSwitch, ConfirmButton). Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
+  ToggleSwitch, ConfirmButton, Sheet for every menu and window). Labels, statuses and links per kind come from `utils/media.ts`. Section differences via props, not copies. Components take a
   mediaId (+ optional season/episode), never section-specific IDs for user actions.
 - No login/sign-up pages; logout links to
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` (team from config). No tags UI.

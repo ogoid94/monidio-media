@@ -15,6 +15,7 @@
   import { createEventDispatcher } from 'svelte';
   import { kindLabel } from '$lib/utils/media';
   import { formatYear } from '$lib/utils/dates';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
   import Cover from './Cover.svelte';
 
   export let open = false;
@@ -29,25 +30,8 @@
 </script>
 
 {#if open && item}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="random-pick-title"
-  >
-    <div class="glass-card max-w-sm w-full p-5 space-y-4 border border-white/15 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <span class="bento-label text-accent-300">Tonight&apos;s Random Pick</span>
-        <button
-          type="button"
-          on:click={() => dispatch('close')}
-          class="text-xs text-slate-400 hover:text-white"
-          aria-label="Close modal"
-        >
-          ✕
-        </button>
-      </div>
-
+  <Sheet title="Tonight's Random Pick" modal className="md:!max-w-sm" on:close={() => dispatch('close')}>
+    <div class="space-y-4">
       <div class="flex items-center gap-4">
         <Cover
           path={item.posterPath}
@@ -84,14 +68,7 @@
             Pick Another
           </button>
         {/if}
-        <button
-          type="button"
-          on:click={() => dispatch('close')}
-          class="glass-control"
-        >
-          Close
-        </button>
       </div>
     </div>
-  </div>
+  </Sheet>
 {/if}

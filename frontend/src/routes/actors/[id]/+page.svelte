@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nearEnd } from '$lib/utils/overlay';
   import { page } from '$app/stores';
   import { api, type PersonDetailResponse, type ActorCreditItem } from '$lib/api';
   import { tilt } from '$lib/actions/tilt';
@@ -328,7 +329,10 @@
         </div>
 
         {#if remainingCount > 0}
-          <div class="pt-4 flex justify-center">
+          <div
+            use:nearEnd={{ key: remainingCount, busy: false, load: loadMore }}
+            class="pt-4 flex justify-center"
+          >
             <button
               type="button"
               on:click={loadMore}

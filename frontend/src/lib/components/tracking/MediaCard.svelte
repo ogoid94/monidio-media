@@ -18,7 +18,10 @@
   } from '$lib/utils/media';
   import { quickAdd } from '$lib/utils/quickAdd';
   import { epCode } from '$lib/utils/episodes';
+  import { isPhone } from '$lib/utils/overlay';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
   import BoxCover from './BoxCover.svelte';
+  import Cover from './Cover.svelte';
 
   export let mediaId: string | null = null;
   export let kind: MediaKind;
@@ -79,19 +82,6 @@
 
   let quickMenuOpen = false;
   let savingQuick = false;
-  let quickMenuEl: HTMLDivElement | null = null;
-
-  function handleWindowPointerDown(e: PointerEvent) {
-    if (quickMenuOpen && quickMenuEl && !quickMenuEl.contains(e.target as Node)) {
-      quickMenuOpen = false;
-    }
-  }
-
-  function handleWindowKeydown(e: KeyboardEvent) {
-    if (quickMenuOpen && e.key === 'Escape') {
-      quickMenuOpen = false;
-    }
-  }
 
   $: isUnreleased =
     isUnreleasedOverride != null
@@ -120,6 +110,10 @@
     tconst
   });
   $: posterUrl = tmdbImageUrl(posterPath, 'w500');
+  /** A smaller picture for small cards, when TMDB has one. */
+  $: posterSet = posterUrl?.includes('/t/p/w500/')
+    ? `${posterUrl.replace('/w500/', '/w342/')} 342w, ${posterUrl} 500w`
+    : undefined;
   // Covers of board games are links to another site and can stop working
   let posterFailed = false;
   $: if (posterUrl) posterFailed = false;
@@ -168,8 +162,6 @@
   }
 </script>
 
-<svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
-
 <div
   class="relative flex flex-col flex-1 group transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] {quickMenuOpen
     ? 'z-30'
@@ -196,6 +188,8 @@
       {:else if posterUrl && !posterFailed}
         <img
           src={posterUrl}
+          srcset={posterSet}
+          sizes="(max-width: 1023px) 45vw, 240px"
           alt={title}
           loading="lazy"
           decoding="async"
@@ -220,20 +214,15 @@
         </div>
       {/if}
 
-      <!-- Gradient Vignette; not on board games, whose title is often at the bottom of the box -->
-      {#if kind !== 'boardgame'}
-        <div class="absolute inset-0 bg-gradient-to-t from-[#0c0909]/85 via-transparent to-black/25 pointer-events-none"></div>
-      {/if}
-
-      <!-- Status Badge (Top Left, aligned to 24px height with Quick-Add) -->
+      <!-- Status (on phones below the cover, so that nothing hides the artwork) -->
       {#if status}
         <span
           data-on-dark
           title={formatLibraryStatus(status, kind)}
-          class="absolute top-2 left-2 h-6 w-6 sm:w-auto sm:px-2.5 justify-center rounded-[4px] inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#120e0f]/85 border border-white/15"
+          class="absolute top-2 left-2 h-6 px-2.5 rounded-[4px] hidden md:inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#120e0f]/85 border border-white/15"
         >
           <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-          <span class="hidden sm:inline">{formatLibraryStatus(status, kind)}</span>
+          <span>{formatLibraryStatus(status, kind)}</span>
         </span>
       {/if}
 
@@ -243,7 +232,7 @@
           data-on-dark
           class="absolute left-2 {hasProgressBar
             ? 'bottom-2.5'
-            : 'bottom-2'} h-6 px-2 rounded-[4px] bg-[#120e0f]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
+            : 'bottom-2'} h-6 px-2 rounded-[4px] bg-[#120e0f]/85 border border-white/15 hidden md:inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
         >
           #{rank}
         </span>
@@ -253,7 +242,7 @@
       {#if ownership !== 'none' && rank == null}
         <span
           data-on-dark
-          class="absolute left-2 bottom-2 h-6 px-2.5 rounded-[4px] border inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
+          class="absolute left-2 bottom-2 h-6 px-2.5 rounded-[4px] border hidden md:inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
           'owned'
             ? 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200'
             : 'bg-amber-950/90 border-amber-400/40 text-amber-200'}"
@@ -298,7 +287,7 @@
     </div>
 
     <div class="pt-2.5 flex-1 flex flex-col justify-between space-y-1.5">
-      <div>
+      <div class={canQuickAdd ? 'max-md:pr-11 max-md:min-h-10' : ''}>
         <h3 class="text-sm font-bold text-slate-100 line-clamp-2 group-hover:text-accent-300 transition-colors leading-snug">
           {title}
         </h3>
@@ -306,10 +295,25 @@
           <p class="text-[11px] text-slate-300 mt-0.5 truncate" title={subtitle}>{subtitle}</p>
         {/if}
         <p class="text-[11px] text-slate-400 mt-0.5 truncate" title={tags.join(', ') || undefined}>
-          {released}{tags.length > 0 ? ` · ${tags.slice(0, 2).join(', ')}` : ''}
+          {#if rank != null}<span class="md:hidden font-bold text-slate-200">#{rank}{" · "}</span>{/if}{released}{tags.length > 0 ? ` · ${tags.slice(0, 2).join(', ')}` : ''}
         </p>
         {#if details}
           <p class="text-[11px] text-slate-400 mt-0.5 truncate" title={details}>{details}</p>
+        {/if}
+        {#if status || ownership !== 'none'}
+          <p class="md:hidden flex items-center gap-1.5 text-[11px] font-semibold text-slate-200 mt-0.5">
+            {#if status}
+              <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
+            {/if}
+            <span class="truncate">
+              {[
+                status && formatLibraryStatus(status, kind),
+                ownership !== 'none' && OWNERSHIP_LABELS[ownership]
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </p>
         {/if}
         {#if reason}
           <p
@@ -398,48 +402,67 @@
   </a>
 
   {#if canQuickAdd}
-    <div bind:this={quickMenuEl} data-on-dark class="absolute top-2 right-2 z-20">
-      <button
-        type="button"
-        disabled={savingQuick}
-        on:click|stopPropagation|preventDefault={() => (quickMenuOpen = !quickMenuOpen)}
-        aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
-        title={status ? 'Change library status' : 'Quick add to library'}
-        class="w-9 h-9 md:w-6 md:h-6 rounded-full bg-[#120e0f]/85 border border-white/20 text-slate-100 hover:bg-accent-600 hover:border-accent-400 inline-flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus:opacity-100 {quickMenuOpen
-          ? '!opacity-100 bg-accent-600 border-accent-400'
-          : ''}"
+    <!-- On phones the button stands beside the title instead of on the artwork -->
+    <div
+      class="absolute inset-x-0 top-0 z-20 pointer-events-none {square
+        ? 'aspect-square'
+        : 'aspect-[2/3]'}"
+    >
+      <div
+        class="absolute right-0 top-full mt-2 md:top-2 md:right-2 md:mt-0 pointer-events-auto"
       >
-        {#if savingQuick}
-          <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />
-        {:else if status}
-          <Icon name="check" className="w-3.5 h-3.5" />
-        {:else}
-          <Icon name="plus" className="w-3.5 h-3.5" />
-        {/if}
-      </button>
-
-      {#if quickMenuOpen}
-        <div
-          class="absolute right-0 mt-1.5 w-36 rounded-[6px] bg-[#1e1819]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1 space-y-0.5"
-          role="menu"
+        <button
+          type="button"
+          data-on-dark={$isPhone ? undefined : true}
+          disabled={savingQuick}
+          on:click={() => (quickMenuOpen = !quickMenuOpen)}
+          aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
+          title={status ? 'Change library status' : 'Quick add to library'}
+          aria-haspopup="menu"
+          aria-expanded={quickMenuOpen}
+          class="quick-add {status ? 'text-accent-300' : 'text-slate-200'} {quickMenuOpen
+            ? 'md:!opacity-100 md:!bg-accent-600'
+            : ''}"
         >
-          {#each quickStatuses as opt (opt.id)}
-            <button
-              type="button"
-              disabled={savingQuick}
-              on:click|stopPropagation|preventDefault={() => applyQuickStatus(opt.id)}
-              class="w-full text-left px-2.5 py-2.5 md:py-1.5 rounded-[6px] text-[11px] font-medium transition-colors flex items-center justify-between {status === opt.id
-                ? 'bg-accent-500/25 text-accent-200'
-                : 'text-slate-200 hover:bg-white/10'}"
-            >
-              <span>{opt.label}</span>
-              {#if status === opt.id}
-                <span class="text-accent-300">✓</span>
-              {/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
+          {#if savingQuick}
+            <Icon name="loader" className="w-4 h-4 md:w-3.5 md:h-3.5 animate-spin" />
+          {:else}
+            <Icon name={status ? 'check' : 'plus'} className="w-4 h-4 md:w-3.5 md:h-3.5" />
+          {/if}
+        </button>
+
+        {#if quickMenuOpen}
+          <Sheet {title} role="menu" width={160} align="right" on:close={() => (quickMenuOpen = false)}>
+            <div slot="header" class="flex items-center gap-3 min-w-0">
+              <Cover path={posterPath} {kind} className="w-11 h-16 rounded-[6px] shrink-0" />
+              <div class="min-w-0">
+                <p class="text-base font-bold text-white line-clamp-2 leading-snug">{title}</p>
+                <p class="text-xs text-slate-400 mt-0.5">{released}</p>
+              </div>
+            </div>
+            {#each quickStatuses as opt (opt.id)}
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={status === opt.id}
+                disabled={savingQuick}
+                on:click={() => applyQuickStatus(opt.id)}
+                class="menu-item {status === opt.id
+                  ? 'bg-accent-500/20 border-accent-400/30 text-white font-semibold'
+                  : 'border-transparent text-slate-200 hover:bg-white/[0.06]'}"
+              >
+                <span class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[opt.id]}"></span>
+                  {opt.label}
+                </span>
+                {#if status === opt.id}
+                  <Icon name="check" className="w-3.5 h-3.5 text-accent-300" />
+                {/if}
+              </button>
+            {/each}
+          </Sheet>
+        {/if}
+      </div>
     </div>
   {/if}
 </div>

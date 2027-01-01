@@ -59,7 +59,7 @@
   }
 </script>
 
-<div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
+<div class="relative z-30 p-2.5 glass-inset tracking-bar flex flex-wrap items-center gap-2.5">
   <StatusPicker
     {mediaId}
     {kind}
@@ -92,13 +92,13 @@
   />
 
   {#if !isUnreleased}
-    <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+    <div class="mark-row flex items-center gap-2 md:w-auto md:ml-auto">
       {#if canMark}
         <button
           type="button"
           disabled={marking}
           on:click={mark}
-          class="flex-1 sm:flex-initial {done ? 'glass-control' : 'btn-primary-action'}"
+          class="flex-1 md:flex-initial {done ? 'glass-control' : 'btn-primary-action'}"
         >
           {#if marking}
             <Icon name="loader" className="w-3.5 h-3.5 animate-spin" />

@@ -8,14 +8,12 @@
   const dispatch = createEventDispatcher<{ shuffle: void }>();
 </script>
 
-<div class="flex items-center justify-end">
-  <button
-    type="button"
-    disabled={loading}
-    on:click={() => dispatch('shuffle')}
-    class="glass-control shrink-0"
-  >
-    <Icon name="shuffle" className="w-4 h-4" />
-    Shuffle
-  </button>
-</div>
+<button
+  type="button"
+  disabled={loading}
+  on:click={() => dispatch('shuffle')}
+  class="glass-control shrink-0"
+>
+  <Icon name="shuffle" className="w-4 h-4" />
+  Shuffle
+</button>

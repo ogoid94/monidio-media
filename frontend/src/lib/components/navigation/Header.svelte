@@ -61,6 +61,11 @@
     headerHidden = false;
   }
 
+  // Bars that stick below the header follow it (`.below-header` in app.css)
+  $: if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('header-hidden', headerHidden && !mobileSearchOpen);
+  }
+
   $: seeThrough = $featuredOnTop && atTop;
   $: userLabel = $currentUser?.display_name || $currentUser?.email || 'Account';
   $: userInitial = userLabel.trim().charAt(0).toUpperCase() || 'U';
@@ -87,8 +92,8 @@
 
 <header
   class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-8 flex items-center justify-between gap-4 md:gap-6 border-b select-none motion-safe:transition duration-200 ease-out {seeThrough
-    ? 'bg-white/85 dark:bg-[#120e0f]/80 backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06] md:!bg-transparent md:!backdrop-blur-none md:!border-transparent'
-    : 'bg-white/85 dark:bg-[#120e0f]/80 backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06]'} {headerHidden &&
+    ? 'bg-white dark:bg-[#120e0f] md:bg-white/85 md:dark:bg-[#120e0f]/80 md:backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06] md:!bg-transparent md:!backdrop-blur-none md:!border-transparent'
+    : 'bg-white dark:bg-[#120e0f] md:bg-white/85 md:dark:bg-[#120e0f]/80 md:backdrop-blur-xl border-slate-900/[0.08] dark:border-white/[0.06]'} {headerHidden &&
   !mobileSearchOpen
     ? '-translate-y-full md:translate-y-0'
     : ''}"

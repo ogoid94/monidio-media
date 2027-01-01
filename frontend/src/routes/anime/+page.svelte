@@ -336,6 +336,11 @@
       on:apply={() => load(true)}
       on:reset={resetFilters}
     >
+      <svelte:fragment slot="actions">
+        {#if shuffled && items.length > 0}
+          <ShuffleBar {loading} on:shuffle={() => load(true)} />
+        {/if}
+      </svelte:fragment>
       <div class="space-y-4">
         <!-- Prominent Season & Year Focus Row -->
         <div class="glass-inset p-4 space-y-4">
@@ -519,9 +524,6 @@
         </div>
       </div>
     </FilterPanel>
-    {#if shuffled && items.length > 0}
-      <ShuffleBar {loading} on:shuffle={() => load(true)} />
-    {/if}
   {/if}
 
   <ResultsGrid
@@ -529,6 +531,7 @@
     {loadingMore}
     {error}
     empty={items.length === 0}
+    count={items.length}
     emptyMessage={mode === 'trending'
       ? 'No trending anime found for this season.'
       : 'No anime match your search or filters.'}

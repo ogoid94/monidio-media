@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nearEnd } from '$lib/utils/overlay';
   import { onMount } from 'svelte';
   import { api, type WatchEventResponse } from '$lib/api';
   import {
@@ -280,14 +281,14 @@
         on:change={() => loadHistory(true)}
       />
 
-      <div class="relative">
+      <div class="relative flex-1 sm:flex-none">
         <input
           type="text"
           bind:value={searchQuery}
           on:input={handleSearchInput}
           placeholder="Filter by title..."
           aria-label="Filter history by title"
-          class="glass-input w-44 pl-8"
+          class="glass-input w-full sm:w-44 !pl-8"
         />
         <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
           <Icon name="search" className="w-3.5 h-3.5" />
@@ -307,7 +308,7 @@
 
   {#if items.length > 0}
     <!-- Sticky week strip -->
-    <div class="sticky top-16 z-20 glass-card !rounded-[6px] p-2 backdrop-blur-xl">
+    <div class="below-header sticky z-20 glass-card p-2">
       <div class="flex items-center gap-2">
         <button
           type="button"
@@ -484,7 +485,10 @@
   {/if}
 
   {#if nextCursor}
-    <div class="flex justify-center pt-4">
+    <div
+      use:nearEnd={{ key: nextCursor, busy: loading, load: () => loadHistory(false) }}
+      class="flex justify-center pt-4"
+    >
       <button
         type="button"
         disabled={loading}

@@ -108,7 +108,7 @@
     <Sheet title={label} width={280} bare className="md:!p-3.5" on:close={close}>
       <!-- Top Header Row -->
       <div class="flex items-center justify-between">
-        <span class="text-base md:text-[11px] font-bold md:font-semibold text-white">
+        <span class="text-base md:text-xs font-bold md:font-semibold text-white">
           {label}
         </span>
         <span class="text-base md:text-xs font-bold text-amber-400">
@@ -139,7 +139,7 @@
             type="button"
             disabled={saving}
             on:click={() => submitRating(null)}
-            class="w-full py-3 sm:py-1.5 squircle text-sm md:text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+            class="w-full py-3 sm:py-1.5 squircle text-sm md:text-xs font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           >
             Clear score
           </button>

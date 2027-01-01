@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { api } from '$lib/api';
-  import { authStore, currentUser } from '$lib/stores/auth';
+  import { currentUser } from '$lib/stores/auth';
   import { clearAllResults } from '$lib/stores/discoverState';
   import { themePreference, setTheme } from '$lib/stores/theme';
+  import { saveSettings, shownSettings } from '$lib/stores/settings';
   import {
     hideSpoilers,
     setHideSpoilers,
-    hiddenSections,
     hideFutureContinueWatching,
     setHideFutureContinueWatching,
     calendarLookaheadDays,
@@ -16,118 +15,57 @@
     setContinueWatchingSort
   } from '$lib/stores/preferences';
   import { ALL_KINDS, KINDS, type MediaKind } from '$lib/utils/media';
+  import Icon from '$lib/components/navigation/Icons.svelte';
+  import ChoiceSetting from '$lib/components/settings/ChoiceSetting.svelte';
   import ConnectionsPanel from '$lib/components/settings/ConnectionsPanel.svelte';
   import DataPanel from '$lib/components/settings/DataPanel.svelte';
   import ImportPanel from '$lib/components/settings/ImportPanel.svelte';
-  import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
-  import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import SettingRow from '$lib/components/settings/SettingRow.svelte';
+  import TimezoneSetting from '$lib/components/settings/TimezoneSetting.svelte';
 
-  const FALLBACK_TIMEZONES = [
-    'UTC',
-    'Europe/Zurich',
-    'Europe/London',
-    'Europe/Berlin',
-    'Europe/Paris',
-    'America/New_York',
-    'America/Chicago',
-    'America/Denver',
-    'America/Los_Angeles',
-    'Asia/Tokyo',
-    'Asia/Seoul',
-    'Australia/Sydney'
+  const ON_OFF = [
+    { id: true, label: 'On' },
+    { id: false, label: 'Off' }
   ];
-
-  const availableTimezones: string[] = (() => {
-    try {
-      const supported = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone');
-      return supported && supported.length > 0 ? supported : FALLBACK_TIMEZONES;
-    } catch {
-      return FALLBACK_TIMEZONES;
-    }
-  })();
-
-  function detectBrowserTimezone() {
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (tz) timezone = tz;
-    } catch {
-      // ignore
-    }
-  }
-
-  let timezone = 'Europe/Zurich';
-  let showAdult = false;
-  let hideUnmappedAnime = false;
-  let showMdblistRatings = true;
-  let shownSections: MediaKind[] = ALL_KINDS;
-  let saving = false;
-  let statusMessage: string | null = null;
-  let errorMessage: string | null = null;
+  const SHOW_HIDE = [
+    { id: true, label: 'Shown' },
+    { id: false, label: 'Hidden' }
+  ];
 
   let importPanel: ImportPanel | undefined;
   let connectionsPanel: ConnectionsPanel | undefined;
 
-  // Fill the form once: later updates must not overwrite what the user is changing
-  let loaded = false;
-  $: if ($currentUser?.settings && !loaded) {
-    loaded = true;
-    timezone = $currentUser.settings.timezone ?? 'Europe/Zurich';
-    showAdult = Boolean($currentUser.settings.show_adult);
-    const prefs = $currentUser.settings.preferences as Record<string, unknown> | undefined;
-    const animePrefs = (prefs?.anime as Record<string, unknown> | undefined) ?? undefined;
-    hideUnmappedAnime = Boolean(
-      prefs?.hide_unmapped_anime ?? animePrefs?.hide_unmapped_anime
+  $: prefs = $shownSettings.preferences;
+  $: animePrefs = prefs.anime as Record<string, unknown> | undefined;
+  $: hideUnmapped = Boolean(prefs.hide_unmapped_anime ?? animePrefs?.hide_unmapped_anime);
+  $: hidden = (Array.isArray(prefs.hidden_sections) ? prefs.hidden_sections : []) as MediaKind[];
+  $: shownCount = ALL_KINDS.filter((kind) => !hidden.includes(kind)).length;
+
+  const savePreference = (name: string, value: unknown) =>
+    saveSettings({ preferences: { [name]: value } });
+
+  /** These are also kept in this browser, which wins over the server. */
+  async function change<T>(name: string, set: (value: T) => void, before: T, value: T) {
+    set(value);
+    if (!(await savePreference(name, value))) set(before);
+  }
+
+  const toggleSection = (kind: MediaKind) =>
+    savePreference(
+      'hidden_sections',
+      ALL_KINDS.filter((k) => hidden.includes(k) !== (k === kind))
     );
-    showMdblistRatings =
-      typeof prefs?.show_mdblist_ratings === 'boolean' ? prefs.show_mdblist_ratings : true;
-    shownSections = ALL_KINDS.filter((kind) => !$hiddenSections.includes(kind));
+
+  async function setAdult(value: boolean) {
+    await saveSettings({ show_adult: value });
+    clearAllResults(); // it changes what is listed
   }
 
-  function toggleSection(kind: MediaKind) {
-    shownSections = shownSections.includes(kind)
-      ? shownSections.filter((k) => k !== kind)
-      : [...shownSections, kind];
-  }
-
-  async function saveSettings() {
-    saving = true;
-    statusMessage = null;
-    errorMessage = null;
-
-    const existingPrefs =
-      ($currentUser?.settings?.preferences as Record<string, unknown> | undefined) ?? {};
-    const existingAnimePrefs =
-      (existingPrefs.anime as Record<string, unknown> | undefined) ?? {};
-
-    const { error } = await api.PATCH('/api/v1/me/settings', {
-      body: {
-        timezone,
-        show_adult: showAdult,
-        preferences: {
-          ...existingPrefs,
-          hide_unmapped_anime: hideUnmappedAnime,
-          show_mdblist_ratings: showMdblistRatings,
-          hidden_sections: ALL_KINDS.filter((kind) => !shownSections.includes(kind)),
-          hide_spoilers: $hideSpoilers,
-          hide_future_continue_watching: $hideFutureContinueWatching,
-          calendar_lookahead_days: $calendarLookaheadDays,
-          continue_watching_sort: $continueWatchingSort,
-          anime: {
-            ...existingAnimePrefs,
-            hide_unmapped_anime: hideUnmappedAnime
-          }
-        }
-      }
+  async function setHideUnmapped(value: boolean) {
+    await saveSettings({
+      preferences: { hide_unmapped_anime: value, anime: { ...animePrefs, hide_unmapped_anime: value } }
     });
-
-    if (error) {
-      errorMessage = 'Failed to save settings.';
-    } else {
-      clearAllResults(); // the 18+ setting changes what is listed
-      await authStore.fetchMe();
-      statusMessage = 'Settings saved.';
-    }
-    saving = false;
+    clearAllResults();
   }
 </script>
 
@@ -135,169 +73,152 @@
   <title>Settings - Monidio Media</title>
 </svelte:head>
 
-<section class="space-y-8 max-w-4xl">
-  <h1 class="page-title">Settings</h1>
+<section class="space-y-6">
+  <div>
+    <h1 class="page-title">Settings</h1>
+    <p class="mt-1 text-sm text-slate-400">
+      {$currentUser ? `${$currentUser.email}. Changes are saved at once.` : 'Loading…'}
+    </p>
+  </div>
 
-  <form on:submit|preventDefault={saveSettings} class="glass-card p-6">
-    <fieldset disabled={!loaded} class="space-y-5 min-w-0">
-      <h2 class="text-base font-bold text-white">Preferences</h2>
-      <div class="space-y-1 text-sm text-slate-400">
-        <p><span class="text-slate-200 font-semibold">Email:</span> {$currentUser?.email ?? 'Loading...'}</p>
-      </div>
+  {#if $currentUser}
+    <div class="grid grid-cols-1 items-start gap-x-12 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
+      <section>
+        <h2 class="text-base font-bold text-white mb-1">General</h2>
+        <ChoiceSetting
+          icon="sun"
+          label="Appearance"
+          help="Only for this device."
+          options={[
+            { id: 'system', label: 'Like the device', icon: 'monitor' },
+            { id: 'light', label: 'Light', icon: 'sun' },
+            { id: 'dark', label: 'Dark', icon: 'moon' }
+          ]}
+          value={$themePreference}
+          on:change={(e) => setTheme(e.detail)}
+        />
+        <TimezoneSetting
+          value={$shownSettings.timezone}
+          on:change={(e) => saveSettings({ timezone: e.detail })}
+        />
+        <SettingRow
+          icon="grid"
+          label="Sections"
+          value={shownCount === ALL_KINDS.length ? 'All' : `${shownCount} of ${ALL_KINDS.length}`}
+        >
+          <p class="px-2.5 pb-1.5 text-xs text-slate-400">
+            A section you turn off is gone from the menu and search. Your data stays.
+          </p>
+          <div role="group" aria-label="Sections">
+            {#each ALL_KINDS as kind (kind)}
+              {@const shown = !hidden.includes(kind)}
+              <button
+                type="button"
+                aria-pressed={shown}
+                class="menu-item border-transparent md:!text-sm hover:bg-white/[0.06] {shown
+                  ? 'font-semibold text-white'
+                  : 'text-slate-400'}"
+                on:click={() => toggleSection(kind)}
+              >
+                {KINDS[kind].section}
+                {#if shown}<Icon name="check" className="w-4 h-4 text-accent-400" />{/if}
+              </button>
+            {/each}
+          </div>
+        </SettingRow>
+      </section>
 
-      <div>
-        <span class="block text-xs font-medium text-slate-300 mb-1.5">Appearance</span>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedTabs
-            label="Theme preference"
-            tabs={[
-              { id: 'system', label: 'Device', icon: 'monitor' },
-              { id: 'light', label: 'Light', icon: 'sun' },
-              { id: 'dark', label: 'Dark', icon: 'moon' }
-            ]}
-            value={$themePreference}
-            on:change={(e) => setTheme(e.detail)}
-          />
-          <span class="text-[11px] text-slate-500">
-            {$themePreference === 'system'
-              ? "Follows this device's light or dark mode."
-              : 'Always this one, on this device only.'}
-          </span>
-        </div>
-      </div>
+      <section>
+        <h2 class="text-base font-bold text-white mb-1">Watching</h2>
+        <ChoiceSetting
+          icon="sparkles"
+          label="Hide spoilers"
+          help="Blurs pictures, names and texts of what you have not watched. A click shows them."
+          options={ON_OFF}
+          value={$hideSpoilers}
+          on:change={(e) => change('hide_spoilers', setHideSpoilers, $hideSpoilers, e.detail)}
+        />
+        <ChoiceSetting
+          icon="play"
+          label="Hide episodes not out yet"
+          help="A show leaves Continue Watching while you wait for its next episode."
+          options={ON_OFF}
+          value={$hideFutureContinueWatching}
+          on:change={(e) =>
+            change(
+              'hide_future_continue_watching',
+              setHideFutureContinueWatching,
+              $hideFutureContinueWatching,
+              e.detail
+            )}
+        />
+        <ChoiceSetting
+          icon="list"
+          label="Continue Watching"
+          help="What comes first."
+          options={[
+            { id: 'last_watched', label: 'Last watched first' },
+            { id: 'created_at', label: 'Last added first' }
+          ]}
+          value={$continueWatchingSort}
+          on:change={(e) =>
+            change(
+              'continue_watching_sort',
+              setContinueWatchingSort,
+              $continueWatchingSort,
+              e.detail
+            )}
+        />
+        <ChoiceSetting
+          icon="calendar"
+          label="Calendar looks ahead"
+          options={CALENDAR_LOOKAHEAD_OPTIONS.map((days) => ({ id: days, label: `${days} days` }))}
+          value={$calendarLookaheadDays}
+          on:change={(e) =>
+            change(
+              'calendar_lookahead_days',
+              setCalendarLookaheadDays,
+              $calendarLookaheadDays,
+              e.detail
+            )}
+        />
+        <ChoiceSetting
+          icon="star"
+          label="Extra ratings"
+          help="Rotten Tomatoes, Metacritic, Letterboxd and Trakt on title pages. Needs an MDBList key on the server."
+          options={SHOW_HIDE}
+          value={prefs.show_mdblist_ratings !== false}
+          on:change={(e) => savePreference('show_mdblist_ratings', e.detail)}
+        />
+        <ChoiceSetting
+          icon="film"
+          label="18+ titles"
+          help="Only for discovery. Titles in your library always stay visible."
+          options={SHOW_HIDE}
+          value={$shownSettings.show_adult}
+          on:change={(e) => setAdult(e.detail)}
+        />
+        <ChoiceSetting
+          icon="anime"
+          label="Anime without a page"
+          help="Specials and side stories that have no title on TMDB, so they can't be opened."
+          options={SHOW_HIDE}
+          value={!hideUnmapped}
+          on:change={(e) => setHideUnmapped(!e.detail)}
+        />
+      </section>
 
-      <div>
-        <label for="timezone" class="block text-xs font-medium text-slate-300 mb-1.5">Timezone</label>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input
-            id="timezone"
-            type="text"
-            list="iana-timezones"
-            bind:value={timezone}
-            placeholder="Europe/Zurich"
-            class="glass-input flex-1"
-          />
-          <button
-            type="button"
-            on:click={detectBrowserTimezone}
-            class="glass-control shrink-0"
-          >
-            Use browser timezone
-          </button>
-        </div>
-        <datalist id="iana-timezones">
-          {#each availableTimezones as tz (tz)}
-            <option value={tz}></option>
-          {/each}
-        </datalist>
-      </div>
-
-      <div role="group" aria-label="Sections">
-        <span class="block text-xs font-medium text-slate-300 mb-1.5">Sections</span>
-        <div class="flex flex-wrap gap-1.5">
-          {#each ALL_KINDS as kind (kind)}
-            {@const shown = shownSections.includes(kind)}
-            <button
-              type="button"
-              aria-pressed={shown}
-              on:click={() => toggleSection(kind)}
-              class="filter-chip {shown ? 'glass-control-active font-semibold' : ''}"
-            >
-              {shown ? '✓ ' : ''}{KINDS[kind].section}
-            </button>
-          {/each}
-        </div>
-        <p class="text-xs text-slate-400 mt-1.5">
-          Sections you turn off are hidden from the navigation and search. Your data is kept.
-        </p>
-      </div>
-
-      <ToggleSwitch
-        label="Show 18+ adult content"
-        description="Affects discovery surfaces only (IMDb Discover, Anime and Video Games). Titles you already track remain visible."
-        bind:checked={showAdult}
-      />
-
-      <ToggleSwitch
-        label="Hide unmapped AniList sub-items"
-        description="Hides unmapped anime seasons, specials, and franchise relations without a matching TMDB title, to prevent &quot;Anime entry not found&quot; screens."
-        bind:checked={hideUnmappedAnime}
-      />
-
-      <ToggleSwitch
-        label="Show extra ratings from MDBList"
-        description="Displays Rotten Tomatoes, Metacritic, Letterboxd, and Trakt ratings on Movie, TV Show, and Anime detail pages when an MDBList API key is configured."
-        bind:checked={showMdblistRatings}
-      />
-
-      <ToggleSwitch
-        label="Hide spoilers"
-        description="Blurs unwatched episode thumbnails, titles, and summaries (click to reveal), and blurs unwatched movie descriptions."
-        checked={$hideSpoilers}
-        on:change={(e) => setHideSpoilers(e.detail)}
-      />
-
-      <ToggleSwitch
-        label="Hide future-scheduled episodes from Continue Watching"
-        description="Hides airing shows and anime from Continue Watching once you are caught up on all released episodes."
-        checked={$hideFutureContinueWatching}
-        on:change={(e) => setHideFutureContinueWatching(e.detail)}
-      />
-
-      <div class="pt-2 space-y-1.5">
-        <span class="block text-xs font-medium text-slate-300">Calendar look-ahead window</span>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedTabs
-            label="Calendar look-ahead window"
-            tabs={CALENDAR_LOOKAHEAD_OPTIONS.map((days) => ({ id: days, label: `${days} days` }))}
-            value={$calendarLookaheadDays}
-            on:change={(e) => setCalendarLookaheadDays(e.detail)}
-          />
-          <span class="text-[11px] text-slate-500">Default window in Calendar list view (up to 90 days).</span>
-        </div>
-      </div>
-
-      <div class="pt-2 space-y-1.5">
-        <span class="block text-xs font-medium text-slate-300">Continue Watching default sort</span>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedTabs
-            label="Continue Watching default sort"
-            tabs={[
-              { id: 'last_watched', label: 'Last episode watched' },
-              { id: 'created_at', label: 'Last added' }
-            ]}
-            value={$continueWatchingSort}
-            on:change={(e) => setContinueWatchingSort(e.detail)}
-          />
-          <span class="text-[11px] text-slate-500">Used on Discover and Continue Watching.</span>
-        </div>
-      </div>
-
-      {#if statusMessage}
-        <p class="text-xs text-emerald-400 font-medium">{statusMessage}</p>
-      {/if}
-      {#if errorMessage}
-        <p class="text-xs text-rose-400 font-medium">{errorMessage}</p>
-      {/if}
-
-      <button
-        type="submit"
-        disabled={saving}
-        class="btn-primary-action disabled:opacity-50"
-      >
-        {saving ? 'Saving...' : 'Save Settings'}
-      </button>
-    </fieldset>
-  </form>
-
-  <ConnectionsPanel bind:this={connectionsPanel} />
-
-  <ImportPanel bind:this={importPanel} />
-
-  <DataPanel
-    on:deleted={() => {
-      importPanel?.refresh();
-      connectionsPanel?.refresh();
-    }}
-  />
+      <section>
+        <h2 class="text-base font-bold text-white mb-1">Apps and data</h2>
+        <ConnectionsPanel bind:this={connectionsPanel} />
+        <ImportPanel bind:this={importPanel} />
+        <DataPanel
+          on:deleted={() => {
+            importPanel?.refresh();
+            connectionsPanel?.refresh();
+          }}
+        />
+      </section>
+    </div>
+  {/if}
 </section>

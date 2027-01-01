@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { api, type ConnectionResponse } from '$lib/api';
-  import ConnectionCard from './ConnectionCard.svelte';
+  import ConnectionCard, { describe } from './ConnectionCard.svelte';
+  import SettingRow from './SettingRow.svelte';
 
   /** Accounts of streaming apps that are kept in sync (PRD §14). */
 
@@ -44,28 +45,27 @@
   onDestroy(() => clearInterval(timer));
 </script>
 
-<div class="glass-card p-6 space-y-4">
-  <div>
-    <h2 class="text-base font-bold text-white">Connected Apps</h2>
-    <p class="text-xs text-slate-400 mt-0.5">
-      Movies, shows and anime you watch or save there are added here, checked every 30 minutes.
-      Nothing is ever deleted on either side.
-    </p>
-  </div>
-
-  {#if failed && !connections.length}
-    <p class="text-xs text-rose-400 font-medium" role="alert">
-      The connections could not be loaded.
-      <button type="button" class="underline" on:click={refresh}>Try again</button>
-    </p>
-  {:else if loaded}
-    {#each SERVICES as service (service.id)}
+{#each SERVICES as service (service.id)}
+  {@const connection = connections.find((item) => item.service === service.id) ?? null}
+  <SettingRow
+    modal
+    icon="link"
+    label={service.name}
+    value={connection ? describe(connection) : failed ? 'Not loaded' : loaded ? 'Not connected' : ''}
+    alert={connection?.status === 'error' || connection?.status === 'signed_out'}
+  >
+    {#if failed && !connection}
+      <p class="text-sm text-rose-400" role="alert">
+        The connections could not be loaded.
+        <button type="button" class="underline" on:click={refresh}>Try again</button>
+      </p>
+    {:else if loaded}
       <ConnectionCard
         service={service.id}
         name={service.name}
-        connection={connections.find((item) => item.service === service.id) ?? null}
+        {connection}
         on:change={(e) => replace(service.id, e.detail)}
       />
-    {/each}
-  {/if}
-</div>
+    {/if}
+  </SettingRow>
+{/each}

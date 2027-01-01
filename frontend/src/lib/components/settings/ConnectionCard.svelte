@@ -1,7 +1,35 @@
+<script lang="ts" context="module">
+  import type { ConnectionResponse } from '$lib/api';
+  import { formatRelativeTime } from '$lib/components/admin/format';
+
+  const DOTS = {
+    ok: 'bg-emerald-400',
+    waiting: 'bg-amber-400 animate-pulse',
+    running: 'bg-amber-400 animate-pulse',
+    choose_profile: 'bg-amber-400',
+    error: 'bg-rose-400',
+    signed_out: 'bg-rose-400'
+  };
+
+  /** How the sync is doing, in a few words. */
+  export function describe(item: ConnectionResponse): string {
+    if (item.status === 'waiting') return 'Sync starts in a moment...';
+    if (item.status === 'running') {
+      const { done, total } = item.progress ?? {};
+      return total ? `Syncing, ${done} of ${total} titles...` : 'Syncing...';
+    }
+    if (item.status === 'signed_out') return 'Signed out';
+    if (item.status === 'choose_profile') return 'Choose a profile to start';
+    const when = item.last_synced_at
+      ? `Synced ${formatRelativeTime(new Date(item.last_synced_at))}`
+      : 'Not synced yet';
+    return item.status === 'error' ? `${when}, last try failed` : when;
+  }
+</script>
+
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { api, type ConnectionResponse } from '$lib/api';
-  import { formatRelativeTime } from '$lib/components/admin/format';
+  import { api } from '$lib/api';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { errorDetail } from '$lib/utils/action';
@@ -109,29 +137,6 @@
     if (!error) dispatch('change', null);
   }
 
-  const DOTS = {
-    ok: 'bg-emerald-400',
-    waiting: 'bg-amber-400 animate-pulse',
-    running: 'bg-amber-400 animate-pulse',
-    choose_profile: 'bg-amber-400',
-    error: 'bg-rose-400',
-    signed_out: 'bg-rose-400'
-  };
-
-  function describe(item: ConnectionResponse): string {
-    if (item.status === 'waiting') return 'Sync starts in a moment...';
-    if (item.status === 'running') {
-      const { done, total } = item.progress ?? {};
-      return total ? `Syncing, ${done} of ${total} titles...` : 'Syncing...';
-    }
-    if (item.status === 'signed_out') return 'Signed out';
-    if (item.status === 'choose_profile') return 'Choose a profile to start';
-    const when = item.last_synced_at
-      ? `Synced ${formatRelativeTime(new Date(item.last_synced_at))}`
-      : 'Not synced yet';
-    return item.status === 'error' ? `${when}, last try failed` : when;
-  }
-
   const plural = (count: number, word: string) =>
     `${count.toLocaleString()} ${word}${count === 1 ? '' : /ch$/.test(word) ? 'es' : 's'}`;
 
@@ -152,22 +157,21 @@
   onDestroy(() => clearTimeout(linkTimer));
 </script>
 
-<div class="glass-inset p-4 space-y-3" data-service={service}>
+<div class="space-y-4" data-service={service}>
+  <p class="text-sm text-slate-400">
+    Movies, shows and anime you watch or save in {name} are added here, checked every 30 minutes.
+    Nothing is ever deleted on either side.
+  </p>
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="min-w-0">
-      <h3 class="text-sm font-semibold text-white">
-        {name}
-        {#if connection}
-          <span class="font-normal text-xs text-slate-400 break-all">{connection.account_name}</span>
-        {/if}
-      </h3>
       {#if connection}
+        <p class="text-sm font-semibold text-white break-all">{connection.account_name}</p>
         <p class="text-xs text-slate-300 mt-0.5" role="status">
           <span class="inline-block w-2 h-2 mr-1 rounded-full {DOTS[connection.status]}"></span>
           {describe(connection)}{#if connection.status === 'ok' && connection.last_result}: {describeResult(connection)}{/if}
         </p>
       {:else}
-        <p class="text-xs text-slate-400 mt-0.5">Not connected</p>
+        <p class="text-sm text-slate-300">Not connected</p>
       {/if}
     </div>
 

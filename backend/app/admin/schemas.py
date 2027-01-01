@@ -111,6 +111,22 @@ class IngestionRunsResponse(BaseModel):
     items: list[IngestionRunItem]
 
 
+class FinishedJobItem(BaseModel):
+    """How the last finished job of a type ended."""
+
+    type: str
+    status: Literal["done", "failed"]
+    finished_at: datetime | None = None
+    error: str | None = None
+
+
+class LatestRunsResponse(BaseModel):
+    """The last finished job of every type and the last run of every catalogue source."""
+
+    jobs: list[FinishedJobItem]
+    runs: list[IngestionRunItem]
+
+
 class ApiKeyItem(BaseModel):
     """Whether the key of an external API is set and accepted; never contains the key itself."""
 

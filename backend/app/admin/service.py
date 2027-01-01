@@ -24,9 +24,11 @@ from app.admin.schemas import (
     EnqueueJobRequest,
     EnqueueJobResponse,
     FailedJobItem,
+    FinishedJobItem,
     IngestionRunItem,
     IngestionRunsResponse,
     JobFailuresResponse,
+    LatestRunsResponse,
 )
 from app.core.backup.models import BackupRun
 from app.core.cache import get_cache_stats
@@ -41,7 +43,8 @@ from app.core.jobs import (
 )
 from app.core.upstream import KeyStatus
 from app.games.service import check_igdb_keys
-from app.ingestion.runs import list_ingestion_runs
+from app.ingestion.models import IngestionRun
+from app.ingestion.runs import latest_ingestion_runs, list_ingestion_runs
 from app.screen.models import TmdbOverride
 from app.screen.schemas import (
     TmdbOverrideCreate,
@@ -225,6 +228,19 @@ async def get_admin_backup_history(
     return BackupHistoryResponse(items=items, summary=summary, warnings=warnings)
 
 
+def _to_run_item(run: IngestionRun) -> IngestionRunItem:
+    return IngestionRunItem(
+        id=run.id,
+        source=run.source,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        status=run.status,
+        counts=run.counts or {},
+        log_tail=run.log_tail,
+        started_by=run.started_by,
+    )
+
+
 async def get_admin_ingestion_runs(
     session: AsyncSession,
     *,
@@ -233,19 +249,26 @@ async def get_admin_ingestion_runs(
     """Return recent catalog ingestion runs."""
     runs = await list_ingestion_runs(session, limit=limit)
     return IngestionRunsResponse(
-        items=[
-            IngestionRunItem(
-                id=r.id,
-                source=r.source,
-                started_at=r.started_at,
-                finished_at=r.finished_at,
-                status=r.status,
-                counts=r.counts or {},
-                log_tail=r.log_tail,
-                started_by=r.started_by,
+        items=[_to_run_item(r) for r in runs]
+    )
+
+
+async def get_admin_latest_runs(session: AsyncSession) -> LatestRunsResponse:
+    """Return how the last job of every type ended, and the last run of every source."""
+    jobs = await session.execute(
+        select(Job.type, Job.status, Job.finished_at, Job.error)
+        .distinct(Job.type)
+        .where(Job.status.in_((JobStatus.DONE.value, JobStatus.FAILED.value)))
+        .order_by(Job.type, func.coalesce(Job.finished_at, Job.created_at).desc())
+    )
+    return LatestRunsResponse(
+        jobs=[
+            FinishedJobItem(
+                type=row.type, status=row.status, finished_at=row.finished_at, error=row.error
             )
-            for r in runs
-        ]
+            for row in jobs
+        ],
+        runs=[_to_run_item(r) for r in await latest_ingestion_runs(session)],
     )
 
 

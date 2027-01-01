@@ -204,6 +204,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/latest-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Runs
+         * @description Return how the last job of every type and the last run of every source ended.
+         */
+        get: operations["get_latest_runs_api_v1_admin_latest_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/mal/upload": {
         parameters: {
             query?: never;
@@ -2856,6 +2876,23 @@ export interface components {
             type: string;
         };
         /**
+         * FinishedJobItem
+         * @description How the last finished job of a type ended.
+         */
+        FinishedJobItem: {
+            /** Error */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "failed";
+            /** Type */
+            type: string;
+        };
+        /**
          * GameDetailResponse
          * @description Detail page of a video game.
          */
@@ -3278,6 +3315,16 @@ export interface components {
         LanesStatusResponse: {
             bulk: components["schemas"]["LaneStatusItem"];
             other: components["schemas"]["LaneStatusItem"];
+        };
+        /**
+         * LatestRunsResponse
+         * @description The last finished job of every type and the last run of every catalogue source.
+         */
+        LatestRunsResponse: {
+            /** Jobs */
+            jobs: components["schemas"]["FinishedJobItem"][];
+            /** Runs */
+            runs: components["schemas"]["IngestionRunItem"][];
         };
         /**
          * LibraryBulkActionRequest
@@ -5808,6 +5855,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LanesStatusResponse"];
+                };
+            };
+        };
+    };
+    get_latest_runs_api_v1_admin_latest_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestRunsResponse"];
                 };
             };
         };

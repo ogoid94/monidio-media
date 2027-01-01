@@ -13,16 +13,14 @@
   } from '$lib/api';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
-  import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import RedditLink from '$lib/components/tracking/RedditLink.svelte';
   import ScoreBadges from '$lib/components/tracking/anime/ScoreBadges.svelte';
-  import SeasonNav from '$lib/components/tracking/SeasonNav.svelte';
-  import MarkSeasonButton from '$lib/components/tracking/MarkSeasonButton.svelte';
+  import SeasonMenu from '$lib/components/tracking/SeasonMenu.svelte';
+  import SeasonActions from '$lib/components/tracking/SeasonActions.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import { runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { formatEpisodeSpans, episodeInSpans, offerEarlierEpisodes, scrollToEpisode } from '$lib/utils/episodes';
@@ -392,12 +390,6 @@
   $: unwatchedReleased = releasedTrackableEpisodes.filter((ep) => !isEpisodeWatched(ep));
   $: unwatchedReleasedTrackableCount = unwatchedReleased.length;
   $: nextEpisode = watchedEpisodeCount > 0 ? unwatchedReleased[0] : undefined;
-  $: hasUnreleasedAnimeEpisodes =
-    trackableEpisodes.length > releasedTrackableEpisodes.length;
-  $: isAllWatched =
-    trackableEpisodes.length > 0 &&
-    !hasUnreleasedAnimeEpisodes &&
-    watchedEpisodeCount >= trackableEpisodes.length;
 
   $: firstUnreleasedEpNum =
     displayedEpisodes.find((ep) => !isReleased(ep))?.episode_number ?? null;
@@ -561,10 +553,6 @@
       </a>
     {/if}
   </div>
-
-  {#if !loading && !showsOwnEpisodes}
-    <SeasonNav seasons={availableSeasons} current={seasonNumber} hrefFor={animeSeasonHref} />
-  {/if}
 </div>
 
 {#if loading}
@@ -586,13 +574,14 @@
       compactPoster={true}
       posterFallback={`S${seasonNumber}`}
     >
-      <svelte:fragment slot="title-inline">
-        {#if activePart}
-          <span class="text-accent-300 font-semibold">
-            · {activePart.display_title || activePart.part_label}
-          </span>
-        {/if}
-      </svelte:fragment>
+      <SeasonMenu
+        slot="heading"
+        title={seasonName}
+        suffix={activePart ? activePart.display_title || activePart.part_label : null}
+        seasons={showsOwnEpisodes ? [] : availableSeasons}
+        current={seasonNumber}
+        hrefFor={animeSeasonHref}
+      />
 
       <svelte:fragment slot="meta-top">
         <p class="text-xs text-slate-400 mt-1">
@@ -608,9 +597,10 @@
         </p>
       </svelte:fragment>
 
-      <svelte:fragment slot="badges">
-        <div class="score-row">
+      <svelte:fragment slot="meta-bottom">
+        <div class="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-2.5">
           <ScoreBadges
+            plain
             tmdb={mainSeason?.tmdb_score}
             imdb={mainSeason?.imdb_score}
             mal={activeEntryPart?.mal_score}
@@ -619,54 +609,30 @@
         </div>
       </svelte:fragment>
 
-      <svelte:fragment slot="progress">
-        {#if trackableEpisodes.length > 0 && countKnown}
-          <div class="max-w-md glass-inset p-3">
-            <ProgressBar
-              current={watchedEpisodeCount}
-              total={trackableEpisodes.length}
-              status={isAllWatched ? 'completed' : 'watching'}
-              showText={true}
-            />
-          </div>
+      <SeasonActions
+        slot="actions"
+        noun={markWatchedNoun}
+        total={trackableEpisodes.length}
+        released={releasedTrackableEpisodes.length}
+        left={unwatchedReleasedTrackableCount}
+        watched={watchedEpisodeCount}
+        {countKnown}
+        busy={markingSeason || unwatchingSeason}
+        redditQuery={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber}`}
+        on:mark={() => markEpisodes()}
+        on:unwatch={unwatchDisplayedEpisodes}
+      >
+        <!-- Ratings belong to one AniList entry, so a season made of several has none -->
+        {#if activeEntryMediaId && releasedTrackableEpisodes.length > 0}
+          <RatingInput
+            small
+            mediaId={activeEntryMediaId}
+            rating={activeEntryRating}
+            label={activePart ? 'Part Rating' : 'Entry Rating'}
+            on:change={() => activeEntryMediaId && refreshTrackingForMedia(activeEntryMediaId)}
+          />
         {/if}
-      </svelte:fragment>
-
-      <svelte:fragment slot="actions">
-        <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          {#if countKnown}
-            <MarkSeasonButton
-              noun={markWatchedNoun}
-              total={trackableEpisodes.length}
-              released={releasedTrackableEpisodes.length}
-              left={unwatchedReleasedTrackableCount}
-              busy={markingSeason}
-              on:click={() => markEpisodes()}
-            />
-          {/if}
-
-          {#if watchedEpisodeCount > 0}
-            <ConfirmButton
-                label="Unwatch {markWatchedNoun}"
-                confirmLabel="Remove these watches?"
-                busy={unwatchingSeason}
-                on:confirm={unwatchDisplayedEpisodes}
-              />
-          {/if}
-
-          <!-- Ratings belong to one AniList entry, so a season made of several has none -->
-          {#if activeEntryMediaId && releasedTrackableEpisodes.length > 0}
-            <RatingInput
-              mediaId={activeEntryMediaId}
-              rating={activeEntryRating}
-              label={activePart ? 'Part Rating' : 'Entry Rating'}
-              on:change={() => activeEntryMediaId && refreshTrackingForMedia(activeEntryMediaId)}
-            />
-          {/if}
-
-          <RedditLink query={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber}`} className="sm:ml-auto" />
-        </div>
-      </svelte:fragment>
+      </SeasonActions>
     </MediaDetailHero>
 
     <!-- Part Filter Banner (?part={partAnilistId}) & Multi-Part Switcher -->

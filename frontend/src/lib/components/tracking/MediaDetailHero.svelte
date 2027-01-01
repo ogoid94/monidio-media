@@ -64,7 +64,7 @@
     <!-- Interactive 3D Tilt Poster (2:3 or square, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-24 sm:w-36 md:w-44' : boxCover ? 'max-sm:cover-half sm:w-56 md:w-[270px]' : 'max-sm:cover-half sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-start bg-[#181213]"
+      class="{compactPoster ? 'w-[7.5rem] sm:w-36 md:w-44' : boxCover ? 'max-sm:cover-half sm:w-56 md:w-[270px]' : 'max-sm:cover-half sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-start bg-[#181213]"
     >
       {#if posterUrl && !posterFailed && boxCover}
         <BoxCover url={posterUrl} alt={title} on:error={() => (posterFailed = true)} />
@@ -89,10 +89,11 @@
         <slot name="breadcrumb" />
 
         <div class="flex items-center gap-2.5 flex-wrap {$$slots.breadcrumb ? 'mt-1' : ''}">
-          <h1 class="{compactPoster ? 'text-xl sm:text-2xl md:text-3xl' : 'text-2xl sm:text-3xl md:text-4xl'} font-extrabold text-white tracking-tight">
-            {title}
-            <slot name="title-inline" />
-          </h1>
+          <slot name="heading">
+            <h1 class="{compactPoster ? 'text-xl sm:text-2xl md:text-3xl' : 'text-2xl sm:text-3xl md:text-4xl'} font-extrabold text-white tracking-tight">
+              {title}
+            </h1>
+          </slot>
           {#if isAdult}
             <span class="px-2 py-0.5 squircle-sm bg-rose-600/80 border border-white/20 text-xs font-bold text-white shadow-sm">
               18+

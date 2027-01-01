@@ -231,7 +231,8 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    `anime/[anilistId]/season/[n]`), the Reddit season discussion link is a compact icon-only
    `.glass-control !w-9 !px-0` button (`sm:ml-auto`), and watched episode badges (`✓ Watched` /
    `✓ {count}×`) sit in the episode's top header row next to the title rather than between the
-   action buttons. Episode rows (`EpisodeRowCard`) hide the empty still placeholder on `< md`.
+   action buttons. Season pages use `SeasonMenu` (title that changes the season) and `SeasonActions` (progress
+   button, score, menu). Home uses `TitleRow` and `WeekStrip` (R114). Episode rows (`EpisodeRowCard`) hide the empty still placeholder on `< md`.
 4. **Community ratings row**: only rating badges (TMDB + IMDb for Movies/TV, MAL + AniList
    for Anime) as `.glass-control` links. Trailer and Reddit move to §6.2 card 3.
 5. **Genres** as `.meta-chip`; synopsis below.

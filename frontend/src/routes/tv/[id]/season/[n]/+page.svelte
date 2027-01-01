@@ -4,19 +4,17 @@
   import {
     api,
     type SeasonDetailResponse,
+    type ShowDetailResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import EpisodeScoreHeatmap from '$lib/components/tracking/EpisodeScoreHeatmap.svelte';
-  import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import EpisodeRowCard from '$lib/components/tracking/EpisodeRowCard.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
-  import RedditLink from '$lib/components/tracking/RedditLink.svelte';
-  import SeasonNav from '$lib/components/tracking/SeasonNav.svelte';
-  import MarkSeasonButton from '$lib/components/tracking/MarkSeasonButton.svelte';
-  import Icon from '$lib/components/navigation/Icons.svelte';
-  import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
+  import SeasonMenu from '$lib/components/tracking/SeasonMenu.svelte';
+  import SeasonActions from '$lib/components/tracking/SeasonActions.svelte';
+  import ScoreBadges from '$lib/components/tracking/anime/ScoreBadges.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
   import { errorDetail, runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
@@ -26,7 +24,7 @@
 
   let season: SeasonDetailResponse | null = null;
   let tracking: MediaTrackingStateResponse | null = null;
-  let showSeasons: Array<{ season_number: number; name: string }> = [];
+  let showSeasons: NonNullable<ShowDetailResponse['seasons']> = [];
   let loading = true;
   let error: string | null = null;
   let markingSeason = false;
@@ -56,6 +54,19 @@
     return acc;
   }, {});
 
+  /** The seasons for the menu, with the number of watched episodes. */
+  $: seasonChoices = showSeasons.map((s) => {
+    const watched = (tracking?.watched_counts ?? []).filter(
+      (c) => c.season_number === s.season_number && c.episode_number != null && c.count > 0
+    ).length;
+    return {
+      season_number: s.season_number,
+      name: s.name,
+      note: s.episode_count > 0 ? `${watched} / ${s.episode_count}` : undefined
+    };
+  });
+  $: summary = showSeasons.find((s) => s.season_number === seasonNumber);
+
   $: watchedEpisodeCount = season?.episodes?.filter(
     (ep) => (watchedCounts[ep.episode_number] ?? 0) > 0
   ).length ?? 0;
@@ -68,12 +79,6 @@
   );
   $: unwatchedReleasedCount = unwatchedReleased.length;
   $: nextEpisode = watchedEpisodeCount > 0 ? unwatchedReleased[0] : undefined;
-  $: hasUnreleasedEpisodes =
-    (season?.episodes?.length ?? 0) > releasedEpisodes.length;
-  $: isAllWatched =
-    Boolean(season?.episodes && season.episodes.length > 0) &&
-    !hasUnreleasedEpisodes &&
-    watchedEpisodeCount >= (season?.episodes?.length ?? 0);
 
   $: firstUnreleasedEpNum = (season?.episodes ?? []).find(
     (ep) => !isAirDateReleased(ep.air_date)
@@ -109,10 +114,7 @@
     }
 
     if (showRes?.data?.seasons) {
-      showSeasons = showRes.data.seasons.map((s) => ({
-        season_number: s.season_number,
-        name: s.name
-      }));
+      showSeasons = showRes.data.seasons;
     }
 
     if (apiErr || !data) {
@@ -229,12 +231,8 @@
   <title>{season ? `${season.show_name} - ${season.name} - Monidio Media` : 'Season Details - Monidio Media'}</title>
 </svelte:head>
 
-<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+<div class="mb-4">
   <BackLink fallback="/tv/{tmdbId}" />
-
-  {#if !loading}
-    <SeasonNav seasons={showSeasons} current={seasonNumber} hrefFor={(n) => `/tv/${tmdbId}/season/${n}`} />
-  {/if}
 </div>
 
 {#if loading}
@@ -253,6 +251,13 @@
       compactPoster={true}
       posterFallback={`S${season.season_number}`}
     >
+      <SeasonMenu
+        slot="heading"
+        title={season.name || `Season ${season.season_number}`}
+        seasons={seasonChoices}
+        current={seasonNumber}
+        hrefFor={(n) => `/tv/${tmdbId}/season/${n}`}
+      />
       <svelte:fragment slot="breadcrumb">
         <a
           href="/tv/{season.tmdb_id}"
@@ -269,49 +274,34 @@
         </p>
       </svelte:fragment>
 
-      <svelte:fragment slot="progress">
-        {#if season.episodes && season.episodes.length > 0}
-          <div class="max-w-md glass-inset p-3">
-            <ProgressBar
-              current={watchedEpisodeCount}
-              total={season.episodes.length}
-              status={isAllWatched ? 'completed' : 'watching'}
-              showText={true}
-            />
+      <svelte:fragment slot="meta-bottom">
+        {#if summary?.tmdb_vote_average || summary?.imdb_rating}
+          <div class="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-2.5">
+            <ScoreBadges plain tmdb={summary.tmdb_vote_average} imdb={summary.imdb_rating} />
           </div>
         {/if}
       </svelte:fragment>
 
-      <svelte:fragment slot="actions">
-        <div class="relative z-30 p-2.5 glass-inset flex flex-wrap items-center gap-2.5">
-          <MarkSeasonButton
-            total={season.episodes?.length ?? 0}
-            released={releasedEpisodes.length}
-            left={unwatchedReleasedCount}
-            busy={markingSeason}
-            on:click={() => markEpisodes()}
-          />
-
-          {#if watchedEpisodeCount > 0}
-            <ConfirmButton
-                label="Unwatch Season"
-                confirmLabel="Remove season watches?"
-                busy={unwatchingSeason}
-                on:confirm={unwatchSeason}
-              />
-          {/if}
-
-          <RatingInput
-            mediaId={season.media_id}
-            seasonNumber={season.season_number}
-            rating={seasonRating}
-            label="Season Rating"
-            on:change={() => season && loadTracking(season.media_id)}
-          />
-
-          <RedditLink query={`${season.show_name} season ${season.season_number}`} className="sm:ml-auto" />
-        </div>
-      </svelte:fragment>
+      <SeasonActions
+        slot="actions"
+        total={season.episodes?.length ?? 0}
+        released={releasedEpisodes.length}
+        left={unwatchedReleasedCount}
+        watched={watchedEpisodeCount}
+        busy={markingSeason || unwatchingSeason}
+        redditQuery={`${season.show_name} season ${season.season_number}`}
+        on:mark={() => markEpisodes()}
+        on:unwatch={unwatchSeason}
+      >
+        <RatingInput
+          small
+          mediaId={season.media_id}
+          seasonNumber={season.season_number}
+          rating={seasonRating}
+          label="Season Rating"
+          on:change={() => season && loadTracking(season.media_id)}
+        />
+      </SeasonActions>
     </MediaDetailHero>
 
     <!-- Episode Score Heatmap -->

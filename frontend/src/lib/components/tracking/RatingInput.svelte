@@ -10,6 +10,8 @@
   export let rating: number | null = null;
   export let label = 'Your Rating';
   export let compact = false;
+  /** Only a star, or the score, in the size of the other small buttons of a page. */
+  export let small = false;
 
   const dispatch = createEventDispatcher<{ change: { rating: number | null } }>();
 
@@ -79,22 +81,31 @@
     type="button"
     disabled={saving}
     on:click={() => (open ? close() : (open = true))}
-    class="glass-control {compact ? '!h-7 !px-2.5 !text-[11px]' : ''} {rating != null
+    title={small ? label : undefined}
+    class="glass-control {small ? 'icon-action' : ''} {compact ? '!h-7 !px-2.5 !text-[11px]' : ''} {rating != null
       ? 'border-amber-400/30'
       : ''}"
     aria-haspopup="dialog"
     aria-expanded={open}
     aria-label="{label}: {rating != null ? `${rating} out of 10` : 'Unrated'}"
   >
-    <span class="text-amber-400 leading-none" aria-hidden="true">★</span>
-    <span class="text-slate-300">{label}</span>
-    <span class="rating-value text-amber-400 font-bold">
-      {rating != null ? `${rating} / 10` : 'Unrated'}
-    </span>
-    <Icon
-      name="chevron-down"
-      className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open ? 'rotate-180' : ''}"
-    />
+    {#if small}
+      {#if rating != null}
+        <span class="text-amber-400 font-bold text-base" aria-hidden="true">★{rating}</span>
+      {:else}
+        <Icon name="star" className="w-5 h-5 text-amber-400" />
+      {/if}
+    {:else}
+      <span class="text-amber-400 leading-none" aria-hidden="true">★</span>
+      <span class="text-slate-300">{label}</span>
+      <span class="rating-value text-amber-400 font-bold">
+        {rating != null ? `${rating} / 10` : 'Unrated'}
+      </span>
+      <Icon
+        name="chevron-down"
+        className="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {open ? 'rotate-180' : ''}"
+      />
+    {/if}
   </button>
 
   <!-- 10-Star Glass Popover -->

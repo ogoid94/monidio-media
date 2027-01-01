@@ -322,12 +322,22 @@
   .page-header {
     @apply flex flex-col gap-2 md:gap-3;
   }
+  /* Title and tabs (PageTop.svelte): in the header on computers, on phones at the top of the page */
+  .page-top {
+    @apply flex flex-col gap-2 md:flex-row md:items-center md:gap-4 md:min-w-0 md:flex-1;
+  }
+  @media (min-width: 1024px) {
+    #header-slot .page-title {
+      @apply text-xl shrink-0;
+    }
+    /* Nothing is left in the page: no empty space at its top */
+    .page-header:not(:has(> *)) + * {
+      margin-top: 0 !important;
+    }
+  }
   /* Tabs, and on computers the search and filters at the end of the same row */
   .page-tools {
     @apply flex flex-col md:flex-row md:flex-wrap md:items-center gap-4 md:gap-3;
-  }
-  .page-tools > .page-tabs {
-    @apply md:mr-auto;
   }
   /* Season page on wide windows: the scores stand beside the episodes */
   .season-columns {
@@ -866,11 +876,27 @@ html.light .hover\:bg-white\/10:hover {
 
   /* Your initial in the top bar, and the rows of its menu */
   .account-button {
-    @apply inline-flex items-center justify-center w-9 h-9 text-sm font-bold transition-[filter] hover:brightness-110;
+    @apply relative inline-flex items-center justify-center w-9 h-9 text-sm font-bold transition-[filter] hover:brightness-110;
     color: #ffffff;
     background: #c9233c;
     border-radius: var(--squircle);
     corner-shape: superellipse(1.5);
+  }
+  /* What waits for the user, on computers */
+  .account-count {
+    @apply hidden md:inline-flex absolute -top-1.5 -right-2 min-w-[1.25rem] h-5 px-1 items-center justify-center rounded-full text-[11px] font-extrabold;
+    color: #a81a31;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(27, 19, 20, 0.15);
+  }
+  /* The user's own pages in the account menu (R130) */
+  .own-page {
+    @apply block min-w-0 p-3 outline-none bg-white/[0.05] hover:bg-white/[0.1] transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .own-page-on {
+    @apply bg-accent-500/20 hover:bg-accent-500/25;
   }
   .menu-row {
     @apply flex items-center gap-2.5 px-2.5 h-11 md:h-9 text-sm font-medium hover:bg-white/[0.06] transition-colors;
@@ -1235,36 +1261,16 @@ html.light .hover\:bg-white\/10:hover {
   @media (min-width: 1024px) {
     /* Two classes, to win from safe-x */
     .app-shell.safe-x {
-      --panel-width: 14rem;
+      --panel-width: 6rem;
       padding-left: calc(var(--panel-width) + env(safe-area-inset-left, 0px));
-      transition: padding-left 0.2s ease-out;
-    }
-    .app-shell.safe-x.menu-collapsed {
-      --panel-width: 4.5rem;
     }
   }
   .side-panel {
     width: calc(var(--panel-width) + env(safe-area-inset-left, 0px));
     padding-left: env(safe-area-inset-left, 0px);
-    transition: width 0.2s ease-out;
   }
   .panel-link {
-    @apply relative flex items-center gap-3 h-10 px-[15px] text-sm font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
-  }
-  /* Name of a symbol while the panel is collapsed */
-  .panel-hint {
-    @apply pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 whitespace-nowrap text-xs text-slate-100 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100;
-  }
-  /* Unfolds the tabs of a section below its link (R130) */
-  .panel-fold {
-    @apply absolute right-1 inset-y-0 w-8 inline-flex items-center justify-center text-slate-500 hover:text-white outline-none focus-visible:text-white focus-visible:ring-2 focus-visible:ring-accent-400/50;
-    border-radius: var(--squircle);
-  }
-  .panel-tabs {
-    @apply ml-6 pl-5 my-1 border-l border-slate-500/25;
-  }
-  .panel-tab {
-    @apply flex items-center h-8 text-sm outline-none transition-colors focus-visible:underline;
+    @apply flex flex-col items-center justify-center gap-1 h-14 text-xs font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
   }
   .fade-end {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
@@ -1282,18 +1288,9 @@ html.light .hover\:bg-white\/10:hover {
     @apply w-8 h-8 inline-flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/[0.08] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
   }
   /* Low windows: all links still fit */
-  @media (max-height: 720px) {
+  @media (max-height: 600px) {
     .panel-link {
-      height: 2rem;
-    }
-    .panel-tab {
-      height: 1.625rem;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .app-shell,
-    .side-panel {
-      transition: none;
+      height: 2.75rem;
     }
   }
 

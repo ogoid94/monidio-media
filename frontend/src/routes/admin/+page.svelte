@@ -22,6 +22,7 @@
   import { authLoading, isAdmin } from '$lib/stores/auth';
   import { toast } from '$lib/stores/toast';
   import { setUrlParams } from '$lib/utils/url';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   const TABS = [
     { id: 'overview', label: 'Overview' },
@@ -140,27 +141,24 @@
 </svelte:head>
 
 <section class="space-y-6">
-  <div class="page-header">
-    <div class="flex items-center justify-between gap-3">
-      <h1 class="page-title">Administration</h1>
+  <PageTop title="Administration">
+    <svelte:fragment slot="actions">
       {#if $isAdmin}
         <button type="button" on:click={refreshAll} disabled={loadingData} class="glass-control">
           {loadingData ? 'Loading…' : 'Refresh'}
         </button>
       {/if}
-    </div>
+    </svelte:fragment>
     {#if $isAdmin}
-      <div class="page-tools">
-        <SegmentedTabs
-          className="page-tabs"
-          label="Administration pages"
-          tabs={TABS}
-          value={tab}
-          on:change={(e) => openTab(e.detail)}
-        />
-      </div>
+      <SegmentedTabs
+        className="page-tabs"
+        label="Administration pages"
+        tabs={TABS}
+        value={tab}
+        on:change={(e) => openTab(e.detail)}
+      />
     {/if}
-  </div>
+  </PageTop>
 
   {#if $authLoading && !$isAdmin}
     <p class="text-sm text-slate-400">Checking permissions…</p>

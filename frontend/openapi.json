@@ -9285,6 +9285,9 @@
             "title": "Is Forgotten",
             "type": "boolean"
           },
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
           "media_id": {
             "format": "uuid",
             "title": "Media Id",
@@ -9297,6 +9300,7 @@
         },
         "required": [
           "media_id",
+          "kind",
           "episodes",
           "minutes",
           "is_forgotten"

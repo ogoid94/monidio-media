@@ -106,6 +106,7 @@ class TimeLeftItem(BaseModel):
     """Released, unwatched episodes and minutes left on a Watching title."""
 
     media_id: uuid.UUID
+    kind: MediaKind
     episodes: int
     minutes: int
     is_forgotten: bool

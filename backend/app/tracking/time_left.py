@@ -109,6 +109,7 @@ async def get_library_time_left(
             items.append(
                 TimeLeftItem(
                     media_id=row["media_id"],
+                    kind=row["kind"],
                     episodes=row["episodes"],
                     minutes=row["minutes"],
                     # Caught-up shows are waiting for new episodes, not forgotten

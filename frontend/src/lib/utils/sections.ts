@@ -1,6 +1,6 @@
 import type { MediaKind } from './media';
 
-/** The tabs of a section's page, also listed below the section in the side panel. */
+/** The tabs of a section's page. */
 export type SectionMode = 'discover' | 'trending' | 'for-you' | 'library';
 export interface SectionTab {
   id: SectionMode;

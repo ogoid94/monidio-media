@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toHeader } from '$lib/utils/toHeader';
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
@@ -203,12 +204,12 @@
 </svelte:head>
 
 <section class="space-y-4 md:space-y-6">
-  <div class="page-header">
-    <div class="flex items-center justify-between gap-2">
+  <div use:toHeader class="page-top">
+    <div class="flex items-center justify-between gap-2 md:contents">
       <h1 class="page-title truncate {view === 'week' ? 'max-md:!text-lg' : ''}" aria-live="polite">
         {formatCalendarPeriodHeading(calendarData, view)}
       </h1>
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0 md:order-last">
         {#if view !== 'list'}
           {#if !holdsToday}
             <button type="button" on:click={goToToday} class="glass-control">Today</button>

@@ -114,7 +114,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.1 Header (`Header.svelte`)
 
-- Sticky bar: search and the user's initial, which opens the account menu on every size: light or
+- Sticky bar: on computers the title and tabs of the page (4.2), search and the user's initial, which opens the account menu on every size: light or
   dark, Settings, Admin, About and Sign out (R116). Below 1024 px it starts with the logo; from
   1024 px that is in the side panel.
 - See-through while the featured titles of Home are behind it (`featuredOnTop` in `stores/ui.ts`).
@@ -125,15 +125,14 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.2 Side panel (`SidePanel.svelte`)
 
-- The main menu from 1024 px: a full-height panel on the left with the logo, the visible sections,
-  then Watching, Lists, Library, History, Calendar and Stats as a row of symbols (R130). The header and the page stand beside it.
-- The open section unfolds to its tabs (`.panel-tab`, from `utils/sections.ts`); the chevron unfolds
-  another one without opening it.
-- **Collapse** leaves only the icons, with the name beside an icon on hover or keyboard focus. Each
-  browser remembers it (`menuCollapsed` in `stores/preferences.ts`).
+- The main menu from 1024 px (R130): a narrow bar over the full height on the left with the logo and
+  the visible sections, each a symbol with its name below (`.panel-link`). The open one has a crimson tint.
+- The title and tabs of a page stand in the header: put them in `ui/PageTop.svelte`, or use the
+  action `toHeader` on other elements. On phones they stay at the top of the page.
+- The user's own pages (Watching, Lists, Library, History, Calendar, Stats) are tiles in the account
+  menu, each with a few words from `stores/waiting.ts`.
 - `--panel-width` on `.app-shell` is its width (0 on phones). Anything that spans the page uses
   `calc(100vw - var(--panel-width))`.
-- The active link has a crimson tint. Rows are lower in windows up to 720 px high.
 
 ### 4.3 Phones (`MobileNav.svelte`)
 

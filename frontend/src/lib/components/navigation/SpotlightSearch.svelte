@@ -183,8 +183,8 @@
 <div
   bind:this={searchContainerEl}
   class={mobileOpen
-    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white dark:bg-[#120e0f] border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl md:flex-none md:w-96 sm:block'
-    : 'relative flex-1 max-w-xl md:flex-none md:w-96 hidden sm:block'}
+    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white dark:bg-[#120e0f] border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl md:flex-none md:w-56 xl:w-80 sm:block'
+    : 'relative flex-1 max-w-xl md:flex-none md:w-56 xl:w-80 hidden sm:block'}
 >
   <div
     class="relative z-50 flex items-center flex-1 w-full h-10 px-3.5 squircle bg-slate-100/90 dark:bg-[#1a1415]/90 border border-slate-900/10 dark:border-white/[0.12] transition-all focus-within:border-accent-500/60 focus-within:ring-2 focus-within:ring-accent-500/15"

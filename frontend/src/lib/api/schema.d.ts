@@ -4954,6 +4954,7 @@ export interface components {
             episodes: number;
             /** Is Forgotten */
             is_forgotten: boolean;
+            kind: components["schemas"]["MediaKind"];
             /**
              * Media Id
              * Format: uuid

@@ -18,15 +18,22 @@ export const CHANGES: Change[] = [
     ]
   },
   {
-    version: '1.11.0',
+    version: '1.12.0',
     date: '2027-01-01',
-    title: 'A calmer menu and Settings',
+    title: 'A new menu on computers',
     points: [
-      'Sections in the menu unfold to Trending, My Library and the rest',
+      'A narrow bar with the sections, and their pages as tabs on top',
+      'Your own pages are in the menu of your initial',
       'More on phones shows what waits for you',
       'One line per setting, saved at once',
       'Administration starts with what needs you'
     ]
+  },
+  {
+    version: '1.11.0',
+    date: '2027-01-01',
+    title: 'Library by status',
+    points: ['Tiles with the number of titles', 'Filters and Random Pick in one place']
   },
   {
     version: '1.10.0',

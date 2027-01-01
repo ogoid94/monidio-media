@@ -15,25 +15,20 @@
 
   const dispatch = createEventDispatcher<{ change: { rating: number | null } }>();
 
-  const STARS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+  const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
   let open = false;
   let saving = false;
-  let hoverRating: number | null = null;
   let errorMsg: string | null = null;
-
-  $: displayScore = hoverRating ?? rating;
 
   function close() {
     open = false;
-    hoverRating = null;
   }
 
   async function submitRating(nextRating: number | null) {
     saving = true;
     errorMsg = null;
     open = false;
-    hoverRating = null;
     try {
       if (nextRating === null) {
         const { response } = await api.DELETE('/api/v1/ratings/{media_id}', {
@@ -108,40 +103,32 @@
     {/if}
   </button>
 
-  <!-- 10-Star Glass Popover -->
+  <!-- Ten numbers: one tap gives the score -->
   {#if open}
     <Sheet title={label} width={280} bare className="md:!p-3.5" on:close={close}>
       <!-- Top Header Row -->
       <div class="flex items-center justify-between">
-        <span class="text-base md:text-[11px] font-bold md:font-semibold text-white md:!text-slate-400">
+        <span class="text-base md:text-[11px] font-bold md:font-semibold text-white">
           {label}
         </span>
         <span class="text-base md:text-xs font-bold text-amber-400">
-          {displayScore != null ? `${displayScore} / 10` : 'Unrated'}
+          {rating != null ? `${rating} / 10` : 'Unrated'}
         </span>
       </div>
 
       <div class="h-px bg-white/10 my-2.5" aria-hidden="true"></div>
 
-      <!-- 10 stars: two rows of five on phones, so each one is easy to hit -->
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <div on:mouseleave={() => (hoverRating = null)} class="grid grid-cols-5 sm:grid-cols-10 gap-0.5 py-1" role="group" aria-label="Choose rating from 1 to 10">
-        {#each STARS as n (n)}
-          {@const lit = displayScore != null && n <= displayScore}
+      <div class="grid grid-cols-5 gap-2.5 md:gap-1.5 py-1" role="group" aria-label="Choose rating from 1 to 10">
+        {#each SCORES as n (n)}
           <button
             type="button"
             disabled={saving}
-            on:mouseenter={() => (hoverRating = n)}
-            on:focus={() => (hoverRating = n)}
-            on:blur={() => (hoverRating = null)}
             on:click={() => submitRating(n)}
             aria-label="Rate {n} out of 10"
             aria-pressed={rating === n}
-            class="h-14 sm:h-7 touch-manipulation inline-flex items-center justify-center squircle text-3xl sm:text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
-              ? 'text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)] scale-110'
-              : 'text-slate-600 hover:text-slate-400'}"
+            class="score-button"
           >
-            ★
+            {n}
           </button>
         {/each}
       </div>
@@ -154,7 +141,7 @@
             on:click={() => submitRating(null)}
             class="w-full py-3 sm:py-1.5 squircle text-sm md:text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           >
-            Clear rating
+            Clear score
           </button>
         </div>
       {/if}

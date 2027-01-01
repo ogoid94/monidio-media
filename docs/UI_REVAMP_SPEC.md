@@ -59,8 +59,8 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 
 Rules for phones (below 1024 px unless noted):
 
-- **Text:** `text-xs` is 14 px, `text-sm` 16, `text-base` 17 and `text-lg` 19 (12, 14, 16 and 18 px on
-  computers), set by variables in `app.css`; no text below 13 px. Titles in cards
+- **Text:** `text-xs` is 14 px, `text-sm` 16, `text-base` 17 and `text-lg` 19 (13, 15, 17 and 19 px on
+  computers), set by variables in `app.css`; no text below 13 px (11 px on computers). Titles in cards
   and rows take two lines before they are cut.
 - **Rows that scroll sideways** (tabs, sort and filter controls) fade out at the right end while there is more
   (`edgeFade.ts`).

@@ -20,6 +20,7 @@ from app.tracking.exceptions import (
 from app.tracking.models import LibraryEntry, Rating, WatchEvent
 from app.tracking.schemas import (
     LibraryEntryUpsertRequest,
+    SortDir,
     WatchEventCreateRequest,
     WatchEventUnwatchRequest,
 )
@@ -1107,5 +1108,63 @@ async def test_list_library_entries_sort_last_watched_and_created_at(
         sort_dir="desc",
     )
     assert [it.media_id for it in by_created.items] == [anime.id, tv.id]
+
+
+@pytest.mark.asyncio
+async def test_last_watched_ignores_the_import_day_of_undated_plays(
+    db_session: AsyncSession,
+    sample_user: User,
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    """Undated plays go last; a title just set to Watching counts from that moment (R135)."""
+    tv = sample_catalog_media["tv"]
+    anime = sample_catalog_media["anime"]
+    for media in (tv, anime):
+        await upsert_library_entry(
+            db_session,
+            user_id=sample_user.id,
+            req=LibraryEntryUpsertRequest(media_id=media.id, status="watching"),
+        )
+    db_session.add(
+        WatchEvent(
+            user_id=sample_user.id,
+            media_id=tv.id,
+            season_number=1,
+            episode_number=1,
+            watched_at=datetime(2026, 5, 1, tzinfo=UTC),
+            play_index=1,
+            source="app",
+        )
+    )
+    await db_session.flush()
+
+    async def order(sort_dir: SortDir) -> list[uuid.UUID]:
+        page = await list_library_entries(
+            db_session,
+            user_id=sample_user.id,
+            status="watching",
+            sort_by="last_watched",
+            sort_dir=sort_dir,
+        )
+        return [item.media_id for item in page.items]
+
+    # Not played yet, but set to Watching after the other title was watched
+    assert await order("desc") == [anime.id, tv.id]
+    assert await order("asc") == [tv.id, anime.id]
+
+    # Imported today without a date
+    db_session.add(
+        WatchEvent(
+            user_id=sample_user.id,
+            media_id=anime.id,
+            episode_number=1,
+            watched_at=None,
+            play_index=1,
+            source="mal",
+        )
+    )
+    await db_session.flush()
+    assert await order("desc") == [tv.id, anime.id]
+    assert await order("asc") == [tv.id, anime.id]
 
 

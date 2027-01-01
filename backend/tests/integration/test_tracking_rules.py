@@ -10,9 +10,11 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.anime.models import AnimeEntry
 from app.catalog.models import Media
 from app.core.pagination import encode_cursor
 from app.screen.client import TmdbApiClient
+from app.screen.models import Show
 from app.tracking.models import LibraryEntry
 
 pytestmark = pytest.mark.docker
@@ -182,3 +184,39 @@ async def test_undo_can_put_the_entry_back(
     await send("PUT", "/library", before)
     entry = (await send("GET", f"/tracking/{media_id}")).json()["library_entry"]
     assert (entry["status"], entry["is_followed"]) == ("plan_to_watch", True)
+
+
+async def test_library_and_history_bring_wide_pictures(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    session_factory: async_sessionmaker[AsyncSession],
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    """Home, the carousel and History show the backdrop (R111); without one it is null."""
+    show, anime, movie = (sample_catalog_media[kind] for kind in ("tv", "anime", "movie"))
+    async with session_factory() as session:
+        await session.execute(
+            update(Show).where(Show.media_id == show.id).values(backdrop_path="/wide.jpg")
+        )
+        await session.execute(
+            update(AnimeEntry)
+            .where(AnimeEntry.media_id == anime.id)
+            .values(banner_image="https://img.example/banner.jpg")
+        )
+        await session.commit()
+    for media, place in (
+        (show, {"season_number": 1, "episode_number": 1}),
+        (anime, {"episode_number": 1}),
+        (movie, {}),
+    ):
+        saved = await async_client.post(
+            "/api/v1/watch-events",
+            headers=user_headers,
+            json={"media_id": str(media.id), "watched_at": DATE, **place},
+        )
+        assert saved.status_code == 201, saved.text
+
+    expected = {"tv": "/wide.jpg", "anime": "https://img.example/banner.jpg", "movie": None}
+    for path in ("library", "watch-events"):
+        items = (await async_client.get(f"/api/v1/{path}", headers=user_headers)).json()["items"]
+        assert {item["kind"]: item["backdrop_path"] for item in items} == expected

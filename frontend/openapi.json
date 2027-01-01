@@ -5187,6 +5187,17 @@
             ],
             "title": "Anilist Id"
           },
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -10174,6 +10185,17 @@
               }
             ],
             "title": "Anilist Id"
+          },
+          "backdrop_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Path"
           },
           "created_at": {
             "format": "date-time",

@@ -237,6 +237,7 @@ def _event_response(event: WatchEvent, meta: dict[str, Any]) -> WatchEventRespon
         external_id=meta.get("external_id"),
         title=meta.get("title", "Untitled"),
         poster_path=meta.get("poster_path"),
+        backdrop_path=meta.get("backdrop_path"),
         season_number=event.season_number,
         episode_number=event.episode_number,
         watched_at=event.watched_at,

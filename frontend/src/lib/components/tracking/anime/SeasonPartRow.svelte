@@ -2,7 +2,6 @@
   import type { ComparisonSeasonPartItem } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
-  import ScoreBadges from './ScoreBadges.svelte';
 
   export let part: ComparisonSeasonPartItem;
   export let href: string;
@@ -10,23 +9,26 @@
 
   $: watched = part.episodes_watched ?? 0;
   $: total = part.episode_count ?? 0;
+  $: score =
+    part.mal_score != null
+      ? part.mal_score.toFixed(1)
+      : part.anilist_score != null
+        ? `${part.anilist_score}%`
+        : '';
   $: finished = part.library_status === 'completed' || (total > 0 && watched >= total);
 </script>
 
 <a
   {href}
   aria-current={part.is_focal ? 'true' : undefined}
-  class="relative flex items-center gap-3 px-3.5 sm:px-4 py-3 group hover:bg-white/[0.04] transition-colors {part.is_focal
-    ? 'bg-accent-500/10'
-    : ''}"
+  class="relative flex items-center gap-3 py-2.5 group"
 >
-  {#if part.is_focal}
-    <span class="absolute inset-y-0 left-0 w-[3px] bg-accent-500" aria-hidden="true"></span>
-  {/if}
   <div class="min-w-0 flex-1 space-y-1">
     <div class="flex items-baseline gap-2">
       <span
-        class="text-sm font-bold shrink-0 text-slate-100 group-hover:text-accent-300 transition-colors"
+        class="text-sm font-semibold shrink-0 group-hover:text-accent-300 transition-colors {part.is_focal
+          ? 'text-accent-300'
+          : 'text-slate-100'}"
       >
         {part.part_label}
       </span>
@@ -36,33 +38,22 @@
         </span>
       {/if}
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span class="text-xs text-slate-400">
-        {detail}{#if finished}<span class="text-emerald-400 font-semibold">{' '}· Watched</span>{/if}
-      </span>
-      <span class="flex items-center gap-3.5">
-        <ScoreBadges
-          plain
-          you={part.user_rating}
-          mal={part.mal_score}
-          anilist={part.anilist_score}
-        />
-      </span>
-    </div>
+    <p class="text-xs text-slate-400">
+      {detail}{#if part.user_rating != null}{' · '}<span class="font-semibold text-amber-400"><span class="sr-only">Your score</span> ★ {part.user_rating}</span>{/if}{score ? ` · ${score}` : ''}
+    </p>
     {#if total > 0 && watched > 0 && !finished}
-      <div class="w-full max-w-[14rem]">
-        <ProgressBar
-          current={watched}
-          {total}
-          status="watching"
-          showText
-          compact
-        />
-      </div>
+      <ProgressBar current={watched} {total} status="watching" compact />
     {/if}
   </div>
-  <Icon
-    name="chevron-right"
-    className="w-4 h-4 shrink-0 text-slate-500 group-hover:text-accent-300"
-  />
+  {#if finished}
+    <span class="season-done" title="Watched">
+      <Icon name="check" className="w-5 h-5" />
+      <span class="sr-only">Watched</span>
+    </span>
+  {:else}
+    <Icon
+      name="chevron-right"
+      className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-accent-300"
+    />
+  {/if}
 </a>

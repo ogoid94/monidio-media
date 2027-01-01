@@ -7,7 +7,6 @@
   } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import RelatedCard from './anime/RelatedCard.svelte';
-  import ScoreBadges from './anime/ScoreBadges.svelte';
   import SeasonPartRow from './anime/SeasonPartRow.svelte';
   import SeasonRow from './anime/SeasonRow.svelte';
   import { tmdbImageUrl } from '$lib/utils/media';
@@ -159,6 +158,17 @@
     loadComparison(anilistId, tmdbId);
   }
 
+  /** One score per row; the page of the season has all of them. */
+  function siteScore(
+    imdb: number | null | undefined,
+    tmdb: number | null | undefined,
+    mal: number | null | undefined,
+    anilist: number | null | undefined
+  ): string | null {
+    const outOfTen = imdb ?? tmdb ?? mal;
+    return outOfTen != null ? outOfTen.toFixed(1) : anilist != null ? `${anilist}%` : null;
+  }
+
   function toggleSeason(seasonNum: number) {
     expandedSeasons = {
       ...expandedSeasons,
@@ -186,7 +196,7 @@
     <div class="space-y-1">
       <div class="flex items-center gap-3 flex-wrap">
         <h2 class="text-lg font-bold text-white">
-          {isStandaloneMovie ? 'Franchise & Related Anime' : 'Seasons & Anime Mapping'}
+          {isStandaloneMovie ? 'Franchise & Related Anime' : 'Seasons'}
         </h2>
         {#if rootAnimePart}
           <a
@@ -198,11 +208,6 @@
           </a>
         {/if}
       </div>
-      <p class="text-xs text-slate-400">
-        {isStandaloneMovie
-          ? 'Related entries, movies, and spin-offs in this franchise.'
-          : 'Select a season to view its episodes, community ratings, and track your progress.'}
-      </p>
     </div>
 
     {#if comparison?.dataset_status}
@@ -276,67 +281,50 @@
         </div>
       {/if}
 
-      <div class="space-y-3">
+      <div class="season-list">
         {#if !isMapped}
           <!-- This entry has no TMDB season: its own episodes can still be tracked -->
-          <div class="glass-inset overflow-hidden !border-accent-400/40">
+          <div>
             <SeasonRow
               number={mainSeasons.length > 0 ? null : 1}
               name={focalTitle}
-              detail={[
-                focalEpisodes ? `${focalEpisodes} episodes` : 'Episodes',
-                mainSeasons.length > 0 ? 'not on TMDB' : ''
-              ]
-                .filter(Boolean)
-                .join(' · ')}
               posterUrl={focalCoverImage}
               href={buildSeasonHref(1, mainSeasons.length > 0 ? anilistId : null)}
               current
               watched={focalEpisodesWatched}
               total={focalEpisodes ?? 0}
               completed={focalLibraryStatus === 'completed'}
-            >
-              <ScoreBadges plain mal={focalMalScore} anilist={focalAnilistScore} />
-            </SeasonRow>
+              score={siteScore(null, null, focalMalScore, focalAnilistScore)}
+            />
           </div>
         {/if}
         {#each mainSeasons as season (season.season_number)}
           {@const parts = season.parts ?? []}
-          {@const current = parts.some((p) => p.is_focal)}
           {@const expanded = Boolean(expandedSeasons[season.season_number])}
-          {@const partTitle = parts[0]?.display_title}
-          <div
-            class="glass-inset overflow-hidden transition-all {current
-              ? '!border-accent-400/45'
-              : 'hover:border-white/15'}"
-          >
+          <div>
             <SeasonRow
               number={season.season_number}
               name={season.name}
-              detail={season.is_multi_part
-                ? `${season.episode_count} episodes · ${parts.length} anime parts`
-                : `${season.episode_count} episodes${partTitle && partTitle !== season.name ? ` · ${partTitle}` : ''}`}
+              year={season.air_date?.slice(0, 4)}
               posterUrl={tmdbImageUrl(season.poster_path ?? showMetadata?.poster_path)}
               href={season.is_multi_part ? null : buildSeasonHref(season.season_number)}
               {expanded}
-              {current}
+              current={parts.some((p) => p.is_focal)}
               watched={season.episodes_watched ?? 0}
               total={season.episode_count}
               note={season.status_note}
               on:click={() => season.is_multi_part && toggleSeason(season.season_number)}
-            >
-              <ScoreBadges
-                plain
-                you={season.is_multi_part ? null : season.user_rating}
-                tmdb={season.tmdb_score}
-                imdb={season.imdb_score}
-                mal={season.is_multi_part ? null : season.mal_score}
-                anilist={season.is_multi_part ? null : season.anilist_score}
-              />
-            </SeasonRow>
+              you={season.is_multi_part ? null : season.user_rating}
+              score={siteScore(
+                season.imdb_score,
+                season.tmdb_score,
+                season.is_multi_part ? null : season.mal_score,
+                season.is_multi_part ? null : season.anilist_score
+              )}
+            />
 
             {#if season.is_multi_part && expanded}
-              <div class="border-t border-white/[0.08] divide-y divide-white/[0.06]">
+              <div class="season-parts">
                 {#each parts as part (part.anilist_id)}
                   <SeasonPartRow
                     {part}
@@ -346,7 +334,7 @@
                 {/each}
                 <a
                   href={buildSeasonHref(season.season_number)}
-                  class="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 text-xs font-semibold text-accent-300 hover:bg-white/[0.04] transition-colors"
+                  class="flex items-center justify-between gap-3 py-3 text-xs font-semibold text-accent-300 hover:text-accent-200 transition-colors"
                 >
                   <span>All {season.episode_count} episodes</span>
                   <Icon name="chevron-right" className="w-4 h-4 shrink-0" />
@@ -358,18 +346,19 @@
       </div>
 
       {#if specialsSeason && (specialsSeason.total_episodes > 0 || (specialsSeason.parts ?? []).length > 0)}
-        <div class="glass-inset overflow-hidden transition-all hover:border-white/15">
+        <div class="season-list !mt-0">
+          <div>
           <SeasonRow
             number={0}
             name={specialsSeason.name}
-            detail="{specialsSeason.total_episodes} episodes · {specialsSeason.mapped_anime_count} mapped entries"
+            total={specialsSeason.total_episodes}
             posterUrl={tmdbImageUrl(specialsSeason.poster_path ?? showMetadata?.poster_path)}
             expanded={s0Expanded}
             on:click={() => (s0Expanded = !s0Expanded)}
           />
 
           {#if s0Expanded}
-            <div class="border-t border-white/[0.08] divide-y divide-white/[0.06]">
+            <div class="season-parts">
               {#each specialsSeason.parts ?? [] as part (part.anilist_id)}
                 <SeasonPartRow
                   {part}
@@ -379,18 +368,19 @@
               {/each}
               <a
                 href={buildSeasonHref(0)}
-                class="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 text-xs font-semibold text-accent-300 hover:bg-white/[0.04] transition-colors"
+                class="flex items-center justify-between gap-3 py-3 text-xs font-semibold text-accent-300 hover:text-accent-200 transition-colors"
               >
                 <span>All special episodes</span>
                 <Icon name="chevron-right" className="w-4 h-4 shrink-0" />
               </a>
               {#if specialsSeason.unmapped_ranges && specialsSeason.unmapped_ranges.length > 0}
-                <p class="px-3.5 sm:px-4 py-3 text-[11px] text-slate-400">
+                <p class="py-3 text-[11px] text-slate-400">
                   Unmapped TMDB Specials: {formatEpisodeSpans(specialsSeason.unmapped_ranges, 'Ep')}
                 </p>
               {/if}
             </div>
           {/if}
+          </div>
         </div>
       {/if}
     {/if}

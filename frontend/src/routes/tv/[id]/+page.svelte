@@ -6,6 +6,7 @@
     type ShowDetailResponse,
     type MediaTrackingStateResponse
   } from '$lib/api';
+  import SeasonRow from '$lib/components/tracking/anime/SeasonRow.svelte';
   import RatingInput from '$lib/components/tracking/RatingInput.svelte';
   import NotesEditor from '$lib/components/tracking/NotesEditor.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
@@ -287,69 +288,21 @@
           </span>
         </div>
 
-        <div class="row-grid">
+        <div class="season-list">
           {#each show.seasons as s (s.season_number)}
-            {@const watchedInSeason = watchedCountsBySeason[s.season_number] ?? 0}
-            {@const isCompleted = s.episode_count > 0 && watchedInSeason >= s.episode_count}
-            <a
-              href="/tv/{show.tmdb_id}/season/{s.season_number}"
-              class="glass-card-interactive p-3.5 flex gap-4 group hover:-translate-y-1"
-            >
-              {#if s.poster_path || show.poster_path}
-                <img
-                  src={tmdbImageUrl(s.poster_path || show.poster_path, 'w300')}
-                  alt={s.name}
-                  class="w-20 sm:w-24 aspect-[2/3] rounded-[6px] object-cover border border-white/10 shrink-0 shadow-sm"
-                  loading="lazy"
-                />
-              {:else}
-                <div class="w-20 sm:w-24 aspect-[2/3] rounded-[6px] bg-[#181213] border border-white/10 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
-                  No Poster
-                </div>
-              {/if}
-
-              <div class="flex-1 flex flex-col justify-between min-w-0">
-                <div class="space-y-1.5">
-                  <div class="flex items-start justify-between gap-2">
-                    <h3 class="text-sm font-bold text-slate-100 group-hover:text-accent-300 transition-colors truncate">
-                      {s.name}
-                    </h3>
-                    <span class="text-xs text-accent-300 font-semibold shrink-0">View →</span>
-                  </div>
-                  <p class="text-[11px] text-slate-400">
-                    {s.episode_count} episodes {s.air_date ? `· ${s.air_date.slice(0, 4)}` : ''}
-                  </p>
-
-                  <!-- Season Community Ratings -->
-                  <div class="flex flex-wrap items-center gap-2 pt-1">
-                    {#if s.tmdb_vote_average != null && s.tmdb_vote_average > 0}
-                      <div class="meta-chip" title="TMDB Season Score">
-                        <Icon name="tmdb" className="w-[22px] h-4 shrink-0" />
-                        <span class="font-bold text-slate-100">{s.tmdb_vote_average.toFixed(1)}</span>
-                      </div>
-                    {/if}
-                    {#if s.imdb_rating != null && s.imdb_rating > 0}
-                      <div class="meta-chip" title="IMDb Average Episode Score">
-                        <Icon name="imdb" className="w-8 h-4 shrink-0" />
-                        <span class="font-bold text-slate-100">{s.imdb_rating.toFixed(1)}</span>
-                      </div>
-                    {/if}
-                  </div>
-                </div>
-
-                {#if s.episode_count > 0 && watchedInSeason > 0}
-                  <div class="pt-2 border-t border-white/[0.07]">
-                    <ProgressBar
-                      current={watchedInSeason}
-                      total={s.episode_count}
-                      status={isCompleted ? 'completed' : 'watching'}
-                      showText={true}
-                      compact={true}
-                    />
-                  </div>
-                {/if}
-              </div>
-            </a>
+            {@const score = s.imdb_rating || s.tmdb_vote_average}
+            <div>
+              <SeasonRow
+                number={s.season_number}
+                name={s.name}
+                year={s.air_date?.slice(0, 4)}
+                posterUrl={tmdbImageUrl(s.poster_path || show.poster_path)}
+                href="/tv/{show.tmdb_id}/season/{s.season_number}"
+                watched={watchedCountsBySeason[s.season_number] ?? 0}
+                total={s.episode_count}
+                score={score ? score.toFixed(1) : null}
+              />
+            </div>
           {/each}
         </div>
       </div>

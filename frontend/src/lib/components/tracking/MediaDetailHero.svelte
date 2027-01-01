@@ -118,6 +118,8 @@
         {#if genres.length > 0}
           <p class="text-xs text-slate-400 mt-1 line-clamp-3" title={genres.join(', ')}>{genres.join(', ')}</p>
         {/if}
+
+        <slot name="meta-bottom" />
       </div>
 
       <slot name="badges" />

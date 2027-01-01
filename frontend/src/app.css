@@ -912,6 +912,16 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
 
+  /* Facts of a title: two tiles in a row on phones, all in one row on larger screens */
+  .fact-tiles {
+    @apply grid grid-cols-2 md:grid-flow-col md:auto-cols-fr md:grid-cols-none gap-2.5 md:gap-4;
+  }
+  @media (max-width: 1023px) {
+    .fact-tiles > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
   /* Scores of a title: a grid of four columns without boxes on phones, one row on larger screens */
   .score-row {
     @apply grid grid-cols-4 gap-x-2 gap-y-1 items-center sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2;

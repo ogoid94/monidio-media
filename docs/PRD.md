@@ -35,7 +35,7 @@ Library. Further sections: **Books** (Search, Library), **Board Games** (Browse,
 | IMDb ratings (movies, shows, **episodes**) + IMDb catalog for Discover | IMDb Non-Commercial Datasets: title.ratings, title.basics, title.episode | Only titles with ≥ 100 votes kept. Downloaded on demand by admin. Personal, non-commercial use only. |
 | Anime (all formats incl. anime movies & airing schedule) | **AniList Kaggle dataset (initial seed) + AniList GraphQL API (daily sync)** | Initial baseline from Kaggle CSV, downloaded or uploaded by an admin (§10); seasons, non-seasonal formats, and airing entries synced daily via GraphQL. |
 | Anime score + members | **MAL seasonal HTML scraper** | On demand. Only mal_id, score, members, URL. |
-| Where to watch | **TMDB API** (data by JustWatch) | No longer shown in the app (R112). |
+| Where to watch | **TMDB API** (data by JustWatch) | No longer shown in the app (R113). |
 | Extra Movie/TV/Anime ratings | **MDBList API** (optional, `MDBLIST_API_KEY`) | Detail-page only (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert). Cached in-process; toggleable per user via `show_mdblist_ratings`. |
 | Books | **Open Library API** (no key) | Live search; only tracked books are stored. |
 | Board games | **CSV file uploaded by an admin** | BoardGameGeek data. The app never contacts BGG. |
@@ -87,7 +87,7 @@ All data is written directly to Postgres (INGESTION.md).
 | T-14 | Logging a watch or a rating for a title not in the library adds it (Completed for movies, Watching otherwise). Setting a movie to Completed logs a watch dated now if it has none. Logging a watch for a Dropped title moves it back to Watching. |
 | T-15 | **Time left** on Watching titles: released, unwatched episodes and their total runtime (specials excluded), plus totals for Watching and Plan to watch. |
 | T-16 | **Forgotten shows**: TV and anime in Watching with released episodes left and no activity (watch or status change) for 60 days, shown as a filter on Continue Watching with a Drop button. |
-| T-17 | *Removed from the app on 2027-01-01 (R112).* **Where to watch** on movie, TV and anime detail pages: services to stream, watch free, rent or buy the title in the user's country (Settings, default Switzerland). Anime shows the offers of the matched TMDB show, labelled "Whole show"; anime without a match shows none. |
+| T-17 | *Removed from the app on 2027-01-01 (R113).* **Where to watch** on movie, TV and anime detail pages: services to stream, watch free, rent or buy the title in the user's country (Settings, default Switzerland). Anime shows the offers of the matched TMDB show, labelled "Whole show"; anime without a match shows none. |
 
 ## 6. Imports
 

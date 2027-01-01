@@ -10,7 +10,7 @@ Status: approved 2026-10-22 (R64). Implemented phase by phase on `feat/ui-revamp
 |---|---|---|
 | 1 | Design tokens, tilt action, app shell (layout, desktop dock, mobile nav, header/search) | §2–§4 |
 | 2 | Shared tracking components | §5 |
-| 3 | Detail pages (hero, tilt poster, bento grid) | §6 |
+| 3 | Detail pages (hero, tilt poster, fact tiles) | §6 |
 | 4 | Discovery, catalog, calendar, stats, lists, history, settings, admin, about | §7 |
 
 Decisions taken when adopting this spec (R64, updated by R69):
@@ -143,8 +143,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   (`.flat-phone`), so that the titles start high on the screen.
 - The sections of a title's page have a line between them instead of a box around each
   (`.flat-section`).
-- On a title's page the cover is as wide as in a list (`.cover-half`), with the date, length and genres
-  beside it. The summary shows three lines until it is clicked (`Overview.svelte`). The cast comes next.
+- On a title's page the cover is as wide as in a list (`.cover-half`), with the date, length, genres
+  and scenes in the credits beside it. The summary shows three lines until it is clicked (`Overview.svelte`). The cast comes next.
 - `<main>` keeps clear of the bar and the safe area (`safe-pb-main`).
 
 ### 4.4 Width and rows
@@ -211,7 +211,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   `bg-emerald-500/14`, `bg-teal-500/14`, `bg-sky-500/14`, `bg-amber-500/14`,
   `bg-orange-500/14`, `bg-rose-500/15`) with glowing borders and light text.
 
-## 6. Detail Pages — Hero & Bento Grid
+## 6. Detail Pages — Hero & Facts
 
 Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
 `tv/[id]/season/[n]`, `anime/[anilistId]/season/[n]`.
@@ -233,18 +233,12 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    for Anime) as `.glass-control` links. Trailer and Reddit move to §6.2 card 3.
 5. **Genres** as `.meta-chip`; synopsis below.
 
-### 6.2 3-Column Bento Row (Movie, TV, Anime)
+### 6.2 Facts (Movie, TV, Anime)
 
-`grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch`; each card
-`glass-card p-6 flex flex-col justify-start` (content top-aligned under `.bento-label`).
-
-1. **Box Office** (Movies): Budget / Revenue rows; when both > 0, a divider and a
-   `{(revenue / budget).toFixed(2)}x ROI` badge with a thin bar. **TV / Anime**: broadcast
-   metrics (status, episodes, runtime, season/year, source).
-2. **Production**: companies / studios / networks as `.meta-chip`, then countries.
-3. **Audio & Languages** (spoken languages / origin country as `.meta-chip`), then
-   **Watch & Discuss** (`pt-4 mt-4 border-t border-white/[0.07]`): `Watch Trailer` (if
-   `trailer_url`) and `Reddit` (Google search scoped to Reddit) as `.glass-control` buttons.
+`FactTiles.svelte`: up to four `.glass-inset` tiles (two in a row on phones, one row on computers), each a
+label, a value and a line of smaller facts. Movies: box office with its ratio to the budget, budget, makers
+and countries, languages. TV: first aired, episodes, makers, languages. Anime: season, episodes, makers,
+source. Unknown facts have no tile. The trailer and Reddit buttons stand below.
 
 ## 7. Catalog, Discovery, Calendar, Stats & Utility Routes
 

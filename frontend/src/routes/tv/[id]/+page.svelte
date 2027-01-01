@@ -13,7 +13,7 @@
   import TrackingBar from '$lib/components/tracking/TrackingBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
-  import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
+  import FactTiles from '$lib/components/tracking/FactTiles.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
@@ -246,30 +246,29 @@
 
     <CastStrip cast={show.cast ?? []} />
 
-    <!-- 3-Column Bento Metadata Row -->
-    <MediaBentoMeta
+    <FactTiles
       title={show.name}
       trailerUrl={show.trailer_url}
-      languages={show.spoken_languages ?? show.origin_country ?? []}
-      factsTitle="Broadcast & Format"
       facts={[
-        { label: 'Status', value: show.status },
-        { label: 'Type', value: show.type },
-        { label: 'Seasons', value: show.number_of_seasons },
-        { label: 'Episodes', value: show.number_of_episodes },
         {
-          label: 'Runtime',
-          value: show.episode_run_time?.[0] ? `${show.episode_run_time[0]} min` : null
+          label: 'First aired',
+          value: show.first_air_date ? formatIsoDateLong(show.first_air_date) : null,
+          sub: show.first_air_date ? show.status : null
         },
         {
-          label: 'First Aired',
-          value: show.first_air_date ? formatIsoDateLong(show.first_air_date) : null
+          label: 'Episodes',
+          value: show.number_of_episodes,
+          sub: show.episode_run_time?.[0] ? `${show.episode_run_time[0]} min each` : null
+        },
+        {
+          label: 'Made by',
+          value: (show.production_companies ?? []).map((c) => c.name).join(', '),
+          sub: (show.production_countries ?? []).join(', ')
+        },
+        {
+          label: 'Languages',
+          value: (show.spoken_languages ?? show.origin_country ?? []).join(', ')
         }
-      ]}
-      production={[
-        { label: 'Networks', items: show.networks ?? [] },
-        { label: 'Companies', items: (show.production_companies ?? []).map((c) => c.name) },
-        { label: 'Countries', items: show.production_countries ?? [] }
       ]}
     />
 

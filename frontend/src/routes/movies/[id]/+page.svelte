@@ -12,7 +12,7 @@
   import TrackingBar from '$lib/components/tracking/TrackingBar.svelte';
   import MediaDetailHero from '$lib/components/tracking/MediaDetailHero.svelte';
   import ExternalRatingsRow from '$lib/components/tracking/ExternalRatingsRow.svelte';
-  import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
+  import FactTiles from '$lib/components/tracking/FactTiles.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
@@ -82,11 +82,19 @@
     0
   );
 
+  $: creditScenes =
+    movie?.has_during_credits && movie.has_after_credits
+      ? 'Scenes during and after the credits'
+      : movie?.has_during_credits
+        ? 'Scene during the credits'
+        : movie?.has_after_credits
+          ? 'Scene after the credits'
+          : null;
+
   $: roiRatio =
     movie?.budget && movie.budget > 0 && movie?.revenue && movie.revenue > 0
       ? movie.revenue / movie.budget
       : null;
-  $: roiBarPercent = roiRatio != null ? Math.min(100, Math.round((roiRatio / 4) * 100)) : 0;
 </script>
 
 <svelte:head>
@@ -133,23 +141,12 @@
         </p>
       </svelte:fragment>
 
-      <!-- Stinger / Post-Credits Badges -->
-      <svelte:fragment slot="badges">
-        {#if movie.has_during_credits || movie.has_after_credits}
-          <div class="flex items-center gap-2 flex-wrap">
-            {#if movie.has_during_credits}
-              <span class="meta-chip !border-amber-400/35 !bg-amber-500/15 !text-amber-200">
-                <Icon name="film" className="w-3.5 h-3.5" />
-                <span>Mid-Credits Scene</span>
-              </span>
-            {/if}
-            {#if movie.has_after_credits}
-              <span class="meta-chip !border-accent-400/35 !bg-accent-500/15 !text-accent-200">
-                <Icon name="sparkles" className="w-3.5 h-3.5" />
-                <span>Post-Credits Scene</span>
-              </span>
-            {/if}
-          </div>
+      <svelte:fragment slot="meta-bottom">
+        {#if creditScenes}
+          <p class="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-amber-400">
+            <Icon name="film" className="w-4 h-4 shrink-0" />
+            <span>{creditScenes}</span>
+          </p>
         {/if}
       </svelte:fragment>
 
@@ -202,51 +199,28 @@
 
     <CastStrip cast={movie.cast ?? []} />
 
-    <!-- 3-Column Bento Metadata Row -->
-    <MediaBentoMeta
+    <FactTiles
       title={movie.title}
       trailerUrl={movie.trailer_url}
-      languages={movie.spoken_languages ??
-        (movie.original_language ? [movie.original_language.toUpperCase()] : [])}
-      factsTitle="Box Office"
       facts={[
-        { label: 'Budget', value: formatUsdCurrency(movie.budget) ?? 'Unreported' },
         {
-          label: 'Revenue',
-          value: formatUsdCurrency(movie.revenue) ?? 'Unreported',
-          tone: movie.revenue ? 'text-emerald-400' : 'text-slate-400'
+          label: 'Box office',
+          value: formatUsdCurrency(movie.revenue),
+          sub: roiRatio != null ? `${roiRatio.toFixed(1)}× its budget` : null,
+          tone: roiRatio == null ? undefined : roiRatio >= 1 ? 'text-emerald-400' : 'text-amber-400'
+        },
+        { label: 'Budget', value: formatUsdCurrency(movie.budget) },
+        {
+          label: 'Made by',
+          value: (movie.production_companies ?? []).map((c) => c.name).join(', '),
+          sub: (movie.production_countries ?? []).join(', ')
+        },
+        {
+          label: 'Languages',
+          value: (movie.spoken_languages ?? []).join(', ') || movie.original_language?.toUpperCase()
         }
       ]}
-      production={[
-        { label: 'Companies', items: (movie.production_companies ?? []).map((c) => c.name) },
-        { label: 'Countries', items: movie.production_countries ?? [] }
-      ]}
-    >
-      <svelte:fragment slot="facts-extra">
-        {#if roiRatio != null}
-          <div class="pt-3 mt-2 border-t border-white/[0.07] space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-slate-400">Theatrical Return</span>
-              <span
-                class="px-2 py-0.5 squircle-sm text-[11px] font-bold {roiRatio >= 1
-                  ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-300'
-                  : 'bg-amber-500/15 border border-amber-400/35 text-amber-300'}"
-              >
-                {roiRatio.toFixed(2)}x ROI
-              </span>
-            </div>
-            <div class="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
-              <div
-                class="h-full rounded-full {roiRatio >= 1
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                  : 'bg-amber-400'}"
-                style="width: {roiBarPercent}%;"
-              ></div>
-            </div>
-          </div>
-        {/if}
-      </svelte:fragment>
-    </MediaBentoMeta>
+    />
 
     <!-- Collection / Franchise Section (if part of a collection) -->
     {#if movie.collection && movie.collection.parts && movie.collection.parts.length > 0}

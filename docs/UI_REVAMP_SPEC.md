@@ -114,7 +114,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.1 Header (`Header.svelte`)
 
-- Sticky bar: search and the user's initial, which opens the account menu on every size: light or
+- Sticky bar: on computers the title and tabs of the page (4.2), search and the user's initial, which opens the account menu on every size: light or
   dark, Settings, Admin, About and Sign out (R116). Below 1024 px it starts with the logo; from
   1024 px that is in the side panel.
 - See-through while the featured titles of Home are behind it (`featuredOnTop` in `stores/ui.ts`).
@@ -125,18 +125,20 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.2 Side panel (`SidePanel.svelte`)
 
-- The main menu from 1024 px: a full-height panel on the left with the logo, the visible sections,
-  then Watching, Lists, Library, History, Calendar and Stats. The header and the page stand beside it.
-- **Collapse** leaves only the icons, with the name beside an icon on hover or keyboard focus. Each
-  browser remembers it (`menuCollapsed` in `stores/preferences.ts`).
+- The main menu from 1024 px (R130): a narrow bar over the full height on the left with the logo and
+  the visible sections, each a symbol with its name below (`.panel-link`). The open one has a crimson tint.
+- The title and tabs of a page stand in the header: put them in `ui/PageTop.svelte`, or use the
+  action `toHeader` on other elements. On phones they stay at the top of the page.
+- The user's own pages (Watching, Lists, Library, History, Calendar, Stats) are tiles in the account
+  menu, each with a few words from `stores/waiting.ts`.
 - `--panel-width` on `.app-shell` is its width (0 on phones). Anything that spans the page uses
   `calc(100vw - var(--panel-width))`.
-- The active link has a crimson tint. Rows are lower in windows up to 720 px high.
 
 ### 4.3 Phones (`MobileNav.svelte`)
 
 - Full-width bottom bar below 1024 px (R81): Home, the first three visible sections and More, which
-  opens a sheet with the other sections and pages as tiles, three in a row (`.more-tile`, R116). The page behind doesn't scroll while it is open.
+  opens a sheet with one line per other section and page (`.more-row`, R130). Watching, Lists and
+  Calendar have a number. The page behind doesn't scroll while it is open.
 - The bar has symbols only. The open section is a crimson squircle with its name beside the symbol
   (`.nav-pill-on`, R114); the other names are only there for screen readers.
 - The header has the logo, a search field and the account menu; the name is only on computers.
@@ -281,7 +283,8 @@ source. Unknown facts have no tile. The trailer and Reddit buttons stand below.
    one list with its rows. History has one `.history-day` per day below the sticky `.week-bar`.
    Library (R131) is `LibraryView.svelte` with `LibraryTiles.svelte` (`.status-tile`) above the titles.
    Continue Watching on computers (R122) uses `.up-next-grid` and a `Rail` of `CoverLink.svelte`.
-6. **Settings, Admin, About**: panels `.glass-card p-6`, inputs `.glass-input`, primary
-   buttons `.btn-primary-action`. Preserve all required copy: 18+ discovery description,
+6. **Settings, Admin, About** (R127 to R129): lists of `.line-row` without boxes, `.soft-tile` for
+   the few tiles. A setting is a `ChoiceSetting` (a few choices, also on and off) or a `SettingRow`
+   with its own content, and saves through `stores/settings.ts`. Preserve all required copy: 18+ discovery description,
    upload limits, Trakt anime skipped banner, backup 36 h warning, permanent user delete
    confirmation, TMDB/IMDb attribution.

@@ -58,8 +58,13 @@ async def test_time_left_and_forgotten_filter(
     data = (await async_client.get("/api/v1/library/time-left", headers=user_headers)).json()
     items = {i.pop("media_id"): i for i in data["items"]}
     assert items == {
-        str(show.id): {"episodes": 1, "minutes": 47, "is_forgotten": True},
-        str(anime.id): {"episodes": 27, "minutes": 27 * 24, "is_forgotten": False},
+        str(show.id): {"kind": "tv", "episodes": 1, "minutes": 47, "is_forgotten": True},
+        str(anime.id): {
+            "kind": "anime",
+            "episodes": 27,
+            "minutes": 27 * 24,
+            "is_forgotten": False,
+        },
     }
     assert data["watching"] == {"titles": 2, "episodes": 28, "minutes": 47 + 27 * 24}
     assert data["plan_to_watch"] == {"titles": 1, "episodes": 0, "minutes": 148}

@@ -4080,6 +4080,52 @@
         "title": "FailedJobItem",
         "type": "object"
       },
+      "FinishedJobItem": {
+        "description": "How the last finished job of a type ended.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "status"
+        ],
+        "title": "FinishedJobItem",
+        "type": "object"
+      },
       "GameDetailResponse": {
         "description": "Detail page of a video game.",
         "properties": {
@@ -5111,6 +5157,31 @@
           "other"
         ],
         "title": "LanesStatusResponse",
+        "type": "object"
+      },
+      "LatestRunsResponse": {
+        "description": "The last finished job of every type and the last run of every catalogue source.",
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/FinishedJobItem"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/IngestionRunItem"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs",
+          "runs"
+        ],
+        "title": "LatestRunsResponse",
         "type": "object"
       },
       "LibraryBulkActionRequest": {
@@ -9180,6 +9251,9 @@
             "title": "Is Forgotten",
             "type": "boolean"
           },
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
           "media_id": {
             "format": "uuid",
             "title": "Media Id",
@@ -9192,6 +9266,7 @@
         },
         "required": [
           "media_id",
+          "kind",
           "episodes",
           "minutes",
           "is_forgotten"
@@ -11154,6 +11229,28 @@
           }
         },
         "summary": "Get Job Lanes Status",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/latest-runs": {
+      "get": {
+        "description": "Return how the last job of every type and the last run of every source ended.",
+        "operationId": "get_latest_runs_api_v1_admin_latest_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestRunsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Latest Runs",
         "tags": [
           "admin"
         ]

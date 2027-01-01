@@ -8,6 +8,17 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2027-01-01 — Administration, Settings, About and menu
+
+Each chosen by Diogo out of five designs.
+
+| ID | Topic | Decision |
+|---|---|---|
+| R127 | Administration | Five tabs instead of one long page: Overview, Sources, Runs, Users and System, with the open tab in the address. The overview has four tiles (jobs, last backup, API keys, failed), what needs the admin, and the latest runs. A job counts as failed only while its last finished run failed (`GET /api/v1/admin/latest-runs`); imports and syncs of users are left out, because users see those themselves. Sources has one row per source with its last result and Run or Upload. |
+| R128 | Settings | One line per setting with its value on the right, in three groups: General, Watching, Apps and data. A click opens a menu or window. Every change is saved at once, so there is no Save button; when saving fails, the old value comes back. |
+| R129 | About | A tile per data source, which opens its website, the required TMDB and IMDb sentences, and what is new in each version. The texts are in `frontend/src/lib/changes.ts`; every version with a new feature adds an entry, versions with only fixes don't. Keyboard shortcuts show only on computers. |
+| R130 | Menu | Amends R111 and R116, in three rounds: first sections that unfold in a wide panel, then four mixes of tabs and a left bar, then five ways to group the user's own pages. On computers a narrow bar on the left has the sections, with a name below each symbol, and can't be collapsed. The title and tabs of a page stand in the header. Watching, Lists, Library, History, Calendar and Stats are tiles in the menu of the user's initial, above Settings; the number on the initial is the titles to continue plus the releases of today. On phones, More has one line per page, with the number of titles being watched, of lists, and of releases today. |
+
 ### 2027-01-01 — Simpler covers and title pages
 
 | ID | Topic | Decision |

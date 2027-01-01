@@ -1,13 +1,11 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { api, type IngestionRunsResponse } from '$lib/api';
+  import { api } from '$lib/api';
   import { errorDetail } from '$lib/utils/action';
   import { formatDateTime } from './format';
-
-  type Run = IngestionRunsResponse['items'][number];
+  import type { Run } from './sources';
 
   /** Load a catalogue from a file, and show how that went. */
-  export let title: string;
   export let url: '/api/v1/admin/boardgames/upload' | '/api/v1/admin/mal/upload';
   export let accept: string;
   export let maxSize: string;
@@ -62,11 +60,8 @@
   }
 </script>
 
-<div class="glass-card p-6 space-y-3.5">
-  <div>
-    <h3 class="text-base font-bold text-white">{title}</h3>
-    <p class="text-xs text-slate-400 mt-0.5"><slot /></p>
-  </div>
+<div class="space-y-4">
+  <p class="text-sm text-slate-400"><slot /></p>
 
   <form on:submit|preventDefault={upload} class="flex flex-wrap items-end gap-3">
     <label class="block text-xs text-slate-400 space-y-1 min-w-0">

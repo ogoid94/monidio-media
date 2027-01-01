@@ -25,6 +25,7 @@
   import { markNextWatched } from '$lib/utils/quickWatch';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   let kindFilter: MediaKind | '' = '';
   let searchQuery = '';
@@ -193,18 +194,7 @@
 
 <section class="space-y-6">
   <div class="page-header">
-    <div>
-      <h1 class="page-title">Continue Watching</h1>
-      {#if timeLeft && (timeLeft.watching.minutes || timeLeft.plan_to_watch.minutes)}
-        <p class="mt-1 text-xs text-slate-400">
-          {formatMinutes(timeLeft.watching.minutes)} left to watch · {formatMinutes(
-            timeLeft.plan_to_watch.minutes
-          )} in Plan to watch
-        </p>
-      {/if}
-    </div>
-
-    <div class="page-tools">
+    <PageTop title="Continue Watching">
       <SegmentedTabs
         label="Section"
         className="page-tabs"
@@ -212,6 +202,16 @@
         bind:value={kindFilter}
         on:change={applyFilters}
       />
+    </PageTop>
+
+    <div class="page-tools">
+      {#if timeLeft && (timeLeft.watching.minutes || timeLeft.plan_to_watch.minutes)}
+        <p class="text-xs text-slate-400 md:mr-auto">
+          {formatMinutes(timeLeft.watching.minutes)} left to watch · {formatMinutes(
+            timeLeft.plan_to_watch.minutes
+          )} in Plan to watch
+        </p>
+      {/if}
       {#if !$isPhone}
         <div class="relative w-64">
           <input

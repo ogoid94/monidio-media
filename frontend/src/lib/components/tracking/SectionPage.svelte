@@ -1,16 +1,8 @@
-<script lang="ts" context="module">
-  export type SectionMode = 'discover' | 'trending' | 'for-you' | 'library';
-
-  export function parseMode(value: string | null): SectionMode | null {
-    return value === 'discover' || value === 'trending' || value === 'for-you' || value === 'library'
-      ? value
-      : null;
-  }
-</script>
-
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import type { LibraryStatus, MediaKind } from '$lib/utils/media';
+  import { SECTION_TABS, type SectionMode } from '$lib/utils/sections';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import FilterPanel from './FilterPanel.svelte';
   import HideChips from './HideChips.svelte';
@@ -28,13 +20,8 @@
   export let showHideUnreleased = true;
   /** Filter by library status; not offered for books and board games. */
   export let showStatusFilter = true;
-  export let modes: { id: SectionMode; label: string }[] = [
-    { id: 'discover', label: 'Discover' },
-    { id: 'trending', label: 'Trending' },
-    { id: 'for-you', label: 'For You' },
-    { id: 'library', label: 'My Library' }
-  ];
 
+  $: modes = SECTION_TABS[kind];
   const dispatch = createEventDispatcher<{
     modeChange: SectionMode;
     libraryStatusChange: void;
@@ -48,11 +35,10 @@
 
 <section class="space-y-4 md:space-y-6">
   <div class="page-header">
-    <div class="flex items-center justify-between gap-3">
-      <h1 class="page-title">{title}</h1>
-      {#if mode !== 'library'}<slot name="title-actions" />{/if}
-    </div>
-    <div class="page-tools">
+    <PageTop {title}>
+      <svelte:fragment slot="actions">
+        {#if mode !== 'library'}<slot name="title-actions" />{/if}
+      </svelte:fragment>
       <SegmentedTabs
         className="page-tabs"
         label="{title} views"
@@ -60,7 +46,9 @@
         value={mode}
         on:change={(e) => dispatch('modeChange', e.detail)}
       />
-      {#if mode === 'discover' || mode === 'trending'}
+    </PageTop>
+    {#if mode === 'discover' || mode === 'trending'}
+      <div class="page-tools">
         <slot name="search" />
         {#if mode === 'trending' && showStatusFilter}
           <FilterPanel
@@ -85,8 +73,8 @@
         {:else}
           <slot name="filters" />
         {/if}
-      {/if}
-    </div>
+      </div>
+    {/if}
   </div>
 
   {#if mode === 'library'}

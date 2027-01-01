@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { visibleKinds } from '$lib/stores/preferences';
+  import { loadListCount, loadWaiting, waitingShort } from '$lib/stores/waiting';
   import { TRACKING_NAV_ITEMS, catalogNavItems, isPathActive } from './NavLinks';
   import Icon from './Icons.svelte';
   import Sheet from '$lib/components/ui/Sheet.svelte';
@@ -19,6 +20,9 @@
 
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
+    if (!isDrawerOpen) return;
+    void loadWaiting();
+    void loadListCount();
   }
 
   /** The tab of the page you are on brings you back to its top. */
@@ -72,22 +76,25 @@
 <!-- Mobile "More" drawer -->
 {#if isDrawerOpen}
   <Sheet title="More" bare on:close={closeDrawer}>
-    <div class="space-y-3">
-      {#each [moreSections, TRACKING_NAV_ITEMS].filter((items) => items.length > 0) as items, i}
-        <div class="grid grid-cols-3 gap-2 {i > 0 ? 'pt-3 border-t border-white/[0.08]' : ''}">
-          {#each items as item (item.path)}
-            {@const active = isPathActive(item.path, $page.url.pathname)}
-            <a
-              href={item.path}
-              aria-current={active ? 'page' : undefined}
-              class="more-tile {active ? 'more-tile-on' : ''}"
-            >
-              <Icon name={item.icon} className="w-[22px] h-[22px]" />
-              <span>{item.label}</span>
-            </a>
-          {/each}
-        </div>
-      {/each}
-    </div>
+    {#each [moreSections, TRACKING_NAV_ITEMS].filter((items) => items.length > 0) as items, i}
+      <div class={i > 0 ? 'mt-4' : ''}>
+        {#each items as item (item.path)}
+          {@const active = isPathActive(item.path, $page.url.pathname)}
+          <a
+            href={item.path}
+            aria-current={active ? 'page' : undefined}
+            class="more-row {active ? 'more-row-on' : ''}"
+          >
+            <Icon name={item.icon} className="w-[22px] h-[22px] shrink-0" />
+            <span class="flex-1">{item.label}</span>
+            {#if $waitingShort[item.path]}
+              <span class="text-sm {item.path === '/lists' ? 'text-slate-400' : 'text-accent-300'}">
+                {$waitingShort[item.path]}
+              </span>
+            {/if}
+          </a>
+        {/each}
+      </div>
+    {/each}
   </Sheet>
 {/if}

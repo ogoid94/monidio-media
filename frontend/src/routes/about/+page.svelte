@@ -1,83 +1,99 @@
+<script lang="ts">
+  import { CHANGES } from '$lib/changes';
+  import Icon from '$lib/components/navigation/Icons.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
+
+  const SOURCES = [
+    { name: 'TMDB', icon: 'tmdb', use: 'Movies, TV and pictures', url: 'https://www.themoviedb.org' },
+    { name: 'IMDb', icon: 'imdb', use: 'Ratings', url: 'https://www.imdb.com' },
+    { name: 'AniList', icon: 'anilist', use: 'Anime and air dates', url: 'https://anilist.co' },
+    { name: 'MyAnimeList', icon: 'mal', use: 'Anime scores', url: 'https://myanimelist.net' },
+    { name: 'Open Library', icon: 'book', use: 'Books, by the Internet Archive', url: 'https://openlibrary.org' },
+    { name: 'BoardGameGeek', icon: 'dice', use: 'Board games, from a file', url: 'https://boardgamegeek.com' },
+    { name: 'IGDB', icon: 'gamepad', use: 'Video games', url: 'https://www.igdb.com' }
+  ];
+  const SHORTCUTS = [
+    { keys: '⌘K or Ctrl+K', text: 'Search' },
+    { keys: '↑ ↓', text: 'Move through the results' },
+    { keys: 'Enter', text: 'Open the result' },
+    { keys: 'Esc', text: 'Close search and menus' }
+  ];
+  const FIRST = 3;
+
+  let all = false;
+  $: changes = all ? CHANGES : CHANGES.slice(0, FIRST);
+  const formatDay = (day: string) =>
+    new Date(`${day}T12:00`).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+</script>
+
 <svelte:head>
-  <title>About &amp; Attributions - Monidio Media</title>
+  <title>About - Monidio Media</title>
 </svelte:head>
 
-<section class="space-y-6 max-w-3xl">
+<section class="space-y-9">
   <div>
-    <h1 class="page-title">About &amp; Attributions</h1>
-    <p class="mt-1 text-xs text-slate-400">Monidio Media version {__APP_VERSION__}</p>
+    <PageTop title="About" />
+    <p class="mt-1 text-sm text-slate-400">Monidio Media, version {__APP_VERSION__}</p>
   </div>
 
-  <div class="glass-card divide-y divide-white/[0.07]">
-    <div class="p-5 space-y-1.5">
-      <h2 class="text-sm font-bold text-white">The Movie Database (TMDB)</h2>
-      <p class="text-xs text-slate-300/90 leading-relaxed">
-        This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and TV metadata, posters, and cast information are provided courtesy of TMDB.
-      </p>
+  <section class="space-y-3">
+    <h2 class="text-base font-bold text-white">Where the data comes from</h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2.5">
+      {#each SOURCES as source (source.name)}
+        <a
+          href={source.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="soft-tile p-4 block outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-accent-400/50"
+        >
+          <span class="flex h-7 items-center text-slate-200">
+            <Icon name={source.icon} className="h-6 w-auto max-w-[3.5rem]" />
+          </span>
+          <span class="mt-3 block text-sm font-semibold text-white">{source.name}</span>
+          <span class="block text-xs text-slate-400">{source.use}</span>
+        </a>
+      {/each}
     </div>
+    <div class="space-y-1 text-xs text-slate-400 max-w-3xl">
+      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p>Information courtesy of IMDb (https://www.imdb.com). Used with permission.</p>
+    </div>
+  </section>
 
-    <div class="p-5 space-y-1.5">
-      <h2 class="text-sm font-bold text-white">IMDb</h2>
-      <p class="text-xs text-slate-300/90 leading-relaxed">
-        Information courtesy of IMDb (https://www.imdb.com). Used with permission. Non-commercial dataset dumps provide title ratings and external identifiers.
-      </p>
-    </div>
+  <div class="grid grid-cols-1 items-start gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <section>
+      <h2 class="text-base font-bold text-white mb-1">What is new</h2>
+      {#each changes as change (change.version)}
+        <article class="line-row !items-start !gap-4">
+          <p class="w-12 shrink-0 font-semibold text-accent-400">{change.version}</p>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h3 class="font-semibold text-white">{change.title}</h3>
+              <time datetime={change.date} class="text-xs text-slate-400">{formatDay(change.date)}</time>
+            </div>
+            <ul class="mt-1 space-y-0.5 text-slate-300">
+              {#each change.points as point (point)}<li>{point}</li>{/each}
+            </ul>
+          </div>
+        </article>
+      {/each}
+      <button type="button" class="glass-control mt-4" aria-expanded={all} on:click={() => (all = !all)}>
+        {all ? 'Fewer versions' : 'All versions'}
+      </button>
+    </section>
 
-    <div class="p-5 space-y-1.5">
-      <h2 class="text-sm font-bold text-white">AniList</h2>
-      <p class="text-xs text-slate-300/90 leading-relaxed">
-        Anime metadata, broadcasting schedules, and seasonal rankings are powered by the AniList GraphQL API and Kaggle dataset dumps.
-      </p>
-    </div>
-
-    <div class="p-5 space-y-1.5">
-      <h2 class="text-sm font-bold text-white">MyAnimeList (MAL)</h2>
-      <p class="text-xs text-slate-300/90 leading-relaxed">
-        Anime cross-references and user list import compatibility provided via MyAnimeList.
-      </p>
-    </div>
-
-    <div class="p-5 space-y-1.5">
-      <h2 class="text-sm font-bold text-white">Open Library</h2>
-      <p class="text-xs text-slate-300/90 leading-relaxed">
-        Book data and covers come from Open Library (https://openlibrary.org), a project of the Internet Archive.
-      </p>
-    </div>
-
-    <div class="p-5 space-y-1.5">
-      <h2 class="text-sm font-bold text-white">BoardGameGeek</h2>
-      <p class="text-xs text-slate-300/90 leading-relaxed">
-        Board game data comes from BoardGameGeek (https://boardgamegeek.com), through a file uploaded by an admin. Ratings and ranks are as old as that file.
-      </p>
-    </div>
-
-    <div class="p-5 space-y-1.5">
-      <h2 class="text-sm font-bold text-white">IGDB</h2>
-      <p class="text-xs text-slate-300/90 leading-relaxed">
-        Video game data and covers are provided by IGDB.com (https://www.igdb.com).
-      </p>
-    </div>
-  </div>
-
-  <div class="glass-card p-5 space-y-3">
-    <h2 class="bento-label">Keyboard Shortcuts</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-      <div class="glass-inset px-3 py-2 flex items-center justify-between">
-        <span class="text-slate-300">Focus Global Search</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">⌘K / Ctrl+K</kbd>
-      </div>
-      <div class="glass-inset px-3 py-2 flex items-center justify-between">
-        <span class="text-slate-300">Navigate Search Results</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">↑ / ↓</kbd>
-      </div>
-      <div class="glass-inset px-3 py-2 flex items-center justify-between">
-        <span class="text-slate-300">Open Selected Result</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">Enter</kbd>
-      </div>
-      <div class="glass-inset px-3 py-2 flex items-center justify-between">
-        <span class="text-slate-300">Close Search &amp; Popovers</span>
-        <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-200 bg-white/[0.06] border border-white/10 squircle-sm">Esc</kbd>
-      </div>
-    </div>
+    <section class="hidden lg:block">
+      <h2 class="text-base font-bold text-white mb-1">Keyboard</h2>
+      {#each SHORTCUTS as shortcut (shortcut.text)}
+        <div class="line-row justify-between">
+          <span class="text-slate-300">{shortcut.text}</span>
+          <kbd class="font-sans text-xs font-semibold text-slate-200">{shortcut.keys}</kbd>
+        </div>
+      {/each}
+    </section>
   </div>
 </section>

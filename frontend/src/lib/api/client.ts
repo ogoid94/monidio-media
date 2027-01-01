@@ -38,6 +38,7 @@ export type { paths, components } from './schema';
 // Short names for the schemas the app uses
 export type UserResponse = components['schemas']['UserResponse'];
 export type LanesStatusResponse = components['schemas']['LanesStatusResponse'];
+export type LatestRunsResponse = components['schemas']['LatestRunsResponse'];
 export type BackupHistoryResponse = components['schemas']['BackupHistoryResponse'];
 export type ApiKeyItem = components['schemas']['ApiKeyItem'];
 export type AdminUserItem = components['schemas']['AdminUserItem'];

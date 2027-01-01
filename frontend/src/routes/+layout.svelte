@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { markInAppNavigation } from '$lib/stores/navigation';
-  import { menuCollapsed } from '$lib/stores/preferences';
   import { authStore } from '$lib/stores/auth';
   import '$lib/stores/theme';
   import MobileNav from '$lib/components/navigation/MobileNav.svelte';
@@ -28,7 +27,6 @@
 
 <div
   class="app-shell relative safe-x min-h-screen text-slate-900 dark:text-[#f7f3f3] flex flex-col antialiased"
-  class:menu-collapsed={$menuCollapsed}
 >
   <!-- Behind the phone's clock and battery icons (zero height elsewhere) -->
   <div class="fixed inset-x-0 top-0 z-50 safe-top-strip" aria-hidden="true"></div>

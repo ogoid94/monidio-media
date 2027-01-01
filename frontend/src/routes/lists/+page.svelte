@@ -6,6 +6,7 @@
   import CoverLink from '$lib/components/tracking/CoverLink.svelte';
   import ListForm from '$lib/components/tracking/lists/ListForm.svelte';
   import Rail from '$lib/components/ui/Rail.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   /** Covers in a row; the page of the list has all of them. */
   const ROW_LENGTH = 30;
@@ -52,9 +53,9 @@
 </svelte:head>
 
 <section class="space-y-8">
-  <div class="flex items-center justify-between gap-3">
-    <h1 class="page-title">Lists</h1>
+  <PageTop title="Lists">
     <button
+      slot="actions"
       type="button"
       aria-expanded={creating}
       on:click={() => (creating = !creating)}
@@ -63,7 +64,7 @@
       <Icon name={creating ? 'x' : 'plus'} className="w-4 h-4" />
       {creating ? 'Close' : 'New List'}
     </button>
-  </div>
+  </PageTop>
 
   {#if creating}
     <div class="glass-card p-4 max-w-xl">

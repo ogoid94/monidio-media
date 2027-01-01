@@ -1,82 +1,61 @@
-<script lang="ts">
-  import { onMount } from 'svelte';
-  import { api, type ApiKeyItem } from '$lib/api';
+<script lang="ts" context="module">
+  import type { ApiKeyItem } from '$lib/api';
 
-  /** Tests the API keys of the server and says what to do about the ones that don't work. */
-  let items: ApiKeyItem[] = [];
-  let loading = true;
-  let failed = false;
-
-  const NAMES: Record<ApiKeyItem['api'], { name: string; use: string }> = {
+  export const KEY_NAMES: Record<ApiKeyItem['api'], { name: string; use: string }> = {
     tmdb: { name: 'TMDB', use: 'Movies and TV' },
-    mdblist: { name: 'MDBList (optional)', use: 'Extra ratings on movie, TV and anime pages' },
-    igdb: { name: 'IGDB (optional)', use: 'Video games' }
+    mdblist: { name: 'MDBList', use: 'Extra ratings, optional' },
+    igdb: { name: 'IGDB', use: 'Video games, optional' }
   };
-  const GOOD = 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35';
-  const WARN = 'bg-amber-500/15 text-amber-300 border-amber-400/35';
-  const BAD = 'bg-rose-500/15 text-rose-300 border-rose-400/35';
-  const STATUS: Record<ApiKeyItem['status'], { label: string; style: string; help: string }> = {
-    ok: { label: 'Works', style: GOOD, help: '' },
-    missing: { label: 'Missing', style: WARN, help: '' },
+</script>
+
+<script lang="ts">
+  /** The result of testing the API keys of the server, and what to do about the ones that don't
+   * work. Null while they are being tested. */
+  export let items: ApiKeyItem[] | null;
+  export let failed = false;
+
+  const STATUS: Record<ApiKeyItem['status'], { label: string; dot: string; help: string }> = {
+    ok: { label: 'Works', dot: 'bg-emerald-400', help: '' },
+    missing: { label: 'Empty', dot: 'bg-slate-500', help: '' },
     rejected: {
       label: 'Rejected',
-      style: BAD,
+      dot: 'bg-rose-400',
       help: 'The key is set, but the site refuses it. Copy it again, without spaces or quotes.'
     },
     limited: {
       label: 'Limit reached',
-      style: WARN,
+      dot: 'bg-amber-400',
       help: 'The key works, but too many requests were sent. Try again later.'
     },
     unreachable: {
       label: 'No answer',
-      style: WARN,
+      dot: 'bg-amber-400',
       help: 'The key is set, but the site did not answer. Check the connection of the server.'
     }
   };
-
-  export async function refresh() {
-    loading = true;
-    const { data } = await api
-      .GET('/api/v1/admin/api-keys')
-      .catch(() => ({ data: undefined }));
-    loading = false;
-    failed = !data;
-    if (data) items = data.items;
-  }
-
-  onMount(refresh);
 
   const help = (key: ApiKeyItem) =>
     key.status === 'missing' ? `Empty: ${(key.missing ?? []).join(', ')}` : STATUS[key.status].help;
 </script>
 
-<div class="glass-card p-6 space-y-3.5">
-  <h3 class="text-base font-bold text-white">API Keys</h3>
-  {#if items.length > 0}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3" class:opacity-60={loading}>
-      {#each items as key (key.api)}
-        <div class="glass-inset p-3.5 text-xs space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-white">{NAMES[key.api].name}</span>
-            <span class="px-2.5 py-1 squircle-sm font-medium border {STATUS[key.status].style}">
-              {STATUS[key.status].label}
-            </span>
-          </div>
-          <p class="text-slate-400">{NAMES[key.api].use}</p>
-          {#if help(key)}
-            <p class="text-slate-300 break-words">{help(key)}</p>
-          {/if}
-        </div>
-      {/each}
+<section>
+  <h2 class="text-base font-bold text-white mb-1">API keys</h2>
+  {#each items ?? [] as key (key.api)}
+    <div class="line-row">
+      <span class="w-2 h-2 rounded-full shrink-0 {STATUS[key.status].dot}" aria-hidden="true"></span>
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold text-white">{KEY_NAMES[key.api].name}</p>
+        <p class="text-xs text-slate-400 break-words">{help(key) || KEY_NAMES[key.api].use}</p>
+      </div>
+      <p class="text-slate-300">{STATUS[key.status].label}</p>
     </div>
   {:else}
-    <p class="text-xs text-slate-400">
-      {failed && !loading ? 'The keys could not be tested.' : 'Testing the keys...'}
+    <p class="py-3 text-sm text-slate-400">
+      {failed ? 'The keys could not be tested.' : 'Testing the keys…'}
     </p>
-  {/if}
-  <p class="text-xs text-slate-400">
+  {/each}
+  <p class="mt-3 text-xs text-slate-400">
     Keys are set in <code>compose.override.yaml</code> on the server. After a change, run
     <code>docker compose up -d</code>; a plain restart keeps the old values.
   </p>
-</div>
+</section>

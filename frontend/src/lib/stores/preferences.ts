@@ -52,7 +52,6 @@ const spoilers = browserSetting('monidio_hide_spoilers', toBoolean);
 const futureContinueWatching = browserSetting('monidio_hide_future_cw', toBoolean);
 const lookahead = browserSetting('monidio_calendar_lookahead_days', normalizeLookaheadDays);
 const watchingSort = browserSetting('monidio_cw_sort', toSort);
-const collapsedPanel = browserSetting('monidio_menu_collapsed', toBoolean);
 // The server's value always wins; this copy only avoids a flash of hidden sections on start
 const hidden = browserSetting('monidio_hidden_sections', toKinds);
 
@@ -60,15 +59,12 @@ export const hideSpoilers = spoilers.store;
 export const hideFutureContinueWatching = futureContinueWatching.store;
 export const calendarLookaheadDays = lookahead.store;
 export const continueWatchingSort = watchingSort.store;
-/** Main menu on computers shows only icons. Each browser keeps its own. */
-export const menuCollapsed = collapsedPanel.store;
 export const hiddenSections = hidden.store;
 /** Sections shown in the navigation, search and section tabs. */
 export const visibleKinds = derived(hiddenSections, (kinds) =>
   ALL_KINDS.filter((kind) => !kinds.includes(kind))
 );
 
-export const setMenuCollapsed: (value: boolean) => void = collapsedPanel.set;
 export const setHideSpoilers: (value: boolean) => void = spoilers.set;
 export const setHideFutureContinueWatching: (value: boolean) => void = futureContinueWatching.set;
 export const setCalendarLookaheadDays: (days: CalendarLookaheadDays) => void = lookahead.set;

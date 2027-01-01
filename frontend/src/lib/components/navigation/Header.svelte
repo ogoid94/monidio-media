@@ -4,7 +4,10 @@
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { resolvedTheme, toggleTheme } from '$lib/stores/theme';
   import { featuredOnTop } from '$lib/stores/ui';
+  import { visibleKinds } from '$lib/stores/preferences';
+  import { loadOwnPages, loadWaiting, waitingCount, waitingText } from '$lib/stores/waiting';
   import { isPhone } from '$lib/utils/overlay';
+  import { TRACKING_NAV_ITEMS, isPathActive } from './NavLinks';
   import Icon from './Icons.svelte';
   import Sheet from '$lib/components/ui/Sheet.svelte';
   import SpotlightSearch from './SpotlightSearch.svelte';
@@ -76,6 +79,14 @@
     if (!$isPhone) profileMenuOpen = false;
   }
 
+  // Phones have the user's own pages under "More". Counted again when a section is hidden or shown.
+  $: if ($currentUser && !$isPhone && $visibleKinds) void loadWaiting();
+
+  function toggleMenu() {
+    profileMenuOpen = !profileMenuOpen;
+    if (profileMenuOpen && !$isPhone) void loadOwnPages();
+  }
+
   function handleLogout() {
     profileMenuOpen = false;
     authStore.logoutLocal();
@@ -106,6 +117,9 @@
     </a>
   </div>
 
+  <!-- Title and tabs of the page on computers (PageTop.svelte) -->
+  <div id="header-slot" class="hidden md:flex items-center gap-4 flex-1 min-w-0"></div>
+
   <button
     type="button"
     on:click={() => (mobileSearchOpen = true)}
@@ -121,21 +135,22 @@
     <div class="relative">
       <button
         type="button"
-        on:click={() => (profileMenuOpen = !profileMenuOpen)}
+        on:click={toggleMenu}
         aria-haspopup="menu"
         aria-expanded={profileMenuOpen}
-        aria-label="Account menu"
+        aria-label={$waitingCount && !$isPhone ? `Account menu, ${$waitingCount} waiting` : 'Account menu'}
         title={userLabel}
         class="account-button"
       >
         {userInitial}
+        {#if $waitingCount > 0}<span class="account-count" aria-hidden="true">{$waitingCount}</span>{/if}
       </button>
 
       {#if profileMenuOpen}
         <Sheet
           title="Account menu"
           role="menu"
-          width={240}
+          width={$isPhone ? 240 : 360}
           align="right"
           bare
           on:close={() => (profileMenuOpen = false)}
@@ -143,6 +158,27 @@
           {#if $currentUser?.email}
             <div class="px-2.5 py-1.5 border-b border-white/[0.08] mb-1">
               <p class="text-[11px] font-medium text-slate-400 truncate">{$currentUser.email}</p>
+            </div>
+          {/if}
+
+          {#if !$isPhone}
+            <div class="grid grid-cols-2 gap-2 p-1 pb-2 mb-1 border-b border-white/[0.08]">
+              {#each TRACKING_NAV_ITEMS as item (item.path)}
+                {@const active = isPathActive(item.path, $page.url.pathname)}
+                <a
+                  href={item.path}
+                  role="menuitem"
+                  aria-current={active ? 'page' : undefined}
+                  on:click={closeOnComputer}
+                  class="own-page {active ? 'own-page-on' : ''}"
+                >
+                  <Icon name={item.icon} className="w-[18px] h-[18px] text-accent-400" />
+                  <span class="mt-1.5 block text-sm font-semibold text-white">{item.label}</span>
+                  <span class="block h-[1.125rem] text-xs text-slate-400 truncate">
+                    {$waitingText[item.path]}
+                  </span>
+                </a>
+              {/each}
             </div>
           {/if}
 

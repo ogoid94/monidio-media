@@ -7,10 +7,8 @@
   import HideChips from '$lib/components/tracking/HideChips.svelte';
   import MediaCard from '$lib/components/tracking/MediaCard.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
-  import SectionPage, {
-    parseMode,
-    type SectionMode
-  } from '$lib/components/tracking/SectionPage.svelte';
+  import SectionPage from '$lib/components/tracking/SectionPage.svelte';
+  import { parseMode, type SectionMode } from '$lib/utils/sections';
   import FilterChips from '$lib/components/ui/FilterChips.svelte';
   import PresetChips from '$lib/components/ui/PresetChips.svelte';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';

@@ -5,7 +5,11 @@ export interface NavItem {
   label: string;
   /** Name in Icons.svelte. */
   icon: string;
+  /** Name below the symbol in the narrow bar on computers, when the label is too long. */
+  short?: string;
 }
+
+const SHORT: Partial<Record<MediaKind, string>> = { tv: 'TV', boardgame: 'Board', game: 'Games' };
 
 /** Home and the sections the user has not hidden. */
 export function catalogNavItems(visible: MediaKind[]): NavItem[] {
@@ -14,7 +18,8 @@ export function catalogNavItems(visible: MediaKind[]): NavItem[] {
     ...visible.map((kind) => ({
       path: KINDS[kind].path,
       label: KINDS[kind].section,
-      icon: KINDS[kind].icon
+      icon: KINDS[kind].icon,
+      short: SHORT[kind]
     }))
   ];
 }

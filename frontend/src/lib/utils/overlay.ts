@@ -46,7 +46,8 @@ export async function leaveOverlay(url: string): Promise<void> {
     history.back();
     await gone;
   }
-  await goto(url);
+  // The page you are on already would only add a second step in the history
+  if (new URL(url, location.href).href !== location.href) await goto(url);
 }
 
 /** Svelte action: lets the links inside an open menu use `leaveOverlay`. */

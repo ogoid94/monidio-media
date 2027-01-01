@@ -4,7 +4,9 @@
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { resolvedTheme, toggleTheme } from '$lib/stores/theme';
   import { featuredOnTop } from '$lib/stores/ui';
+  import { isPhone } from '$lib/utils/overlay';
   import Icon from './Icons.svelte';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
   import SpotlightSearch from './SpotlightSearch.svelte';
 
   const HIDE_THRESHOLD = 56;
@@ -12,7 +14,6 @@
 
   let mobileSearchOpen = false;
   let profileMenuOpen = false;
-  let profileMenuEl: HTMLElement | null = null;
   let headerHidden = false;
   let atTop = true;
   let lastScrollY = 0;
@@ -70,16 +71,9 @@
   $: userLabel = $currentUser?.display_name || $currentUser?.email || 'Account';
   $: userInitial = userLabel.trim().charAt(0).toUpperCase() || 'U';
 
-  function handleWindowPointerDown(e: PointerEvent) {
-    if (profileMenuOpen && profileMenuEl && !profileMenuEl.contains(e.target as Node)) {
-      profileMenuOpen = false;
-    }
-  }
-
-  function handleWindowKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && profileMenuOpen) {
-      profileMenuOpen = false;
-    }
+  // On phones the links take the menu's step in the history back first, which closes it
+  function closeOnComputer() {
+    if (!$isPhone) profileMenuOpen = false;
   }
 
   function handleLogout() {
@@ -87,8 +81,6 @@
     authStore.logoutLocal();
   }
 </script>
-
-<svelte:window on:pointerdown={handleWindowPointerDown} on:keydown={handleWindowKeydown} />
 
 <header
   class="w-full sticky top-0 z-40 safe-top-header px-4 md:px-8 flex items-center justify-between gap-3 md:gap-6 border-b select-none motion-safe:transition duration-200 ease-out {seeThrough
@@ -126,7 +118,7 @@
   <SpotlightSearch bind:mobileOpen={mobileSearchOpen} on:close={() => (mobileSearchOpen = false)} />
 
   <div class="flex items-center justify-end gap-2.5 shrink-0">
-    <div bind:this={profileMenuEl} class="relative">
+    <div class="relative">
       <button
         type="button"
         on:click={() => (profileMenuOpen = !profileMenuOpen)}
@@ -140,10 +132,13 @@
       </button>
 
       {#if profileMenuOpen}
-        <div
-          class="glass-popover absolute right-0 top-full mt-2 w-60 p-1.5 z-50 space-y-0.5"
+        <Sheet
+          title="Account menu"
           role="menu"
-          aria-label="Account menu"
+          width={240}
+          align="right"
+          bare
+          on:close={() => (profileMenuOpen = false)}
         >
           {#if $currentUser?.email}
             <div class="px-2.5 py-1.5 border-b border-white/[0.08] mb-1">
@@ -173,7 +168,7 @@
           <a
             href="/settings"
             role="menuitem"
-            on:click={() => (profileMenuOpen = false)}
+            on:click={closeOnComputer}
             class="menu-row text-slate-200"
           >
             <Icon name="settings" className="w-4 h-4 text-slate-400 shrink-0" />
@@ -184,7 +179,7 @@
             <a
               href="/admin"
               role="menuitem"
-              on:click={() => (profileMenuOpen = false)}
+              on:click={closeOnComputer}
               class="menu-row text-amber-300"
             >
               <Icon name="admin" className="w-4 h-4 shrink-0" />
@@ -195,11 +190,11 @@
           <a
             href="/about"
             role="menuitem"
-            on:click={() => (profileMenuOpen = false)}
+            on:click={closeOnComputer}
             class="menu-row text-slate-200"
           >
             <Icon name="about" className="w-4 h-4 text-slate-400 shrink-0" />
-            <span>About<span class="max-md:hidden"> &amp; Shortcuts</span></span>
+            <span>About{' '}<span class="max-md:hidden">&amp; Shortcuts</span></span>
           </a>
 
           <div class="pt-1 mt-1 border-t border-white/[0.08]">
@@ -214,7 +209,7 @@
               <span>Sign out</span>
             </a>
           </div>
-        </div>
+        </Sheet>
       {/if}
     </div>
   </div>

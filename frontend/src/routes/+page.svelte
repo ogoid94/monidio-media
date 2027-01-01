@@ -254,7 +254,7 @@
 
       <Rail label="Continue Watching">
         {#each visibleWatchingItems as item (item.media_id)}
-          <div class="w-[68vw] max-w-[300px] md:w-[clamp(270px,17vw,380px)] md:max-w-none shrink-0">
+          <div class="w-[68vw] max-w-[300px] md:w-[clamp(300px,19vw,440px)] md:max-w-none shrink-0">
             <UpNextCard
               {item}
               busy={busyWatchMediaId === item.media_id}

@@ -10,7 +10,7 @@
   export let cards: ComponentProps<typeof MediaCard>[];
   export let loading = false;
 
-  const CARD = 'max-sm:cover-half sm:w-[160px] md:w-[184px] shrink-0';
+  const CARD = 'max-sm:cover-half sm:w-[160px] md:w-[clamp(210px,12vw,290px)] shrink-0';
 </script>
 
 {#if loading || cards.length > 0}

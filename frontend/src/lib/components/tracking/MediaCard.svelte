@@ -213,7 +213,7 @@
         <img
           src={posterUrl}
           srcset={posterSet}
-          sizes="(max-width: 639px) 46vw, (max-width: 1023px) 31vw, 240px"
+          sizes="(max-width: 639px) 46vw, (max-width: 1023px) 31vw, 290px"
           alt={title}
           loading="lazy"
           decoding="async"

@@ -52,7 +52,7 @@
 
 <div
   class="glass-card-interactive relative overflow-hidden flex items-center gap-3.5 pr-3 group {isUpToDate
-    ? 'opacity-60 saturate-50 hover:opacity-85'
+    ? 'saturate-50'
     : ''}"
 >
   <a href={itemHref} tabindex="-1" aria-hidden="true" class="shrink-0 self-stretch">

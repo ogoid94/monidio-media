@@ -815,7 +815,7 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
   @media (min-width: 1024px) and (hover: hover) {
-    .quick-add:not([data-status]):not(:focus-visible) {
+    .quick-add:not([data-status]):not([data-shown]):not(:focus-visible) {
       opacity: 0;
     }
     .group:hover .quick-add {
@@ -872,6 +872,91 @@ html.light .hover\:bg-white\/10:hover {
     background: #34d399;
     border-radius: var(--squircle);
     corner-shape: superellipse(1.5);
+  }
+  /* Continue Watching on computers: wide pictures, a little larger than on Home */
+  .up-next-grid {
+    @apply grid gap-x-4 gap-y-6;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(280px, 19vw, 400px), 1fr));
+  }
+  /* History: the days of the week stay below the header, and each day is a row on computers */
+  .week-bar {
+    @apply sticky z-20 -mx-4 px-4 md:-mx-8 md:px-8 py-1.5;
+    background: var(--canvas-bg);
+    /* Nothing shows between the header and the bar */
+    box-shadow: 0 -10px 0 var(--canvas-bg);
+  }
+  .history-day {
+    @apply space-y-3 md:space-y-0 md:flex md:gap-6 md:py-5 md:border-b border-slate-500/20;
+  }
+  .history-day > :last-child {
+    @apply md:flex-1 min-w-0;
+  }
+  .history-date {
+    @apply flex items-center gap-3 md:block md:w-28 md:shrink-0 md:space-y-1.5;
+  }
+  /* Calendar: the covers of the releases fill their days */
+  .period-arrow {
+    @apply inline-flex items-center justify-center w-9 h-10 text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors;
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .calendar-month {
+    @apply grid grid-cols-7 gap-1 md:gap-2;
+  }
+  .calendar-day {
+    @apply relative block w-full h-[4.75rem] md:h-36 overflow-hidden rounded-[6px] text-left bg-slate-500/10 outline-none focus-visible:ring-2 focus-visible:ring-accent-400;
+  }
+  button.calendar-day:hover {
+    filter: brightness(1.12);
+  }
+  .calendar-day-other > :not(.calendar-number) {
+    opacity: 0.45;
+  }
+  .calendar-day-today {
+    box-shadow: 0 0 0 2px #ff4d63;
+  }
+  .calendar-shade {
+    @apply absolute inset-0;
+    background: linear-gradient(rgba(0, 0, 0, 0.72), transparent 45%);
+  }
+  .calendar-number {
+    @apply absolute left-1.5 top-1 md:left-2.5 md:top-2 text-sm font-bold text-slate-200;
+  }
+  button > .calendar-number {
+    color: #ffffff;
+  }
+  .calendar-day-today > .calendar-number,
+  .calendar-today {
+    @apply inline-flex items-center justify-center min-w-[1.5rem] h-6 px-1;
+    color: #ffffff !important;
+    background: #c9233c;
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+  .calendar-more {
+    @apply absolute right-1 bottom-1 px-1.5 rounded-[5px] text-xs font-bold;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.75);
+  }
+  .calendar-week {
+    @apply md:grid md:grid-cols-7 md:gap-4;
+  }
+  .calendar-week-day {
+    @apply flex gap-3 py-2.5 border-b border-slate-500/20 md:block md:py-0 md:border-0 min-w-0;
+  }
+  .calendar-week-date {
+    @apply flex flex-col items-start w-12 shrink-0 text-sm md:flex-row md:items-center md:gap-1.5 md:w-auto md:h-9 md:mb-3 md:border-b border-slate-500/20;
+  }
+  .calendar-week-covers {
+    @apply flex-1 min-w-0 grid grid-cols-3 gap-2.5 md:grid-cols-1 md:gap-4;
+  }
+  .calendar-list {
+    @apply grid grid-cols-3 gap-x-2.5 gap-y-4 md:gap-x-4 md:gap-y-6;
+  }
+  @media (min-width: 640px) {
+    .calendar-list {
+      grid-template-columns: repeat(auto-fill, minmax(clamp(130px, 9vw, 190px), 1fr));
+    }
   }
   /* A number in the score menu */
   .score-button {

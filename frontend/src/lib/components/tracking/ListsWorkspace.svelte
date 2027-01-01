@@ -15,7 +15,8 @@
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
-  export let routeListId: string | null = null;
+  /** One list with its titles, in the order of the user. `/lists` shows all lists. */
+  export let routeListId: string;
 
   let lists: ListSummaryResponse[] = [];
   let listsLoaded = false;
@@ -42,7 +43,6 @@
     .filter((it) => selectedIds[it.media_id])
     .map((it) => it.media_id);
 
-  let showCreateForm = false;
   let editing = false;
 
   let dragIndex: number | null = null;
@@ -63,31 +63,17 @@
     }
   }
 
-  function resolveRouteTarget(targetId: string | null, currentLists: ListSummaryResponse[]) {
-    if (targetId !== null) {
-      const match = currentLists.find((l) => l.id === targetId);
-      if (match) {
-        selectList(targetId);
-      } else {
-        selectedListId = null;
-        activeFetchedListId = null;
-        items = [];
-        nextCursor = null;
-        editing = false;
-        notFoundError = 'This list could not be found.';
-      }
-    } else {
-      notFoundError = null;
-      if (currentLists.length > 0) {
-        const favourites = currentLists.find((l) => l.kind === 'favourites');
-        selectList((favourites ?? currentLists[0]).id);
-      } else {
-        selectedListId = null;
-        activeFetchedListId = null;
-        items = [];
-        nextCursor = null;
-      }
+  function resolveRouteTarget(targetId: string, currentLists: ListSummaryResponse[]) {
+    if (currentLists.some((l) => l.id === targetId)) {
+      selectList(targetId);
+      return;
     }
+    selectedListId = null;
+    activeFetchedListId = null;
+    items = [];
+    nextCursor = null;
+    editing = false;
+    notFoundError = 'This list could not be found.';
   }
 
   async function loadLists() {
@@ -132,15 +118,6 @@
     }
   }
 
-  async function createList(name: string, description: string | null) {
-    const { data, response } = await api.POST('/api/v1/lists', { body: { name, description } });
-    if (!data) return `Failed to create list (${response.status}).`;
-    showCreateForm = false;
-    await loadLists();
-    await goto(`/lists/${data.id}`);
-    return null;
-  }
-
   async function updateList(name: string, description: string | null) {
     if (!selectedListId) return null;
     const { data, response } = await api.PATCH('/api/v1/lists/{list_id}', {
@@ -165,7 +142,6 @@
     if (!deleted) return;
     editing = false;
     await goto('/lists');
-    await loadLists();
   }
 
   async function removeItem(mediaId: string) {
@@ -293,68 +269,18 @@
 </svelte:head>
 
 <section class="space-y-6">
-  <h1 class="page-title">Lists</h1>
-
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-    <!-- Left Column: Lists + Collapsible Create Form -->
+  <div class="space-y-6">
+    <a href="/lists" class="inline-flex items-center gap-1 text-sm font-semibold text-accent-300 hover:text-accent-200">
+      <Icon name="chevron-left" className="w-4 h-4" /> Lists
+    </a>
     <div class="space-y-4">
-      <div class="glass-card p-4 space-y-2">
-        <div class="flex items-center justify-between px-1 pb-1">
-          <span class="bento-label">Your Collections</span>
-          <button
-            type="button"
-            on:click={() => (showCreateForm = !showCreateForm)}
-            class="glass-control !h-7 !px-2.5 !text-[11px]"
-          >
-            <Icon name={showCreateForm ? 'x' : 'plus'} className="w-3 h-3" />
-            <span>{showCreateForm ? 'Close' : 'New List'}</span>
-          </button>
-        </div>
-
-        {#if showCreateForm}
-          <div class="glass-inset p-3.5 mb-2">
-            <ListForm
-              submitLabel="Create List"
-              save={createList}
-              on:cancel={() => (showCreateForm = false)}
-            />
-          </div>
-        {/if}
-
-        {#each lists as lst (lst.id)}
-          <a
-            href="/lists/{lst.id}"
-            on:click={() => selectList(lst.id)}
-            class="w-full text-left p-3 squircle border transition-colors flex items-center justify-between {selectedListId === lst.id
-              ? 'border-accent-400 bg-white/[0.06] text-white'
-              : 'glass-inset hover:border-white/15 text-slate-300'}"
-          >
-            <div class="min-w-0 pr-2">
-              <p class="text-xs font-semibold flex items-center gap-1.5 truncate">
-                {#if lst.kind === 'favourites'}
-                  <span class="text-rose-400">♥</span>
-                {/if}
-                <span>{lst.name}</span>
-              </p>
-              {#if lst.description}
-                <p class="text-[11px] text-slate-400 truncate max-w-[180px] mt-0.5">{lst.description}</p>
-              {/if}
-            </div>
-            <span class="text-xs text-slate-400 shrink-0">{lst.item_count}</span>
-          </a>
-        {/each}
-      </div>
-    </div>
-
-    <!-- Right Column: Selected List Items -->
-    <div class="md:col-span-2 space-y-4">
       {#if notFoundError}
         <div class="glass-card p-8 text-center space-y-3">
           <p class="text-sm text-rose-300 font-medium">{notFoundError}</p>
           <a href="/lists" class="glass-control inline-flex">Back to Lists</a>
         </div>
       {:else if selectedList}
-        <div class="glass-card p-5 space-y-4">
+        <div class="space-y-4">
           {#if editing && selectedList.kind === 'custom'}
             <ListForm
               name={selectedList.name}
@@ -366,12 +292,12 @@
           {:else}
             <div class="flex flex-col gap-3">
               <div class="min-w-0">
-                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <h1 class="page-title flex items-center gap-2">
                   {#if selectedList.kind === 'favourites'}
                     <span class="text-rose-400">♥</span>
                   {/if}
                   <span>{selectedList.name}</span>
-                </h2>
+                </h1>
                 {#if selectedList.description}
                   <p class="text-xs text-slate-400 mt-0.5">{selectedList.description}</p>
                 {/if}

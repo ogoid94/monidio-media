@@ -3,4 +3,4 @@
   import ListsWorkspace from '$lib/components/tracking/ListsWorkspace.svelte';
 </script>
 
-<ListsWorkspace routeListId={$page.params.id ?? null} />
+<ListsWorkspace routeListId={$page.params.id ?? ''} />

@@ -272,12 +272,14 @@ source. Unknown facts have no tile. The trailer and Reddit buttons stand below.
    switcher `.glass-inset p-1` with `.glass-control-active` active tab; unified filter panel
    (`.glass-card`) with dual rating/vote thresholds (TMDB + IMDb for Movies/TV, AniList + MAL
    for Anime) and `Hide unreleased` checkbox.
-3. **Calendar**: period nav and view switcher `.glass-inset p-1`; month cells `.glass-card
-   p-2.5 rounded-[16px]` (today outlined in `accent`); week/list day
-   containers `.glass-card p-4`.
+3. **Calendar** (R125): the period is the page title, with arrows and a Filter button. Month: `.calendar-month`
+   with covers in `.calendar-day`; week: `.calendar-week`; list: `.calendar-list`, both with
+   `CalendarCover.svelte`.
 4. **Stats**: KPI, charts, heatmap, yearly recap `.glass-card p-6`. Chart.js: grid
    `rgba(255,255,255,0.06)`, warm grey ticks, Movies `#d62a43`, TV `#e3a23c`, Anime `#4f9fb8`.
-5. **Lists & History**: `.glass-card` and `.glass-control` throughout.
+5. **Lists & History** (R123, R124): `/lists` has one `Rail` of `CoverLink.svelte` per list, and `/lists/[id]`
+   one list with its rows. History has one `.history-day` per day below the sticky `.week-bar`.
+   Continue Watching on computers (R122) uses `.up-next-grid` and a `Rail` of `CoverLink.svelte`.
 6. **Settings, Admin, About**: panels `.glass-card p-6`, inputs `.glass-input`, primary
    buttons `.btn-primary-action`. Preserve all required copy: 18+ discovery description,
    upload limits, Trakt anime skipped banner, backup 36 h warning, permanent user delete

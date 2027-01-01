@@ -7,7 +7,6 @@
   import Cover from './Cover.svelte';
 
   export let item: ReleaseItem;
-  export let variant: 'cell' | 'agenda' | 'row' = 'row';
   export let canQuickWatch = false;
   export let watched = false;
   export let busy = false;
@@ -25,74 +24,48 @@
   $: badgeColor = BADGE_COLORS[item.kind];
 </script>
 
-{#if variant === 'cell'}
-  <a
-    {href}
-    class="block p-1.5 squircle glass-inset hover:border-accent-400/40 transition-colors text-[11px] space-y-0.5 group"
-  >
-    <div class="flex items-center justify-between gap-1">
-      <span class="font-bold text-[10px] {badgeColor}">
+<a
+  {href}
+  class="flex items-center gap-3.5 p-2.5 squircle glass-inset hover:border-accent-400/40 transition-colors group"
+>
+  <Cover
+    path={item.poster_path}
+    kind={item.kind}
+    alt={item.title}
+    className="w-12 h-16 rounded-[6px]"
+  />
+  <div class="min-w-0 flex-1 space-y-0.5">
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <span
+        class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-bold {badgeColor}"
+      >
         {badgeText}
       </span>
-      {#if item.is_watched}
-        <span title="Watched" class="text-emerald-400">
-          <Icon name="check" className="w-3 h-3" />
-          <span class="sr-only">Watched</span>
-        </span>
-      {/if}
+      <span class="text-[10px] font-bold text-slate-500">
+        {kindLabel(item.kind)}
+      </span>
     </div>
-    <p class="font-semibold text-slate-200 group-hover:text-accent-300 truncate">
+    <p class="text-xs sm:text-sm font-bold text-white group-hover:text-accent-300 truncate max-md:line-clamp-2 max-md:whitespace-normal">
       {item.title}
     </p>
-  </a>
-{:else}
-  <a
-    {href}
-    class="flex items-center gap-3.5 p-2.5 squircle glass-inset hover:border-accent-400/40 transition-colors group"
-  >
-    <Cover
-      path={item.poster_path}
-      kind={item.kind}
-      alt={item.title}
-      className="{variant === 'agenda' ? 'w-10 h-14' : 'w-12 h-16'} rounded-[6px]"
-    />
-    <div class="min-w-0 flex-1 space-y-0.5">
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <span
-          class="{variant === 'row'
-            ? 'px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10'
-            : ''} text-[10px] font-bold {badgeColor}"
-        >
-          {badgeText}
-        </span>
-        {#if variant === 'row'}
-          <span class="text-[10px] font-bold text-slate-500">
-            {kindLabel(item.kind)}
-          </span>
-        {/if}
-      </div>
-      <p class="text-xs {variant === 'row' ? 'sm:text-sm' : ''} font-bold text-white group-hover:text-accent-300 truncate max-md:line-clamp-2 max-md:whitespace-normal">
-        {item.title}
+    {#if item.episode_title}
+      <p class="text-[11px] text-slate-400 truncate">
+        {item.episode_title}
       </p>
-      {#if item.episode_title}
-        <p class="{variant === 'agenda' ? 'text-[10px]' : 'text-[11px]'} text-slate-400 truncate">
-          {item.episode_title}
-        </p>
-      {/if}
-    </div>
-    {#if canQuickWatch}
-      <button
-        type="button"
-        disabled={busy || watched}
-        on:click|stopPropagation|preventDefault={() => dispatch('quickWatch', item)}
-        aria-label={watched ? `Watched ${item.title}` : `Mark ${item.title} watched`}
-        class="shrink-0 h-9 sm:h-7 px-3 sm:px-2.5 squircle text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 {watched
-          ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 cursor-default'
-          : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-accent-600 hover:border-accent-500 hover:text-white'}"
-      >
-        <Icon name="check" className="w-3 h-3" />
-        <span class="hidden sm:inline">{busy ? '...' : watched ? 'Watched' : 'Mark Watched'}</span>
-      </button>
     {/if}
-  </a>
-{/if}
+  </div>
+  {#if canQuickWatch}
+    <button
+      type="button"
+      disabled={busy || watched}
+      on:click|stopPropagation|preventDefault={() => dispatch('quickWatch', item)}
+      aria-label={watched ? `Watched ${item.title}` : `Mark ${item.title} watched`}
+      class="shrink-0 h-9 sm:h-7 px-3 sm:px-2.5 squircle text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 {watched
+        ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 cursor-default'
+        : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-accent-600 hover:border-accent-500 hover:text-white'}"
+    >
+      <Icon name="check" className="w-3 h-3" />
+      <span class="hidden sm:inline">{busy ? '...' : watched ? 'Watched' : 'Mark Watched'}</span>
+    </button>
+  {/if}
+</a>

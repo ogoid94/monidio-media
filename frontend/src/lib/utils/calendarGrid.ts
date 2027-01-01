@@ -25,25 +25,30 @@ export function formatFullDayLabel(isoDate: string): string {
   });
 }
 
+/** "January" or "Dec 28 – Jan 3", with the year only when it is not the current one. */
 export function formatCalendarPeriodHeading(
   data: CalendarResponse | null,
   activeView: 'month' | 'week' | 'list'
 ): string {
+  if (activeView === 'list') return 'Coming up';
   if (!data) return 'Release Calendar';
-  if (activeView === 'month') {
-    const d = new Date(`${data.reference_date}T12:00:00Z`);
-    return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  }
-  const s = new Date(`${data.start_date}T12:00:00Z`);
-  const e = new Date(`${data.end_date}T12:00:00Z`);
-  const sLabel = s.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const eLabel = e.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC'
-  });
-  return `${sLabel} – ${eLabel}`;
+  const format = (iso: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
+  const last = activeView === 'month' ? data.reference_date : data.end_date;
+  const year = last.slice(0, 4) === data.today.slice(0, 4) ? undefined : 'numeric';
+  if (activeView === 'month') return format(last, { month: 'long', year });
+  const day = { month: 'short', day: 'numeric' } as const;
+  return `${format(data.start_date, day)} – ${format(last, { ...day, year })}`;
+}
+
+/** "Today", "Tomorrow", "Tue 5" or, in another month, "Feb 5". */
+export function formatShortDay(iso: string, today: string): string {
+  if (iso === today) return 'Today';
+  if (iso === addDaysIso(today, 1)) return 'Tomorrow';
+  const date = new Date(`${iso}T12:00:00Z`);
+  return iso.slice(0, 7) === today.slice(0, 7)
+    ? `${WEEKDAYS[(date.getUTCDay() + 6) % 7]} ${date.getUTCDate()}`
+    : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 export function formatCalendarBadge(item: CalendarReleaseItem): string {

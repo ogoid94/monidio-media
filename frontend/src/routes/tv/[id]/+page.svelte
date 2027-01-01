@@ -16,7 +16,6 @@
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
-  import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
@@ -141,28 +140,25 @@
       backdropPath={show.backdrop_path}
       status={show.status}
       type={show.type}
-      tagline={show.tagline}
       overview={show.overview}
       genres={show.genres ?? []}
       directorsOrCreators={show.creators ?? []}
       directorsOrCreatorsLabel="Created by:"
     >
       <svelte:fragment slot="meta-top">
-        <p class="text-xs text-slate-400 mt-2 flex items-center gap-2 flex-wrap">
-          {#if show.first_air_date}
-            <span>First aired {show.first_air_date.slice(0, 4)}</span>
-          {:else if show.release_year}
-            <span>{show.release_year}</span>
-          {/if}
-          {#if show.number_of_seasons}
-            <span>·</span><span>{show.number_of_seasons} {show.number_of_seasons === 1 ? 'Season' : 'Seasons'}</span>
-          {/if}
-          {#if show.number_of_episodes}
-            <span>·</span><span>{show.number_of_episodes} {show.number_of_episodes === 1 ? 'Episode' : 'Episodes'}</span>
-          {/if}
-          {#if show.networks && show.networks.length > 0}
-            <span>·</span><span>{show.networks.join(', ')}</span>
-          {/if}
+        <p class="text-xs text-slate-400 mt-2">
+          {[
+            show.first_air_date ? show.first_air_date.slice(0, 4) : show.release_year,
+            show.number_of_seasons
+              ? `${show.number_of_seasons} ${show.number_of_seasons === 1 ? 'Season' : 'Seasons'}`
+              : null,
+            show.number_of_episodes
+              ? `${show.number_of_episodes} ${show.number_of_episodes === 1 ? 'Episode' : 'Episodes'}`
+              : null,
+            ...(show.networks ?? [])
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </svelte:fragment>
 
@@ -248,7 +244,7 @@
       </svelte:fragment>
     </MediaDetailHero>
 
-    <WhereToWatch kind="tv" tmdbId={show.tmdb_id} />
+    <CastStrip cast={show.cast ?? []} />
 
     <!-- 3-Column Bento Metadata Row -->
     <MediaBentoMeta
@@ -363,9 +359,6 @@
         </div>
       </div>
     {/if}
-
-    <!-- Cast Section with Portrait Cards -->
-    <CastStrip cast={show.cast ?? []} />
 
     <!-- More Like This Section -->
     <SimilarMediaGrid items={show.similar ?? []} kind="tv" />

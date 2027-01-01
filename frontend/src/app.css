@@ -345,6 +345,10 @@
   .media-grid-compact {
     @apply grid grid-cols-2 gap-x-3.5 gap-y-5;
   }
+  /* A cover as wide as in .media-grid on phones: half of the page */
+  .cover-half {
+    width: calc((100vw - 2rem - 0.875rem) / 2);
+  }
   /* Wide cards (titles in progress, seasons) and wide pictures (history) */
   .row-grid {
     @apply grid grid-cols-1 gap-4;

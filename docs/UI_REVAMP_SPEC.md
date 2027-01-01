@@ -142,6 +142,8 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   (`.flat-phone`), so that the titles start high on the screen.
 - The sections of a title's page have a line between them instead of a box around each
   (`.flat-section`).
+- On a title's page the cover is as wide as in a list (`.cover-half`), with the date, length and genres
+  beside it. The summary shows three lines until it is clicked (`Overview.svelte`). The cast comes next.
 - `<main>` keeps clear of the bar and the safe area (`safe-pb-main`).
 
 ### 4.4 Width and rows
@@ -189,10 +191,11 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
 - Overlaid badges: `bg-[#06070b]/85 border-white/15` pills (and `bg-rose-600/90` for 18+).
-- Phones: the quick add button fills the top right corner of the cover (`.quick-add`). Its colour is the
-  status (planned cyan, watching amber, completed green, dropped grey; dark with a plus when the title is
-  not in the library). Below it stand the title in two lines and one line with the next episode or the
-  status in a short form, the year and the score.
+- Phones: the quick add button fills the top right corner of the cover (`.quick-add`). Its symbol
+  and colour are the status: planned a cyan bookmark, watching a filled amber bookmark, completed a green
+  check, dropped a grey X on a faded cover without colour; dark with a plus when the title is not in the
+  library (`LIBRARY_STATUS_ICON`). The menu shows the same symbols. Below the cover stand the title in two
+  lines and one line with the next episode, the year and the score.
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 

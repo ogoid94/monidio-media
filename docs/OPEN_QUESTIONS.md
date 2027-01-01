@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2027-01-01 — Simpler covers and title pages
+
+| ID | Topic | Decision |
+|---|---|---|
+| R112 | Simpler title pages | Asked for by Diogo, because the page of a title was too busy on phones. Removed: the tagline, the words before dates, and Where to Watch with its country setting (T-17, R77). The summary is closed to three lines, the cast follows it, and the cover is as big as in the lists. Genres are a line of text instead of labels. **Covers:** the status is a symbol in its colour instead of a check for every status: bookmark (planned), filled bookmark (watching), check (completed), X with a grey cover (dropped). |
+
 ### 2026-12-31 — Reel theme
 
 | ID | Topic | Decision |
@@ -127,7 +133,7 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 | ID | Topic | Decision |
 |---|---|---|
-| R77 | Where to watch | Adds T-17 and removes streaming availability from PRD §12. `GET /api/v1/watch-providers/{kind}/{tmdb_id}` returns the TMDB (JustWatch) offers for the country in `user_settings.preferences.watch_region` (default `CH`). Loaded separately from the detail page, so it never delays it; cached per title and country, not stored. TMDB only links to its own offers page, not directly to each service. |
+| R77 | Where to watch | **Removed from the app on 2027-01-01** (see R112); the endpoint stays. Adds T-17 and removes streaming availability from PRD §12. `GET /api/v1/watch-providers/{kind}/{tmdb_id}` returns the TMDB (JustWatch) offers for the country in `user_settings.preferences.watch_region` (default `CH`). Loaded separately from the detail page, so it never delays it; cached per title and country, not stored. TMDB only links to its own offers page, not directly to each service. |
 
 ### 2026-12-23 — UI and workflow audit
 

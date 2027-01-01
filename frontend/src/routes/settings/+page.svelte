@@ -16,7 +16,6 @@
     setContinueWatchingSort
   } from '$lib/stores/preferences';
   import { ALL_KINDS, KINDS, type MediaKind } from '$lib/utils/media';
-  import { DEFAULT_WATCH_REGION, WATCH_REGIONS } from '$lib/utils/regions';
   import ConnectionsPanel from '$lib/components/settings/ConnectionsPanel.svelte';
   import DataPanel from '$lib/components/settings/DataPanel.svelte';
   import ImportPanel from '$lib/components/settings/ImportPanel.svelte';
@@ -60,7 +59,6 @@
   let showAdult = false;
   let hideUnmappedAnime = false;
   let showMdblistRatings = true;
-  let watchRegion = DEFAULT_WATCH_REGION;
   let shownSections: MediaKind[] = ALL_KINDS;
   let saving = false;
   let statusMessage: string | null = null;
@@ -82,8 +80,6 @@
     );
     showMdblistRatings =
       typeof prefs?.show_mdblist_ratings === 'boolean' ? prefs.show_mdblist_ratings : true;
-    watchRegion =
-      typeof prefs?.watch_region === 'string' ? prefs.watch_region : DEFAULT_WATCH_REGION;
     shownSections = ALL_KINDS.filter((kind) => !$hiddenSections.includes(kind));
   }
 
@@ -111,7 +107,6 @@
           ...existingPrefs,
           hide_unmapped_anime: hideUnmappedAnime,
           show_mdblist_ratings: showMdblistRatings,
-          watch_region: watchRegion,
           hidden_sections: ALL_KINDS.filter((kind) => !shownSections.includes(kind)),
           hide_spoilers: $hideSpoilers,
           hide_future_continue_watching: $hideFutureContinueWatching,
@@ -195,18 +190,6 @@
             <option value={tz}></option>
           {/each}
         </datalist>
-      </div>
-
-      <div>
-        <label for="watch-region" class="block text-xs font-medium text-slate-300 mb-1.5">Country</label>
-        <select id="watch-region" bind:value={watchRegion} class="glass-input w-full sm:w-72 scroll-mt-28">
-          {#each WATCH_REGIONS as region (region.code)}
-            <option value={region.code}>{region.name}</option>
-          {/each}
-        </select>
-        <p class="text-xs text-slate-400 mt-1.5">
-          Used for &quot;Where to Watch&quot; on movie, TV show and anime pages.
-        </p>
       </div>
 
       <div role="group" aria-label="Sections">

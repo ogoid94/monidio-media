@@ -5,6 +5,8 @@
   import {
     KINDS,
     LIBRARY_STATUS_DOT,
+    LIBRARY_STATUS_ICON,
+    LIBRARY_STATUS_TEXT,
     OWNERSHIP_LABELS,
     formatLibraryStatus,
     hasEpisodes,
@@ -76,8 +78,6 @@
   }>();
 
   const SCORE_SOURCE: Partial<Record<MediaKind, string>> = { boardgame: 'BGG', game: 'IGDB' };
-  /** For the narrow cards on phones. */
-  const SHORT_STATUS: Record<string, string> = { completed: 'Done', plan_to_watch: 'Planned' };
   const today = todayIso();
   const currentYear = new Date().getFullYear();
 
@@ -141,14 +141,13 @@
         ? 'bg-slate-400'
         : 'bg-accent-400';
 
-  // Phones have room for one short line: where you are, the year and the score
-  $: phoneState = !status
-    ? ownership === 'none'
-      ? ''
-      : OWNERSHIP_LABELS[ownership]
-    : nextEpisode && status === 'watching'
+  // Phones have room for one short line. The corner of the cover already shows the status
+  $: phoneState =
+    nextEpisode && status === 'watching'
       ? epCode(nextEpisode.season_number, nextEpisode.episode_number)
-      : (SHORT_STATUS[status] ?? formatLibraryStatus(status, kind));
+      : ownership !== 'none'
+        ? OWNERSHIP_LABELS[ownership]
+        : '';
   $: phoneScore =
     rating != null
       ? `★ ${rating}`
@@ -203,7 +202,10 @@
       : ''}"
     data-media-id={mediaId ?? undefined}
   >
-    <div class="{square ? 'aspect-square' : 'aspect-[2/3]'} relative overflow-hidden rounded-[6px] bg-[#181213]">
+    <div class="{square ? 'aspect-square' : 'aspect-[2/3]'} relative overflow-hidden rounded-[6px] bg-[#181213] {status ===
+      'dropped'
+        ? 'grayscale opacity-50'
+        : ''}">
       {#if posterUrl && !posterFailed && kind === 'boardgame'}
         <BoxCover
           url={posterUrl}
@@ -240,7 +242,7 @@
         </div>
       {/if}
 
-      <!-- Status (on phones the corner has its colour and the line below the title names it) -->
+      <!-- Status (on phones the corner has its symbol and colour) -->
       {#if status}
         <span
           data-on-dark
@@ -429,7 +431,9 @@
         data-status={status}
         disabled={savingQuick}
         on:click={() => (quickMenuOpen = !quickMenuOpen)}
-        aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
+        aria-label={status
+          ? `Change status for ${title}: ${formatLibraryStatus(status, kind)}`
+          : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
         aria-haspopup="menu"
         aria-expanded={quickMenuOpen}
@@ -440,7 +444,7 @@
         {#if savingQuick}
           <Icon name="loader" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5 animate-spin" />
         {:else}
-          <Icon name={status ? 'check' : 'plus'} className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" />
+          <Icon name={status ? (LIBRARY_STATUS_ICON[status] ?? 'check') : 'plus'} className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" />
         {/if}
       </button>
 
@@ -465,7 +469,10 @@
                 : 'border-transparent text-slate-200 hover:bg-white/[0.06]'}"
             >
               <span class="flex items-center gap-2.5">
-                <span class="w-2 h-2 rounded-full shrink-0 {LIBRARY_STATUS_DOT[opt.id]}"></span>
+                <Icon
+                  name={LIBRARY_STATUS_ICON[opt.id]}
+                  className="w-[18px] h-[18px] md:w-4 md:h-4 shrink-0 {LIBRARY_STATUS_TEXT[opt.id]}"
+                />
                 {opt.label}
               </span>
               {#if status === opt.id}

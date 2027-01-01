@@ -15,7 +15,6 @@
   import MediaBentoMeta from '$lib/components/tracking/MediaBentoMeta.svelte';
   import CastStrip from '$lib/components/tracking/CastStrip.svelte';
   import SimilarMediaGrid from '$lib/components/tracking/SimilarMediaGrid.svelte';
-  import WhereToWatch from '$lib/components/tracking/WhereToWatch.svelte';
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import BackLink from '$lib/components/ui/BackLink.svelte';
@@ -116,7 +115,6 @@
       posterPath={movie.poster_path}
       backdropPath={movie.backdrop_path}
       status={movie.status}
-      tagline={movie.tagline}
       overview={movie.overview}
       genres={movie.genres ?? []}
       directorsOrCreators={movie.directors ?? []}
@@ -124,14 +122,14 @@
       blurOverview={$hideSpoilers && watchCount === 0}
     >
       <svelte:fragment slot="meta-top">
-        <p class="text-xs text-slate-400 mt-2 flex items-center gap-2 flex-wrap">
-          {#if movie.release_date}
-            <span>Released {formatIsoDateLong(movie.release_date)}</span>
-          {:else if movie.release_year}
-            <span>{movie.release_year}</span>
-          {/if}
-          {#if movie.runtime}<span>·</span><span>{movie.runtime} min</span>{/if}
-          {#if movie.original_language}<span>·</span><span>{movie.original_language.toUpperCase()}</span>{/if}
+        <p class="text-xs text-slate-400 mt-2">
+          {[
+            movie.release_date ? formatIsoDateLong(movie.release_date) : movie.release_year,
+            movie.runtime ? `${movie.runtime} min` : null,
+            movie.original_language?.toUpperCase()
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </svelte:fragment>
 
@@ -202,7 +200,7 @@
       </svelte:fragment>
     </MediaDetailHero>
 
-    <WhereToWatch kind="movie" tmdbId={movie.tmdb_id} />
+    <CastStrip cast={movie.cast ?? []} />
 
     <!-- 3-Column Bento Metadata Row -->
     <MediaBentoMeta
@@ -333,9 +331,6 @@
         on:saved={loadTracking}
       />
     </div>
-
-    <!-- Cast Section -->
-    <CastStrip cast={movie.cast ?? []} />
 
     <!-- More Like This Section -->
     <SimilarMediaGrid items={movie.similar ?? []} kind="movie" />

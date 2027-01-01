@@ -205,7 +205,6 @@
       subdomain: subdomain.id || undefined,
       sort_by: sort
     }}
-    ranked={sort === 'geek_rating' && !q}
     emptyMessage={isFiltered ? 'No board games match.' : 'There are no board games yet.'}
     emptySubMessage={isFiltered
       ? 'If a game is missing, you can add it yourself.'

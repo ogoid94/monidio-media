@@ -166,14 +166,12 @@
       <!-- Overall Series Progress Bar -->
       <svelte:fragment slot="progress">
         {#if tracking?.library_entry && totalEpisodes}
-          <div class="max-w-md">
-            <ProgressBar
-              current={episodesWatched}
-              total={totalEpisodes}
-              status={tracking.library_entry.status ?? 'watching'}
-              showText={true}
-            />
-          </div>
+          <ProgressBar
+            current={episodesWatched}
+            total={totalEpisodes}
+            status={tracking.library_entry.status ?? 'watching'}
+            showText={true}
+          />
         {/if}
       </svelte:fragment>
 

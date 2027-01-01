@@ -72,7 +72,7 @@ Rules for phones (below 1024 px unless noted):
   the back button, a swipe down, the X or a tap outside; on computers it is a popover or a centred
   window. The back button works through a step in the browser history (`utils/overlay.ts`). The
   search on phones uses the same step.
-- **Poster cards:** nothing but the 18+ badge covers the artwork. Status, rank, owned and the plus
+- **Poster cards:** nothing but the 18+ badge covers the artwork. Status, owned and the plus
   button stand below it.
 - **Long lists:** the next titles load shortly before the end scrolls into view (`nearEnd`); the
   Load More button stays for when that fails.

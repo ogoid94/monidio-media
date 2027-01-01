@@ -10,7 +10,6 @@
   import SeasonPartRow from './anime/SeasonPartRow.svelte';
   import SeasonRow from './anime/SeasonRow.svelte';
   import { tmdbImageUrl } from '$lib/utils/media';
-  import { formatShortDate } from '$lib/utils/dates';
   import { formatEpisodeSpans } from '$lib/utils/episodes';
 
   export let anilistId: number;
@@ -34,7 +33,6 @@
   let expandedSeasons: Record<number, boolean> = {};
   let s0Expanded = false;
   let showAllRelated = false;
-  let showDatasetTooltip = false;
 
   function buildSeasonHref(seasonNum: number, partAnilistId?: number | null): string {
     const params = new URLSearchParams();
@@ -187,68 +185,25 @@
   );
   $: visibleRelated = showAllRelated ? otherRelated : otherRelated.slice(0, 6);
   $: hiddenRelatedCount = Math.max(0, otherRelated.length - 6);
-  $: updatedDateLabel = formatShortDate(comparison?.dataset_status?.last_updated_at);
 </script>
 
 <div class="glass-card flat-section p-4 md:p-6 space-y-5">
-  <!-- Header & Dataset Updated Indicator -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-    <div class="space-y-1">
-      <div class="flex items-center gap-3 flex-wrap">
-        <h2 class="text-lg font-bold text-white">
-          {isStandaloneMovie ? 'Franchise & Related Anime' : 'Seasons'}
-        </h2>
-        {#if rootAnimePart}
-          <a
-            href="/anime/{rootAnimePart.anilist_id}"
-            class="glass-control !h-8 !px-3 !text-xs text-accent-300"
-          >
-            <Icon name="chevron-left" className="w-3.5 h-3.5" />
-            <span>Main Page: {rootAnimePart.display_title}</span>
-          </a>
-        {/if}
-      </div>
-    </div>
-
-    {#if comparison?.dataset_status}
-      <div class="relative flex items-center gap-2 text-xs text-slate-400 self-start sm:self-auto">
-        <span>
-          Updated: <strong class="text-slate-200 font-medium">{updatedDateLabel ?? 'Latest'}</strong>
-        </span>
-        <button
-          type="button"
-          aria-label="AniBridge dataset details"
-          on:click={() => (showDatasetTooltip = !showDatasetTooltip)}
-          class="w-6 h-6 squircle bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/10 inline-flex items-center justify-center text-[11px] font-bold transition-colors"
+  <div class="pb-4 border-b border-white/[0.08]">
+    <div class="flex items-center gap-3 flex-wrap">
+      <h2 class="text-lg font-bold text-white">
+        {isStandaloneMovie ? 'Franchise & Related Anime' : 'Seasons'}
+      </h2>
+      {#if rootAnimePart}
+        <a
+          href="/anime/{rootAnimePart.anilist_id}"
+          class="glass-control !h-8 !px-3 !text-xs text-accent-300"
         >
-          i
-        </button>
-
-        {#if showDatasetTooltip}
-          <div class="glass-popover absolute left-0 sm:left-auto sm:right-0 top-8 z-30 w-64 p-3 text-[11px] text-slate-300 space-y-1">
-            <div class="font-semibold text-accent-300 flex items-center justify-between">
-              <span>AniBridge Dataset</span>
-              <span class="uppercase text-[10px] px-1.5 py-0.5 squircle-sm bg-white/[0.06] border border-white/10">
-                {comparison.dataset_status.state}
-              </span>
-            </div>
-            {#if comparison.dataset_status.schema_version}
-              <p class="text-slate-400">Schema: v{comparison.dataset_status.schema_version}</p>
-            {/if}
-            {#if comparison.dataset_status.dataset_version}
-              <p class="text-slate-400 truncate">Release: {comparison.dataset_status.dataset_version}</p>
-            {/if}
-          </div>
-        {/if}
-      </div>
-    {/if}
-  </div>
-
-  {#if comparison?.dataset_status.state === 'degraded' && comparison.dataset_status.last_refresh_error}
-    <div class="p-3.5 squircle bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
-      Last AniBridge dataset refresh failed ({comparison.dataset_status.last_refresh_error}); using cached mappings.
+          <Icon name="chevron-left" className="w-3.5 h-3.5" />
+          <span>Main Page: {rootAnimePart.display_title}</span>
+        </a>
+      {/if}
     </div>
-  {/if}
+  </div>
 
   {#if loading}
     <div class="p-8 text-center text-sm text-slate-400 flex flex-col items-center justify-center gap-2">

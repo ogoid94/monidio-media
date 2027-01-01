@@ -220,7 +220,7 @@
 
       <ToggleSwitch
         label="Hide unmapped AniList sub-items"
-        description="Hides unmapped anime seasons, specials, and franchise relations that are not matched with TMDB in AniBridge to prevent &quot;Anime entry not found&quot; screens."
+        description="Hides unmapped anime seasons, specials, and franchise relations without a matching TMDB title, to prevent &quot;Anime entry not found&quot; screens."
         bind:checked={hideUnmappedAnime}
       />
 

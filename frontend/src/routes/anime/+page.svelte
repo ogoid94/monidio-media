@@ -543,8 +543,8 @@
     on:loadMore={() => load(false)}
     on:emptyAction={resetFilters}
   >
-    {#each items as item, i (item.anilist_id)}
-      <MediaCard {...animeCard(item)} rank={mode === 'trending' ? i + 1 : null} />
+    {#each items as item (item.anilist_id)}
+      <MediaCard {...animeCard(item)} />
     {/each}
   </ResultsGrid>
 </SectionPage>

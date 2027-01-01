@@ -106,20 +106,23 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 4.1 Header (`Header.svelte`)
 
-- Full-width sticky bar: logo and wordmark, top menu (from 1024 px), search, theme button, account
-  menu (Admin, Settings, About, Sign out).
-- See-through while the featured title of Home is behind it (`featuredOnTop` in `stores/ui.ts`).
+- Sticky bar: search, theme button and account menu (Admin, Settings, About, Sign out). Below
+  1024 px it starts with the logo and wordmark; from 1024 px those are in the side panel.
+- See-through while the featured titles of Home are behind it (`featuredOnTop` in `stores/ui.ts`).
 - On phones it hides on scroll down and returns on scroll up; the search button opens
   `SpotlightSearch` over the whole width.
 - Search: `⌘K` / `Ctrl+K` focuses, `Esc` or a click outside closes. Results show poster, title,
   score, library status, year and kind.
 
-### 4.2 Top menu (`TopNav.svelte`)
+### 4.2 Side panel (`SidePanel.svelte`)
 
-- One row with the visible sections first, then Watching, Lists, Library, History, Calendar, Stats.
-- It shows as many links as fit; the rest are under **More**. An unseen copy of all links gives
-  their widths, so nothing depends on fixed breakpoints.
-- The active link has a 3 px crimson line; More has it when the open page is inside.
+- The main menu from 1024 px: a full-height panel on the left with the logo, the visible sections,
+  then Watching, Lists, Library, History, Calendar and Stats. The header and the page stand beside it.
+- **Collapse** leaves only the icons, with the name beside an icon on hover or keyboard focus. Each
+  browser remembers it (`menuCollapsed` in `stores/preferences.ts`).
+- `--panel-width` on `.app-shell` is its width (0 on phones). Anything that spans the page uses
+  `calc(100vw - var(--panel-width))`.
+- The active link has a crimson tint and a 3 px line. Rows are lower in windows up to 720 px high.
 
 ### 4.3 Phones (`MobileNav.svelte`)
 
@@ -214,9 +217,16 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
 
 ## 7. Catalog, Discovery, Calendar, Stats & Utility Routes
 
-1. **Home** (`routes/+page.svelte`): from 1024 px the featured title (`FeaturedTitle.svelte`: backdrop over
-   the full width, poster, Mark Watched, Plan to Watch), then Continue Watching, Reading & Playing and the
-   shelves. Phones start with Continue Watching.
+1. **Home** (`routes/+page.svelte`): from 1024 px a carousel of big titles (`FeaturedCarousel.svelte`, slides
+   from `utils/featured.ts`), then Continue Watching, Reading & Playing and the shelves. Phones start with
+   Continue Watching.
+   - Up to six: the first two trending shows, the first two trending movies (without completed and dropped
+     ones) and the two titles watched last, skipping any already shown. Hidden sections are left out.
+   - It changes every 8 seconds, and waits while the pointer or the keyboard is on it, while the browser
+     tab is hidden and while something is saved. Arrows, bars and a stop button; with reduced motion it
+     starts stopped.
+   - Buttons: Mark Watched and Plan to Watch, or the next episode of a title watched last.
+   - Backdrop over the full width; a title without one gets its poster, blurred.
 2. **Section views** (`ScreenSectionView.svelte`, `routes/anime/+page.svelte`): mode
    switcher `.glass-inset p-1` with `.glass-control-active` active tab; unified filter panel
    (`.glass-card`) with dual rating/vote thresholds (TMDB + IMDb for Movies/TV, AniList + MAL

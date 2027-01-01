@@ -6,7 +6,6 @@
   import { featuredOnTop } from '$lib/stores/ui';
   import Icon from './Icons.svelte';
   import SpotlightSearch from './SpotlightSearch.svelte';
-  import TopNav from './TopNav.svelte';
 
   const HIDE_THRESHOLD = 56;
   const SCROLL_DELTA = 10;
@@ -98,7 +97,8 @@
     ? '-translate-y-full md:translate-y-0'
     : ''}"
 >
-  <div class="flex items-center min-w-0 shrink sm:flex-1 sm:min-w-fit md:flex-none">
+  <!-- On computers the logo is in the side panel -->
+  <div class="md:hidden flex items-center min-w-0 shrink sm:flex-1 sm:min-w-fit">
     <a
       href="/"
       class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50 rounded-[6px] pr-1"
@@ -115,8 +115,6 @@
       </span>
     </a>
   </div>
-
-  <TopNav />
 
   <SpotlightSearch bind:mobileOpen={mobileSearchOpen} on:close={() => (mobileSearchOpen = false)} />
 

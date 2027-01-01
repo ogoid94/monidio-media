@@ -48,7 +48,7 @@ Watch time totals, This Month vs. All Time summaries, 7-day / 30-day rolling Scr
   - Rewatches with editable watch dates, per-title notes, and built-in **Favourites** + custom ordered lists.
   - Follow toggle (independent of watch status) driving the release calendar.
 - **Hybrid "For You" Recommendations (`D-11`)**:
-  - Per-section on-the-fly recommendations combining positive seeds (ratings `>= 7`, Favourites, completed titles), taste profiles, and negative penalties (dropped / ratings `<= 4`), with `"Because you liked ..."` explanations.
+  - Per-section on-the-fly recommendations combining positive seeds (ratings `>= 7`, Favourites, completed titles, shows being watched), recent watches, taste profiles, and negative penalties (dropped / ratings `<= 4`), with `"Because you liked ..."` explanations.
 - **Rich Data Sources & Anime Segregation**:
   - **Movies & TV**: TMDB API + local IMDb Non-Commercial Datasets (`title.ratings`, `title.basics`, `title.episode`) with precomputed IMDb weighted ratings, plus optional MDBList detail ratings (Rotten Tomatoes, Metacritic, Letterboxd, Trakt, Roger Ebert).
   - **Anime**: One-time AniList Kaggle dataset seed + daily AniList GraphQL sync, MAL seasonal stats on demand or every Sunday, and AniBridge mappings for TV/episode air dates.

@@ -10,6 +10,17 @@ export interface Change {
 
 export const CHANGES: Change[] = [
   {
+    version: '1.14.0',
+    date: '2027-01-01',
+    title: 'For You knows more about you',
+    points: [
+      'Everything you liked, scored low or dropped counts, not only your top titles',
+      'Scores of seasons and shows you are still watching count too',
+      'What you watched recently weighs more',
+      'New suggestions every day'
+    ]
+  },
+  {
     version: '1.13.0',
     date: '2027-01-01',
     title: 'Weekly refresh',

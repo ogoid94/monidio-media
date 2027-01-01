@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Generator
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -19,8 +20,13 @@ from app.catalog.models import Media
 from app.core.cache import for_you_recs_cache
 from app.screen.client import TmdbApiError
 from app.screen.models import Movie, Show, TmdbOverride
-from app.tracking.models import LibraryEntry, ListItem, Rating
-from app.tracking.queries import fetch_user_recommendation_profile
+from app.screen.recommendations import get_screen_recommendations
+from app.tracking.models import LibraryEntry, ListItem, Rating, WatchEvent
+from app.tracking.queries import (
+    RecommendationSeed,
+    fetch_user_recommendation_profile,
+    pick_lookup_seeds,
+)
 from app.users.models import List, User, UserSettings
 
 
@@ -632,3 +638,155 @@ async def test_tv_for_you_talk_shows_anibridge_and_total_tmdb_failure(
         assert resp_fail.status_code == 200
         assert resp_fail.json()["items"] == []
         assert resp_fail.json()["insufficient_history"] is False
+
+
+async def _add_tracked_show(
+    session: AsyncSession,
+    user: User,
+    tmdb_id: int,
+    status: str,
+    *,
+    genre: str = "Drama",
+    score: int | None = None,
+    season_scores: dict[int, int] | None = None,
+    episodes: int = 0,
+    watched_at: datetime | None = None,
+) -> None:
+    """Add a show to the library with its scores and the first `episodes` episodes watched."""
+    media = await _add_screen_media(
+        session, kind="tv", tmdb_id=tmdb_id, title=f"Show {tmdb_id}", genres=[genre]
+    )
+    session.add(LibraryEntry(user_id=user.id, media_id=media.id, status=status))
+    if score is not None:
+        session.add(Rating(user_id=user.id, media_id=media.id, rating=score))
+    for season, value in (season_scores or {}).items():
+        session.add(
+            Rating(user_id=user.id, media_id=media.id, season_number=season, rating=value)
+        )
+    for episode in range(1, episodes + 1):
+        session.add(
+            WatchEvent(
+                user_id=user.id,
+                media_id=media.id,
+                season_number=1,
+                episode_number=episode,
+                watched_at=watched_at,
+            )
+        )
+
+
+@pytest.mark.asyncio
+async def test_profile_uses_season_scores_and_shows_being_watched(
+    db_session: AsyncSession, sample_user: User
+) -> None:
+    """Season scores stand in for a missing title score; three episodes make a like (R138)."""
+    add = partial(_add_tracked_show, db_session, sample_user)
+    await add(1, "completed", season_scores={1: 2})
+    await add(2, "watching", season_scores={1: 9, 2: 10})  # 9.5 rounds up to 10
+    await add(3, "completed", score=9, season_scores={1: 1})  # the title score wins
+    await add(4, "completed", season_scores={0: 1})  # specials don't count
+    await add(5, "watching", episodes=3)
+    await add(6, "watching", episodes=2)
+    await add(7, "watching", episodes=5, score=5)
+    await db_session.commit()
+
+    profile = await fetch_user_recommendation_profile(db_session, sample_user.id, "tv")
+
+    weights = {s.external_id: s.weight for s in profile.positive_seeds}
+    assert weights == pytest.approx({2: 3.0, 3: 2.4, 4: 1.0, 5: 0.8})
+    assert profile.negative_external_ids == {1}
+    assert profile.eligible_count == 6  # all but the show with two episodes
+
+
+@pytest.mark.asyncio
+async def test_profile_weighs_recent_watches_more(
+    db_session: AsyncSession, sample_user: User
+) -> None:
+    """The extra weight of a watch halves every 180 days; unknown dates get none (R138)."""
+    day = date(2027, 1, 1)
+    now = datetime(2027, 1, 1, 12, tzinfo=UTC)
+    add = partial(_add_tracked_show, db_session, sample_user, status="completed", episodes=1)
+    await add(1, watched_at=now)
+    await add(2, watched_at=now - timedelta(days=180))
+    await add(3, watched_at=None)
+    await add(4, watched_at=now + timedelta(days=3))
+    await db_session.commit()
+
+    profile = await fetch_user_recommendation_profile(db_session, sample_user.id, "tv", day=day)
+    weights = {s.external_id: s.weight for s in profile.positive_seeds}
+    assert weights == pytest.approx({1: 1.5, 2: 1.25, 3: 1.0, 4: 1.5})
+
+    same_day = await fetch_user_recommendation_profile(db_session, sample_user.id, "tv", day=day)
+    next_day = await fetch_user_recommendation_profile(
+        db_session, sample_user.id, "tv", day=day + timedelta(days=1)
+    )
+    assert same_day.fingerprint == profile.fingerprint
+    assert next_day.fingerprint != profile.fingerprint
+
+
+def test_lookup_seeds_change_daily_and_prefer_the_best_liked() -> None:
+    """The draw is stable within a day, reaches every favourite, and favours high weights."""
+
+    def seed(external_id: int, weight: float) -> RecommendationSeed:
+        return RecommendationSeed(
+            media_id=uuid.uuid4(),
+            external_id=external_id,
+            title="",
+            weight=weight,
+            user_rating=None,
+            is_favourite=False,
+            status="completed",
+            last_watched=None,
+        )
+
+    loved = [seed(i, 3.0) for i in range(40)]
+    seeds = [*loved, *(seed(i, 1.0) for i in range(100, 300))]
+    first = date(2027, 1, 1)
+    draws = [
+        [s.external_id for s in pick_lookup_seeds(seeds, 8, first + timedelta(days=n))]
+        for n in range(60)
+    ]
+    assert draws[0] == [s.external_id for s in pick_lookup_seeds(seeds, 8, first)]
+    assert all(len(set(draw)) == 8 for draw in draws)
+    assert draws[0] != draws[1]
+    picked = [external_id for draw in draws for external_id in draw]
+    assert {s.external_id for s in loved} <= set(picked)
+    assert sum(external_id < 40 for external_id in picked) > len(picked) * 0.7
+    assert len(pick_lookup_seeds(seeds[:3], 8, first)) == 3
+
+
+@pytest.mark.asyncio
+async def test_all_likes_and_dislikes_shape_the_taste(
+    db_session: AsyncSession, sample_user: User
+) -> None:
+    """Likes past the first 15 and dislikes past the first 20 change the order (R138)."""
+    add = partial(_add_tracked_show, db_session, sample_user)
+    for i in range(1, 16):
+        await add(i, "completed", genre="Drama", score=8)
+    for i in range(16, 36):
+        await add(i, "completed", genre="Mystery")
+    for i in range(36, 56):
+        await add(i, "dropped", genre="Western")
+    for i in range(56, 116):
+        await add(i, "dropped", genre="Comedy")
+    await db_session.commit()
+
+    def show(tmdb_id: int, *genre_ids: int) -> dict[str, Any]:
+        return {"id": tmdb_id, "name": f"New {tmdb_id}", "genre_ids": list(genre_ids)}
+
+    client = MagicMock()
+    client.fetch_recommendations = AsyncMock(return_value={"results": []})
+    client.fetch_details = AsyncMock(return_value={})
+    client.fetch_upstream_list_page = AsyncMock(
+        # Drama + Comedy, Mystery, Drama + Mystery
+        return_value={"results": [show(901, 18, 35), show(902, 9648), show(903, 18, 9648)]}
+    )
+    result = await get_screen_recommendations(
+        db_session, "tv", user_id=sample_user.id, tmdb_client=client
+    )
+
+    assert client.fetch_recommendations.await_count == 8
+    reasons = {item.tmdb_id: item.reason for item in result.items}
+    assert reasons[902] == "Matches your taste: Mystery"
+    # Drama's 27 less half of Comedy's 30 falls behind Mystery's 20
+    assert [item.tmdb_id for item in result.items] == [903, 902, 901]

@@ -64,14 +64,14 @@
   {/if}
 
   <div
-    class="relative z-10 flex flex-col md:flex-row {compactPoster
-      ? 'gap-4 sm:gap-6'
-      : 'gap-5 sm:gap-7'} {backdropUrl ? 'pt-12 sm:pt-32 md:pt-40' : 'pt-1'} pb-2"
+    class="hero relative z-10 grid grid-cols-[auto_minmax(0,1fr)] md:flex {compactPoster
+      ? 'gap-4 md:gap-6'
+      : 'gap-4 md:gap-7'} {backdropUrl ? 'pt-12 sm:pt-32 md:pt-40' : 'pt-1'} pb-2"
   >
     <!-- Interactive 3D Tilt Poster (2:3 or square, no overlay buttons) -->
     <div
       use:tilt
-      class="{compactPoster ? 'w-28 sm:w-36 md:w-44' : boxCover ? 'w-48 sm:w-56 md:w-[270px]' : 'w-36 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-center md:self-start bg-[#181213]"
+      class="{compactPoster ? 'w-24 sm:w-36 md:w-44' : boxCover ? 'w-32 sm:w-56 md:w-[270px]' : 'w-28 sm:w-44 md:w-[225px]'} {boxCover ? 'aspect-square' : 'aspect-[2/3]'} rounded-[6px] overflow-hidden border border-white/15 poster-shadow shrink-0 relative self-start bg-[#181213]"
     >
       {#if posterUrl && !posterFailed && boxCover}
         <BoxCover url={posterUrl} alt={title} on:error={() => (posterFailed = true)} />
@@ -90,8 +90,9 @@
       {/if}
     </div>
 
-    <div class="flex-1 min-w-0 {backdropUrl ? 'md:pt-10' : ''} {compactPoster ? 'space-y-4' : 'space-y-5'}">
-      <div>
+    <!-- On phones the title stands beside the poster and the rest below both (`.hero` in app.css) -->
+    <div class="hero-body md:flex-1 min-w-0 {backdropUrl ? 'md:pt-10' : ''} {compactPoster ? 'md:space-y-4' : 'md:space-y-5'}">
+      <div class="hero-title">
         <slot name="breadcrumb" />
 
         <div class="flex items-center gap-2.5 flex-wrap {$$slots.breadcrumb ? 'mt-1' : ''}">

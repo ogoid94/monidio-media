@@ -14,7 +14,7 @@
   <div class="space-y-4">
     <h2 class="text-lg font-semibold text-white">{title}</h2>
     <div
-      class="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:gap-4"
+      class="rail gap-3 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:gap-4"
     >
       {#each cast as c, i (c.id ?? c.name + i)}
         <svelte:element
@@ -28,7 +28,7 @@
                 src={tmdbImageUrl(c.profile_path, 'w300')}
                 alt={c.name}
                 loading="lazy"
-                class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+                class="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
               />
             {:else}
               <div class="w-full h-full flex items-center justify-center text-xs text-slate-600">

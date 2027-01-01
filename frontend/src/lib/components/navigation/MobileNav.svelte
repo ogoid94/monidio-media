@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import { page } from '$app/stores';
   import { currentUser, isAdmin, authStore } from '$lib/stores/auth';
   import { visibleKinds } from '$lib/stores/preferences';
@@ -11,6 +10,7 @@
     isPathActive
   } from './NavLinks';
   import Icon from './Icons.svelte';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
 
   let isDrawerOpen = false;
 
@@ -25,18 +25,15 @@
       isPathActive(item.path, $page.url.pathname)
     ) || $page.url.pathname.startsWith('/actors');
 
-  $: if (typeof document !== 'undefined') {
-    document.body.style.overflow = isDrawerOpen ? 'hidden' : '';
-  }
-
-  onDestroy(() => {
-    if (typeof document !== 'undefined') {
-      document.body.style.overflow = '';
-    }
-  });
-
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
+  }
+
+  /** The tab of the page you are on brings you back to its top. */
+  function openTab(e: MouseEvent, path: string) {
+    if (path !== $page.url.pathname) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function closeDrawer() {
@@ -48,8 +45,6 @@
   }
 </script>
 
-<svelte:window on:keydown={(e) => isDrawerOpen && e.key === 'Escape' && closeDrawer()} />
-
 <!-- Bottom bar (visible only on < md) -->
 <nav
   class="md:hidden fixed inset-x-0 bottom-0 safe-bottom-bar bottom-bar z-40 flex items-center justify-around select-none"
@@ -59,14 +54,14 @@
     {@const active = isPathActive(item.path, $page.url.pathname)}
     <a
       href={item.path}
-      on:click={closeDrawer}
+      on:click={(e) => openTab(e, item.path)}
       aria-current={active ? 'page' : undefined}
       class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[6px] touch-manipulation transition-colors {active
         ? 'text-accent-400'
         : 'text-slate-400 hover:text-slate-200'}"
     >
       <Icon name={item.icon} className="w-5 h-5 mb-0.5 " />
-      <span class="text-[11px] font-semibold leading-tight">{item.label}</span>
+      <span class="text-[11.5px] font-semibold leading-tight whitespace-nowrap">{item.label}</span>
     </a>
   {/each}
 
@@ -86,57 +81,26 @@
       name={isDrawerOpen ? 'x' : 'menu'}
       className="w-5 h-5 mb-0.5"
     />
-    <span class="text-[11px] font-semibold leading-tight">More</span>
+    <span class="text-[11.5px] font-semibold leading-tight whitespace-nowrap">More</span>
   </button>
 </nav>
 
 <!-- Mobile "More" drawer -->
 {#if isDrawerOpen}
-  <div class="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
-    <!-- Backdrop -->
-    <div
-      class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-      on:click={closeDrawer}
-      on:keydown={(e) => e.key === 'Escape' && closeDrawer()}
-      role="button"
-      tabindex="-1"
-      aria-label="Close drawer backdrop"
-    ></div>
-
-    <!-- Drawer sheet -->
-    <div
-      class="relative glass-popover !rounded-t-[12px] !rounded-b-none max-h-[82vh] overflow-y-auto p-4 space-y-4 z-10 safe-pb-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-label="All sections"
-    >
-      <div class="mx-auto w-10 h-1 rounded-full bg-white/20" aria-hidden="true"></div>
-
-      <!-- Header -->
-      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-        <div class="flex items-center gap-2.5">
-          <img src="/logo-mark.png" alt="" class="w-8 h-8 object-contain shrink-0" />
-          <span class="font-bold text-sm text-slate-100">Monidio Media</span>
-        </div>
-        <button
-          type="button"
-          on:click={closeDrawer}
-          class="glass-control !h-8 !w-8 !px-0"
-          aria-label="Close drawer"
-        >
-          <Icon name="x" className="w-4 h-4" />
-        </button>
-      </div>
-
+  <Sheet title="All sections" on:close={closeDrawer}>
+    <div slot="header" class="flex items-center gap-2.5">
+      <img src="/logo-mark.png?v=2" alt="" class="w-8 h-8 object-contain shrink-0" />
+      <span class="font-bold text-sm text-slate-100">Monidio Media</span>
+    </div>
+    <div class="space-y-4">
       <!-- Secondary navigation grid -->
       <div class="grid grid-cols-2 gap-2">
         {#each secondaryTabs as item (item.path)}
           {@const active = isPathActive(item.path, $page.url.pathname)}
           <a
             href={item.path}
-            on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-xs font-medium border transition-colors {active
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-sm font-medium border transition-colors {active
               ? 'bg-accent-500/15 border-accent-400/30 text-white'
               : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.07]'}"
           >
@@ -149,9 +113,8 @@
           {@const active = isPathActive(item.path, $page.url.pathname)}
           <a
             href={item.path}
-            on:click={closeDrawer}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-xs font-medium border transition-colors {active
+            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-sm font-medium border transition-colors {active
               ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
               : 'bg-amber-500/[0.05] border-amber-400/15 text-amber-200/90 hover:bg-amber-500/10'}"
           >
@@ -164,7 +127,7 @@
       <!-- Footer links -->
       <div class="pt-3 flex gap-2 border-t border-white/[0.08]">
         {#each FOOTER_NAV_ITEMS as item (item.path)}
-          <a href={item.path} on:click={closeDrawer} class="glass-control flex-1">
+          <a href={item.path} class="glass-control flex-1">
             <Icon name={item.icon} className="w-4 h-4 text-slate-400" />
             {item.label}
           </a>
@@ -184,5 +147,5 @@
         </a>
       </div>
     </div>
-  </div>
+  </Sheet>
 {/if}

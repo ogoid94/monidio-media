@@ -77,8 +77,9 @@
     <div class="glass-card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <slot name="search" />
       {#if showStatusFilter}
-        <div class="flex flex-wrap flex-1 items-center justify-between gap-3">
-          <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Hide titles by status">
+        <div class="flex flex-wrap flex-1 items-center justify-between gap-3 min-w-0">
+          <!-- One row that scrolls sideways on phones -->
+          <div class="rail hide-row items-center gap-1.5 md:flex-wrap md:!overflow-visible md:!pb-0" role="group" aria-label="Hide titles by status">
             <span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
             {#each statusOptions(kind) as st (st.id)}
               {@const hidden = hiddenStatuses.includes(st.id)}
@@ -93,13 +94,30 @@
                 {hidden ? '✕ ' : ''}{st.label}
               </button>
             {/each}
+            {#if showHideUnreleased}
+              <button
+                type="button"
+                aria-pressed={hideUnreleased}
+                on:click={() => {
+                  hideUnreleased = !hideUnreleased;
+                  dispatch('filterChange');
+                }}
+                class="md:!hidden filter-chip {hideUnreleased
+                  ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
+                  : ''}"
+              >
+                {hideUnreleased ? '✕ ' : ''}Unreleased
+              </button>
+            {/if}
           </div>
           {#if showHideUnreleased}
-            <ToggleSwitch
-              bind:checked={hideUnreleased}
-              label="Hide unreleased"
-              on:change={() => dispatch('filterChange')}
-            />
+            <div class="hidden md:block">
+              <ToggleSwitch
+                bind:checked={hideUnreleased}
+                label="Hide unreleased"
+                on:change={() => dispatch('filterChange')}
+              />
+            </div>
           {/if}
         </div>
       {/if}

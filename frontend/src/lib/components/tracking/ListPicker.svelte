@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from 'svelte';
   import { api, type ListSummaryResponse } from '$lib/api';
-  import { computePopoverOffset, reveal } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
 
   export let mediaId: string;
   export let listIds: string[] = [];
@@ -16,21 +16,6 @@
   let open = false;
   let busyListId: string | null = null;
   let errorMsg: string | null = null;
-  let containerEl: HTMLElement;
-  let popoverLeftPx = 0;
-
-  function toggleOpen() {
-    open = !open;
-    if (open) {
-      popoverLeftPx = computePopoverOffset(containerEl, 240);
-    }
-  }
-
-  function handleResize() {
-    if (open) {
-      popoverLeftPx = computePopoverOffset(containerEl, 240);
-    }
-  }
 
   async function loadLists() {
     const { data } = await api.GET('/api/v1/lists');
@@ -39,18 +24,6 @@
       lists = [...data].sort((a, b) =>
         a.kind === 'favourites' ? -1 : b.kind === 'favourites' ? 1 : 0
       );
-    }
-  }
-
-  function handleWindowClick(e: MouseEvent) {
-    if (open && containerEl && !containerEl.contains(e.target as Node)) {
-      open = false;
-    }
-  }
-
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && open) {
-      open = false;
     }
   }
 
@@ -109,12 +82,10 @@
         : 'In 1 list';
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
-
-<div bind:this={containerEl} class="relative inline-block text-left {open ? 'z-40' : ''}">
+<div class="relative inline-block text-left {open ? 'z-40' : ''}">
   <button
     type="button"
-    on:click={toggleOpen}
+    on:click={() => (open = !open)}
     class="glass-control {hasSavedLists ? 'glass-control-active' : ''}"
     aria-haspopup="menu"
     aria-expanded={open}
@@ -132,16 +103,7 @@
   </button>
 
   {#if open}
-    <div
-      use:reveal
-      class="glass-popover absolute top-full mt-2 w-60 p-2 z-50 space-y-1"
-      style="left: {popoverLeftPx}px;"
-      role="menu"
-      aria-label="Save to lists"
-    >
-      <div class="px-2.5 py-1.5 bento-label !text-[10px] border-b border-white/[0.08]">
-        Save to Lists
-      </div>
+    <Sheet title="Save to Lists" role="menu" width={240} on:close={() => (open = false)}>
       {#if errorMsg}
         <div class="px-2 py-1 text-xs text-rose-400">{errorMsg}</div>
       {/if}
@@ -155,7 +117,7 @@
             aria-checked={inList}
             disabled={busyListId === lst.id}
             on:click={() => toggleList(lst)}
-            class="w-full text-left px-2.5 py-2 rounded-[6px] text-xs flex items-center justify-between border transition-colors {inList
+            class="menu-item {inList
               ? isFav
                 ? 'bg-rose-500/20 border-rose-400/35 text-rose-200 font-semibold'
                 : 'bg-accent-500/20 border-accent-400/35 text-white font-semibold'
@@ -177,6 +139,6 @@
       {:else}
         <div class="p-2.5 text-xs text-slate-400 text-center">No lists available</div>
       {/if}
-    </div>
+    </Sheet>
   {/if}
 </div>

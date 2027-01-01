@@ -15,7 +15,7 @@
   $: active = people?.[tab] ?? [];
 </script>
 
-<div class="glass-card p-6 space-y-4">
+<div class="glass-card p-4 md:p-6 space-y-4">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 class="text-base font-bold text-white">Most-Watched Cast & Crew</h2>
     <div class="flex items-center gap-2">
@@ -56,13 +56,13 @@
   {:else}
     <div
       bind:this={rail}
-      class="flex gap-3.5 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth no-scrollbar"
+      class="rail gap-3.5"
     >
       {#each active as person, idx (person.person_id ?? person.name)}
         <svelte:element
           this={person.person_id ? 'a' : 'div'}
           href={person.person_id ? `/actors/${person.person_id}` : undefined}
-          class="w-[152px] sm:w-[168px] shrink-0 snap-start glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group hover:-translate-y-0.5"
+          class="w-[152px] sm:w-[168px] shrink-0 glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group hover:-translate-y-0.5"
         >
           <div class="aspect-[3/4] bg-[#181213] relative overflow-hidden">
             {#if tmdbImageUrl(person.profile_path, 'w300')}
@@ -70,7 +70,7 @@
                 src={tmdbImageUrl(person.profile_path, 'w300')}
                 alt={person.name}
                 loading="lazy"
-                class="w-full h-full object-cover transform-gpu will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+                class="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
               />
             {:else}
               <div data-on-dark class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500 bg-gradient-to-br from-accent-950/40 via-[#241b1d] to-[#181213]">

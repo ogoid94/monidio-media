@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nearEnd } from '$lib/utils/overlay';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { api, type ListSummaryResponse, type ListItemResponse } from '$lib/api';
@@ -495,7 +496,14 @@
           </div>
 
           {#if nextCursor && selectedListId}
-            <div class="flex justify-center pt-2">
+            <div
+              use:nearEnd={{
+                key: nextCursor,
+                busy: loadingMore,
+                load: () => selectedListId && loadListItems(selectedListId, nextCursor)
+              }}
+              class="flex justify-center pt-2"
+            >
               <button
                 type="button"
                 disabled={loadingMore}

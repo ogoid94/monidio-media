@@ -1,8 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { api } from '$lib/api';
-  import { computePopoverOffset, reveal } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
 
   export let mediaId: string;
   export let seasonNumber: number | null = null;
@@ -19,38 +19,12 @@
   let saving = false;
   let hoverRating: number | null = null;
   let errorMsg: string | null = null;
-  let containerEl: HTMLElement;
-  let popoverLeftPx = 0;
 
   $: displayScore = hoverRating ?? rating;
 
-  function toggleOpen() {
-    open = !open;
-    if (open) {
-      popoverLeftPx = computePopoverOffset(containerEl, 280);
-    } else {
-      hoverRating = null;
-    }
-  }
-
-  function handleResize() {
-    if (open) {
-      popoverLeftPx = computePopoverOffset(containerEl, 280);
-    }
-  }
-
-  function handleWindowClick(e: MouseEvent) {
-    if (open && containerEl && !containerEl.contains(e.target as Node)) {
-      open = false;
-      hoverRating = null;
-    }
-  }
-
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && open) {
-      open = false;
-      hoverRating = null;
-    }
+  function close() {
+    open = false;
+    hoverRating = null;
   }
 
   async function submitRating(nextRating: number | null) {
@@ -99,14 +73,12 @@
   }
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
-
-<div bind:this={containerEl} class="relative inline-flex flex-col gap-1 text-left {open ? 'z-40' : ''}">
+<div class="rating-input relative inline-flex flex-col gap-1 text-left {open ? 'z-40' : ''}">
   <!-- Trigger Button -->
   <button
     type="button"
     disabled={saving}
-    on:click={toggleOpen}
+    on:click={() => (open ? close() : (open = true))}
     class="glass-control {compact ? '!h-7 !px-2.5 !text-[11px]' : ''} {rating != null
       ? 'border-amber-400/30'
       : ''}"
@@ -127,21 +99,13 @@
 
   <!-- 10-Star Glass Popover -->
   {#if open}
-    <div
-      use:reveal
-      class="glass-popover absolute top-full mt-2 w-[280px] p-3.5 z-50"
-      style="left: {popoverLeftPx}px;"
-      role="dialog"
-      tabindex="-1"
-      aria-label={label}
-      on:mouseleave={() => (hoverRating = null)}
-    >
+    <Sheet title={label} width={280} bare className="md:!p-3.5" on:close={close}>
       <!-- Top Header Row -->
       <div class="flex items-center justify-between">
-        <span class="text-[11px] font-semibold text-slate-400">
+        <span class="text-base md:text-[11px] font-bold md:font-semibold text-white md:!text-slate-400">
           {label}
         </span>
-        <span class="text-xs font-bold text-amber-400">
+        <span class="text-base md:text-xs font-bold text-amber-400">
           {displayScore != null ? `${displayScore} / 10` : 'Unrated'}
         </span>
       </div>
@@ -149,7 +113,8 @@
       <div class="h-px bg-white/10 my-2.5" aria-hidden="true"></div>
 
       <!-- 10 stars: two rows of five on phones, so each one is easy to hit -->
-      <div class="grid grid-cols-5 sm:grid-cols-10 gap-0.5 py-1" role="group" aria-label="Choose rating from 1 to 10">
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div on:mouseleave={() => (hoverRating = null)} class="grid grid-cols-5 sm:grid-cols-10 gap-0.5 py-1" role="group" aria-label="Choose rating from 1 to 10">
         {#each STARS as n (n)}
           {@const lit = displayScore != null && n <= displayScore}
           <button
@@ -161,7 +126,7 @@
             on:click={() => submitRating(n)}
             aria-label="Rate {n} out of 10"
             aria-pressed={rating === n}
-            class="h-11 sm:h-7 touch-manipulation inline-flex items-center justify-center rounded-[6px] text-2xl sm:text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
+            class="h-14 sm:h-7 touch-manipulation inline-flex items-center justify-center rounded-[6px] text-3xl sm:text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
               ? 'text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)] scale-110'
               : 'text-slate-600 hover:text-slate-400'}"
           >
@@ -176,13 +141,13 @@
             type="button"
             disabled={saving}
             on:click={() => submitRating(null)}
-            class="w-full py-2.5 sm:py-1.5 rounded-[6px] text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+            class="w-full py-3 sm:py-1.5 rounded-[6px] text-sm md:text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           >
             Clear rating
           </button>
         </div>
       {/if}
-    </div>
+    </Sheet>
   {/if}
 
   {#if errorMsg}

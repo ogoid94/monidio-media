@@ -1,7 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
   import { page } from '$app/stores';
-  import { goto } from '$app/navigation';
   import { visibleKinds } from '$lib/stores/preferences';
   import { formatYear } from '$lib/utils/dates';
   import {
@@ -11,6 +10,7 @@
     kindLabel,
     type MediaKind
   } from '$lib/utils/media';
+  import { closeOnBack, leaveOverlay } from '$lib/utils/overlay';
   import { searchAsYouType, type SearchCard } from '$lib/utils/titleSearch';
   import Cover from '$lib/components/tracking/Cover.svelte';
   import Icon from './Icons.svelte';
@@ -60,9 +60,15 @@
     searchInput?.focus();
   }
 
-  $: if (mobileOpen) {
+  let releaseBack = () => {};
+  function watchOpen(open: boolean) {
+    releaseBack();
+    releaseBack = () => {};
+    if (!open) return;
+    releaseBack = closeOnBack(closeSearch);
     focusMobileInput();
   }
+  $: if (typeof window !== 'undefined') watchOpen(mobileOpen);
 
   /** Common shape of the results of all sections. */
   function toHit(card: SearchCard): Hit {
@@ -118,8 +124,7 @@
     if (!q) return;
     isSearchFocused = false;
     searchInput?.blur();
-    if (mobileOpen) dispatch('close');
-    goto(`/search?q=${encodeURIComponent(q)}`);
+    void leaveOverlay(`/search?q=${encodeURIComponent(q)}`);
   }
 
   function closeSearch() {
@@ -131,9 +136,7 @@
 
   function selectResult(url: string) {
     isSearchFocused = false;
-    clearSearch();
-    if (mobileOpen) dispatch('close');
-    goto(url);
+    void leaveOverlay(url);
   }
 
   function handleInputKeydown(e: KeyboardEvent) {
@@ -180,7 +183,7 @@
 <div
   bind:this={searchContainerEl}
   class={mobileOpen
-    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white/95 dark:bg-[#120e0f]/95 backdrop-blur-xl border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl md:flex-none md:w-56 xl:w-64 sm:block'
+    ? 'fixed inset-x-0 top-0 z-50 px-3 bg-white dark:bg-[#120e0f] border-b border-slate-900/10 dark:border-white/10 safe-top-header flex items-center gap-2 sm:relative sm:inset-auto sm:z-auto sm:!p-0 sm:!h-auto sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:flex-1 sm:max-w-xl md:flex-none md:w-56 xl:w-64 sm:block'
     : 'relative flex-1 max-w-xl md:flex-none md:w-56 xl:w-64 hidden sm:block'}
 >
   <div
@@ -250,10 +253,14 @@
             <a
               href={item.url}
               on:mouseenter={() => (activeIndex = idx)}
-              on:click={() => {
-                isSearchFocused = false;
-                clearSearch();
-                if (mobileOpen) dispatch('close');
+              on:click={(e) => {
+                if (!mobileOpen) {
+                  isSearchFocused = false;
+                  clearSearch();
+                } else if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                  e.preventDefault();
+                  selectResult(item.url);
+                }
               }}
               class="group flex items-center gap-3 p-2 rounded-[6px] outline-none transition-colors {activeIndex === idx
                 ? 'bg-accent-500/20 text-white'

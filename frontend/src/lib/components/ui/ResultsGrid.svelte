@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { nearEnd } from '$lib/utils/overlay';
 
   /** Loading, error, empty and "load more" states around a list of titles. */
   export let loading = false;
@@ -10,6 +11,8 @@
   export let emptySubMessage: string | null = null;
   export let emptyActionLabel: string | null = null;
   export let hasMore = false;
+  /** Number of titles shown; more are loaded while scrolling down. */
+  export let count: number;
   /** Set when the content brings its own layout instead of poster cards. */
   export let plain = false;
   /** The cards have square pictures. */
@@ -60,7 +63,14 @@
   </div>
 
   {#if hasMore || error}
-    <div class="flex flex-col items-center gap-2 pt-4">
+    <div
+      use:nearEnd={{
+        key: hasMore && !error ? count : null,
+        busy: loading || loadingMore,
+        load: () => dispatch('loadMore')
+      }}
+      class="flex flex-col items-center gap-2 pt-4"
+    >
       {#if error}
         <p class="text-xs text-rose-400" role="alert">{error}</p>
       {/if}

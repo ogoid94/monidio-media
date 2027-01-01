@@ -88,6 +88,7 @@
   {loadingMore}
   {error}
   empty={items.length === 0}
+  count={items.length}
   {emptyMessage}
   {emptySubMessage}
   {emptyActionLabel}

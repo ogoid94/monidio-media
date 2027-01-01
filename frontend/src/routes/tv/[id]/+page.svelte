@@ -217,11 +217,11 @@
       <!-- Community Ratings Consensus + User Score Row -->
       <svelte:fragment slot="ratings">
         {#if isUnreleased}
-          <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
+          <div class="relative z-20 score-row">
             <span class="meta-chip">Unreleased</span>
           </div>
         {:else}
-          <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
+          <div class="relative z-20 score-row">
             <RatingInput
               mediaId={show.media_id}
               rating={tracking?.title_rating ?? null}
@@ -333,13 +333,13 @@
                   <div class="flex flex-wrap items-center gap-2 pt-1">
                     {#if s.tmdb_vote_average != null && s.tmdb_vote_average > 0}
                       <div class="meta-chip" title="TMDB Season Score">
-                        <Icon name="tmdb" className="w-10 h-4 shrink-0" />
+                        <Icon name="tmdb" className="w-[22px] h-4 shrink-0" />
                         <span class="font-bold text-slate-100">{s.tmdb_vote_average.toFixed(1)}</span>
                       </div>
                     {/if}
                     {#if s.imdb_rating != null && s.imdb_rating > 0}
                       <div class="meta-chip" title="IMDb Average Episode Score">
-                        <Icon name="imdb" className="w-10 h-4 shrink-0" />
+                        <Icon name="imdb" className="w-8 h-4 shrink-0" />
                         <span class="font-bold text-slate-100">{s.imdb_rating.toFixed(1)}</span>
                       </div>
                     {/if}

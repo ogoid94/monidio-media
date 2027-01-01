@@ -5,14 +5,13 @@
   import {
     KINDS,
     LIBRARY_STATUS_DOT,
-    computePopoverOffset,
-    reveal,
     statusOptions,
     type LibraryStatus,
     type MediaKind
   } from '$lib/utils/media';
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
 
   export let mediaId: string;
@@ -30,33 +29,6 @@
   let open = false;
   let saving = false;
   let errorMsg: string | null = null;
-  let containerEl: HTMLElement;
-  let popoverLeftPx = 0;
-
-  function toggleOpen() {
-    open = !open;
-    if (open) {
-      popoverLeftPx = computePopoverOffset(containerEl, 208);
-    }
-  }
-
-  function handleResize() {
-    if (open) {
-      popoverLeftPx = computePopoverOffset(containerEl, 208);
-    }
-  }
-
-  function handleWindowClick(e: MouseEvent) {
-    if (open && containerEl && !containerEl.contains(e.target as Node)) {
-      open = false;
-    }
-  }
-
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && open) {
-      open = false;
-    }
-  }
 
   function applyStatus(next: LibraryStatus | null) {
     status = next;
@@ -96,14 +68,12 @@
   }
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} on:resize={handleResize} />
-
-<div bind:this={containerEl} class="relative inline-block text-left {open ? 'z-40' : ''}">
+<div class="relative inline-block text-left {open ? 'z-40' : ''}">
   <!-- Trigger Button -->
   <button
     type="button"
     disabled={saving}
-    on:click={toggleOpen}
+    on:click={() => (open = !open)}
     class="glass-control {saving ? 'cursor-wait' : 'cursor-pointer'}"
     aria-haspopup="listbox"
     aria-expanded={open}
@@ -123,17 +93,7 @@
 
   <!-- Dropdown Menu -->
   {#if open}
-    <div
-      use:reveal
-      class="glass-popover absolute top-full mt-2 w-52 p-1.5 z-50 space-y-1"
-      style="left: {popoverLeftPx}px;"
-      role="listbox"
-      aria-label="Library status"
-    >
-      <div class="px-2.5 py-1 bento-label !text-[10px]">
-        Library Status
-      </div>
-
+    <Sheet title="Library Status" role="listbox" on:close={() => (open = false)}>
       {#each options as option (option.id)}
         {@const isCurrent = status === option.id}
         <button
@@ -141,7 +101,7 @@
           role="option"
           aria-selected={isCurrent}
           on:click={() => updateStatus(option.id)}
-          class="w-full text-left px-2.5 py-2 rounded-[6px] text-xs flex items-center justify-between border transition-colors {isCurrent
+          class="menu-item {isCurrent
             ? 'bg-accent-500/20 border-accent-400/30 text-white font-semibold'
             : 'border-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white'}"
         >
@@ -161,11 +121,11 @@
             label="Remove from Library"
             confirmLabel="Remove with its history?"
             on:confirm={() => updateStatus(null)}
-            className="w-full text-left px-2.5 py-2 rounded-[6px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+            className="menu-item border-transparent font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300"
           />
         </div>
       {/if}
-    </div>
+    </Sheet>
   {/if}
 
   {#if errorMsg}

@@ -4,15 +4,15 @@
   export let screenshots: { thumbnail_url: string; url: string }[];
 </script>
 
-<section class="glass-card p-6">
+<section class="glass-card p-4 md:p-6">
   <h2 class="bento-label mb-3.5">Screenshots</h2>
-  <div class="flex gap-3 overflow-x-auto pb-2 -mb-2 snap-x">
+  <div class="rail gap-3 -mb-2">
     {#each screenshots as shot, i (shot.url)}
       <a
         href={shot.url}
         target="_blank"
         rel="noopener noreferrer"
-        class="shrink-0 w-64 sm:w-80 aspect-video rounded-[6px] overflow-hidden border border-white/10 bg-[#181213] snap-start"
+        class="shrink-0 w-64 sm:w-80 aspect-video rounded-[6px] overflow-hidden border border-white/10 bg-[#181213]"
       >
         <img
           src={shot.thumbnail_url}

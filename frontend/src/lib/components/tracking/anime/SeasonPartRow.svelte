@@ -10,42 +10,59 @@
 
   $: watched = part.episodes_watched ?? 0;
   $: total = part.episode_count ?? 0;
+  $: finished = part.library_status === 'completed' || (total > 0 && watched >= total);
 </script>
 
 <a
   {href}
-  class="p-3 rounded-[6px] border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group {part.is_focal
-    ? 'bg-accent-500/15 border-accent-400/45'
-    : 'bg-white/[0.02] border-white/[0.07] hover:bg-white/[0.05] hover:border-white/15'}"
+  aria-current={part.is_focal ? 'true' : undefined}
+  class="relative flex items-center gap-3 px-3.5 sm:px-4 py-3 group hover:bg-white/[0.04] transition-colors {part.is_focal
+    ? 'bg-accent-500/10'
+    : ''}"
 >
-  <div class="space-y-0.5 min-w-0">
-    <div class="flex items-center gap-2 flex-wrap">
-      <span class="text-xs font-bold text-slate-100 group-hover:text-accent-300 transition-colors">
+  {#if part.is_focal}
+    <span class="absolute inset-y-0 left-0 w-[3px] bg-accent-500" aria-hidden="true"></span>
+  {/if}
+  <div class="min-w-0 flex-1 space-y-1">
+    <div class="flex items-baseline gap-2">
+      <span
+        class="text-sm font-bold shrink-0 text-slate-100 group-hover:text-accent-300 transition-colors"
+      >
         {part.part_label}
       </span>
       {#if part.display_title && part.display_title !== part.part_label}
-        <span class="text-xs text-slate-400 truncate">· {part.display_title}</span>
+        <span class="text-xs text-slate-400 truncate" title={part.display_title}>
+          {part.display_title}
+        </span>
       {/if}
-      {#if part.is_focal}<span class="current-badge">Current</span>{/if}
     </div>
-    <p class="text-[11px] text-slate-400">{detail}</p>
-    {#if total > 0 && watched > 0}
-      <div class="pt-1 w-full max-w-[11rem] sm:w-56">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <span class="text-xs text-slate-400">
+        {detail}{#if finished}<span class="text-emerald-400 font-semibold">{' '}· Watched</span>{/if}
+      </span>
+      <span class="flex items-center gap-3.5">
+        <ScoreBadges
+          plain
+          you={part.user_rating}
+          mal={part.mal_score}
+          anilist={part.anilist_score}
+        />
+      </span>
+    </div>
+    {#if total > 0 && watched > 0 && !finished}
+      <div class="w-full max-w-[14rem]">
         <ProgressBar
           current={watched}
           {total}
-          status={part.library_status === 'completed' || watched >= total ? 'completed' : 'watching'}
+          status="watching"
           showText
           compact
         />
       </div>
     {/if}
   </div>
-
-  <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-    <ScoreBadges small you={part.user_rating} mal={part.mal_score} anilist={part.anilist_score} />
-    <span class="glass-control !h-7 !w-7 !px-0 text-slate-400 group-hover:text-accent-300">
-      <Icon name="chevron-right" className="w-3.5 h-3.5" />
-    </span>
-  </div>
+  <Icon
+    name="chevron-right"
+    className="w-4 h-4 shrink-0 text-slate-500 group-hover:text-accent-300"
+  />
 </a>

@@ -6,7 +6,10 @@ declare global {
     // interface Error {}
     // interface Locals {}
     // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /** Number of open menus that the back button closes (utils/overlay.ts). */
+      overlay?: number;
+    }
     // interface Platform {}
   }
 }

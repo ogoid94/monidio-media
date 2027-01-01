@@ -29,6 +29,7 @@
     formatCalendarPeriodHeading
   } from '$lib/utils/calendarGrid';
   import { kindTabs, type MediaKind } from '$lib/utils/media';
+  import Sheet from '$lib/components/ui/Sheet.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
 
   let view: 'month' | 'week' | 'list' = 'month';
@@ -193,8 +194,6 @@
   });
 </script>
 
-<svelte:window on:keydown={(e) => e.key === 'Escape' && (expandedDayDate = null)} />
-
 <svelte:head>
   <title>Calendar - Monidio Media</title>
 </svelte:head>
@@ -206,9 +205,9 @@
       <h1 class="page-title">Release Calendar</h1>
     </div>
 
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="flex md:flex-wrap items-center gap-2 md:gap-3">
       <!-- Period Navigation -->
-      <div class="glass-inset p-1 inline-flex items-center gap-1">
+      <div class="glass-inset p-1 inline-flex items-center md:gap-1 shrink-0">
         <button
           type="button"
           on:click={() => navigatePeriod(-1)}
@@ -237,6 +236,7 @@
       <!-- Month / Week / List View Switcher -->
       <SegmentedTabs
         label="Calendar view"
+        className="max-md:flex-1 fill-row"
         tabs={[
           { id: 'month', label: 'Month' },
           { id: 'week', label: 'Week' },
@@ -411,47 +411,22 @@
 </section>
 
 {#if expandedDay}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-    role="dialog"
-    aria-modal="true"
-    aria-label={formatFullDayLabel(expandedDay.date)}
-  >
-    <div
-      class="absolute inset-0"
-      role="button"
-      tabindex="-1"
-      aria-label="Close day modal"
-      on:click={() => (expandedDayDate = null)}
-      on:keydown={(e) => e.key === 'Escape' && (expandedDayDate = null)}
-    ></div>
-    <div class="relative z-10 glass-popover max-w-lg w-full p-5 space-y-4 max-h-[80vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-        <div>
-          <h3 class="text-base font-bold text-white">{formatFullDayLabel(expandedDay.date)}</h3>
-          <p class="text-xs text-slate-400">{expandedDay.items.length} releases</p>
-        </div>
-        <button
-          type="button"
-          on:click={() => (expandedDayDate = null)}
-          class="glass-control !h-8 !w-8 !px-0"
-          aria-label="Close"
-        >
-          <Icon name="x" className="w-4 h-4" />
-        </button>
-      </div>
-      <div class="space-y-2">
-        {#each expandedDay.items as item (item.id)}
-          <CalendarReleaseItem
-            {item}
-            variant="row"
-            canQuickWatch={item.can_mark_watched && item.release_date <= today}
-            watched={item.is_watched || watchedItemIds[item.id]}
-            busy={Boolean(busyItemIds[item.id])}
-            on:quickWatch={(e) => handleQuickWatch(e.detail)}
-          />
-        {/each}
-      </div>
+  <Sheet title={formatFullDayLabel(expandedDay.date)} modal on:close={() => (expandedDayDate = null)}>
+    <div slot="header" class="min-w-0">
+      <p class="text-base font-bold text-white truncate">{formatFullDayLabel(expandedDay.date)}</p>
+      <p class="text-xs text-slate-400">{expandedDay.items.length} releases</p>
     </div>
-  </div>
+    <div class="space-y-2">
+      {#each expandedDay.items as item (item.id)}
+        <CalendarReleaseItem
+          {item}
+          variant="row"
+          canQuickWatch={item.can_mark_watched && item.release_date <= today}
+          watched={item.is_watched || watchedItemIds[item.id]}
+          busy={Boolean(busyItemIds[item.id])}
+          on:quickWatch={(e) => handleQuickWatch(e.detail)}
+        />
+      {/each}
+    </div>
+  </Sheet>
 {/if}

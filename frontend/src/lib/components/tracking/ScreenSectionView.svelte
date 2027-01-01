@@ -454,6 +454,11 @@
       on:apply={() => load(true)}
       on:reset={resetFilters}
     >
+      <svelte:fragment slot="actions">
+        {#if appliedQuery?.sort_by === DEFAULT_SORT && items.length > 0}
+          <ShuffleBar {loading} on:shuffle={() => load(true)} />
+        {/if}
+      </svelte:fragment>
       <div class="space-y-5">
         <FilterChips
           label="Genres"
@@ -530,9 +535,6 @@
         </div>
       </div>
     </FilterPanel>
-    {#if appliedQuery?.sort_by === DEFAULT_SORT && items.length > 0}
-      <ShuffleBar {loading} on:shuffle={() => load(true)} />
-    {/if}
   {/if}
 
   <ResultsGrid
@@ -540,6 +542,7 @@
     {loadingMore}
     {error}
     empty={items.length === 0}
+    count={items.length}
     emptyMessage="No {title.toLowerCase()} found."
     emptyActionLabel="Reset Filters"
     hasMore={nextCursor !== null}

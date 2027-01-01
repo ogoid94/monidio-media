@@ -293,6 +293,7 @@
       {loadingMore}
       {error}
       empty={items.length === 0}
+      count={items.length}
       emptyMessage={searchQuery.trim() || followedOnly
         ? 'No titles match these filters.'
         : forgottenOnly

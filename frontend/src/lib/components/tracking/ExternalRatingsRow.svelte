@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ExternalRatingItem } from '$lib/api';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import ScoreVotes from './ScoreVotes.svelte';
 
   /** Ratings of other sites (MDBList), each with the logo of its site. */
   export let ratings: ExternalRatingItem[] = [];
@@ -39,7 +40,7 @@
     title={item.label}
   >
     {#if source}
-      <Icon name={source.icon} className="w-5 h-5 shrink-0" />
+      <span class="score-logo"><Icon name={source.icon} className="w-5 h-5 shrink-0" /></span>
       <span class="sr-only">{item.label}</span>
       {#if source.note}
         <span class="text-slate-400 text-[11px]" aria-hidden="true">{source.note}</span>
@@ -48,8 +49,6 @@
       <span class="text-slate-400">{item.label}</span>
     {/if}
     <span class="font-bold text-white">{source ? source.format(item.value) : item.value}</span>
-    {#if item.votes != null}
-      <span class="text-slate-400 text-[11px]">({item.votes.toLocaleString()})</span>
-    {/if}
+    <ScoreVotes votes={item.votes} />
   </svelte:element>
 {/each}

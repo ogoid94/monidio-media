@@ -12,6 +12,7 @@
   import MediaDetailHero from './MediaDetailHero.svelte';
   import NotesEditor from './NotesEditor.svelte';
   import RatingInput from './RatingInput.svelte';
+  import ScoreVotes from './ScoreVotes.svelte';
   import ScreenshotStrip from './ScreenshotStrip.svelte';
   import TrackingBar from './TrackingBar.svelte';
   import TrailerLink from './TrailerLink.svelte';
@@ -140,7 +141,7 @@
         on:change={loadTracking}
       />
 
-      <div slot="ratings" class="relative z-20 flex flex-wrap gap-2.5 items-center">
+      <div slot="ratings" class="relative z-20 score-row">
         {#if detail.isUnreleased}
           <span class="meta-chip">Unreleased</span>
         {:else}
@@ -162,9 +163,7 @@
           >
             <span class="text-slate-400">{score.source}</span>
             <span class="font-bold text-white">★ {score.value.toFixed(1)}</span>
-            {#if score.votes}
-              <span class="text-slate-400 text-[11px]">({score.votes.toLocaleString()})</span>
-            {/if}
+            <ScoreVotes votes={score.votes} />
           </svelte:element>
         {/each}
         {#if detail.trailerUrl}

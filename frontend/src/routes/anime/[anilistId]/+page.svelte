@@ -227,7 +227,7 @@
 
       <!-- Community Ratings Consensus + User Score Row -->
       <svelte:fragment slot="ratings">
-        <div class="relative z-20 flex flex-wrap gap-2.5 items-center">
+        <div class="relative z-20 score-row">
           {#if !isUnreleased}
             <RatingInput
               mediaId={anime.media_id}
@@ -264,7 +264,7 @@
 
           {#if showMetadata?.external_ratings?.length}
             <span
-              class="text-[11px] font-semibold text-slate-400"
+              class="col-span-2 max-sm:pt-1.5 text-[11px] font-semibold text-slate-400"
               title="These ratings cover the whole show, not just this season"
             >
               Whole show

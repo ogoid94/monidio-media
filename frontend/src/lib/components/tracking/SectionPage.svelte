@@ -9,12 +9,12 @@
 </script>
 
 <script lang="ts">
-  import { edgeFade } from '$lib/utils/edgeFade';
   import { isPhone } from '$lib/utils/overlay';
   import { createEventDispatcher } from 'svelte';
   import type { LibraryStatus, MediaKind } from '$lib/utils/media';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
+  import FilterPanel from './FilterPanel.svelte';
   import HideChips from './HideChips.svelte';
   import ForYouView from './ForYouView.svelte';
   import LibraryView from './LibraryView.svelte';
@@ -73,42 +73,43 @@
     <ForYouView {kind} {title} on:discover={() => dispatch('modeChange', 'discover')} />
   {:else}
     {#if $isPhone}
-      <!-- One row of chips, so that the titles start high on the screen -->
-      <div class="space-y-3">
-        <slot name="search" />
-        {#if $$slots.filters || showStatusFilter}
-          <div use:edgeFade class="rail items-center gap-2 !pb-0" role="group" aria-label="Filters">
-            <slot name="filters" />
-            {#if showStatusFilter}
-              <HideChips
-                {kind}
-                bind:hiddenStatuses
-                bind:hideUnreleased
-                showUnreleased={showHideUnreleased}
-                on:change={() => dispatch('filterChange')}
-              />
-            {/if}
-          </div>
-        {/if}
-      </div>
+      <!-- The filters float above the bottom bar, so that the titles start high on the screen -->
+      <slot name="search" />
+      {#if mode === 'trending' && showStatusFilter}
+        <FilterPanel
+          title="Filters"
+          activeCount={(hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0)}
+          signature={JSON.stringify([hiddenStatuses, hideUnreleased])}
+          on:apply={() => dispatch('filterChange')}
+          on:reset={() => {
+            hiddenStatuses = [];
+            hideUnreleased = false;
+            dispatch('filterChange');
+          }}
+        >
+          <HideChips
+            slot="hide"
+            {kind}
+            bind:hiddenStatuses
+            bind:hideUnreleased
+            showUnreleased={showHideUnreleased}
+          />
+        </FilterPanel>
+      {:else}
+        <slot name="filters" />
+      {/if}
     {:else}
       <div class="glass-card p-3 flex items-center justify-between gap-3">
         <slot name="search" />
         {#if showStatusFilter}
           <div class="flex flex-wrap flex-1 items-center justify-between gap-3 min-w-0">
-            <div
-              class="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label="Hide titles by status"
-            >
-              <HideChips
-                {kind}
-                bind:hiddenStatuses
-                bind:hideUnreleased
-                showUnreleased={false}
-                on:change={() => dispatch('filterChange')}
-              />
-            </div>
+            <HideChips
+              {kind}
+              bind:hiddenStatuses
+              bind:hideUnreleased
+              showUnreleased={false}
+              on:change={() => dispatch('filterChange')}
+            />
             {#if showHideUnreleased}
               <ToggleSwitch
                 bind:checked={hideUnreleased}

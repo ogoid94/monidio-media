@@ -62,7 +62,7 @@ Rules for phones (below 1024 px unless noted):
 - **Text:** `text-xs` is 14 px, `text-sm` 16, `text-base` 17 and `text-lg` 19 (12, 14, 16 and 18 px on
   computers), set by variables in `app.css`; no text below 13 px. Titles in cards
   and rows take two lines before they are cut.
-- **Rows that scroll sideways** (tabs, Hide) fade out at the right end while there is more
+- **Rows that scroll sideways** (tabs, sort and filter controls) fade out at the right end while there is more
   (`edgeFade.ts`).
 - **Scores:** `.score-row` shows the scores of a title as logo and number without boxes
   (`Score.svelte`), four in a row below 640 px, with the user's own score on a line above. Votes and
@@ -201,7 +201,9 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 
-- FilterPanel on phones: a **Filters** chip that opens the filters in a `Sheet`, and a chip for each one in use.
+- FilterPanel on phones: **Filters**, with the number in use, and Shuffle or the sort order in one crimson button that
+  floats above the bottom bar (`.filter-dock`, R114). It opens the filters in a `Sheet`, with Hide at the top; closing the
+  sheet applies what was changed.
   It goes in the `filters` slot of `SectionPage`.
 - On computers: `.glass-card` (header wraps cleanly on 375 px), Reset `.glass-control`, Apply `.btn-primary-action`; genre pills
   `.meta-chip` / `.glass-control-active` when selected.

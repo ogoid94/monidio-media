@@ -3,6 +3,7 @@
   import { page } from '$app/stores';
   import { api, type GameFiltersResponse } from '$lib/api';
   import FilterPanel from '$lib/components/tracking/FilterPanel.svelte';
+  import HideChips from '$lib/components/tracking/HideChips.svelte';
   import RangeSlider from '$lib/components/tracking/RangeSlider.svelte';
   import SectionPage, { parseMode, type SectionMode } from '$lib/components/tracking/SectionPage.svelte';
   import TitleResults from '$lib/components/tracking/TitleResults.svelte';
@@ -229,6 +230,7 @@
         {activeCount}
         {chips}
         {hasPendingChanges}
+        signature={JSON.stringify(draft)}
         on:removeChip={(e) => removeChip(e.detail)}
         on:apply={() => applyFilters(draft)}
         on:reset={resetFilters}
@@ -240,6 +242,13 @@
           value={applied.sort}
           dir={applied.dir}
           on:change={(e) => applyFilters({ ...draft, sort: e.detail.value, dir: e.detail.dir })}
+        />
+        <HideChips
+          slot="hide"
+          kind="game"
+          bind:hiddenStatuses={draft.hiddenStatuses}
+          bind:hideUnreleased={draft.hideUnreleased}
+          showUnreleased
         />
         <div class="space-y-5">
           <FilterChips

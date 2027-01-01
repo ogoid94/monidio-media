@@ -25,16 +25,18 @@
   }
 </script>
 
-<span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
-{#each chips as chip (chip.id)}
-  <button
-    type="button"
-    aria-pressed={chip.hidden}
-    on:click={() => toggle(chip.id)}
-    class="filter-chip {chip.hidden
-      ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
-      : ''}"
-  >
-    {chip.hidden ? '✕ ' : ''}{chip.label}
-  </button>
-{/each}
+<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hide titles by status">
+  <span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
+  {#each chips as chip (chip.id)}
+    <button
+      type="button"
+      aria-pressed={chip.hidden}
+      on:click={() => toggle(chip.id)}
+      class="filter-chip {chip.hidden
+        ? 'bg-rose-500/20 text-rose-300 border-rose-400/40 font-semibold'
+        : ''}"
+    >
+      {chip.hidden ? '✕ ' : ''}{chip.label}
+    </button>
+  {/each}
+</div>

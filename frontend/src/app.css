@@ -810,27 +810,50 @@ html.light .hover\:bg-white\/10:hover {
     .control-row [role='switch'] {
       @apply h-9 px-3 border border-slate-500/30;
     }
-    /* Chips in the row of filters */
-    .rail > .filter-chip,
-    .rail > .glass-control,
-    .rail > .sort-control > * {
-      height: 2.25rem;
-      font-size: 14px;
+    /* Filters and the order of a list, floating above the bottom bar */
+    .filter-dock {
+      @apply fixed left-1/2 z-30 flex items-center h-12 max-w-[calc(100vw-2rem)];
+      transform: translateX(-50%);
+      bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+      border-radius: var(--squircle);
+      corner-shape: superellipse(1.5);
+      background: #c9233c;
+      color: #ffffff;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
     }
-    .rail > .glass-control {
-      padding-inline: 0.875rem;
-      background: rgba(255, 255, 255, 0.04);
-      border-color: rgba(255, 255, 255, 0.09);
+    .dock-button,
+    .filter-dock .glass-control,
+    .filter-dock select {
+      @apply flex items-center justify-center gap-2 h-12 px-4 text-sm font-bold whitespace-nowrap;
+      color: #ffffff !important;
+      background: none !important;
+      border: 0 !important;
+      box-shadow: none !important;
     }
-    html.light .rail > .glass-control {
-      background: rgba(27, 19, 20, 0.04);
-      border-color: rgba(27, 19, 20, 0.1);
+    .filter-dock > :not(:first-child) {
+      border-left: 1px solid rgba(255, 255, 255, 0.35) !important;
+      border-radius: 0;
     }
-    .rail > .sort-control {
-      width: auto;
+    .filter-dock .sort-control {
+      @apply w-auto gap-0 min-w-0;
+    }
+    .filter-dock option {
+      color: #1b1314;
+    }
+    .dock-count {
+      @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[13px];
+      color: #a81a31;
+      background: #ffffff;
+    }
+    /* Room for it under the list, and messages above it */
+    main:has(.filter-dock) {
+      padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+    }
+    body:has(.filter-dock) .safe-bottom-toast {
+      bottom: calc(8.25rem + env(safe-area-inset-bottom, 0px));
     }
     .sheet-actions {
-      @apply sticky flex gap-2 pt-3 pb-1;
+      @apply sticky z-30 flex gap-2 pt-3 pb-1;
       bottom: calc(-1rem - env(safe-area-inset-bottom, 0px));
       padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
       background: #1e1819;

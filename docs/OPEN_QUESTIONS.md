@@ -36,6 +36,7 @@ Each chosen by Diogo out of five designs.
 | R123 | Lists | Chosen by Diogo out of five designs, for phones and computers: one row of covers per list, Favourites first. A click on the name opens the list on its own page, where titles are added, moved and removed. |
 | R124 | History | Chosen by Diogo out of five designs: on computers each day is a row, with the day on the left and its titles beside it. The dates below the week bar are gone on all sizes. |
 | R125 | Calendar | Chosen by Diogo out of five designs, for phones and computers: covers fill the days of the month, stand below their day in the week (beside it on phones), and form a grid in the list. The period is the title. Filter holds the section and, in the list, how many days to look ahead. A click on a day of the month opens its releases. |
+| R126 | Larger text and covers on computers | Asked for by Diogo: text is about one pixel larger on computers, with nothing below 11 px, and the covers and wide pictures on Home are bigger and grow with the window. Phones keep their sizes. |
 
 ### 2026-12-31 — Reel theme
 

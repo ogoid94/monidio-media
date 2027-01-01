@@ -22,16 +22,16 @@
     --hero-fade-bottom: rgba(30, 24, 25, 0.45);
     --squircle: 11px;
     --squircle-sm: 8px;
-    --text-xs: 0.75rem;
-    --text-xs-line: 1rem;
-    --text-sm: 0.875rem;
-    --text-sm-line: 1.25rem;
-    --text-base: 1rem;
+    --text-xs: 0.8125rem;
+    --text-xs-line: 1.125rem;
+    --text-sm: 0.9375rem;
+    --text-sm-line: 1.375rem;
+    --text-base: 1.0625rem;
     --text-base-line: 1.5rem;
-    --text-lg: 1.125rem;
+    --text-lg: 1.1875rem;
     --text-lg-line: 1.75rem;
   }
-  /* Larger text below the desktop layout; the smallest sizes are at the end of this file */
+  /* Even larger text below the desktop layout; the smallest sizes are at the end of this file */
   @media (max-width: 1023px) {
     :root {
       --text-xs: 0.875rem;
@@ -1444,5 +1444,30 @@ html.light .hover\:bg-white\/10:hover {
   .\!text-\[10px\],
   .\!text-\[11px\] {
     font-size: 13px !important;
+  }
+}
+
+/* Computers: no text below 11 px */
+@media (min-width: 1024px) {
+  .text-\[9px\] {
+    font-size: 11px;
+  }
+  .text-\[10px\],
+  .current-badge {
+    font-size: 11.5px;
+  }
+  .text-\[11px\],
+  .filter-chip {
+    font-size: 12.5px;
+  }
+  .text-\[13px\],
+  .bento-label {
+    font-size: 14px;
+  }
+  .\!text-\[10px\] {
+    font-size: 11.5px !important;
+  }
+  .\!text-\[11px\] {
+    font-size: 12.5px !important;
   }
 }

@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import { edgeFade } from '$lib/utils/edgeFade';
   import { createEventDispatcher } from 'svelte';
   import { KINDS, statusOptions, type LibraryStatus, type MediaKind } from '$lib/utils/media';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
@@ -79,7 +80,7 @@
       {#if showStatusFilter}
         <div class="flex flex-wrap flex-1 items-center justify-between gap-3 min-w-0">
           <!-- One row that scrolls sideways on phones -->
-          <div class="rail hide-row items-center gap-1.5 md:flex-wrap md:!overflow-visible md:!pb-0" role="group" aria-label="Hide titles by status">
+          <div use:edgeFade class="rail hide-row items-center gap-1.5 md:flex-wrap md:!overflow-visible md:!pb-0" role="group" aria-label="Hide titles by status">
             <span class="text-xs text-slate-400 font-medium mr-0.5">Hide:</span>
             {#each statusOptions(kind) as st (st.id)}
               {@const hidden = hiddenStatuses.includes(st.id)}

@@ -74,7 +74,7 @@
           </span>
         {/if}
       </div>
-      <p class="text-xs {variant === 'row' ? 'sm:text-sm' : ''} font-bold text-white group-hover:text-accent-300 truncate">
+      <p class="text-xs {variant === 'row' ? 'sm:text-sm' : ''} font-bold text-white group-hover:text-accent-300 truncate max-md:line-clamp-2 max-md:whitespace-normal">
         {item.title}
       </p>
       {#if item.episode_title}

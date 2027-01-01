@@ -55,8 +55,11 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 
 Rules for phones (below 1024 px unless noted):
 
-- **Text:** `text-xs` is 13 px and `text-sm` 15 px (12 and 14 px on computers), set by variables in
-  `app.css`; no text below 12 px except the bottom bar.
+- **Text:** `text-xs` is 14 px, `text-sm` 16, `text-base` 17 and `text-lg` 19 (12, 14, 16 and 18 px on
+  computers), set by variables in `app.css`; no text below 13 px except the bottom bar. Titles in cards
+  and rows take two lines before they are cut.
+- **Rows that scroll sideways** (tabs, Hide) fade out at the right end while there is more
+  (`edgeFade.ts`).
 - **Scores:** `.score-row` puts the scores of a title in two even columns below 640 px, with short
   vote counts (`ScoreVotes.svelte`).
 - **Sideways rows:** use `.rail`. It runs to the edges of the screen or card.
@@ -222,7 +225,8 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    Continue Watching.
    - Up to six: the first two trending shows, the first two trending movies (without completed and dropped
      ones) and the two titles watched last, skipping any already shown. Hidden sections are left out.
-   - It changes every 8 seconds, and waits while the pointer or the keyboard is on it, while the browser
+   - It changes every 6 seconds; the bar of the shown title fills up until then. It waits while the
+     pointer is on the title's buttons, while the keyboard is in the carousel, while the browser
      tab is hidden and while something is saved. Arrows, bars and a stop button; with reduced motion it
      starts stopped.
    - Buttons: Mark Watched and Plan to Watch, or the next episode of a title watched last.

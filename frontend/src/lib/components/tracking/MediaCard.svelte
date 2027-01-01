@@ -292,20 +292,23 @@
           {title}
         </h3>
         {#if subtitle}
-          <p class="text-[11px] text-slate-300 mt-0.5 truncate" title={subtitle}>{subtitle}</p>
+          <p class="text-[11px] text-slate-300 mt-0.5 truncate max-md:line-clamp-2 max-md:whitespace-normal" title={subtitle}>
+            <!-- A word joiner keeps "60–120 min" on one line -->
+            {subtitle.replaceAll('–', '–\u2060')}
+          </p>
         {/if}
         <p class="text-[11px] text-slate-400 mt-0.5 truncate" title={tags.join(', ') || undefined}>
           {#if rank != null}<span class="md:hidden font-bold text-slate-200">#{rank}{" · "}</span>{/if}{released}{tags.length > 0 ? ` · ${tags.slice(0, 2).join(', ')}` : ''}
         </p>
         {#if details}
-          <p class="text-[11px] text-slate-400 mt-0.5 truncate" title={details}>{details}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5 truncate max-md:line-clamp-2 max-md:whitespace-normal" title={details}>{details}</p>
         {/if}
         {#if status || ownership !== 'none'}
           <p class="md:hidden flex items-center gap-1.5 text-[11px] font-semibold text-slate-200 mt-0.5">
             {#if status}
               <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
             {/if}
-            <span class="truncate">
+            <span class="line-clamp-2">
               {[
                 status && formatLibraryStatus(status, kind),
                 ownership !== 'none' && OWNERSHIP_LABELS[ownership]

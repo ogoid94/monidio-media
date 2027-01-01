@@ -242,7 +242,7 @@ Applies to `movies/[id]`, `tv/[id]`, `anime/[anilistId]`, `actors/[id]`,
    `✓ {count}×`) sit in the episode's top header row next to the title rather than between the
    action buttons. Season pages use `SeasonMenu` (title that changes the season) and `SeasonActions` (progress
    button, score, menu). Home uses `TitleRow` and `WeekStrip` (R114). Episodes
-   (`EpisodeRowCard`) are a checklist whose lines open; the next one shows its picture (R114).
+   (`EpisodeRowCard`) are a checklist whose lines open; the next one starts open (R114, R117).
 4. **Community ratings row**: only rating badges (TMDB + IMDb for Movies/TV, MAL + AniList
    for Anime) as `.glass-control` links. Trailer and Reddit move to §6.2 card 3.
 5. **Genres** as `.meta-chip`; synopsis below.

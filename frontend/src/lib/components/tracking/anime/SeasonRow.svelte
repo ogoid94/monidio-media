@@ -2,11 +2,12 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import ProgressBar from '$lib/components/tracking/ProgressBar.svelte';
 
-  /** One season: a link to its page, or a button that opens its parts when `href` is empty. */
+  /** One season in a list: a link to its page, or a button that opens its parts when `href` is empty.
+   * It shows a tick when it is watched; only a season in progress has a progress line. */
   /** Null for an entry that is not a numbered season. */
   export let number: number | null;
   export let name: string;
-  export let detail: string;
+  export let year: string | null | undefined = null;
   export let posterUrl: string | null = null;
   export let href: string | null = null;
   export let expanded = false;
@@ -15,6 +16,17 @@
   export let total = 0;
   export let completed = false;
   export let note: string | null | undefined = null;
+  export let you: number | null | undefined = null;
+  /** One score of a site, such as "8.1" or "77%". */
+  export let score: string | null = null;
+
+  $: done = completed || (total > 0 && watched >= total);
+  $: started = !done && total > 0 && watched > 0;
+  $: episodes = started
+    ? `${watched} of ${total} episodes`
+    : total > 0
+      ? `${total} ${total === 1 ? 'episode' : 'episodes'}`
+      : 'Episodes';
 </script>
 
 <svelte:element
@@ -25,10 +37,10 @@
   on:click
   role={href ? undefined : 'button'}
   tabindex="0"
-  class="w-full p-3.5 sm:p-4 text-left flex items-center gap-3.5 group hover:bg-white/[0.03] transition-colors"
+  class="season-row group"
 >
   <div
-    class="w-12 h-[72px] rounded-[6px] overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center text-[10px] text-slate-500 shrink-0"
+    class="w-[58px] aspect-[2/3] rounded-[6px] overflow-hidden bg-[#181213] flex items-center justify-center text-xs text-slate-400 shrink-0"
   >
     {#if posterUrl}
       <img src={posterUrl} alt="" loading="lazy" class="w-full h-full object-cover" />
@@ -37,41 +49,42 @@
     {/if}
   </div>
 
-  <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center gap-x-6 gap-y-1.5">
-    <div class="min-w-0 flex-1 space-y-1">
-      <div class="flex items-center gap-2">
-        <span
-          class="text-sm sm:text-base font-bold text-slate-100 group-hover:text-accent-300 transition-colors truncate"
-        >
-          {name}
-        </span>
-        {#if current}<span class="current-badge shrink-0">Current</span>{/if}
+  <div class="min-w-0 flex-1 space-y-0.5">
+    <p
+      class="text-base font-semibold line-clamp-2 transition-colors group-hover:text-accent-300 {current
+        ? 'text-accent-300'
+        : 'text-slate-100'}"
+    >
+      {name}{#if current}<span class="sr-only">{' '}(this page)</span>{/if}
+    </p>
+    <p class="text-sm md:text-xs text-slate-400">{[year, episodes].filter(Boolean).join(' · ')}</p>
+    {#if you != null || score}
+      <p class="text-sm md:text-xs font-semibold text-slate-400">
+        {#if you != null}<span class="text-amber-400"><span class="sr-only">Your score</span> ★ {you}</span>{score ? ' · ' : ''}{/if}{score ?? ''}
+      </p>
+    {/if}
+    {#if started}
+      <div class="pt-1.5">
+        <ProgressBar current={watched} {total} status="watching" showText={false} compact />
       </div>
-      <p class="text-xs text-slate-400">{detail}</p>
-      {#if total > 0 && watched > 0}
-        <div class="pt-0.5 w-full max-w-[14rem]">
-          <ProgressBar
-            current={watched}
-            {total}
-            status={completed || watched >= total ? 'completed' : 'watching'}
-            showText
-            compact
-          />
-        </div>
-      {/if}
-      {#if note}
-        <p class="text-[11px] text-amber-400">{note}</p>
-      {/if}
-    </div>
-    {#if $$slots.default}
-      <div class="flex items-center gap-x-3.5 gap-y-1 flex-wrap shrink-0"><slot /></div>
+    {/if}
+    {#if note}
+      <p class="text-xs text-amber-400">{note}</p>
     {/if}
   </div>
 
-  <Icon
-    name={href ? 'chevron-right' : 'chevron-down'}
-    className="w-4 h-4 shrink-0 text-slate-500 group-hover:text-accent-300 transition-transform {expanded
-      ? 'rotate-180'
-      : ''}"
-  />
+  {#if done}
+    <span class="season-done" title="Watched">
+      <Icon name="check" className="w-5 h-5" />
+      <span class="sr-only">Watched</span>
+    </span>
+  {/if}
+  {#if !done || !href}
+    <Icon
+      name={href ? 'chevron-right' : 'chevron-down'}
+      className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-accent-300 transition-transform {expanded
+        ? 'rotate-180'
+        : ''}"
+    />
+  {/if}
 </svelte:element>

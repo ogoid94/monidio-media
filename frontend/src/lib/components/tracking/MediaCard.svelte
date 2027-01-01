@@ -224,7 +224,7 @@
           class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#33191e] via-[#241b1d] to-[#181213] gap-2"
         >
           <div
-            class="w-11 h-11 rounded-[6px] bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
+            class="w-11 h-11 squircle bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
           >
             <Icon name={KINDS[kind].icon} className="w-5 h-5" />
           </div>
@@ -240,7 +240,7 @@
         <span
           data-on-dark
           title={formatLibraryStatus(status, kind)}
-          class="absolute top-2 left-2 h-6 px-2.5 rounded-[4px] hidden md:inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#120e0f]/85 border border-white/15"
+          class="absolute top-2 left-2 h-6 px-2.5 squircle-sm hidden md:inline-flex items-center gap-1.5 text-[10px] leading-none font-semibold text-slate-100 bg-[#120e0f]/85 border border-white/15"
         >
           <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
           <span>{formatLibraryStatus(status, kind)}</span>
@@ -253,7 +253,7 @@
           data-on-dark
           class="absolute left-2 {hasProgressBar
             ? 'bottom-2.5'
-            : 'bottom-2'} h-6 px-2 rounded-[4px] bg-[#120e0f]/85 border border-white/15 hidden md:inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
+            : 'bottom-2'} h-6 px-2 squircle-sm bg-[#120e0f]/85 border border-white/15 hidden md:inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
         >
           #{rank}
         </span>
@@ -263,7 +263,7 @@
       {#if ownership !== 'none' && rank == null}
         <span
           data-on-dark
-          class="absolute left-2 bottom-2 h-6 px-2.5 rounded-[4px] border hidden md:inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
+          class="absolute left-2 bottom-2 h-6 px-2.5 squircle-sm border hidden md:inline-flex items-center text-[10px] font-semibold leading-none {ownership ===
           'owned'
             ? 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200'
             : 'bg-amber-950/90 border-amber-400/40 text-amber-200'}"
@@ -278,7 +278,7 @@
           data-on-dark
           class="absolute right-2 {hasProgressBar
             ? 'bottom-2.5'
-            : 'bottom-2'} h-6 px-2 rounded-[4px] bg-rose-600/90 border border-white/20 inline-flex items-center text-[10px] font-bold text-white leading-none"
+            : 'bottom-2'} h-6 px-2 squircle-sm bg-rose-600/90 border border-white/20 inline-flex items-center text-[10px] font-bold text-white leading-none"
         >
           18+
         </span>
@@ -288,7 +288,7 @@
       {#if selectable}
         <span
           data-on-dark
-          class="absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center text-xs leading-none font-bold transition-colors {selected
+          class="absolute top-2 right-2 w-6 h-6 squircle border flex items-center justify-center text-xs leading-none font-bold transition-colors {selected
             ? 'bg-accent-500 border-accent-300 text-white'
             : 'bg-[#120e0f]/80 border-white/30 text-transparent'}"
         >

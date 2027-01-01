@@ -233,7 +233,7 @@
         {#each slides as item, i (item.key)}
           <button
             type="button"
-            class="group h-8 px-1 flex items-center rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50"
+            class="group h-8 px-1 flex items-center squircle-sm outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50"
             aria-label="Show {item.title}"
             aria-current={i === index ? 'true' : undefined}
             title={item.title}

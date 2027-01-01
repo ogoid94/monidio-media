@@ -70,7 +70,7 @@
                 <span class="text-slate-400">({user.display_name})</span>
               {/if}
               {#if user.is_admin}
-                <span class="font-bold uppercase px-1.5 py-0.5 rounded text-[10px] bg-sky-500/15 text-sky-300 border border-sky-400/35">
+                <span class="font-bold uppercase px-1.5 py-0.5 squircle-sm text-[10px] bg-sky-500/15 text-sky-300 border border-sky-400/35">
                   Admin
                 </span>
               {/if}
@@ -80,7 +80,7 @@
                 </span>
               {/if}
               {#if user.is_disabled}
-                <span class="font-bold uppercase px-1.5 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-300 border border-rose-400/35">
+                <span class="font-bold uppercase px-1.5 py-0.5 squircle-sm text-[10px] bg-rose-500/15 text-rose-300 border border-rose-400/35">
                   Disabled
                 </span>
               {/if}
@@ -122,7 +122,7 @@
 
   {#if confirmDeleteUser}
     <div
-      class="p-4 rounded-[6px] bg-rose-950/50 border border-rose-500/50 space-y-3"
+      class="p-4 squircle bg-rose-950/50 border border-rose-500/50 space-y-3"
       role="alertdialog"
       aria-labelledby="delete-user-title"
     >
@@ -142,7 +142,7 @@
           type="button"
           disabled={deletingUser}
           on:click={deleteUser}
-          class="px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50"
+          class="px-3 py-1.5 squircle text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50"
         >
           {deletingUser ? 'Deleting...' : 'Yes, Permanently Delete User'}
         </button>

@@ -244,7 +244,7 @@
               Continue Watching <Icon name="chevron-right" className="section-link-arrow" />
             </a>
           </h2>
-          <span class="px-2 py-0.5 rounded-[4px] bg-accent-500/20 border border-accent-400/30 text-accent-300 text-xs font-semibold">
+          <span class="px-2 py-0.5 squircle-sm bg-accent-500/20 border border-accent-400/30 text-accent-300 text-xs font-semibold">
             {visibleWatchingItems.length}
           </span>
         </div>
@@ -316,7 +316,7 @@
             {@const href = mediaHref(ev)}
             <a
               {href}
-              class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-accent-400/40 transition-all group rounded-[6px]"
+              class="glass-inset p-2.5 flex items-center justify-between gap-3 text-xs hover:border-accent-400/40 transition-all group squircle"
             >
               <div class="flex items-center gap-3 min-w-0">
                 <Cover
@@ -330,7 +330,7 @@
                     {ev.title}
                   </p>
                   {#if epCode(ev.season_number, ev.episode_number)}
-                    <span class="inline-block px-1.5 py-0.5 rounded bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-bold">
+                    <span class="inline-block px-1.5 py-0.5 squircle-sm bg-accent-500/15 border border-accent-400/30 text-accent-300 text-[10px] font-bold">
                       {epCode(ev.season_number, ev.episode_number)}
                     </span>
                   {:else}
@@ -359,8 +359,8 @@
 
       {#if calendarLoading}
         <div class="space-y-2 animate-pulse py-1">
-          <div class="h-14 glass-card rounded-[6px]"></div>
-          <div class="h-14 glass-card rounded-[6px]"></div>
+          <div class="h-14 glass-card squircle"></div>
+          <div class="h-14 glass-card squircle"></div>
         </div>
       {:else if upcomingReleases.length === 0}
         <div class="py-10 text-center space-y-1">

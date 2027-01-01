@@ -10,7 +10,7 @@
   >
     {#each $toast as item (item.id)}
       <div
-        class="pointer-events-auto rounded-[6px] pl-4 pr-2 py-1.5 flex items-center justify-between gap-3 shadow-xl border {item.type === 'success'
+        class="pointer-events-auto squircle pl-4 pr-2 py-1.5 flex items-center justify-between gap-3 shadow-xl border {item.type === 'success'
           ? 'bg-emerald-50 border-emerald-200 text-emerald-950 dark:border-emerald-400/40 dark:bg-emerald-950 dark:text-emerald-100'
           : item.type === 'error'
             ? 'bg-rose-50 border-rose-200 text-rose-950 dark:border-rose-400/45 dark:bg-rose-950 dark:text-rose-100'
@@ -36,7 +36,7 @@
                 toast.dismiss(item.id);
                 await act?.onClick();
               }}
-              class="h-9 px-3 rounded-[6px] text-xs font-semibold bg-slate-900/10 hover:bg-slate-900/15 text-slate-900 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white transition-colors"
+              class="h-9 px-3 squircle text-xs font-semibold bg-slate-900/10 hover:bg-slate-900/15 text-slate-900 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white transition-colors"
             >
               {item.action.label}
             </button>

@@ -49,7 +49,11 @@ Before modifying any file in `frontend/src/`, adhere strictly to these rules:
 - **Theme**: warm black (`#120e0f`) and warm white modes via `html.dark` / `html.light` (`Device | Light | Dark`, R69, R98). Flat surfaces, no glows; blur only on floating chrome.
 - **Colours** (`tailwind.config.js`): `accent` is crimson (400 `#f2415a`, 500 `#d62a43`, 600 `#c9233c`; white text needs 500 or darker), `slate` is a warm grey. A filled `accent` means selected or the main action, a switched-on button is a lighter neutral, `rose` means danger.
 - **Typography**: Archivo. Page titles and the featured title are wide (`font-stretch` 115–118%) and black. Labels are in sentence case. Monospace only for key caps and technical values on the Admin page.
-- **Corners**: 6 px, 4 px for badges and menu rows.
+- **Corners**: squircles for buttons, tabs, fields, menus and cards (`.squircle`), smaller ones for
+  labels and the tabs inside a strip (`.squircle-sm`). The classes of 2.x that draw a control already have
+  them. Sizes: `--squircle` and `--squircle-sm` in `app.css`. Browsers without `corner-shape` (Safari,
+  Firefox) show round corners instead. Artwork keeps plain 6 px corners; switches, progress bars and
+  dots stay round.
 
 ### 2.2 Unified Component Classes (`@layer components`)
 
@@ -125,7 +129,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   browser remembers it (`menuCollapsed` in `stores/preferences.ts`).
 - `--panel-width` on `.app-shell` is its width (0 on phones). Anything that spans the page uses
   `calc(100vw - var(--panel-width))`.
-- The active link has a crimson tint and a 3 px line. Rows are lower in windows up to 720 px high.
+- The active link has a crimson tint. Rows are lower in windows up to 720 px high.
 
 ### 4.3 Phones (`MobileNav.svelte`)
 
@@ -133,7 +137,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   opens a sheet with everything else. The page behind doesn't scroll while it is open.
 - The open section has a tinted pill behind its icon.
 - The header has the logo and a search field over the width; the name is only in More and on computers.
-- Tabs under a page title are words with a crimson line (`.line-tabs`). Controls above a list stand
+- Tabs under a page title stand without a box; the open one is a tinted squircle (`.page-tabs`). Controls above a list stand
   in one row that scrolls sideways (`.control-row`, or `.rail` in `SectionPage`), without a card
   (`.flat-phone`), so that the titles start high on the screen.
 - The sections of a title's page have a line between them instead of a box around each

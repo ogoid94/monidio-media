@@ -56,7 +56,7 @@
       href={item.path}
       on:click={(e) => openTab(e, item.path)}
       aria-current={active ? 'page' : undefined}
-      class="relative flex flex-col items-center justify-center flex-1 h-12 rounded-[6px] touch-manipulation transition-colors {active
+      class="relative flex flex-col items-center justify-center flex-1 h-12 squircle touch-manipulation transition-colors {active
         ? 'text-accent-400'
         : 'text-slate-400 hover:text-slate-200'}"
     >
@@ -71,7 +71,7 @@
   <button
     type="button"
     on:click={toggleDrawer}
-    class="relative flex flex-col items-center justify-center flex-1 h-12 rounded-[6px] touch-manipulation transition-colors {isDrawerOpen
+    class="relative flex flex-col items-center justify-center flex-1 h-12 squircle touch-manipulation transition-colors {isDrawerOpen
       ? 'text-white'
       : isMoreActive
         ? 'text-accent-400'
@@ -101,7 +101,7 @@
           <a
             href={item.path}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-sm font-medium border transition-colors {active
+            class="flex items-center gap-2.5 h-11 px-3 squircle text-sm font-medium border transition-colors {active
               ? 'bg-accent-500/15 border-accent-400/30 text-white'
               : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.07]'}"
           >
@@ -115,7 +115,7 @@
           <a
             href={item.path}
             aria-current={active ? 'page' : undefined}
-            class="flex items-center gap-2.5 h-11 px-3 rounded-[6px] text-sm font-medium border transition-colors {active
+            class="flex items-center gap-2.5 h-11 px-3 squircle text-sm font-medium border transition-colors {active
               ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-400/35 text-amber-100'
               : 'bg-amber-500/[0.05] border-amber-400/15 text-amber-200/90 hover:bg-amber-500/10'}"
           >
@@ -141,7 +141,7 @@
           href={$currentUser?.logout_url ?? '/cdn-cgi/access/logout'}
           rel="external"
           on:click={handleLogout}
-          class="w-full h-10 flex items-center justify-center gap-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 rounded-[6px] transition-colors"
+          class="w-full h-10 flex items-center justify-center gap-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 squircle transition-colors"
         >
           <Icon name="logout" className="w-4 h-4" />
           <span class="truncate">Sign out ({$currentUser?.email ?? 'Cloudflare Access'})</span>

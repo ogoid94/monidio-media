@@ -214,7 +214,7 @@
           type="button"
           aria-label="AniBridge dataset details"
           on:click={() => (showDatasetTooltip = !showDatasetTooltip)}
-          class="w-6 h-6 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/10 inline-flex items-center justify-center text-[11px] font-bold transition-colors"
+          class="w-6 h-6 squircle bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/10 inline-flex items-center justify-center text-[11px] font-bold transition-colors"
         >
           i
         </button>
@@ -223,7 +223,7 @@
           <div class="glass-popover absolute left-0 sm:left-auto sm:right-0 top-8 z-30 w-64 p-3 text-[11px] text-slate-300 space-y-1">
             <div class="font-semibold text-accent-300 flex items-center justify-between">
               <span>AniBridge Dataset</span>
-              <span class="uppercase text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10">
+              <span class="uppercase text-[10px] px-1.5 py-0.5 squircle-sm bg-white/[0.06] border border-white/10">
                 {comparison.dataset_status.state}
               </span>
             </div>
@@ -240,7 +240,7 @@
   </div>
 
   {#if comparison?.dataset_status.state === 'degraded' && comparison.dataset_status.last_refresh_error}
-    <div class="p-3.5 rounded-[6px] bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
+    <div class="p-3.5 squircle bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
       Last AniBridge dataset refresh failed ({comparison.dataset_status.last_refresh_error}); using cached mappings.
     </div>
   {/if}
@@ -251,7 +251,7 @@
       <span>Loading seasons and episode mappings...</span>
     </div>
   {:else if error}
-    <div class="p-4 rounded-[6px] bg-rose-500/10 border border-rose-400/30 text-xs text-rose-300">
+    <div class="p-4 squircle bg-rose-500/10 border border-rose-400/30 text-xs text-rose-300">
       {error}
     </div>
   {:else if comparison}

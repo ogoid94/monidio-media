@@ -45,7 +45,7 @@
           aria-label={collapsed ? item.label : undefined}
           aria-current={active ? 'page' : undefined}
           class="panel-link group {active
-            ? 'text-white bg-accent-500/15 shadow-[inset_3px_0_0_#f2415a]'
+            ? 'text-white bg-accent-500/15'
             : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'}"
         >
           <Icon

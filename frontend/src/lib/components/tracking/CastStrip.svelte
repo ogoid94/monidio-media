@@ -19,7 +19,7 @@
         <svelte:element
           this={c.id ? 'a' : 'div'}
           href={c.id ? `/actors/${c.id}` : undefined}
-          class="w-28 sm:w-32 md:w-[152px] shrink-0 glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group"
+          class="w-28 sm:w-32 md:w-[152px] shrink-0 glass-card-interactive  overflow-hidden flex flex-col group"
         >
           <div class="aspect-[3/4] bg-[#181213] relative overflow-hidden">
             {#if c.profile_path}

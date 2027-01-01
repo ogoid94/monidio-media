@@ -8,7 +8,7 @@
   export let size: 'w200' | 'w300' | 'w500' = 'w200';
   export let alt = '';
   /** Width, height and corners. */
-  export let className = 'w-12 h-16 rounded-[6px]';
+  export let className = 'w-12 h-16 squircle';
   export let imageClass = '';
 
   let failedUrl: string | null = null;

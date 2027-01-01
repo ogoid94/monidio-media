@@ -235,7 +235,7 @@
               </div>
               {#if comp.difference != null}
                 <span
-                  class="px-2.5 py-1 rounded-[6px] text-xs font-bold border {comp.difference > 0
+                  class="px-2.5 py-1 squircle text-xs font-bold border {comp.difference > 0
                     ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
                     : comp.difference < 0
                       ? 'bg-rose-500/15 text-rose-300 border-rose-400/35'

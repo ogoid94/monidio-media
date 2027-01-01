@@ -316,7 +316,7 @@
         />
         <button
           type="submit"
-          class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 rounded-[4px] bg-white/[0.08] hover:bg-accent-600 text-slate-200 hover:text-white text-[11px] font-semibold transition-colors"
+          class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 squircle-sm bg-white/[0.08] hover:bg-accent-600 text-slate-200 hover:text-white text-[11px] font-semibold transition-colors"
         >
           Search
         </button>
@@ -371,7 +371,7 @@
                     <button
                       type="button"
                       on:click={() => (season = active ? '' : s.id)}
-                      class="p-2.5 rounded-[6px] border text-center transition-all flex flex-col items-center gap-0.5 {active
+                      class="p-2.5 squircle border text-center transition-all flex flex-col items-center gap-0.5 {active
                         ? 'glass-control-active'
                         : 'bg-white/[0.03] border-white/[0.08] text-slate-300 hover:bg-white/[0.07]'}"
                     >
@@ -400,7 +400,7 @@
                             yearTo = yr;
                           }
                         }}
-                        class="px-2 py-0.5 rounded-[6px] text-[11px] font-semibold border transition-colors {isExactYear
+                        class="px-2 py-0.5 squircle-sm text-[11px] font-semibold border transition-colors {isExactYear
                           ? 'glass-control-active'
                           : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'}"
                       >

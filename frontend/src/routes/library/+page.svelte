@@ -25,7 +25,7 @@
 <section class="space-y-4 md:space-y-6">
   <div class="page-header">
     <h1 class="page-title">Library</h1>
-    <SegmentedTabs className="line-tabs" label="Section" tabs={kindTabs($visibleKinds)} bind:value={kind} on:change={syncUrl} />
+    <SegmentedTabs className="page-tabs" label="Section" tabs={kindTabs($visibleKinds)} bind:value={kind} on:change={syncUrl} />
   </div>
 
   <LibraryView

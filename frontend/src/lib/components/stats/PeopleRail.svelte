@@ -36,7 +36,7 @@
         <svelte:element
           this={person.person_id ? 'a' : 'div'}
           href={person.person_id ? `/actors/${person.person_id}` : undefined}
-          class="w-[152px] sm:w-[168px] shrink-0 glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group hover:-translate-y-0.5"
+          class="w-[152px] sm:w-[168px] shrink-0 glass-card-interactive  overflow-hidden flex flex-col group hover:-translate-y-0.5"
         >
           <div class="aspect-[3/4] bg-[#181213] relative overflow-hidden">
             {#if tmdbImageUrl(person.profile_path, 'w300')}
@@ -55,7 +55,7 @@
             <div class="absolute inset-0 bg-gradient-to-t from-[#0c0909]/85 via-transparent to-transparent pointer-events-none"></div>
             <span
               data-on-dark
-              class="absolute bottom-2 left-2 h-6 px-2 rounded-[4px] bg-[#120e0f]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
+              class="absolute bottom-2 left-2 h-6 px-2 squircle-sm bg-[#120e0f]/85 border border-white/15 inline-flex items-center text-[10px] font-bold text-slate-100 leading-none"
             >
               #{idx + 1}
             </span>

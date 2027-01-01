@@ -52,7 +52,7 @@
   <div class="page-header">
     <h1 class="page-title">{title}</h1>
     <SegmentedTabs
-      className="line-tabs"
+      className="page-tabs"
       label="{title} views"
       tabs={modes}
       value={mode}

@@ -230,7 +230,7 @@
             <div class="flex items-center justify-between text-xs">
               <span class="text-slate-400">Theatrical Return</span>
               <span
-                class="px-2 py-0.5 rounded-[6px] text-[11px] font-bold {roiRatio >= 1
+                class="px-2 py-0.5 squircle-sm text-[11px] font-bold {roiRatio >= 1
                   ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-300'
                   : 'bg-amber-500/15 border border-amber-400/35 text-amber-300'}"
               >
@@ -275,7 +275,7 @@
             <a
               href="/movies/{part.tmdb_id}"
               aria-current={isCurrent ? 'page' : undefined}
-              class="glass-card-interactive !rounded-[6px] overflow-hidden flex flex-col group {isCurrent
+              class="glass-card-interactive  overflow-hidden flex flex-col group {isCurrent
                 ? '!border-accent-400/60 ring-1 ring-accent-500/40'
                 : 'hover:-translate-y-1'}"
             >
@@ -292,7 +292,7 @@
                   </div>
                 {/if}
                 {#if isCurrent}
-                  <span class="hidden md:inline absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-accent-600 border border-white/25 text-white font-bold text-[9px] uppercase">
+                  <span class="hidden md:inline absolute top-2 left-2 px-2 py-0.5 squircle-sm bg-accent-600 border border-white/25 text-white font-bold text-[9px] uppercase">
                     Current
                   </span>
                 {/if}

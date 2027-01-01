@@ -6,7 +6,7 @@
 
   const shortLabel = (n: number) => (n === 0 ? 'Specials' : `S${n}`);
   const linkClass =
-    'px-2.5 py-1.5 sm:py-0.5 rounded-[4px] text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium';
+    'px-2.5 py-1.5 sm:py-0.5 squircle-sm text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors font-medium';
 
   $: sorted = [...seasons].sort((a, b) => a.season_number - b.season_number);
   $: index = sorted.findIndex((s) => s.season_number === current);

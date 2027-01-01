@@ -101,7 +101,7 @@
             <slot name="title-inline" />
           </h1>
           {#if isAdult}
-            <span class="px-2 py-0.5 rounded-[6px] bg-rose-600/80 border border-white/20 text-xs font-bold text-white shadow-sm">
+            <span class="px-2 py-0.5 squircle-sm bg-rose-600/80 border border-white/20 text-xs font-bold text-white shadow-sm">
               18+
             </span>
           {/if}

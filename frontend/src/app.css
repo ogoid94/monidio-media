@@ -20,6 +20,8 @@
     --hero-fade-mid: rgba(30, 24, 25, 0.72);
     --hero-fade-end: rgba(30, 24, 25, 0.25);
     --hero-fade-bottom: rgba(30, 24, 25, 0.45);
+    --squircle: 11px;
+    --squircle-sm: 8px;
     --text-xs: 0.75rem;
     --text-xs-line: 1rem;
     --text-sm: 0.875rem;
@@ -76,11 +78,50 @@
   }
 }
 
+@supports (corner-shape: superellipse(1.5)) {
+  :root {
+    --squircle: 18px;
+    --squircle-sm: 13px;
+  }
+}
+
 @layer components {
-  /* 1. Outer surface cards (14px radius, crisp hairline border, flat dark surface) */
+  /* 0. Shape: squircles for buttons, labels, tabs, fields and cards. The curve of a squircle starts
+     earlier, so it needs a larger radius; browsers without it (Safari, Firefox) get round corners. */
+  .squircle,
+  .glass-card,
+  .glass-card-interactive,
+  .glass-popover,
+  .glass-inset,
+  .glass-control,
+  .btn-primary-action,
+  .glass-input,
+  .menu-item,
+  .round-action,
+  .back-pill,
+  .season-pill,
+  .quick-add,
+  .rail-arrow,
+  .nav-pill,
+  .search-field,
+  .panel-link,
+  .carousel-button,
+  .control-row [role='switch'] {
+    border-radius: var(--squircle);
+    corner-shape: superellipse(1.5);
+  }
+  .squircle-sm,
+  .meta-chip,
+  .segment,
+  .filter-chip,
+  .current-badge {
+    border-radius: var(--squircle-sm);
+    corner-shape: superellipse(1.5);
+  }
+
+  /* 1. Outer surface cards (crisp hairline border, flat dark surface) */
   .glass-card {
     background-color: #1e1819;
-    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
@@ -91,7 +132,6 @@
       border-color 0.25s ease,
       background-color 0.25s ease;
     background-color: #1e1819;
-    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
   .glass-card-interactive:hover {
@@ -108,7 +148,6 @@
   /* 3. High-visibility frosted popovers & dropdowns */
   .glass-popover {
     background: #1e1819;
-    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.78);
     scroll-margin-bottom: 8rem;
@@ -117,13 +156,12 @@
   /* 4. Inset container wells (tracker bar, segmented switchers, form wells) */
   .glass-inset {
     background: rgba(24, 18, 19, 0.75);
-    border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.07);
   }
 
-  /* 5. Interactive controls (36px height, pill radius) */
+  /* 5. Interactive controls (36px height) */
   .glass-control {
-    @apply h-9 px-4 rounded-[6px] text-xs font-semibold inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
+    @apply h-9 px-4 text-xs font-semibold inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
     background-color: #2a2122;
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: #e9e2e2;
@@ -138,7 +176,7 @@
   }
   /* 6. Primary call-to-action button (crisp solid accent, pill radius) */
   .btn-primary-action {
-    @apply h-9 px-4 rounded-[6px] text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
+    @apply h-9 px-4 text-xs font-semibold text-white inline-flex items-center justify-center gap-2 select-none touch-manipulation transition-colors duration-150 active:scale-[0.98];
     background-color: #c9233c;
     border: 1px solid rgba(255, 179, 188, 0.28);
   }
@@ -152,7 +190,7 @@
 
   /* 6b. Back / breadcrumb pill (readable above full-bleed hero backdrops) */
   .back-pill {
-    @apply relative z-30 inline-flex items-center gap-1 min-h-8 py-1 pl-2 pr-3.5 rounded-[6px] text-xs font-medium text-slate-200 backdrop-blur-md transition-colors;
+    @apply relative z-30 inline-flex items-center gap-1 min-h-8 py-1 pl-2 pr-3.5 text-xs font-medium text-slate-200 backdrop-blur-md transition-colors;
     background: rgba(18, 14, 15, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
@@ -162,7 +200,7 @@
   }
   /* Season links, over the same image: darker, because they hold red text */
   .season-pill {
-    @apply relative z-30 inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-xs;
+    @apply relative z-30 inline-flex items-center gap-1 px-2 py-1 text-xs;
     background: rgba(18, 14, 15, 0.85);
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
@@ -209,7 +247,7 @@
 
   /* 7. Metadata chips (genres, studios, companies, languages) */
   .meta-chip {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium text-slate-200/90 transition-colors;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-200/90 transition-colors;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
@@ -236,7 +274,7 @@
 
   /* Segmented tab (SegmentedTabs.svelte): finger-sized on phones */
   .segment {
-    @apply shrink-0 whitespace-nowrap h-9 sm:h-8 px-3 sm:px-3.5 rounded-[4px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150;
+    @apply shrink-0 whitespace-nowrap h-9 sm:h-8 px-3 sm:px-3.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150;
   }
 
   /* Narrow phones: the four tabs of a section still fit */
@@ -248,7 +286,7 @@
 
   /* Small selectable chip for filters */
   .filter-chip {
-    @apply inline-flex items-center gap-1 h-8 sm:h-7 px-3 sm:px-2.5 rounded-[4px] border text-[11px] font-medium touch-manipulation transition-colors duration-150;
+    @apply inline-flex items-center gap-1 h-8 sm:h-7 px-3 sm:px-2.5 border text-[11px] font-medium touch-manipulation transition-colors duration-150;
   }
   .filter-chip:not([aria-pressed='true']) {
     border-color: rgba(255, 255, 255, 0.09);
@@ -268,7 +306,7 @@
   }
 
   .current-badge {
-    @apply text-[10px] px-2 py-0.5 rounded-[4px] bg-accent-500/20 text-accent-300 border border-accent-400/35 font-bold uppercase;
+    @apply text-[10px] px-2 py-0.5 bg-accent-500/20 text-accent-300 border border-accent-400/35 font-bold uppercase;
   }
 
   /* Handles of the two-ended range slider */
@@ -281,7 +319,7 @@
 
   /* Round icon buttons */
   .round-action {
-    @apply w-10 h-10 sm:w-9 sm:h-9 rounded-[6px] border border-white/15 bg-white/[0.04] text-slate-200 inline-flex items-center justify-center touch-manipulation transition-colors duration-150 disabled:opacity-50;
+    @apply w-10 h-10 sm:w-9 sm:h-9 border border-white/15 bg-white/[0.04] text-slate-200 inline-flex items-center justify-center touch-manipulation transition-colors duration-150 disabled:opacity-50;
   }
   html.light .round-action {
     border-color: rgba(27, 19, 20, 0.15);
@@ -345,14 +383,11 @@
 
   /* 9. Form inputs & selects (16px on touch screens, see the end of this file) */
   .glass-input {
-    @apply rounded-[6px] px-3.5 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
+    @apply px-3.5 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none;
     background-color: #181213;
     color-scheme: dark;
     border: 1px solid rgba(255, 255, 255, 0.1);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  textarea.glass-input {
-    border-radius: 6px;
   }
   .glass-input:focus {
     background-color: #1c1516;
@@ -595,20 +630,21 @@ html.light .hover\:bg-white\/10:hover {
 @layer components {
   /* Row of a menu: finger-sized in the phone layout */
   .menu-item {
-    @apply w-full min-h-12 md:min-h-0 text-left px-3 md:px-2.5 py-2 rounded-[6px] text-sm md:text-xs flex items-center justify-between gap-3 border touch-manipulation transition-colors;
+    @apply w-full min-h-12 md:min-h-0 text-left px-3 md:px-2.5 py-2 text-sm md:text-xs flex items-center justify-between gap-3 border touch-manipulation transition-colors;
   }
   /* Menu from the bottom of the screen (Sheet.svelte) */
   .sheet {
     @apply space-y-3 p-4 overflow-y-auto;
     max-height: 82vh;
     padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-    border-radius: 12px 12px 0 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
     overscroll-behavior: contain;
   }
 
   /* Button on a poster card: beside the title on phones, on the poster on computers */
   .quick-add {
-    @apply w-9 h-9 rounded-full border inline-flex items-center justify-center touch-manipulation transition-colors;
+    @apply w-9 h-9 border inline-flex items-center justify-center touch-manipulation transition-colors;
     background-color: rgba(255, 255, 255, 0.05);
     border-color: rgba(255, 255, 255, 0.13);
   }
@@ -619,7 +655,8 @@ html.light .hover\:bg-white\/10:hover {
   @media (min-width: 1024px) {
     .quick-add,
     html.light .quick-add {
-      @apply w-6 h-6 rounded-full;
+      @apply w-6 h-6;
+      border-radius: var(--squircle-sm);
       color: #f5efee;
       background-color: rgba(18, 14, 15, 0.85);
       border-color: rgba(255, 255, 255, 0.2);
@@ -675,41 +712,38 @@ html.light .hover\:bg-white\/10:hover {
     }
     /* Tabs under a page title: words with a line below the open one, over the whole width */
     .page-header {
-      gap: 0.25rem;
+      gap: 0.5rem;
     }
     .page-title {
       font-size: 1.625rem;
       line-height: 2rem;
     }
-    .line-tabs[role='group'],
-    html.light .line-tabs[role='group'] {
+    .page-tabs[role='group'],
+    html.light .page-tabs[role='group'] {
       align-self: auto;
       flex: 1 0 calc(100% + 2rem);
       max-width: none;
       margin-inline: -1rem;
       padding: 0 1rem;
-      gap: 1.375rem;
+      gap: 0.125rem;
       background: none;
-      border-width: 0 0 1px;
+      border: 0;
       border-radius: 0;
     }
-    .line-tabs[role='group'] > .segment {
-      height: 2.75rem;
-      padding: 0;
+    .page-tabs[role='group'] > .segment {
+      height: 2.5rem;
+      padding: 0 0.75rem;
       font-size: 1rem;
-      border: 0;
-      border-bottom: 3px solid transparent;
-      border-radius: 0;
-      background: none;
+      border-color: transparent;
       box-shadow: none;
     }
-    .line-tabs[role='group'] > .segment[aria-pressed='true'] {
-      color: #f7f3f3;
-      border-color: #e0344f;
+    .page-tabs[role='group'] > .segment[aria-pressed='true'] {
+      color: #ff7d8c;
+      background: rgba(214, 42, 67, 0.2);
     }
-    html.light .line-tabs[role='group'] > .segment[aria-pressed='true'] {
-      color: #1b1314;
-      border-color: #c9233c;
+    html.light .page-tabs[role='group'] > .segment[aria-pressed='true'] {
+      color: #a81a31;
+      background: rgba(214, 42, 67, 0.16);
     }
     /* A card that is only a group of controls or rows needs no box here */
     .flat-phone,
@@ -742,7 +776,6 @@ html.light .hover\:bg-white\/10:hover {
     .control-row select,
     .control-row .glass-control {
       height: 2.25rem !important;
-      border-radius: 999px;
     }
     /* The order is changed more often than the rest */
     .control-row .sort-control {
@@ -750,14 +783,13 @@ html.light .hover\:bg-white\/10:hover {
       width: auto;
     }
     .control-row [role='switch'] {
-      @apply h-9 px-3 rounded-full border border-slate-500/30;
+      @apply h-9 px-3 border border-slate-500/30;
     }
     /* Chips in the row of filters */
     .rail > .filter-chip,
     .rail > .glass-control,
     .rail > .sort-control > * {
       height: 2.25rem;
-      border-radius: 999px;
       font-size: 14px;
     }
     .rail > .glass-control {
@@ -782,10 +814,10 @@ html.light .hover\:bg-white\/10:hover {
       background: #ffffff;
     }
     .nav-pill {
-      @apply inline-flex items-center justify-center w-14 h-7 rounded-full transition-colors;
+      @apply inline-flex items-center justify-center w-14 h-7 transition-colors;
     }
     .search-field {
-      @apply flex-1 min-w-0 h-10 px-3.5 flex items-center gap-2.5 rounded-full text-sm text-slate-400 whitespace-nowrap overflow-hidden;
+      @apply flex-1 min-w-0 h-10 px-3.5 flex items-center gap-2.5 text-sm text-slate-400 whitespace-nowrap overflow-hidden;
       background: #241d1e;
     }
     html.light .search-field {
@@ -814,7 +846,7 @@ html.light .hover\:bg-white\/10:hover {
     transition: width 0.2s ease-out;
   }
   .panel-link {
-    @apply relative flex items-center gap-3 h-10 px-[15px] rounded-[6px] text-sm font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
+    @apply relative flex items-center gap-3 h-10 px-[15px] text-sm font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
   }
   .fade-end {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
@@ -829,7 +861,7 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
   .carousel-button {
-    @apply w-8 h-8 inline-flex items-center justify-center rounded-[6px] text-slate-300 hover:text-white hover:bg-white/[0.08] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
+    @apply w-8 h-8 inline-flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/[0.08] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
   }
   /* Low windows: all links still fit */
   @media (max-height: 720px) {
@@ -926,7 +958,7 @@ html.light .hover\:bg-white\/10:hover {
       scrollbar-color: rgba(27, 19, 20, 0.22) transparent;
     }
     .rail-arrow {
-      @apply absolute z-20 top-[38%] -translate-y-1/2 w-11 h-11 rounded-full inline-flex items-center justify-center opacity-0;
+      @apply absolute z-20 top-[38%] -translate-y-1/2 w-11 h-11 inline-flex items-center justify-center opacity-0;
       color: #f5efee;
       background-color: rgba(18, 14, 15, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.22);

@@ -101,7 +101,7 @@
   <div class="md:hidden flex items-center shrink-0">
     <a
       href="/"
-      class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50 rounded-[6px] "
+      class="group inline-flex items-center gap-2.5 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50 squircle "
       aria-label="Monidio Media home"
       title="Monidio Media"
     >
@@ -165,7 +165,7 @@
               href="/admin"
               role="menuitem"
               on:click={() => (profileMenuOpen = false)}
-              class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-amber-300 hover:bg-white/[0.06] transition-colors"
+              class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-amber-300 hover:bg-white/[0.06] transition-colors"
             >
               <Icon name="admin" className="w-4 h-4 shrink-0" />
               <span>Admin</span>
@@ -176,7 +176,7 @@
             href="/settings"
             role="menuitem"
             on:click={() => (profileMenuOpen = false)}
-            class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
+            class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
           >
             <Icon name="settings" className="w-4 h-4 text-slate-400 shrink-0" />
             <span>Settings</span>
@@ -186,7 +186,7 @@
             href="/about"
             role="menuitem"
             on:click={() => (profileMenuOpen = false)}
-            class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
+            class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-slate-200 hover:bg-white/[0.06] transition-colors"
           >
             <Icon name="about" className="w-4 h-4 text-slate-400 shrink-0" />
             <span>About &amp; Shortcuts</span>
@@ -198,7 +198,7 @@
               rel="external"
               role="menuitem"
               on:click={handleLogout}
-              class="flex items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-xs font-medium text-rose-400 hover:bg-rose-500/15 transition-colors"
+              class="flex items-center gap-2.5 px-2.5 py-2 squircle text-xs font-medium text-rose-400 hover:bg-rose-500/15 transition-colors"
             >
               <Icon name="logout" className="w-4 h-4 shrink-0" />
               <span>Sign out</span>

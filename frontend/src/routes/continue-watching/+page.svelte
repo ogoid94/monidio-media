@@ -183,7 +183,7 @@
 
     <SegmentedTabs
       label="Section"
-      className="line-tabs"
+      className="page-tabs"
       tabs={kindTabs($visibleKinds.filter((k) => WATCHED_KINDS.includes(k)))}
       bind:value={kindFilter}
       on:change={() => {

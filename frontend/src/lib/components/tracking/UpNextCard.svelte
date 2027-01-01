@@ -37,7 +37,7 @@
       />
       {#if left}
         <span
-          class="absolute right-2 bottom-2.5 px-2 py-0.5 rounded-[4px] bg-black/75 text-[11px] font-semibold text-white"
+          class="absolute right-2 bottom-2.5 px-2 py-0.5 squircle-sm bg-black/75 text-[11px] font-semibold text-white"
         >
           {left}
         </span>

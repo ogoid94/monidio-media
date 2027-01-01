@@ -71,7 +71,7 @@
   {#if failed}
     <p class="text-xs text-slate-400">Could not load streaming services right now.</p>
   {:else if !offers}
-    <div class="h-9 w-48 max-w-full rounded-[6px] bg-white/[0.05] animate-pulse" aria-hidden="true"></div>
+    <div class="h-9 w-48 max-w-full squircle bg-white/[0.05] animate-pulse" aria-hidden="true"></div>
   {:else if groups.length === 0}
     <p class="text-xs text-slate-400">
       Not available to stream, rent or buy in {regionName(offers.region)} right now.

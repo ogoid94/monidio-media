@@ -65,7 +65,7 @@
       />
       {#if !isReleased}
         <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
-          <span class="text-[10px] font-semibold text-slate-200 bg-black/70 px-2 py-1 rounded-[6px] border border-white/15">
+          <span class="text-[10px] font-semibold text-slate-200 bg-black/70 px-2 py-1 squircle-sm border border-white/15">
             Unreleased
           </span>
         </div>
@@ -77,7 +77,7 @@
           class="absolute inset-0 bg-black/35 hover:bg-black/45 flex items-center justify-center transition-colors"
           aria-label="Reveal episode {episodeNumber} still"
         >
-          <span class="px-2.5 py-1 rounded-[4px] bg-black/75 border border-white/20 text-[10px] font-semibold text-white">
+          <span class="px-2.5 py-1 squircle-sm bg-black/75 border border-white/20 text-[10px] font-semibold text-white">
             Click to reveal
           </span>
         </button>
@@ -110,13 +110,13 @@
           </h3>
 
           {#if isWatched}
-            <span class="px-2 py-0.5 rounded-[6px] bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-semibold">
+            <span class="px-2 py-0.5 squircle-sm bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-semibold">
               {watchCount > 1 ? `✓ ${watchCount}×` : '✓ Watched'}
             </span>
           {/if}
 
           {#if isFirstUnreleased && daysLeft !== null}
-            <span class="px-2.5 py-0.5 rounded-[4px] bg-accent-500/15 border border-accent-400/35 text-accent-300 text-xs font-semibold">
+            <span class="px-2.5 py-0.5 squircle-sm bg-accent-500/15 border border-accent-400/35 text-accent-300 text-xs font-semibold">
               {#if daysLeft === 0}
                 Releases today
               {:else if daysLeft === 1}

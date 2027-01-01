@@ -126,7 +126,7 @@
             on:click={() => submitRating(n)}
             aria-label="Rate {n} out of 10"
             aria-pressed={rating === n}
-            class="h-14 sm:h-7 touch-manipulation inline-flex items-center justify-center rounded-[6px] text-3xl sm:text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
+            class="h-14 sm:h-7 touch-manipulation inline-flex items-center justify-center squircle text-3xl sm:text-base leading-none transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 {lit
               ? 'text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)] scale-110'
               : 'text-slate-600 hover:text-slate-400'}"
           >
@@ -141,7 +141,7 @@
             type="button"
             disabled={saving}
             on:click={() => submitRating(null)}
-            class="w-full py-3 sm:py-1.5 rounded-[6px] text-sm md:text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
+            class="w-full py-3 sm:py-1.5 squircle text-sm md:text-[11px] font-medium text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
           >
             Clear rating
           </button>

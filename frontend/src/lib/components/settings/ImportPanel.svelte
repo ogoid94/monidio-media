@@ -139,18 +139,18 @@
           type="file"
           accept={SOURCES[importSource].accept}
           on:change={handleFileChange}
-          class="glass-input w-full !py-1.5 file:mr-3 file:py-1 file:px-2.5 file:rounded-[6px] file:border-0 file:text-xs file:font-semibold file:bg-accent-500/20 file:text-accent-300"
+          class="glass-input w-full !py-1.5 file:mr-3 file:py-1 file:px-2.5 file:squircle file:border-0 file:text-xs file:font-semibold file:bg-accent-500/20 file:text-accent-300"
         />
       </div>
     </div>
 
     {#if uploadError}
-      <div class="p-3 rounded-[6px] bg-rose-500/15 border border-rose-400/35 text-xs text-rose-300">
+      <div class="p-3 squircle bg-rose-500/15 border border-rose-400/35 text-xs text-rose-300">
         {uploadError}
       </div>
     {/if}
     {#if uploadSuccess}
-      <div class="p-3 rounded-[6px] bg-emerald-500/15 border border-emerald-400/35 text-xs text-emerald-300">
+      <div class="p-3 squircle bg-emerald-500/15 border border-emerald-400/35 text-xs text-emerald-300">
         {uploadSuccess}
       </div>
     {/if}
@@ -176,7 +176,7 @@
     </div>
     <div class="flex items-center gap-2">
       {#if hasActiveImport}
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 squircle-sm text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
           <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
           Live
         </span>
@@ -196,7 +196,7 @@
       No import runs recorded yet.
     </div>
   {:else}
-    <div class="divide-y divide-white/[0.06] border border-white/[0.08] rounded-[6px] overflow-hidden bg-[#181213]/60">
+    <div class="divide-y divide-white/[0.06] border border-white/[0.08] squircle overflow-hidden bg-[#181213]/60">
       {#each importRuns as run (run.id)}
         {@const isExpanded = expandedRunId === run.id}
         <div class="transition-colors hover:bg-white/[0.02]">
@@ -233,7 +233,7 @@
 
             <!-- Right: Uniform Monochrome Metric Strip + Report Toggle -->
             <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-              <div class="w-full sm:w-auto grid grid-cols-3 sm:flex divide-x divide-white/[0.07] border border-white/[0.07] rounded-[6px] bg-black/30 text-[11px]">
+              <div class="w-full sm:w-auto grid grid-cols-3 sm:flex divide-x divide-white/[0.07] border border-white/[0.07] squircle bg-black/30 text-[11px]">
                 {#each [
                   { label: 'Imported', val: run.counts?.imported ?? 0 },
                   { label: 'Updated', val: run.counts?.updated ?? 0 },
@@ -270,13 +270,13 @@
           {#if isExpanded}
             <div class="px-4 pb-4 pt-3 border-t border-white/[0.06] bg-black/25 space-y-3 text-xs">
               {#if run.report?.error}
-                <div class="p-3 rounded-[6px] border border-rose-500/30 bg-rose-500/10 text-rose-200 text-[11px]">
+                <div class="p-3 squircle border border-rose-500/30 bg-rose-500/10 text-rose-200 text-[11px]">
                   {run.report.error}
                 </div>
               {/if}
 
               {#if run.report?.warnings?.length}
-                <div class="p-3 rounded-[6px] border border-amber-500/25 bg-amber-500/[0.07] space-y-1">
+                <div class="p-3 squircle border border-amber-500/25 bg-amber-500/[0.07] space-y-1">
                   {#each run.report.warnings as warning}
                     <p class="text-xs text-amber-200/90">{warning}</p>
                   {/each}
@@ -291,7 +291,7 @@
                 {#if group.items?.length}
                   <div class="space-y-1.5">
                     <span class="bento-label !text-[10px]">{group.label} ({group.items.length})</span>
-                    <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[6px] bg-black/30">
+                    <div class="max-h-44 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] squircle bg-black/30">
                       {#each group.items as item}
                         <div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-x-4 gap-y-1 text-[11px]">
                           <span class="font-medium text-slate-200">

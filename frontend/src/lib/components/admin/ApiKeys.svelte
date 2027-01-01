@@ -59,7 +59,7 @@
         <div class="glass-inset p-3.5 text-xs space-y-1">
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-white">{NAMES[key.api].name}</span>
-            <span class="px-2.5 py-1 rounded-[4px] font-medium border {STATUS[key.status].style}">
+            <span class="px-2.5 py-1 squircle-sm font-medium border {STATUS[key.status].style}">
               {STATUS[key.status].label}
             </span>
           </div>

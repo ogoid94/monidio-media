@@ -79,7 +79,7 @@
       aria-expanded={isOpen}
       class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white transition-colors group"
     >
-      <span class="w-7 h-7 rounded-[6px] bg-white/[0.06] border border-white/10 flex items-center justify-center group-hover:bg-white/10 transition-colors">
+      <span class="w-7 h-7 squircle bg-white/[0.06] border border-white/10 flex items-center justify-center group-hover:bg-white/10 transition-colors">
         <Icon
           name="chevron-right"
           className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-transform duration-200 {isOpen ? 'rotate-90' : ''}"
@@ -87,12 +87,12 @@
       </span>
       <span>{title}</span>
       {#if activeCount > 0}
-        <span class="px-2 py-0.5 rounded-[4px] text-[10px] font-bold bg-accent-500/20 border border-accent-400/35 text-accent-200">
+        <span class="px-2 py-0.5 squircle-sm text-[10px] font-bold bg-accent-500/20 border border-accent-400/35 text-accent-200">
           {activeCount} active
         </span>
       {/if}
       {#if hasPendingChanges}
-        <span class="px-2 py-0.5 rounded-[4px] text-[10px] font-medium bg-amber-500/15 border border-amber-400/35 text-amber-200">
+        <span class="px-2 py-0.5 squircle-sm text-[10px] font-medium bg-amber-500/15 border border-amber-400/35 text-amber-200">
           Unapplied
         </span>
       {/if}
@@ -127,7 +127,7 @@
         <button
           type="button"
           on:click={() => dispatch('removeChip', chip.id)}
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-medium bg-accent-500/15 border border-accent-400/30 text-accent-200 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-200 transition-colors"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 squircle-sm text-[11px] font-medium bg-accent-500/15 border border-accent-400/30 text-accent-200 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-200 transition-colors"
           title="Remove filter"
         >
           <span>{chip.label}</span>

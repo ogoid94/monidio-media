@@ -261,7 +261,7 @@
         <summary class="cursor-pointer py-1">
           {plural(connection.problem_count, 'title')} could not be matched completely
         </summary>
-        <ul class="mt-2 max-h-60 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] rounded-[6px]">
+        <ul class="mt-2 max-h-60 overflow-y-auto divide-y divide-white/[0.05] border border-white/[0.07] squircle">
           {#each problems as problem (problem.external_id + problem.title)}
             <li class="px-3 py-2 flex flex-col sm:flex-row sm:justify-between gap-x-4 gap-y-0.5">
               <span class="font-medium text-slate-200">{problem.title}</span>

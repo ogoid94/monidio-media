@@ -815,7 +815,7 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
   @media (min-width: 1024px) and (hover: hover) {
-    .quick-add:not([data-status]):not([data-shown]):not(:focus-visible) {
+    .quick-add:not([data-status]):not(:where([data-shown])):not(:focus-visible) {
       opacity: 0;
     }
     .group:hover .quick-add {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
+  import { api } from '$lib/api';
+  import { todayIso } from '$lib/utils/dates';
   import { visibleKinds } from '$lib/stores/preferences';
   import { TRACKING_NAV_ITEMS, catalogNavItems, isPathActive } from './NavLinks';
   import Icon from './Icons.svelte';
@@ -17,8 +19,36 @@
       isPathActive(item.path, $page.url.pathname)
     ) || $page.url.pathname.startsWith('/actors');
 
+  /** What waits behind a link, by path; kept from the last time while the new numbers load. */
+  let waiting: Record<string, string> = {};
+
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
+    if (isDrawerOpen) void countWaiting();
+  }
+
+  /** The numbers are an extra: without an answer the menu just has none. */
+  async function countWaiting() {
+    const today = todayIso();
+    const show = (path: string, text: string) => (waiting = { ...waiting, [path]: text });
+    await Promise.allSettled([
+      api.GET('/api/v1/library/time-left').then(({ data }) => {
+        if (data) show('/continue-watching', data.watching.titles ? `${data.watching.titles}` : '');
+      }),
+      api.GET('/api/v1/lists').then(({ data }) => {
+        if (data) show('/lists', `${data.length}`);
+      }),
+      api
+        .GET('/api/v1/calendar', {
+          params: { query: { view: 'list', start_date: today, end_date: today } }
+        })
+        .then(({ data }) => {
+          if (!data) return;
+          const titles = (data.items ?? []).filter((i) => !i.is_watched && $visibleKinds.includes(i.kind));
+          const count = new Set(titles.map((i) => i.media_id)).size;
+          show('/calendar', count ? `${count} today` : '');
+        })
+    ]);
   }
 
   /** The tab of the page you are on brings you back to its top. */
@@ -72,22 +102,25 @@
 <!-- Mobile "More" drawer -->
 {#if isDrawerOpen}
   <Sheet title="More" bare on:close={closeDrawer}>
-    <div class="space-y-3">
-      {#each [moreSections, TRACKING_NAV_ITEMS].filter((items) => items.length > 0) as items, i}
-        <div class="grid grid-cols-3 gap-2 {i > 0 ? 'pt-3 border-t border-white/[0.08]' : ''}">
-          {#each items as item (item.path)}
-            {@const active = isPathActive(item.path, $page.url.pathname)}
-            <a
-              href={item.path}
-              aria-current={active ? 'page' : undefined}
-              class="more-tile {active ? 'more-tile-on' : ''}"
-            >
-              <Icon name={item.icon} className="w-[22px] h-[22px]" />
-              <span>{item.label}</span>
-            </a>
-          {/each}
-        </div>
-      {/each}
-    </div>
+    {#each [moreSections, TRACKING_NAV_ITEMS].filter((items) => items.length > 0) as items, i}
+      <div class={i > 0 ? 'mt-4' : ''}>
+        {#each items as item (item.path)}
+          {@const active = isPathActive(item.path, $page.url.pathname)}
+          <a
+            href={item.path}
+            aria-current={active ? 'page' : undefined}
+            class="more-row {active ? 'more-row-on' : ''}"
+          >
+            <Icon name={item.icon} className="w-[22px] h-[22px] shrink-0" />
+            <span class="flex-1">{item.label}</span>
+            {#if waiting[item.path]}
+              <span class="text-sm {item.path === '/lists' ? 'text-slate-400' : 'text-accent-300'}">
+                {waiting[item.path]}
+              </span>
+            {/if}
+          </a>
+        {/each}
+      </div>
+    {/each}
   </Sheet>
 {/if}

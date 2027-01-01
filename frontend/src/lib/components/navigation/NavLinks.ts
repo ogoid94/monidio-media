@@ -5,6 +5,8 @@ export interface NavItem {
   label: string;
   /** Name in Icons.svelte. */
   icon: string;
+  /** Set for the sections, which have tabs of their own. */
+  kind?: MediaKind;
 }
 
 /** Home and the sections the user has not hidden. */
@@ -14,7 +16,8 @@ export function catalogNavItems(visible: MediaKind[]): NavItem[] {
     ...visible.map((kind) => ({
       path: KINDS[kind].path,
       label: KINDS[kind].section,
-      icon: KINDS[kind].icon
+      icon: KINDS[kind].icon,
+      kind
     }))
   ];
 }

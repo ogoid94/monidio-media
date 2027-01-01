@@ -1,16 +1,9 @@
-<script lang="ts" context="module">
-  export type SectionMode = 'discover' | 'trending' | 'for-you' | 'library';
-
-  export function parseMode(value: string | null): SectionMode | null {
-    return value === 'discover' || value === 'trending' || value === 'for-you' || value === 'library'
-      ? value
-      : null;
-  }
-</script>
-
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
+  import { openSection } from '$lib/stores/navigation';
   import type { LibraryStatus, MediaKind } from '$lib/utils/media';
+  import { SECTION_TABS, parseMode, type SectionMode } from '$lib/utils/sections';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import FilterPanel from './FilterPanel.svelte';
   import HideChips from './HideChips.svelte';
@@ -28,12 +21,18 @@
   export let showHideUnreleased = true;
   /** Filter by library status; not offered for books and board games. */
   export let showStatusFilter = true;
-  export let modes: { id: SectionMode; label: string }[] = [
-    { id: 'discover', label: 'Discover' },
-    { id: 'trending', label: 'Trending' },
-    { id: 'for-you', label: 'For You' },
-    { id: 'library', label: 'My Library' }
-  ];
+
+  $: modes = SECTION_TABS[kind];
+  // The side panel marks the open tab
+  $: openSection.set({ kind, mode });
+  onDestroy(() => openSection.set(null));
+
+  // A tab opened from the side panel while this page is already open
+  afterNavigate(({ from, to, type }) => {
+    if (type !== 'link' || from?.url.pathname !== to?.url.pathname) return;
+    const tab = parseMode(to?.url.searchParams.get('tab') ?? null);
+    if (tab && tab !== mode) dispatch('modeChange', tab);
+  });
 
   const dispatch = createEventDispatcher<{
     modeChange: SectionMode;

@@ -969,17 +969,31 @@ html.light .hover\:bg-white\/10:hover {
     color: #120e0f;
     background: #fbbf24;
   }
-  /* Places to go in the "More" menu */
-  .more-tile {
-    @apply flex flex-col items-center justify-center gap-1.5 h-[4.5rem] px-1 text-[13px] font-semibold text-center text-slate-200 bg-white/[0.06] transition-colors;
+  /* A line of a list without boxes: Administration, Settings, About (R126 to R128) */
+  .line-row {
+    @apply flex items-center gap-3 py-3 text-sm border-b border-slate-500/20;
+  }
+  .soft-tile {
+    background: #1e1819;
     border-radius: var(--squircle);
     corner-shape: superellipse(1.5);
   }
-  .more-tile-on {
-    color: #ff7d8c;
-    background: rgba(214, 42, 67, 0.2);
+  html.light .soft-tile {
+    background: #f5efee;
   }
-  html.light .more-tile-on {
+  /* Places to go in the "More" menu: one line each (R129) */
+  .more-row {
+    @apply flex items-center gap-3.5 h-12 px-1 font-semibold text-slate-200 border-b border-slate-500/20 touch-manipulation;
+  }
+  .more-row > svg {
+    @apply text-slate-400;
+  }
+  .more-row-on,
+  .more-row-on > svg {
+    color: #ff7d8c;
+  }
+  html.light .more-row-on,
+  html.light .more-row-on > svg {
     color: #a81a31;
   }
   /* Tabs of a page: words, and the open one in a tinted squircle */
@@ -1196,6 +1210,21 @@ html.light .hover\:bg-white\/10:hover {
   .panel-link {
     @apply relative flex items-center gap-3 h-10 px-[15px] text-sm font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
   }
+  /* Name of a symbol while the panel is collapsed */
+  .panel-hint {
+    @apply pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 whitespace-nowrap text-xs text-slate-100 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100;
+  }
+  /* Unfolds the tabs of a section below its link (R129) */
+  .panel-fold {
+    @apply absolute right-1 inset-y-0 w-8 inline-flex items-center justify-center text-slate-500 hover:text-white outline-none focus-visible:text-white focus-visible:ring-2 focus-visible:ring-accent-400/50;
+    border-radius: var(--squircle);
+  }
+  .panel-tabs {
+    @apply ml-6 pl-5 my-1 border-l border-slate-500/25;
+  }
+  .panel-tab {
+    @apply flex items-center h-8 text-sm outline-none transition-colors focus-visible:underline;
+  }
   .fade-end {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
@@ -1215,6 +1244,9 @@ html.light .hover\:bg-white\/10:hover {
   @media (max-height: 720px) {
     .panel-link {
       height: 2rem;
+    }
+    .panel-tab {
+      height: 1.625rem;
     }
   }
   @media (prefers-reduced-motion: reduce) {

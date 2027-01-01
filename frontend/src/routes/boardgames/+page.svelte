@@ -5,7 +5,8 @@
   import PresetChips from '$lib/components/ui/PresetChips.svelte';
   import type { BoardGameSubdomain } from '$lib/api';
   import AddBoardGame from '$lib/components/tracking/AddBoardGame.svelte';
-  import SectionPage, { type SectionMode } from '$lib/components/tracking/SectionPage.svelte';
+  import SectionPage from '$lib/components/tracking/SectionPage.svelte';
+  import { type SectionMode } from '$lib/utils/sections';
   import TitleResults from '$lib/components/tracking/TitleResults.svelte';
   import SearchInput from '$lib/components/ui/SearchInput.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
@@ -111,10 +112,6 @@
   kind="boardgame"
   title="Board Games"
   {mode}
-  modes={[
-    { id: 'discover', label: 'Browse' },
-    { id: 'library', label: 'My Library' }
-  ]}
   showStatusFilter={false}
   bind:libraryStatus
   on:modeChange={(e) => setUrlParams({ tab: e.detail === 'library' ? 'library' : null })}

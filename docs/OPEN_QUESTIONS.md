@@ -17,6 +17,7 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 | R115 | Clean look on computers | Chosen by Diogo ("All four"). **Covers:** the coloured corner with the status symbol replaces the "Plan to Watch" label, and one line with the year and the score replaces the lines with genres, votes and both scores. **Filters and tabs:** no boxes; the tabs stand on the left, and Filters and Shuffle (the sort order for video games) on the right. Hide is in the filter window. **Season page:** the scores of the episodes stand beside them from 1280 px. **Boxes:** none around Recent Activity, Upcoming, the progress and Next Up, nor around the controls of Library, Continue Watching and Calendar. |
 | R116 | Account menu on top | Chosen by Diogo out of five designs. The user's initial replaces the light/dark button and opens light or dark, Settings, Admin, About and Sign out, on phones and computers. More on phones only holds places to go. |
 | R117 | Open episode | Asked by Diogo: a click anywhere on an open episode closes it, except on its buttons. |
+| R118 | Less clutter on anime pages and covers | Asked for by Diogo. **Covers:** no place numbers ("#1") in Trending and Board Games; the order stays the same. Ranks from BoardGameGeek stay on a board game's own page. **Title pages:** the progress of a show or anime takes the whole width beside or below the cover. **Anime seasons:** the AniBridge version, date and refresh error are gone; the Admin page still shows failed syncs. |
 
 ### 2026-12-31 — Reel theme
 

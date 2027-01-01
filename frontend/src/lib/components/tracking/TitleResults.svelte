@@ -20,8 +20,6 @@
   export let emptyMessage: string;
   export let emptySubMessage: string | null = null;
   export let emptyActionLabel: string | null = null;
-  /** Number the cards, for trending lists. */
-  export let ranked = false;
 
   const dispatch = createEventDispatcher<{ emptyAction: void }>();
 
@@ -98,7 +96,7 @@
   on:loadMore={() => load(false)}
   on:emptyAction={() => dispatch('emptyAction')}
 >
-  {#each items as item, i (item.external_id)}
-    <MediaCard {...titleCard(item)} rank={ranked ? i + 1 : null} square={kind === 'boardgame'} />
+  {#each items as item (item.external_id)}
+    <MediaCard {...titleCard(item)} square={kind === 'boardgame'} />
   {/each}
 </ResultsGrid>

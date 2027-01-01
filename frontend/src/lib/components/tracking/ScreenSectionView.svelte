@@ -553,7 +553,7 @@
     on:emptyAction={resetFilters}
   >
     {#each items as item, i (item.tmdb_id || item.imdb_id || i)}
-      <MediaCard {...screenCard(item, section)} rank={mode === 'trending' ? i + 1 : null} />
+      <MediaCard {...screenCard(item, section)} />
     {/each}
   </ResultsGrid>
 </SectionPage>

@@ -48,7 +48,6 @@
   /** BGG or IGDB rating on a 0-10 scale. */
   export let score: number | null = null;
   export let isAdult = false;
-  export let rank: number | null = null;
   export let episodesWatched = 0;
   export let totalEpisodes: number | null = null;
   export let nextEpisode: { season_number?: number | null; episode_number: number } | null = null;
@@ -158,7 +157,7 @@
           ? `★ ${(imdbRating ?? tmdbRating ?? score ?? 0).toFixed(1)}`
           : '';
 
-  $: facts = [rank != null ? `#${rank}` : '', released, isUnreleased ? 'Soon' : scoreText]
+  $: facts = [released, isUnreleased ? 'Soon' : scoreText]
     .filter(Boolean)
     .join(' · ');
 

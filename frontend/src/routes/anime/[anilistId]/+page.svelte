@@ -195,14 +195,12 @@
       <!-- Overall Entry Progress Bar -->
       <svelte:fragment slot="progress">
         {#if !isMovieOrSingleStandalone && tracking?.library_entry && (anime.episodes || airedEpisodeCount)}
-          <div class="max-w-md">
-            <ProgressBar
-              current={episodesWatched}
-              total={anime.episodes ?? airedEpisodeCount}
-              status={tracking.library_entry.status ?? 'watching'}
-              showText={true}
-            />
-          </div>
+          <ProgressBar
+            current={episodesWatched}
+            total={anime.episodes ?? airedEpisodeCount}
+            status={tracking.library_entry.status ?? 'watching'}
+            showText={true}
+          />
         {/if}
       </svelte:fragment>
 

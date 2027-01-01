@@ -302,7 +302,6 @@
   <TitleResults
     kind="game"
     {query}
-    ranked={mode === 'trending'}
     emptyMessage="No video games found."
     emptyActionLabel={activeCount > 0 ? 'Reset Filters' : null}
     on:emptyAction={resetFilters}

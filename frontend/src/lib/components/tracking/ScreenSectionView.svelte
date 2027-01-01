@@ -193,9 +193,13 @@
     });
   }
 
-  function restoreState(urlMode: SectionMode | null): boolean {
+  /** Shows the last results again. With filters in the address only if they are the same ones. */
+  function restoreState(urlMode: SectionMode | null, hasUrlFilters: boolean): boolean {
     const saved = getDiscoverState(section);
     if (!saved || saved.items.length === 0 || (urlMode && urlMode !== saved.mode)) return false;
+    if (hasUrlFilters && JSON.stringify(buildQuery()) !== JSON.stringify(saved.appliedQueryParams)) {
+      return false;
+    }
     mode = parseMode(saved.mode) ?? 'discover';
     selectedGenres = saved.selectedGenres;
     excludedGenres = saved.excludedGenres ?? [];
@@ -420,7 +424,7 @@
     const urlMode = parseMode(sp.get('tab'));
     if (urlMode) mode = urlMode;
     const hasUrlFilters = mode === 'discover' && readUrlFilters(sp);
-    if (!hasUrlFilters && restoreState(urlMode)) return;
+    if (restoreState(urlMode, hasUrlFilters)) return;
     if (mode === 'discover' || mode === 'trending') load(true);
   });
 </script>

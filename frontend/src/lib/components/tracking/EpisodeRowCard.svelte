@@ -38,6 +38,8 @@
     ratingChange: void;
   }>();
 
+  // Some TMDB summaries contain a raw "&amp;"
+  $: summary = overview?.replace(/&amp;/g, '&');
   $: stillUrl = tmdbImageUrl(stillPath, 'w780');
 
   let open = false;
@@ -70,15 +72,29 @@
           ? `In ${daysLeft} days`
           : (date ?? 'Not out yet');
 
+  /** A click on the picture or the text opens and closes it too; its buttons and menus keep their own job. */
+  function toggleFromCard(e: MouseEvent) {
+    if (!big) return;
+    // The path, because a button may have replaced its icon (the target) by now
+    const inside = e.composedPath().slice(0, e.composedPath().indexOf(e.currentTarget!));
+    const control = 'button, a, input, select, label, .glass-popover';
+    if (inside.some((el) => el instanceof Element && el.matches(control))) return;
+    if (window.getSelection()?.toString()) return; // the user is selecting text
+    open = !open;
+  }
+
   function tick() {
     if (isWatched || !canMark) open = !open;
     else dispatch('logWatch', episodeNumber);
   }
 </script>
 
+<!-- The line with the name is the button for keyboards and screen readers -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
   id={`episode-${episodeNumber}`}
-  class="episode {big ? 'episode-big' : ''} {open ? 'focus-within:z-30' : ''}"
+  on:click={toggleFromCard}
+  class="episode {big ? 'episode-big cursor-pointer' : ''} {open ? 'focus-within:z-30' : ''}"
 >
   {#if big && stillUrl}
     <div class="episode-still">
@@ -175,7 +191,7 @@
             {/if}
           </div>
         {/if}
-        {#if overview}
+        {#if summary}
           {#if spoilerHidden}
             <button
               type="button"
@@ -185,7 +201,7 @@
               Show the summary
             </button>
           {:else}
-            <p class="text-xs text-slate-300 leading-relaxed">{overview}</p>
+            <p class="text-xs text-slate-300 leading-relaxed">{summary}</p>
           {/if}
         {/if}
         {#if isReleased}

@@ -56,12 +56,12 @@
       href={item.path}
       on:click={(e) => openTab(e, item.path)}
       aria-current={active ? 'page' : undefined}
-      class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[6px] touch-manipulation transition-colors {active
+      class="relative flex flex-col items-center justify-center flex-1 h-12 rounded-[6px] touch-manipulation transition-colors {active
         ? 'text-accent-400'
         : 'text-slate-400 hover:text-slate-200'}"
     >
       <Icon name={item.icon} className="w-5 h-5 mb-0.5 " />
-      <span class="text-[11.5px] font-semibold leading-tight whitespace-nowrap">{item.label}</span>
+      <span class="text-[12.5px] font-semibold leading-tight whitespace-nowrap">{item.label}</span>
     </a>
   {/each}
 
@@ -69,7 +69,7 @@
   <button
     type="button"
     on:click={toggleDrawer}
-    class="relative flex flex-col items-center justify-center flex-1 h-12 mx-0.5 rounded-[6px] touch-manipulation transition-colors {isDrawerOpen
+    class="relative flex flex-col items-center justify-center flex-1 h-12 rounded-[6px] touch-manipulation transition-colors {isDrawerOpen
       ? 'text-white'
       : isMoreActive
         ? 'text-accent-400'
@@ -81,7 +81,7 @@
       name={isDrawerOpen ? 'x' : 'menu'}
       className="w-5 h-5 mb-0.5"
     />
-    <span class="text-[11.5px] font-semibold leading-tight whitespace-nowrap">More</span>
+    <span class="text-[12.5px] font-semibold leading-tight whitespace-nowrap">More</span>
   </button>
 </nav>
 

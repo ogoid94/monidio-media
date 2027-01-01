@@ -24,14 +24,22 @@
     --text-xs-line: 1rem;
     --text-sm: 0.875rem;
     --text-sm-line: 1.25rem;
+    --text-base: 1rem;
+    --text-base-line: 1.5rem;
+    --text-lg: 1.125rem;
+    --text-lg-line: 1.75rem;
   }
   /* Larger text below the desktop layout; the smallest sizes are at the end of this file */
   @media (max-width: 1023px) {
     :root {
-      --text-xs: 0.8125rem;
-      --text-xs-line: 1.125rem;
-      --text-sm: 0.9375rem;
-      --text-sm-line: 1.375rem;
+      --text-xs: 0.875rem;
+      --text-xs-line: 1.25rem;
+      --text-sm: 1rem;
+      --text-sm-line: 1.5rem;
+      --text-base: 1.0625rem;
+      --text-base-line: 1.5rem;
+      --text-lg: 1.1875rem;
+      --text-lg-line: 1.75rem;
     }
   }
 
@@ -229,6 +237,13 @@
   /* Segmented tab (SegmentedTabs.svelte): finger-sized on phones */
   .segment {
     @apply shrink-0 whitespace-nowrap h-9 sm:h-8 px-3 sm:px-3.5 rounded-[4px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150;
+  }
+
+  /* Narrow phones: the four tabs of a section still fit */
+  @media (max-width: 389px) {
+    .segment {
+      padding-inline: 0.5rem;
+    }
   }
 
   /* Small selectable chip for filters */
@@ -662,6 +677,10 @@ html.light .hover\:bg-white\/10:hover {
   .panel-link {
     @apply relative flex items-center gap-3 h-10 px-[15px] rounded-[6px] text-sm font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-400/50;
   }
+  .fade-end {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
   .carousel-progress {
     animation: carousel-progress linear both;
   }
@@ -806,20 +825,23 @@ html.light .hover\:bg-white\/10:hover {
   }
 }
 
-/* Phones: no text below 12 px */
+/* Phones: no text below 13 px */
 @media (max-width: 1023px) {
   .text-\[9px\],
   .text-\[10px\],
   .current-badge {
-    font-size: 12px;
+    font-size: 13px;
   }
   .text-\[11px\],
   .filter-chip,
   .score-votes {
-    font-size: 12.5px;
+    font-size: 13.5px;
+  }
+  .text-\[13px\] {
+    font-size: 14.5px;
   }
   .\!text-\[10px\],
   .\!text-\[11px\] {
-    font-size: 12px !important;
+    font-size: 13px !important;
   }
 }

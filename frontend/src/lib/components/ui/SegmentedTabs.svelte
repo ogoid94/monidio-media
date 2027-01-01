@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string | number">
   import { createEventDispatcher, tick } from 'svelte';
+  import { edgeFade } from '$lib/utils/edgeFade';
   import Icon from '$lib/components/navigation/Icons.svelte';
 
   type Tab = {
@@ -39,6 +40,7 @@
 
 <div
   bind:this={strip}
+  use:edgeFade
   role="group"
   aria-label={label}
   class="glass-inset relative p-1 inline-flex items-center gap-1 self-start sm:self-auto overflow-x-auto overscroll-x-contain no-scrollbar max-w-full {className}"

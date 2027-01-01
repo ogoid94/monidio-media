@@ -91,7 +91,7 @@
         {/if}
         <a
           href={mediaHref(item)}
-          class="text-sm font-bold text-white hover:text-accent-300 truncate transition-colors"
+          class="text-sm font-bold text-white hover:text-accent-300 truncate max-md:line-clamp-2 max-md:whitespace-normal transition-colors"
         >
           {item.title}
         </a>

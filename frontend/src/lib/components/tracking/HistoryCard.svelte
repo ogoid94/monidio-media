@@ -127,7 +127,7 @@
   <div class="mt-2 min-w-0">
     <a
       href={mediaHref(event)}
-      class="block text-[13px] font-semibold text-slate-100 truncate hover:text-accent-300 transition-colors"
+      class="block text-[13px] font-semibold text-slate-100 truncate max-md:line-clamp-2 max-md:whitespace-normal hover:text-accent-300 transition-colors"
       title={event.title}
     >
       {event.title}

@@ -221,7 +221,7 @@
       />
 
       {#if items.length > 0}
-        <button type="button" on:click={pickRandomItem} class="glass-control max-sm:flex-1 max-sm:!px-2 whitespace-nowrap">Random Pick</button>
+        <button type="button" on:click={pickRandomItem} class="glass-control max-sm:flex-auto max-sm:!px-2 whitespace-nowrap">Random Pick</button>
         <button
           type="button"
           aria-pressed={selectionMode}

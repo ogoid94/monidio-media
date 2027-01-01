@@ -141,7 +141,12 @@ export function formatMinutes(minutes: number): string {
 
 /** Short number for cards, e.g. "980" or "12.3K". */
 export function formatCompact(value: number): string {
-  return value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+  // "8.3K", but "621K": the decimal of a large number only takes space
+  const long = value >= 100_000 && value < 1_000_000;
+  return value.toLocaleString('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: long ? 0 : 1
+  });
 }
 
 export const MONTH_NAMES = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');

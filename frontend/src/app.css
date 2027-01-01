@@ -343,7 +343,7 @@
   /* Three posters in a row on phones; wider screens get more posters, not only bigger ones */
   .media-grid,
   .media-grid-compact {
-    @apply grid grid-cols-3 gap-x-2.5 gap-y-4;
+    @apply grid grid-cols-2 gap-x-3.5 gap-y-5;
   }
   /* Wide cards (titles in progress, seasons) and wide pictures (history) */
   .row-grid {
@@ -643,26 +643,42 @@ html.light .hover\:bg-white\/10:hover {
   }
 
   /* Button on a poster card: beside the title on phones, on the poster on computers */
+  /* On phones the top corner of the cover, in the colours of LIBRARY_STATUS_DOT */
   .quick-add {
-    @apply w-9 h-9 border inline-flex items-center justify-center touch-manipulation transition-colors;
-    background-color: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.13);
+    @apply relative w-11 h-11 inline-flex items-center justify-center touch-manipulation transition-colors;
+    color: #f5efee;
+    background-color: rgba(18, 14, 15, 0.85);
   }
-  html.light .quick-add {
-    background-color: #ffffff;
-    border-color: rgba(27, 19, 20, 0.15);
+  @media (max-width: 1023px) {
+    .quick-add {
+      border-radius: 0 6px 0 var(--squircle);
+      corner-shape: round round round superellipse(1.5);
+    }
+    .quick-add[data-status] {
+      color: #120e0f;
+      background-color: #94a3b8;
+    }
+    .quick-add[data-status='plan_to_watch'] {
+      background-color: #22d3ee;
+    }
+    .quick-add[data-status='watching'] {
+      background-color: #fbbf24;
+    }
+    .quick-add[data-status='completed'] {
+      background-color: #34d399;
+    }
+    /* Shelves have smaller cards */
+    .rail .quick-add {
+      @apply w-10 h-10;
+    }
   }
   @media (min-width: 1024px) {
-    .quick-add,
-    html.light .quick-add {
-      @apply w-6 h-6;
+    .quick-add {
+      @apply w-6 h-6 border;
       border-radius: var(--squircle-sm);
-      color: #f5efee;
-      background-color: rgba(18, 14, 15, 0.85);
       border-color: rgba(255, 255, 255, 0.2);
     }
-    .quick-add:hover,
-    html.light .quick-add:hover {
+    .quick-add:hover {
       background-color: #c9233c;
     }
   }
@@ -675,11 +691,6 @@ html.light .hover\:bg-white\/10:hover {
     }
   }
 
-  @media (max-width: 389px) {
-    .quick-add {
-      @apply w-8 h-8;
-    }
-  }
   @media (max-width: 1023px) {
     /* Top of a title's page */
     .hero-body {

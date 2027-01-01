@@ -148,7 +148,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 - Pages have no maximum width; only forms and long texts do. `.media-grid`, `.media-grid-compact`,
   `.row-grid` (wide cards) and `.wide-grid` (wide pictures) add columns as the window grows. Phones
-  show three posters in a row.
+  show two posters in a row.
 - `Rail.svelte` is every row that scrolls sideways (shelves, Continue Watching, cast, screenshots). It
   reaches the edges of the page, or of its card with `inset`, and does not snap. Once it comes near the
   screen all its pictures load. With a mouse it has a slim scrollbar, and arrows at the ends that
@@ -189,8 +189,10 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
 - Overlaid badges: `bg-[#06070b]/85 border-white/15` pills (and `bg-rose-600/90` for 18+).
-- Phones: title in two lines, then the year and one more line (the next episode, the status in a
-  short form, or the score) beside the quick add button. Nothing but the 18+ mark covers the artwork.
+- Phones: the quick add button fills the top right corner of the cover (`.quick-add`). Its colour is the
+  status (planned cyan, watching amber, completed green, dropped grey; dark with a plus when the title is
+  not in the library). Below it stand the title in two lines and one line with the next episode or the
+  status in a short form, the year and the score.
 
 ### 5.5 `FilterPanel`, `RangeSlider`, `ProgressBar`, `NotesEditor`
 

@@ -18,7 +18,6 @@
   } from '$lib/utils/media';
   import { quickAdd } from '$lib/utils/quickAdd';
   import { epCode } from '$lib/utils/episodes';
-  import { isPhone } from '$lib/utils/overlay';
   import Sheet from '$lib/components/ui/Sheet.svelte';
   import BoxCover from './BoxCover.svelte';
   import Cover from './Cover.svelte';
@@ -142,9 +141,11 @@
         ? 'bg-slate-400'
         : 'bg-accent-400';
 
-  // Phones have room for one short line: where you are, or else the score
+  // Phones have room for one short line: where you are, the year and the score
   $: phoneState = !status
-    ? OWNERSHIP_LABELS[ownership]
+    ? ownership === 'none'
+      ? ''
+      : OWNERSHIP_LABELS[ownership]
     : nextEpisode && status === 'watching'
       ? epCode(nextEpisode.season_number, nextEpisode.episode_number)
       : (SHORT_STATUS[status] ?? formatLibraryStatus(status, kind));
@@ -160,6 +161,10 @@
         : (imdbRating ?? tmdbRating ?? score) != null
           ? `★ ${(imdbRating ?? tmdbRating ?? score ?? 0).toFixed(1)}`
           : '';
+
+  $: phoneFacts = [rank != null ? `#${rank}` : '', released, isUnreleased ? 'Soon' : phoneScore]
+    .filter(Boolean)
+    .join(' · ');
 
   function handleCardClick(e: MouseEvent) {
     if (selectable) {
@@ -210,7 +215,7 @@
         <img
           src={posterUrl}
           srcset={posterSet}
-          sizes="(max-width: 1023px) 31vw, 240px"
+          sizes="(max-width: 639px) 46vw, (max-width: 1023px) 31vw, 240px"
           alt={title}
           loading="lazy"
           decoding="async"
@@ -235,7 +240,7 @@
         </div>
       {/if}
 
-      <!-- Status (on phones below the cover, so that nothing hides the artwork) -->
+      <!-- Status (on phones the corner has its colour and the line below the title names it) -->
       {#if status}
         <span
           data-on-dark
@@ -307,7 +312,7 @@
       {/if}
     </div>
 
-    <div class="pt-2 md:pt-2.5 flex-1 flex flex-col justify-between gap-1 md:gap-1.5">
+    <div class="pt-2 md:pt-2.5 flex-1 flex flex-col md:justify-between gap-1 md:gap-1.5">
       <div>
         <h3 class="text-[13px] md:text-sm font-bold text-slate-100 line-clamp-2 group-hover:text-accent-300 transition-colors leading-snug">
           {title}
@@ -334,28 +339,10 @@
         {/if}
       </div>
 
-      <!-- Phones: two short lines beside the button -->
-      <div
-        class="md:hidden text-[11px] leading-[1.3] text-slate-400 {canQuickAdd
-          ? 'pr-9 min-h-9'
-          : ''} flex flex-col justify-center"
-      >
-        <span class="truncate">
-          {#if rank != null}<span class="font-bold text-slate-200">#{rank}{' '}</span>{/if}{released}
-        </span>
-        {#if status || ownership !== 'none'}
-          <span class="flex items-center gap-1 font-semibold text-slate-200 min-w-0">
-            {#if status}
-              <span class="w-1.5 h-1.5 rounded-full shrink-0 {LIBRARY_STATUS_DOT[status] ?? 'bg-slate-400'}"></span>
-            {/if}
-            <span class="truncate">{phoneState}</span>
-          </span>
-        {:else if isUnreleased}
-          <span class="truncate">Soon</span>
-        {:else if phoneScore}
-          <span class="truncate font-semibold text-slate-200">{phoneScore}</span>
-        {/if}
-      </div>
+      <!-- Phones: one line, the status first -->
+      <p class="md:hidden text-[11px] leading-[1.3] text-slate-400 truncate">
+        {#if phoneState}<span class="font-semibold text-slate-200">{phoneState}</span>{phoneFacts && ' · '}{/if}{phoneFacts}
+      </p>
 
       <div class="hidden md:flex items-center justify-between text-[11px] text-slate-300">
         {#if isUnreleased}
@@ -434,25 +421,26 @@
   </a>
 
   {#if canQuickAdd}
-    <!-- On phones the button stands below the artwork, in the corner of the card -->
-    <div class="absolute z-20 right-0 bottom-0 md:bottom-auto md:top-2 md:right-2">
+    <!-- On phones the button fills the top corner of the cover, in the colour of the status -->
+    <div class="absolute z-20 top-0 right-0 md:top-2 md:right-2">
       <button
         type="button"
-        data-on-dark={$isPhone ? undefined : true}
+        data-on-dark
+        data-status={status}
         disabled={savingQuick}
         on:click={() => (quickMenuOpen = !quickMenuOpen)}
         aria-label={status ? `Change status for ${title}` : `Quick add ${title}`}
         title={status ? 'Change library status' : 'Quick add to library'}
         aria-haspopup="menu"
         aria-expanded={quickMenuOpen}
-        class="quick-add {status ? 'text-accent-300' : 'text-slate-200'} {quickMenuOpen
+        class="quick-add {status ? 'md:text-accent-300' : ''} {quickMenuOpen
           ? 'md:!opacity-100 md:!bg-accent-600'
           : ''}"
       >
         {#if savingQuick}
-          <Icon name="loader" className="w-4 h-4 md:w-3.5 md:h-3.5 animate-spin" />
+          <Icon name="loader" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5 animate-spin" />
         {:else}
-          <Icon name={status ? 'check' : 'plus'} className="w-4 h-4 md:w-3.5 md:h-3.5" />
+          <Icon name={status ? 'check' : 'plus'} className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" />
         {/if}
       </button>
 

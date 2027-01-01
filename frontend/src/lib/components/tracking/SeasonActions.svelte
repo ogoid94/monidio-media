@@ -56,7 +56,7 @@
           <Icon name="check" className="w-4 h-4 shrink-0" />
           {toCome > 0 ? 'Mark aired' : 'Mark all'}
         </span>
-      {:else if toCome > 0}
+      {:else if toCome > 0 && !completed}
         <span class="font-medium">{toCome} to come</span>
       {/if}
     </svelte:element>

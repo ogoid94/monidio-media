@@ -249,7 +249,7 @@
   </div>
 
   <!-- Subheader: Current Period Label + Section Filter Pills -->
-  <div class="glass-card flat-phone p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <h2 class="text-base sm:text-lg font-bold text-white">
         {formatCalendarPeriodHeading(calendarData, view)}
@@ -311,7 +311,7 @@
               ? 'border-accent-400/50 bg-accent-500/10 ring-1 ring-accent-400/30'
               : day.is_current_month
                 ? ''
-                : 'opacity-60'}"
+                : 'opacity-75'}"
           >
             <div class="flex items-center justify-between">
               <span
@@ -319,7 +319,7 @@
                   ? 'px-2 py-0.5 squircle-sm bg-accent-500 text-white'
                   : day.is_current_month
                     ? 'text-slate-200'
-                    : 'text-slate-400'}"
+                    : 'text-slate-300'}"
               >
                 {dayNum}
               </span>

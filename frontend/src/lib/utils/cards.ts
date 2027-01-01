@@ -65,7 +65,6 @@ export function titleCard(item: TitleCardItem) {
     isUnreleasedOverride: item.is_unreleased ?? false,
     posterPath: item.poster_path ?? null,
     score: item.score ?? null,
-    votes: item.votes ?? null,
     status: item.library_status ?? null
   };
 }

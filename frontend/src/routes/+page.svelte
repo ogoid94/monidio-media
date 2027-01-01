@@ -297,9 +297,9 @@
   {/if}
 
   <!-- Bottom Section: Recent Activity & Upcoming Releases (Item 10) -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-white/[0.08]">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-14 pt-4 lg:pt-8 border-t border-white/[0.08]">
     <!-- Recent Activity: one row per title -->
-    <div class="glass-card flat-phone p-6 space-y-4">
+    <div class="space-y-4">
       <div class="flex items-center justify-between">
         <h3>
           <a href="/history" class="section-link !text-base">
@@ -345,7 +345,7 @@
     </div>
 
     <!-- Releases of the next seven days -->
-    <div class="glass-card flat-phone p-6 space-y-4">
+    <div class="space-y-4">
       <div class="flex items-center justify-between">
         <h3>
           <a href="/calendar" class="section-link !text-base">

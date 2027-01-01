@@ -270,13 +270,13 @@
 </svelte:head>
 
 <section class="space-y-6">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <div class="page-header">
     <h1 class="page-title">History</h1>
 
     <div class="flex items-center gap-2 max-md:gap-y-3 flex-wrap min-w-0">
       <SegmentedTabs
         label="Section"
-        className="page-tabs"
+        className="page-tabs md:mr-auto"
         tabs={kindTabs($visibleKinds)}
         bind:value={kindFilter}
         on:change={() => loadHistory(true)}

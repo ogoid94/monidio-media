@@ -304,69 +304,71 @@
       </SeasonActions>
     </MediaDetailHero>
 
-    <!-- Episode Score Heatmap -->
-    {#if season.episodes && season.episodes.length > 0}
-      <EpisodeScoreHeatmap
-        episodes={season.episodes}
-        on:select={(e) => scrollToEpisode(e.detail)}
-      />
-    {/if}
+    <div class={season.episodes && season.episodes.length > 0 ? 'season-columns' : ''}>
+      <!-- Episode Score Heatmap -->
+      {#if season.episodes && season.episodes.length > 0}
+        <EpisodeScoreHeatmap
+          episodes={season.episodes}
+          on:select={(e) => scrollToEpisode(e.detail)}
+        />
+      {/if}
 
-    <!-- Episodes Detailed List -->
-    <div class="space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold text-white">Episodes</h2>
-        {#if nextEpisode}
-          <button
-            type="button"
-            on:click={() => nextEpisode && scrollToEpisode(nextEpisode.episode_number)}
-            class="glass-control !h-8 shrink-0"
-          >
-            Go to E{nextEpisode.episode_number}
-          </button>
+      <!-- Episodes Detailed List -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold text-white">Episodes</h2>
+          {#if nextEpisode}
+            <button
+              type="button"
+              on:click={() => nextEpisode && scrollToEpisode(nextEpisode.episode_number)}
+              class="glass-control !h-8 shrink-0"
+            >
+              Go to E{nextEpisode.episode_number}
+            </button>
+          {/if}
+        </div>
+
+        {#if season.episodes && season.episodes.length > 0}
+          <div>
+            {#each season.episodes as ep (ep.episode_number)}
+              {@const count = watchedCounts[ep.episode_number] ?? 0}
+              {@const isWatched = count > 0}
+              {@const released = isAirDateReleased(ep.air_date)}
+              {@const isFirstUnreleased = ep.episode_number === firstUnreleasedEpNum}
+              {@const daysLeft = isFirstUnreleased ? getDaysUntilAirDate(ep.air_date) : null}
+
+              <EpisodeRowCard
+                episodeNumber={ep.episode_number}
+                name={ep.name}
+                stillPath={ep.still_path}
+                airDate={ep.air_date}
+                runtime={ep.runtime}
+                overview={ep.overview}
+                {isWatched}
+                watchCount={count}
+                isReleased={released}
+                isNext={ep.episode_number === unwatchedReleased[0]?.episode_number}
+                {daysLeft}
+                tmdbVoteAverage={ep.tmdb_vote_average}
+                imdbRating={ep.imdb_rating}
+                imdbVotes={ep.imdb_votes}
+                busy={busyEps[ep.episode_number] ?? false}
+                redditSearchQuery={`${season.show_name} season ${season.season_number} episode ${ep.episode_number}`}
+                mediaId={season.media_id}
+                seasonNumber={season.season_number}
+                userRating={epRatings[ep.episode_number] ?? null}
+                on:logWatch={() => logEpisodeWatch(ep.episode_number)}
+                on:unwatch={() => unwatchEpisode(ep.episode_number)}
+                on:ratingChange={() => season && loadTracking(season.media_id)}
+              />
+            {/each}
+          </div>
+        {:else}
+          <div class="glass-card p-8 text-center text-xs text-slate-500">
+            No episode details available for this season.
+          </div>
         {/if}
       </div>
-
-      {#if season.episodes && season.episodes.length > 0}
-        <div>
-          {#each season.episodes as ep (ep.episode_number)}
-            {@const count = watchedCounts[ep.episode_number] ?? 0}
-            {@const isWatched = count > 0}
-            {@const released = isAirDateReleased(ep.air_date)}
-            {@const isFirstUnreleased = ep.episode_number === firstUnreleasedEpNum}
-            {@const daysLeft = isFirstUnreleased ? getDaysUntilAirDate(ep.air_date) : null}
-
-            <EpisodeRowCard
-              episodeNumber={ep.episode_number}
-              name={ep.name}
-              stillPath={ep.still_path}
-              airDate={ep.air_date}
-              runtime={ep.runtime}
-              overview={ep.overview}
-              {isWatched}
-              watchCount={count}
-              isReleased={released}
-              isNext={ep.episode_number === unwatchedReleased[0]?.episode_number}
-              {daysLeft}
-              tmdbVoteAverage={ep.tmdb_vote_average}
-              imdbRating={ep.imdb_rating}
-              imdbVotes={ep.imdb_votes}
-              busy={busyEps[ep.episode_number] ?? false}
-              redditSearchQuery={`${season.show_name} season ${season.season_number} episode ${ep.episode_number}`}
-              mediaId={season.media_id}
-              seasonNumber={season.season_number}
-              userRating={epRatings[ep.episode_number] ?? null}
-              on:logWatch={() => logEpisodeWatch(ep.episode_number)}
-              on:unwatch={() => unwatchEpisode(ep.episode_number)}
-              on:ratingChange={() => season && loadTracking(season.media_id)}
-            />
-          {/each}
-        </div>
-      {:else}
-        <div class="glass-card p-8 text-center text-xs text-slate-500">
-          No episode details available for this season.
-        </div>
-      {/if}
     </div>
   </article>
 {/if}

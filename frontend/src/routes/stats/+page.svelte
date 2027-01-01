@@ -53,10 +53,8 @@
 </svelte:head>
 
 <section class="space-y-8">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <div>
-      <h1 class="page-title">Statistics</h1>
-    </div>
+  <div class="page-header">
+    <h1 class="page-title">Statistics</h1>
 
     <SegmentedTabs
       label="Stats view"

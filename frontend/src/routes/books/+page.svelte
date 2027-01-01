@@ -33,7 +33,7 @@
     value={q}
     label="Search by title or author"
     delay={600}
-    className="w-full"
+    className="w-full md:w-96"
     on:search={(e) => setUrlParams({ q: e.detail })}
   />
 

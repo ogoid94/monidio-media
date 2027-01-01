@@ -165,7 +165,7 @@
       <!-- Overall Series Progress Bar -->
       <svelte:fragment slot="progress">
         {#if tracking?.library_entry && totalEpisodes}
-          <div class="max-w-md glass-inset p-3.5">
+          <div class="max-w-md">
             <ProgressBar
               current={episodesWatched}
               total={totalEpisodes}
@@ -194,18 +194,14 @@
       <!-- Up Next Episode Banner -->
       {#if nextEpisode}
         {@const code = epCode(nextEpisode.season_number ?? 1, nextEpisode.episode_number)}
-        <div
-          class="glass-inset p-3.5 !border-accent-400/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-        >
-          <div class="text-xs text-slate-200">
-            <span class="font-semibold text-accent-300">Next Up:</span>
-            <span class="font-bold text-white ml-1">{code}</span>
-            <span class="text-slate-400 ml-2">
-              ({episodesWatched} / {totalEpisodes ?? '—'} watched)
-            </span>
-          </div>
-          <button type="button" on:click={markNextEpisode} class="btn-primary-action !h-8">
-            Mark {code} Watched
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p class="text-sm font-semibold text-white">
+            <span class="text-accent-300">Next Up</span>
+            {code}
+          </p>
+          <button type="button" on:click={markNextEpisode} class="glass-control">
+            <Icon name="check" className="w-4 h-4" />
+            Mark Watched
           </button>
         </div>
       {/if}

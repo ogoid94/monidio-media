@@ -678,92 +678,94 @@
       </div>
     {/if}
 
-    <!-- Episode Score Heatmap -->
-    {#if heatmapEpisodes.length >= 2 && !isUnmappedFallback}
-      <EpisodeScoreHeatmap
-        episodes={heatmapEpisodes}
-        on:select={(e) => scrollToEpisode(e.detail)}
-      />
-    {/if}
+    <div class={heatmapEpisodes.length >= 2 && !isUnmappedFallback ? 'season-columns' : ''}>
+      <!-- Episode Score Heatmap -->
+      {#if heatmapEpisodes.length >= 2 && !isUnmappedFallback}
+        <EpisodeScoreHeatmap
+          episodes={heatmapEpisodes}
+          on:select={(e) => scrollToEpisode(e.detail)}
+        />
+      {/if}
 
-    <!-- Episodes Detailed List -->
-    <div class="space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold text-white">Episodes</h2>
-        {#if nextEpisode}
-          <button
-            type="button"
-            on:click={() => nextEpisode && scrollToEpisode(nextEpisode.episode_number)}
-            class="glass-control !h-8 shrink-0"
-          >
-            Go to E{nextEpisode.episode_number}
-          </button>
+      <!-- Episodes Detailed List -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold text-white">Episodes</h2>
+          {#if nextEpisode}
+            <button
+              type="button"
+              on:click={() => nextEpisode && scrollToEpisode(nextEpisode.episode_number)}
+              class="glass-control !h-8 shrink-0"
+            >
+              Go to E{nextEpisode.episode_number}
+            </button>
+          {/if}
+        </div>
+
+        {#if displayedEpisodes.length > 0}
+          <div>
+            {#each displayedEpisodes as ep (ep.episode_number)}
+              {@const refs = getFilteredRefsForEpisode(ep)}
+              {@const singleRef = refs.length === 1 ? refs[0] : null}
+              {@const isWatched = isEpisodeWatched(ep)}
+              {@const released = isReleased(ep)}
+              {@const isFirstUnreleased = ep.episode_number === firstUnreleasedEpNum}
+              {@const daysLeft = isFirstUnreleased ? getDaysUntilAirDate(ep.air_date) : null}
+
+              <EpisodeRowCard
+                episodeNumber={ep.episode_number}
+                name={ep.name}
+                stillPath={ep.still_path}
+                airDate={ep.air_date}
+                runtime={ep.runtime}
+                overview={ep.overview}
+                {isWatched}
+                isReleased={released}
+                isNext={ep.episode_number === unwatchedReleased[0]?.episode_number}
+                canMark={singleRef != null}
+                watchCount={singleRef ? getWatchCount(singleRef) : 0}
+                busy={singleRef != null && busyKeys[refKey(singleRef)]}
+                on:logWatch={() => singleRef && changeEpisodeWatch(ep, singleRef, 'log')}
+                {daysLeft}
+                tmdbVoteAverage={ep.tmdb_vote_average}
+                imdbRating={ep.imdb_rating}
+                imdbVotes={ep.imdb_votes}
+              >
+                <svelte:fragment slot="footer">
+                  {#if singleRef && singleRef.episode_number !== ep.episode_number}
+                    <p class="text-xs text-slate-400">AniList episode {singleRef.episode_number}</p>
+                  {/if}
+                  {#each refs as ref (refKey(ref))}
+                    {@const targetMediaId = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id)}
+                    {#if targetMediaId}
+                      <EpisodeActions
+                        mediaId={targetMediaId}
+                        episodeNumber={ref.episode_number}
+                        name={refs.length > 1 ? `AniList Ep ${ref.episode_number}` : null}
+                        count={getWatchCount(ref)}
+                        rating={getEpisodeRating(ref)}
+                        busy={busyKeys[refKey(ref)]}
+                        redditQuery={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} episode ${ep.episode_number}`}
+                        on:log={() => changeEpisodeWatch(ep, ref, 'log')}
+                        on:unwatch={() => changeEpisodeWatch(ep, ref, 'remove')}
+                        on:rate={() => refreshTrackingForMedia(targetMediaId)}
+                      />
+                    {/if}
+                  {:else}
+                    <p class="text-xs text-slate-400">
+                      Not linked to an AniList entry, so it can't be tracked.
+                    </p>
+                  {/each}
+                </svelte:fragment>
+              </EpisodeRowCard>
+            {/each}
+          </div>
+        {:else}
+          <div class="glass-card p-8 text-center text-xs text-slate-500">
+            No episode details available for this season.
+          </div>
         {/if}
       </div>
-
-      {#if displayedEpisodes.length > 0}
-        <div>
-          {#each displayedEpisodes as ep (ep.episode_number)}
-            {@const refs = getFilteredRefsForEpisode(ep)}
-            {@const singleRef = refs.length === 1 ? refs[0] : null}
-            {@const isWatched = isEpisodeWatched(ep)}
-            {@const released = isReleased(ep)}
-            {@const isFirstUnreleased = ep.episode_number === firstUnreleasedEpNum}
-            {@const daysLeft = isFirstUnreleased ? getDaysUntilAirDate(ep.air_date) : null}
-
-            <EpisodeRowCard
-              episodeNumber={ep.episode_number}
-              name={ep.name}
-              stillPath={ep.still_path}
-              airDate={ep.air_date}
-              runtime={ep.runtime}
-              overview={ep.overview}
-              {isWatched}
-              isReleased={released}
-              isNext={ep.episode_number === unwatchedReleased[0]?.episode_number}
-              canMark={singleRef != null}
-              watchCount={singleRef ? getWatchCount(singleRef) : 0}
-              busy={singleRef != null && busyKeys[refKey(singleRef)]}
-              on:logWatch={() => singleRef && changeEpisodeWatch(ep, singleRef, 'log')}
-              {daysLeft}
-              tmdbVoteAverage={ep.tmdb_vote_average}
-              imdbRating={ep.imdb_rating}
-              imdbVotes={ep.imdb_votes}
-            >
-              <svelte:fragment slot="footer">
-                {#if singleRef && singleRef.episode_number !== ep.episode_number}
-                  <p class="text-xs text-slate-400">AniList episode {singleRef.episode_number}</p>
-                {/if}
-                {#each refs as ref (refKey(ref))}
-                  {@const targetMediaId = resolveMediaIdForAnilist(ref.anilist_id, ref.media_id)}
-                  {#if targetMediaId}
-                    <EpisodeActions
-                      mediaId={targetMediaId}
-                      episodeNumber={ref.episode_number}
-                      name={refs.length > 1 ? `AniList Ep ${ref.episode_number}` : null}
-                      count={getWatchCount(ref)}
-                      rating={getEpisodeRating(ref)}
-                      busy={busyKeys[refKey(ref)]}
-                      redditQuery={`${comparison?.show_metadata?.name ?? anime?.display_title} season ${seasonNumber} episode ${ep.episode_number}`}
-                      on:log={() => changeEpisodeWatch(ep, ref, 'log')}
-                      on:unwatch={() => changeEpisodeWatch(ep, ref, 'remove')}
-                      on:rate={() => refreshTrackingForMedia(targetMediaId)}
-                    />
-                  {/if}
-                {:else}
-                  <p class="text-xs text-slate-400">
-                    Not linked to an AniList entry, so it can't be tracked.
-                  </p>
-                {/each}
-              </svelte:fragment>
-            </EpisodeRowCard>
-          {/each}
-        </div>
-      {:else}
-        <div class="glass-card p-8 text-center text-xs text-slate-500">
-          No episode details available for this season.
-        </div>
-      {/if}
     </div>
   </article>
 {/if}

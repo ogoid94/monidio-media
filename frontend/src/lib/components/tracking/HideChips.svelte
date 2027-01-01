@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import { statusOptions, type MediaKind } from '$lib/utils/media';
 
   /** Chips that leave out titles with a status, or titles that are not released yet. */
@@ -7,8 +6,6 @@
   export let hiddenStatuses: string[];
   export let hideUnreleased: boolean;
   export let showUnreleased: boolean;
-
-  const dispatch = createEventDispatcher<{ change: void }>();
 
   $: chips = [
     ...statusOptions(kind).map((s) => ({ ...s, hidden: hiddenStatuses.includes(s.id) })),
@@ -21,7 +18,6 @@
       hiddenStatuses = hiddenStatuses.includes(id)
         ? hiddenStatuses.filter((s) => s !== id)
         : [...hiddenStatuses, id];
-    dispatch('change');
   }
 </script>
 

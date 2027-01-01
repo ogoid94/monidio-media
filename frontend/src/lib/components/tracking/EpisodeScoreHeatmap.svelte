@@ -56,8 +56,8 @@
   ];
 </script>
 
-<div class="glass-card p-5 space-y-4">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-white/[0.08]">
+<div class="season-heatmap">
+  <div class="flex flex-col sm:flex-row xl:flex-col sm:items-center xl:items-start sm:justify-between gap-3 pb-3 border-b border-white/[0.08]">
     <div class="flex items-center gap-3">
       <h2 class="text-sm font-semibold text-white">
         Episode Score Heatmap
@@ -80,7 +80,7 @@
   {#if episodes.length === 0}
     <p class="text-xs text-slate-500 text-center py-4">No episodes available.</p>
   {:else}
-    <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-2">
+    <div class="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-8 xl:grid-cols-5 gap-2">
       {#each episodes as ep (ep.episode_number)}
         {@const released = isReleased(ep.air_date)}
         {@const score = getScore(ep, source)}

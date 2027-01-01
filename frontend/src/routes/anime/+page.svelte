@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, type AnimeCardItem, type paths } from '$lib/api';
@@ -136,14 +136,8 @@
     season, yearFrom, yearTo, format, status, selectedGenres, excludedGenres, studio, minScore,
     scoreSource, sort, sortDir
   ]);
-  let appliedSignature = '';
-  async function markApplied() {
-    await tick(); // let filterSignature catch up with the latest changes
-    appliedSignature = filterSignature;
-  }
   // A search for a title is never shuffled
   $: shuffled = appliedQuery?.sort === DEFAULT_SORT && !appliedQuery.q;
-  $: hasPendingChanges = appliedSignature !== '' && filterSignature !== appliedSignature;
 
   function persistState() {
     if (mode !== 'discover' && mode !== 'trending') return;
@@ -196,7 +190,6 @@
     items = saved.items;
     nextCursor = saved.cursor;
     appliedQuery = saved.appliedQueryParams ?? buildQuery();
-    void markApplied();
     return items.length > 0;
   }
 
@@ -244,7 +237,6 @@
       items = [];
       nextCursor = null;
       appliedQuery = buildQuery();
-      void markApplied();
     }
     const query = { ...appliedQuery, cursor: nextCursor ?? undefined };
     const { data } = await (mode === 'trending'
@@ -303,7 +295,7 @@
 >
   <svelte:fragment slot="search">
     {#if mode === 'discover'}
-      <form on:submit|preventDefault={() => load(true)} class="relative w-full lg:w-80 shrink-0">
+      <form on:submit|preventDefault={() => load(true)} class="relative w-full md:w-72 shrink-0">
         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
           <Icon name="search" className="w-3.5 h-3.5" />
         </span>
@@ -330,7 +322,6 @@
       <FilterPanel
         activeCount={chips.length + (hiddenStatuses.length > 0 ? 1 : 0) + (hideUnreleased ? 1 : 0) + (scoreSource !== 'anilist' ? 1 : 0)}
         {chips}
-        {hasPendingChanges}
         signature={JSON.stringify([filterSignature, hiddenStatuses, hideUnreleased])}
         on:removeChip={(e) => {
           chips.find((c) => c.id === e.detail)?.clear();

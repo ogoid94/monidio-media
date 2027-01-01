@@ -1,4 +1,4 @@
-"""Titles per status with their latest covers, on real Postgres (R127)."""
+"""Titles per status with their latest covers, on real Postgres (R131)."""
 
 from __future__ import annotations
 

@@ -539,7 +539,7 @@ async def delete_library_entry(
 async def summarize_library(
     session: AsyncSession, user_id: uuid.UUID, *, kinds: Sequence[MediaKind] = ()
 ) -> list[LibraryStatusSummary]:
-    """Titles per status, with the covers of the ones changed last (R127)."""
+    """Titles per status, with the covers of the ones changed last (R131)."""
     ranked = (
         select(
             LibraryEntry.id,

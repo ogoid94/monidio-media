@@ -1,8 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { api } from '$lib/api';
-  import { todayIso } from '$lib/utils/dates';
   import { visibleKinds } from '$lib/stores/preferences';
+  import { loadListCount, loadWaiting, waitingShort } from '$lib/stores/waiting';
   import { TRACKING_NAV_ITEMS, catalogNavItems, isPathActive } from './NavLinks';
   import Icon from './Icons.svelte';
   import Sheet from '$lib/components/ui/Sheet.svelte';
@@ -19,36 +18,11 @@
       isPathActive(item.path, $page.url.pathname)
     ) || $page.url.pathname.startsWith('/actors');
 
-  /** What waits behind a link, by path; kept from the last time while the new numbers load. */
-  let waiting: Record<string, string> = {};
-
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
-    if (isDrawerOpen) void countWaiting();
-  }
-
-  /** The numbers are an extra: without an answer the menu just has none. */
-  async function countWaiting() {
-    const today = todayIso();
-    const show = (path: string, text: string) => (waiting = { ...waiting, [path]: text });
-    await Promise.allSettled([
-      api.GET('/api/v1/library/time-left').then(({ data }) => {
-        if (data) show('/continue-watching', data.watching.titles ? `${data.watching.titles}` : '');
-      }),
-      api.GET('/api/v1/lists').then(({ data }) => {
-        if (data) show('/lists', `${data.length}`);
-      }),
-      api
-        .GET('/api/v1/calendar', {
-          params: { query: { view: 'list', start_date: today, end_date: today } }
-        })
-        .then(({ data }) => {
-          if (!data) return;
-          const titles = (data.items ?? []).filter((i) => !i.is_watched && $visibleKinds.includes(i.kind));
-          const count = new Set(titles.map((i) => i.media_id)).size;
-          show('/calendar', count ? `${count} today` : '');
-        })
-    ]);
+    if (!isDrawerOpen) return;
+    void loadWaiting();
+    void loadListCount();
   }
 
   /** The tab of the page you are on brings you back to its top. */
@@ -113,9 +87,9 @@
           >
             <Icon name={item.icon} className="w-[22px] h-[22px] shrink-0" />
             <span class="flex-1">{item.label}</span>
-            {#if waiting[item.path]}
+            {#if $waitingShort[item.path]}
               <span class="text-sm {item.path === '/lists' ? 'text-slate-400' : 'text-accent-300'}">
-                {waiting[item.path]}
+                {$waitingShort[item.path]}
               </span>
             {/if}
           </a>

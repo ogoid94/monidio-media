@@ -22,6 +22,7 @@
   import ImportPanel from '$lib/components/settings/ImportPanel.svelte';
   import SettingRow from '$lib/components/settings/SettingRow.svelte';
   import TimezoneSetting from '$lib/components/settings/TimezoneSetting.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   const ON_OFF = [
     { id: true, label: 'On' },
@@ -75,7 +76,7 @@
 
 <section class="space-y-6">
   <div>
-    <h1 class="page-title">Settings</h1>
+    <PageTop title="Settings" />
     <p class="mt-1 text-sm text-slate-400">
       {$currentUser ? `${$currentUser.email}. Changes are saved at once.` : 'Loading…'}
     </p>

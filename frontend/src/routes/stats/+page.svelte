@@ -4,6 +4,7 @@
   import StatsOverviewTab from '$lib/components/stats/StatsOverviewTab.svelte';
   import StatsYearlyRecapTab from '$lib/components/stats/StatsYearlyRecapTab.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   let stats: StatsResponse | null = null;
   let loading = true;
@@ -53,9 +54,7 @@
 </svelte:head>
 
 <section class="space-y-8">
-  <div class="page-header">
-    <h1 class="page-title">Statistics</h1>
-
+  <PageTop title="Statistics">
     <SegmentedTabs
       label="Stats view"
       className="page-tabs"
@@ -65,7 +64,7 @@
       ]}
       bind:value={activeTab}
     />
-  </div>
+  </PageTop>
 
   {#if loading}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">

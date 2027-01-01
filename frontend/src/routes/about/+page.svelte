@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CHANGES } from '$lib/changes';
   import Icon from '$lib/components/navigation/Icons.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   const SOURCES = [
     { name: 'TMDB', icon: 'tmdb', use: 'Movies, TV and pictures', url: 'https://www.themoviedb.org' },
@@ -35,7 +36,7 @@
 
 <section class="space-y-9">
   <div>
-    <h1 class="page-title">About</h1>
+    <PageTop title="About" />
     <p class="mt-1 text-sm text-slate-400">Monidio Media, version {__APP_VERSION__}</p>
   </div>
 

@@ -7,6 +7,7 @@
   import { visibleKinds } from '$lib/stores/preferences';
   import { KINDS, type MediaKind } from '$lib/utils/media';
   import { searchSection, type SearchResult } from '$lib/utils/titleSearch';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   let q = '';
   let activeTab: 'all' | MediaKind = 'all';
@@ -74,7 +75,7 @@
 <section class="space-y-6">
   <!-- Search Control Header -->
   <div>
-    <h1 class="page-title">Search</h1>
+    <PageTop title="Search" />
   </div>
 
   <!-- Search Input Bar -->

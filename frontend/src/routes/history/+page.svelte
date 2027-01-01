@@ -18,6 +18,7 @@
   import { toast } from '$lib/stores/toast';
   import { currentEntry, restoreEntry } from '$lib/utils/quickWatch';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   let items: WatchEventResponse[] = [];
   let nextCursor: string | null = null;
@@ -270,16 +271,16 @@
 
 <section class="space-y-6">
   <div class="page-header">
-    <h1 class="page-title">History</h1>
-
-    <div class="flex items-center gap-2 max-md:gap-y-3 flex-wrap min-w-0">
+    <PageTop title="History">
       <SegmentedTabs
         label="Section"
-        className="page-tabs md:mr-auto"
+        className="page-tabs"
         tabs={kindTabs($visibleKinds)}
         bind:value={kindFilter}
         on:change={() => loadHistory(true)}
       />
+    </PageTop>
+    <div class="flex items-center gap-2 max-md:gap-y-3 flex-wrap min-w-0">
 
       <div class="relative flex-1 sm:flex-none">
         <input

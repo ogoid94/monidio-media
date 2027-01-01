@@ -5,6 +5,7 @@
   import { kindTabs, parseKind, parseLibraryStatus } from '$lib/utils/media';
   import LibraryView from '$lib/components/tracking/LibraryView.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
+  import PageTop from '$lib/components/ui/PageTop.svelte';
 
   let kind = parseKind($page.url.searchParams.get('kind'));
   let status = parseLibraryStatus($page.url.searchParams.get('status'));
@@ -23,10 +24,9 @@
 </svelte:head>
 
 <section class="space-y-4 md:space-y-6">
-  <div class="page-header">
-    <h1 class="page-title">Library</h1>
+  <PageTop title="Library">
     <SegmentedTabs className="page-tabs" label="Section" tabs={kindTabs($visibleKinds)} bind:value={kind} on:change={syncUrl} />
-  </div>
+  </PageTop>
 
   <LibraryView
     {kind}

@@ -43,13 +43,11 @@ from app.screen.segregation import (
     is_an_seg_2_fallback_anime,
     is_talk_show,
 )
-from app.tracking.queries import fetch_user_recommendation_profile
+from app.tracking.queries import fetch_user_recommendation_profile, pick_lookup_seeds
 
 logger = logging.getLogger(__name__)
 
 MIN_REQUIRED_HISTORY = 3
-MAX_TASTE_POSITIVE_SEEDS = 15
-MAX_TASTE_NEGATIVE_SEEDS = 20
 MAX_UPSTREAM_SEEDS = 8
 SEED_CONCURRENCY = 5
 EXTERNAL_CONCURRENCY = 6
@@ -88,8 +86,8 @@ async def get_screen_recommendations(
         return cached
 
     client = tmdb_client or get_tmdb_client()
-    pos_seeds = profile.positive_seeds[:MAX_TASTE_POSITIVE_SEEDS]
-    neg_ids = sorted(profile.negative_external_ids)[:MAX_TASTE_NEGATIVE_SEEDS]
+    pos_seeds = profile.positive_seeds
+    neg_ids = sorted(profile.negative_external_ids)
     seed_weight_by_id: dict[int, float] = {s.external_id: s.weight for s in pos_seeds}
     seed_title_by_id: dict[int, str] = {s.external_id: s.title for s in pos_seeds}
     profile_ids = list(dict.fromkeys([*(s.external_id for s in pos_seeds), *neg_ids]))
@@ -125,8 +123,8 @@ async def get_screen_recommendations(
             for g in genres or []:
                 genre_weights[str(g)] += delta
 
-    # 2. Fetch TMDB recommendations for top seeds with bounded concurrency + deadline
-    upstream_seeds = pos_seeds[:MAX_UPSTREAM_SEEDS]
+    # 2. Fetch TMDB recommendations for the seeds of the day with bounded concurrency + deadline
+    upstream_seeds = pick_lookup_seeds(pos_seeds, MAX_UPSTREAM_SEEDS, profile.day)
     seed_sem = asyncio.Semaphore(SEED_CONCURRENCY)
 
     async def _fetch_seed_recs(seed_id: int) -> tuple[int, list[dict[str, Any]]]:

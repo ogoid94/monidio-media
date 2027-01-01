@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 import sqlalchemy as sa
@@ -260,6 +262,12 @@ _SEED_RATING_WEIGHTS: dict[int, float] = {
     7: 1.2,
     6: 0.8,
 }
+_WATCHING_WEIGHT = 0.8
+#: A show being watched counts as a like once this many episodes are seen
+_MIN_WATCHING_EPISODES = 3
+#: A title watched today weighs this much more; the extra halves every half-life
+_RECENCY_BOOST = 0.5
+_RECENCY_HALF_LIFE_DAYS = 180
 
 
 @dataclass(slots=True)
@@ -273,6 +281,7 @@ class RecommendationSeed:
     user_rating: int | None
     is_favourite: bool
     status: str | None
+    last_watched: date | None
 
 
 @dataclass(slots=True)
@@ -284,15 +293,45 @@ class UserRecommendationProfile:
     positive_seeds: list[RecommendationSeed]
     negative_external_ids: set[int]
     eligible_count: int
+    #: Changes with the profile and once a day, so it can key a cache
     fingerprint: str
+    day: date
+
+
+def _recency_factor(last_watched: date | None, day: date) -> float:
+    """Return 1.5 for a title watched today, falling towards 1.0; 1.0 when the date is unknown."""
+    if last_watched is None:
+        return 1.0
+    age_days = max(0, (day - last_watched).days)
+    return 1.0 + _RECENCY_BOOST * 0.5 ** (age_days / _RECENCY_HALF_LIFE_DAYS)
+
+
+def pick_lookup_seeds(
+    seeds: Sequence[RecommendationSeed], count: int, day: date
+) -> list[RecommendationSeed]:
+    """Pick the likes whose similar titles are looked up on `day`.
+
+    A weighted draw that stays the same for the whole day. Cubing the weight keeps the
+    best-liked titles ahead when a library has far more unscored ones.
+    """
+
+    def draw(seed: RecommendationSeed) -> float:
+        digest = hashlib.sha256(f"{day.isoformat()}:{seed.external_id}".encode()).digest()
+        uniform = (int.from_bytes(digest[:8], "big") + 1) / (2**64 + 1)
+        return math.log(uniform) / seed.weight**3
+
+    return sorted(seeds, key=draw, reverse=True)[:count]
 
 
 async def fetch_user_recommendation_profile(
     session: AsyncSession,
     user_id: uuid.UUID,
     kind: Literal["movie", "tv", "anime"],
+    *,
+    day: date | None = None,
 ) -> UserRecommendationProfile:
     """Build a read-only recommendation profile for a user and media kind."""
+    day = day or datetime.now(UTC).date()
     ext_col = Media.anilist_id if kind == "anime" else Media.tmdb_id
 
     # 1. All library entries of this kind
@@ -335,6 +374,44 @@ async def fetch_user_recommendation_profile(
     )
     fav_rows = (await session.execute(fav_stmt)).all()
 
+    # 4. Average season score per show, used when the show itself has none (specials left out)
+    season_scores: dict[int, int] = {}
+    if kind == "tv":
+        season_stmt = (
+            select(ext_col, sa.func.avg(Rating.rating))
+            .join(Rating, Rating.media_id == Media.id)
+            .where(
+                Rating.user_id == user_id,
+                Media.kind == kind,
+                ext_col.is_not(None),
+                Rating.season_number > 0,
+                Rating.episode_number.is_(None),
+            )
+            .group_by(ext_col)
+        )
+        for ext_val, average in (await session.execute(season_stmt)).all():
+            season_scores[int(ext_val)] = math.floor(float(average) + 0.5)
+
+    # 5. Last watch date and number of different episodes seen
+    watch_stmt = (
+        select(
+            ext_col,
+            sa.func.max(WatchEvent.watched_at),
+            sa.func.count(
+                sa.distinct(sa.tuple_(WatchEvent.season_number, WatchEvent.episode_number))
+            ).filter(WatchEvent.episode_number.is_not(None)),
+        )
+        .join(WatchEvent, WatchEvent.media_id == Media.id)
+        .where(WatchEvent.user_id == user_id, Media.kind == kind, ext_col.is_not(None))
+        .group_by(ext_col)
+    )
+    last_watched_by_ext: dict[int, date] = {}
+    episodes_by_ext: dict[int, int] = {}
+    for ext_val, last_watched_at, episodes in (await session.execute(watch_stmt)).all():
+        episodes_by_ext[int(ext_val)] = int(episodes)
+        if last_watched_at is not None:
+            last_watched_by_ext[int(ext_val)] = last_watched_at.astimezone(UTC).date()
+
     all_library_media_ids: set[uuid.UUID] = set()
     all_library_external_ids: set[int] = set()
     meta_by_ext: dict[int, tuple[uuid.UUID, str]] = {}
@@ -369,10 +446,17 @@ async def fetch_user_recommendation_profile(
         meta_by_ext.setdefault(ext_id, (mid, str(title or "")))
         fav_exts.add(ext_id)
 
-    eligible_exts: set[int] = set(rating_by_ext.keys()) | fav_exts
-    for ext_id, lib_st in status_by_ext.items():
-        if lib_st == "completed":
-            eligible_exts.add(ext_id)
+    for ext_id, season_score in season_scores.items():
+        if ext_id in meta_by_ext:
+            rating_by_ext.setdefault(ext_id, season_score)
+
+    watching_exts = {
+        ext_id
+        for ext_id, lib_st in status_by_ext.items()
+        if lib_st == "watching" and episodes_by_ext.get(ext_id, 0) >= _MIN_WATCHING_EPISODES
+    }
+    completed_exts = {ext_id for ext_id, lib_st in status_by_ext.items() if lib_st == "completed"}
+    eligible_exts = set(rating_by_ext) | fav_exts | completed_exts | watching_exts
 
     positive_seeds: list[RecommendationSeed] = []
     negative_external_ids: set[int] = set()
@@ -388,7 +472,10 @@ async def fetch_user_recommendation_profile(
         is_positive = (
             (user_rating is not None and user_rating >= 7)
             or is_fav
-            or (entry_st == "completed" and (user_rating is None or user_rating >= 6))
+            or (
+                (ext_id in completed_exts or ext_id in watching_exts)
+                and (user_rating is None or user_rating >= 6)
+            )
         )
         if not is_positive:
             continue
@@ -399,29 +486,34 @@ async def fetch_user_recommendation_profile(
                 weight += 1.5
         elif is_fav:
             weight = 2.2
+        elif ext_id in watching_exts:
+            weight = _WATCHING_WEIGHT
         else:
             weight = 1.0
+        last_watched = last_watched_by_ext.get(ext_id)
 
         positive_seeds.append(
             RecommendationSeed(
                 media_id=mid,
                 external_id=ext_id,
                 title=title,
-                weight=weight,
+                weight=weight * _recency_factor(last_watched, day),
                 user_rating=user_rating,
                 is_favourite=is_fav,
                 status=entry_st,
+                last_watched=last_watched,
             )
         )
 
     positive_seeds.sort(
-        key=lambda s: (s.weight, s.user_rating or 0, s.external_id),
+        key=lambda s: (s.weight, s.last_watched or date.min, s.external_id),
         reverse=True,
     )
 
     fp_payload = {
+        "day": day.isoformat(),
         "lib": sorted(all_library_external_ids),
-        "seeds": [(s.external_id, round(s.weight, 2)) for s in positive_seeds[:20]],
+        "seeds": [(s.external_id, round(s.weight, 2)) for s in positive_seeds],
         "neg": sorted(negative_external_ids),
     }
     fingerprint = hashlib.sha256(
@@ -435,4 +527,5 @@ async def fetch_user_recommendation_profile(
         negative_external_ids=negative_external_ids,
         eligible_count=len(eligible_exts),
         fingerprint=fingerprint,
+        day=day,
     )

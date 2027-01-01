@@ -19,11 +19,10 @@ from app.anime.service import (
     anime_view,
 )
 from app.core.cache import for_you_recs_cache
-from app.tracking.queries import fetch_user_recommendation_profile
+from app.tracking.queries import fetch_user_recommendation_profile, pick_lookup_seeds
 
 MIN_REQUIRED_HISTORY = 3
-MAX_POSITIVE_SEEDS = 15
-MAX_NEGATIVE_SEEDS = 20
+MAX_LOOKUP_SEEDS = 15
 TASTE_SUPPLEMENT_LIMIT = 80
 
 
@@ -55,12 +54,14 @@ async def get_anime_recommendations(
     if isinstance(cached, AnimeRecommendationsResponse):
         return cached
 
-    pos_seeds = profile.positive_seeds[:MAX_POSITIVE_SEEDS]
-    neg_ids = sorted(profile.negative_external_ids)[:MAX_NEGATIVE_SEEDS]
+    pos_seeds = profile.positive_seeds
+    neg_ids = sorted(profile.negative_external_ids)
     seed_weight_by_id: dict[int, float] = {s.external_id: s.weight for s in pos_seeds}
     seed_title_by_id: dict[int, str] = {s.external_id: s.title for s in pos_seeds}
-    seed_ids = [s.external_id for s in pos_seeds]
-    profile_ids = list(dict.fromkeys([*seed_ids, *neg_ids]))
+    lookup_ids = [
+        s.external_id for s in pick_lookup_seeds(pos_seeds, MAX_LOOKUP_SEEDS, profile.day)
+    ]
+    profile_ids = list(dict.fromkeys([*seed_weight_by_id, *neg_ids]))
 
     # 1. Load metadata + tags for seeds and negative entries to build taste profile
     entry_rows = (
@@ -121,7 +122,7 @@ async def get_anime_recommendations(
         AnimeRecommendation.rec_anilist_id,
         AnimeRecommendation.rating,
     ).where(
-        AnimeRecommendation.anilist_id.in_(seed_ids),
+        AnimeRecommendation.anilist_id.in_(lookup_ids),
         AnimeRecommendation.rating > 0,
     )
     if profile.all_library_external_ids:

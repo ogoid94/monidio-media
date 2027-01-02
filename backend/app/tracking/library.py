@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, get_args
 
-from sqlalchemy import ColumnElement, and_, case, delete, func, or_, select, text
+from sqlalchemy import ColumnElement, Select, and_, case, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anime.service import get_anime_summaries_by_media_ids
@@ -583,7 +583,7 @@ async def summarize_library(
     ]
 
 
-async def list_library_entries(
+async def _filter_library(
     session: AsyncSession,
     user_id: uuid.UUID,
     *,
@@ -594,12 +594,8 @@ async def list_library_entries(
     unrated: bool = False,
     ownership: Ownership | None = None,
     q: str | None = None,
-    sort_by: LibrarySortBy = "updated_at",
-    sort_dir: SortDir = "desc",
-    limit: int = 24,
-    cursor: str | None = None,
-) -> LibraryPageResponse:
-    """Paginated library entries with sorting (updated_at, rating, title, release_year)."""
+) -> Select[LibraryEntry]:
+    """Select the library entries that match the filters, without an order."""
     stmt = (
         select(LibraryEntry)
         .join(Media, Media.id == LibraryEntry.media_id)
@@ -633,6 +629,71 @@ async def list_library_entries(
         stmt = stmt.where(LibraryEntry.ownership == ownership, Media.kind.in_(TITLE_KINDS))
     if q and q.strip():
         stmt = stmt.where(title_matches(q))
+    return stmt
+
+
+async def pick_random_library_entry(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    kinds: Sequence[MediaKind] = (),
+    status: str | None = None,
+    is_followed: bool | None = None,
+    unrated: bool = False,
+    ownership: Ownership | None = None,
+    q: str | None = None,
+    exclude: uuid.UUID | None = None,
+) -> LibraryEntryResponse | None:
+    """Pick one matching title. `exclude`, the last pick, only returns when it is the only one."""
+    stmt = await _filter_library(
+        session,
+        user_id,
+        kinds=kinds,
+        status=status,
+        is_followed=is_followed,
+        unrated=unrated,
+        ownership=ownership,
+        q=q,
+    )
+    if ownership is None:
+        # Nobody can read or play tonight what is only on the wishlist (R141)
+        stmt = stmt.where(LibraryEntry.ownership != "wishlist")
+    if exclude is not None:
+        stmt = stmt.order_by(LibraryEntry.media_id == exclude)
+    entry = (await session.execute(stmt.order_by(func.random()).limit(1))).scalar_one_or_none()
+    if entry is None:
+        return None
+    return (await hydrate_library_entries(session, user_id, [entry]))[0]
+
+
+async def list_library_entries(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    kinds: Sequence[MediaKind] = (),
+    status: str | None = None,
+    is_followed: bool | None = None,
+    forgotten: bool = False,
+    unrated: bool = False,
+    ownership: Ownership | None = None,
+    q: str | None = None,
+    sort_by: LibrarySortBy = "updated_at",
+    sort_dir: SortDir = "desc",
+    limit: int = 24,
+    cursor: str | None = None,
+) -> LibraryPageResponse:
+    """Paginated library entries with sorting (updated_at, rating, title, release_year)."""
+    stmt = await _filter_library(
+        session,
+        user_id,
+        kinds=kinds,
+        status=status,
+        is_followed=is_followed,
+        forgotten=forgotten,
+        unrated=unrated,
+        ownership=ownership,
+        q=q,
+    )
 
     use_keyset = sort_by == "updated_at" and sort_dir == "desc"
     if use_keyset:

@@ -168,6 +168,13 @@
     }
   }
 
+  /** While titles are selected, a card is a checkbox. */
+  function handleCardKeydown(e: KeyboardEvent) {
+    if (!selectable || (e.key !== ' ' && e.key !== 'Enter')) return;
+    e.preventDefault();
+    dispatch('toggleSelect');
+  }
+
   async function applyQuickStatus(newStatus: LibraryStatus) {
     if (savingQuick) return;
     savingQuick = true;
@@ -188,12 +195,18 @@
     ? 'z-30'
     : 'hover:z-10'}"
 >
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <a
-    {href}
+    href={selectable ? undefined : href}
+    role={selectable ? 'checkbox' : undefined}
+    aria-checked={selectable ? selected : undefined}
+    aria-label={selectable ? title : undefined}
+    tabindex={selectable ? 0 : undefined}
     target={!selectable && href.startsWith('http') ? '_blank' : undefined}
     rel={!selectable && href.startsWith('http') ? 'noopener noreferrer' : undefined}
     on:click={handleCardClick}
-    class="flex flex-col flex-1 rounded-[6px] {selected
+    on:keydown={handleCardKeydown}
+    class="{selectable ? 'cursor-pointer' : ''} flex flex-col flex-1 rounded-[6px] {selected
       ? 'ring-2 ring-accent-400 ring-offset-4 ring-offset-[var(--canvas-bg)]'
       : ''}"
     data-media-id={mediaId ?? undefined}

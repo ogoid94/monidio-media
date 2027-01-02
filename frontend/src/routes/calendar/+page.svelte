@@ -347,12 +347,11 @@
                     kind={item.kind}
                     name={$isPhone ? '' : item.title}
                     size="w300"
-                    className="flex-1 min-w-0 h-full !border-0 {i > 0 ? 'max-md:hidden' : ''}"
+                    className="calendar-cover flex-1 min-w-0 h-full !border-0 {i > 0 ? 'max-md:hidden' : ''}"
                     imageClass="object-[50%_25%]"
                   />
                 {/each}
               </span>
-              <span class="calendar-shade"></span>
             {/if}
             <span class="calendar-number">{Number(day.date.slice(8, 10))}</span>
             {#if count > 1}

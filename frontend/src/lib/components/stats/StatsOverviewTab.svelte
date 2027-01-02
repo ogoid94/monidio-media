@@ -4,6 +4,7 @@
   import Icon from '$lib/components/navigation/Icons.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
   import { formatHours, formatPeriod } from '$lib/utils/dates';
+  import { KINDS } from '$lib/utils/media';
   import ActivityHeatmap from './ActivityHeatmap.svelte';
   import CompletionRates from './CompletionRates.svelte';
   import PeopleRail from './PeopleRail.svelte';
@@ -183,7 +184,7 @@
     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.07] text-center">
       {#each stats.watch_time?.per_section ?? [] as sec (sec.section)}
         <div class="glass-inset p-2">
-          <div class="text-[10px] font-bold text-slate-400">{sec.section}</div>
+          <div class="text-[10px] font-bold text-slate-400">{KINDS[sec.section].section}</div>
           <div class="text-sm font-bold text-white mt-0.5">{sec.hours}h</div>
           <div class="text-[10px] text-slate-500">{sec.distinct_titles} {sec.distinct_titles === 1 ? 'title' : 'titles'}</div>
         </div>

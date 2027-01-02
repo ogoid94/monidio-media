@@ -6,6 +6,7 @@
     type LibraryStatusSummary,
     type ListSummaryResponse
   } from '$lib/api';
+  import { toast } from '$lib/stores/toast';
   import { titleProgress } from '$lib/utils/cards';
   import {
     OWNERSHIP_LABELS,
@@ -74,6 +75,8 @@
   let selected: Record<string, boolean> = {};
   let randomOpen = false;
   let randomTarget: RandomPickTarget | null = null;
+  let lastPick: string | undefined;
+  let picking = false;
 
   let summary: LibraryStatusSummary[] = [];
   let searchOpen = false;
@@ -105,6 +108,15 @@
     search.trim() || followedOnly || unratedOnly || (canOwn && ownership)
   );
 
+  const filterQuery = () => ({
+    kind: kind ? [kind] : undefined,
+    status: status || undefined,
+    is_followed: (canFollow && followedOnly) || undefined,
+    unrated: unratedOnly || undefined,
+    ownership: (canOwn && ownership) || undefined,
+    q: search.trim() || undefined
+  });
+
   async function load(reset: boolean) {
     const reqId = ++activeRequestId;
     loading = reset;
@@ -113,12 +125,7 @@
     const { data } = await api.GET('/api/v1/library', {
       params: {
         query: {
-          kind: kind ? [kind] : undefined,
-          status: status || undefined,
-          is_followed: (canFollow && followedOnly) || undefined,
-          unrated: unratedOnly || undefined,
-          ownership: (canOwn && ownership) || undefined,
-          q: search.trim() || undefined,
+          ...filterQuery(),
           sort_by: sortBy,
           sort_dir: sortDir,
           limit: 40,
@@ -207,11 +214,23 @@
     selected = {};
   }
 
-  function pickRandomItem() {
-    const others = items.filter((it) => it.title !== randomTarget?.title);
-    const candidates = others.length > 0 ? others : items;
-    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    if (!chosen) return;
+  /** From all titles that match the filters, also those not loaded yet. */
+  async function pickRandomItem() {
+    if (picking) return;
+    picking = true;
+    const { data: chosen, response } = await api.GET('/api/v1/library/random', {
+      params: { query: { ...filterQuery(), exclude: lastPick } }
+    });
+    picking = false;
+    if (!response.ok) {
+      toast.error(`Could not pick a title (${response.status})`);
+      return;
+    }
+    if (!chosen) {
+      toast.info('Nothing to pick from: these titles are only on your wishlist.');
+      return;
+    }
+    lastPick = chosen.media_id;
     randomTarget = {
       title: chosen.title ?? 'Untitled',
       kind: chosen.kind,

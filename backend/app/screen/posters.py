@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -54,6 +55,11 @@ def is_map_entry_fresh(entry: ImdbTmdbMap, now: datetime) -> bool:
         checked = checked.replace(tzinfo=UTC)
     return (now - checked) < timedelta(days=NEGATIVE_CACHE_TTL_DAYS)
 
+
+
+def _until(deadline: float | None) -> asyncio.Timeout:
+    """Raise TimeoutError at a time of `time.monotonic()`."""
+    return asyncio.timeout(None if deadline is None else deadline - time.monotonic())
 
 
 async def upsert_imdb_tmdb_map(
@@ -107,8 +113,12 @@ async def resolve_imdb_posters_with_status(
     section: ImdbSectionLiteral | None = None,
     tmdb_client: TmdbApiClient | None = None,
     now: datetime | None = None,
+    deadline: float | None = None,
 ) -> tuple[dict[str, ImdbPosterItem], set[str]]:
-    """Resolve posters for up to 50 IMDb tconsts and report transient /find failures."""
+    """Resolve posters for up to 50 IMDb tconsts and report transient TMDB failures.
+
+    TMDB requests that take longer than `deadline` (a time of `time.monotonic()`) count as failed.
+    """
     clean_ids = list(dict.fromkeys(tc.strip() for tc in tconsts if tc and tc.strip()))[
         :MAX_POSTER_BATCH
     ]
@@ -144,16 +154,18 @@ async def resolve_imdb_posters_with_status(
     existing_map = {r.tconst: r for r in existing_rows}
 
     cached_tmdb_ids = [r.tmdb_id for r in existing_rows if r.tmdb_id is not None]
-    stored_scores: dict[int, float] = {}
+    stored_scores: dict[tuple[str, int], float] = {}
     if cached_tmdb_ids:
-        for model in (Movie, Show):
+        # A movie and a show can have the same TMDB number
+        for kind, model in (("movie", Movie), ("tv", Show)):
             score_rows = await session.execute(
                 select(model.tmdb_id, model.vote_average).where(
                     model.tmdb_id.in_(cached_tmdb_ids),
                     model.vote_average.is_not(None),
                 )
             )
-            stored_scores.update((tid, float(score or 0)) for tid, score in score_rows.all())
+            for tid, score in score_rows.all():
+                stored_scores[(kind, tid)] = float(score or 0)
 
     movie_overrides = await get_overrides_map(session, "movie")
     tv_overrides = await get_overrides_map(session, "tv")
@@ -209,7 +221,7 @@ async def resolve_imdb_posters_with_status(
                     tmdb_vote_average=(
                         float(cached.tmdb_vote_average)
                         if cached.tmdb_vote_average is not None
-                        else stored_scores.get(cached.tmdb_id) if cached.tmdb_id else None
+                        else stored_scores.get((sec, cached.tmdb_id)) if cached.tmdb_id else None
                     ),
                 )
         else:
@@ -226,7 +238,8 @@ async def resolve_imdb_posters_with_status(
     async def _fetch_find(tc: str) -> tuple[str, dict[str, Any] | None, bool]:
         async with sem:
             try:
-                data = await client.find_by_external_id(tc, external_source="imdb_id")
+                async with _until(deadline):
+                    data = await client.find_by_external_id(tc, external_source="imdb_id")
                 return tc, data, False
             except Exception as exc:
                 logger.warning("TMDB /find error for %s: %s", tc, exc)
@@ -302,11 +315,12 @@ async def resolve_imdb_posters_with_status(
         ) -> tuple[ImdbSectionLiteral, int, str | None, bool] | None:
             async with sem:
                 try:
-                    details = await client.fetch_details(
-                        sec,
-                        tid,
-                        append_to_response="external_ids,keywords",
-                    )
+                    async with _until(deadline):
+                        details = await client.fetch_details(
+                            sec,
+                            tid,
+                            append_to_response="external_ids,keywords",
+                        )
                     ext_ids = details.get("external_ids") or {}
                     ext_imdb_id = clean_imdb_id(
                         ext_ids.get("imdb_id") or details.get("imdb_id")
@@ -340,7 +354,7 @@ async def resolve_imdb_posters_with_status(
         vote_avg = (
             float(first["vote_average"])
             if first.get("vote_average") is not None
-            else stored_scores.get(tmdb_id)
+            else stored_scores.get((sec, tmdb_id))
         )
 
         ov_action = tv_overrides.get(tmdb_id) if sec == "tv" else movie_overrides.get(tmdb_id)
@@ -353,12 +367,12 @@ async def resolve_imdb_posters_with_status(
         ):
             is_anime = True
         else:
-            has_anime_kw = False
-            if (sec, tmdb_id) in cached_externals:
-                _, has_anime_kw = cached_externals[(sec, tmdb_id)]
-            elif (sec, tmdb_id) in fetched_externals:
-                _, has_anime_kw = fetched_externals[(sec, tmdb_id)]
-            is_anime = bool(has_anime_kw)
+            checked = cached_externals.get((sec, tmdb_id)) or fetched_externals.get((sec, tmdb_id))
+            if checked is None:  # may be anime (AN-SEG-1): not stored, so it is asked again
+                out[tc] = ImdbPosterItem(tconst=tc)
+                failed_tconsts.add(tc)
+                continue
+            is_anime = checked[1]
 
         out[tc] = ImdbPosterItem(
             tconst=tc,

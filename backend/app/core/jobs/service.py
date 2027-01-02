@@ -157,6 +157,16 @@ async def enqueue_job(
     return job
 
 
+async def is_job_owned(
+    session: AsyncSession, job_id: uuid.UUID, lease_token: uuid.UUID | None
+) -> bool:
+    """Whether the job still runs under this lease. True without a row: then it runs in a test."""
+    job = (await session.execute(select(Job).where(Job.id == job_id))).scalar_one_or_none()
+    if job is None:
+        return True
+    return job.status == JobStatus.RUNNING.value and lease_token in (None, job.lease_token)
+
+
 async def claim_next_job(
     session: AsyncSession,
     lane: str | Lane,
@@ -232,7 +242,11 @@ async def update_heartbeat(
 
     stmt = (
         update(Job)
-        .where(Job.id == target_id, Job.lease_token == target_token)
+        .where(
+            Job.id == target_id,
+            Job.lease_token == target_token,
+            Job.status == JobStatus.RUNNING.value,
+        )
         .values(heartbeat_at=current_time)
     )
     result = await session.execute(stmt)
@@ -269,7 +283,11 @@ async def finish_job(
 
     stmt = (
         update(Job)
-        .where(Job.id == target_id, Job.lease_token == target_token)
+        .where(
+            Job.id == target_id,
+            Job.lease_token == target_token,
+            Job.status == JobStatus.RUNNING.value,
+        )
         .values(
             status=status_str,
             finished_at=current_time,

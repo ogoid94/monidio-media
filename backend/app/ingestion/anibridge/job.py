@@ -21,6 +21,7 @@ from app.ingestion.anibridge.parser import ParsedAniBridgeDataset, parse_anibrid
 from app.ingestion.models import anibridge_dataset_meta_table, anibridge_mappings_table
 from app.ingestion.runs import (
     complete_ingestion_run,
+    describe_failure,
     fail_ingestion_run,
     start_ingestion_run,
 )
@@ -228,14 +229,17 @@ async def run_anibridge_sync(
 
         return counts
 
-    except Exception as exc:
-        logger.exception("AniBridge dataset sync failed: %s", exc)
+    except (Exception, asyncio.CancelledError) as exc:
+        logger.exception("AniBridge dataset sync failed: %s", describe_failure(exc))
         async with maker() as session:
             await fail_ingestion_run(
                 session,
                 run_id,
                 counts=counts,
-                error_log=f"AniBridge sync failed (previous dataset preserved): {exc}",
+                error_log=(
+                    "AniBridge sync failed (previous dataset preserved): "
+                    f"{describe_failure(exc)}"
+                ),
             )
             await session.commit()
         raise

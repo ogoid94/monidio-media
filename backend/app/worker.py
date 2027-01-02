@@ -51,7 +51,7 @@ from app.core.jobs import (
     reap_stale_jobs,
     update_heartbeat,
 )
-from app.core.uploads import sweep_abandoned_uploads
+from app.core.uploads import is_upload_path, sweep_abandoned_uploads
 from app.games.service import close_igdb_client, run_game_refresh
 from app.imports.service import run_import_file_job
 from app.ingestion.anibridge.job import run_anibridge_sync
@@ -101,6 +101,8 @@ register_handler(JobType.REMOTE_SYNC, run_remote_sync)
 #: How often to look for connected accounts that are due (each one every 30 minutes)
 SYNC_CHECK_MINUTES = 5
 SCHEDULER_TIMEZONE = ZoneInfo("Europe/Zurich")
+#: How late a busy worker may start a daily or weekly job. By default APScheduler skips it after 1 s
+MISFIRE_GRACE_SECONDS = 600
 
 SCHEDULED_JOBS_SPEC: dict[JobType, tuple[int, int]] = {
     JobType.TMDB_REFRESH_LIBRARY: (4, 0),  # Daily 04:00 Europe/Zurich
@@ -180,7 +182,7 @@ async def enqueue_scheduled_job(
             .where(
                 Job.type == job_type.value,
                 Job.status == JobStatus.DONE.value,
-                Job.created_at >= cutoff,
+                Job.finished_at >= cutoff,
             )
             .limit(1)
         )
@@ -252,6 +254,7 @@ def setup_scheduler(
             args=[session_factory, job_type],
             id=f"job_{job_type.value}",
             name=f"Daily {job_type.value} enqueue",
+            misfire_grace_time=MISFIRE_GRACE_SECONDS,
             replace_existing=True,
         )
     scheduler.add_job(
@@ -260,7 +263,7 @@ def setup_scheduler(
         args=[session_factory],
         id="job_weekly_refresh",
         name="Enqueue the weekly refresh",
-        misfire_grace_time=600,  # a busy worker may be late; the next chance is in a week
+        misfire_grace_time=MISFIRE_GRACE_SECONDS,
         replace_existing=True,
     )
     scheduler.add_job(
@@ -338,6 +341,10 @@ async def execute_job(
     if job_type not in JOB_HANDLERS:
         raise RuntimeError(f"No handler registered for job type '{job_type}'")
 
+    stored_path = payload.get("stored_path")
+    if stored_path and not await asyncio.to_thread(is_upload_path, str(stored_path)):
+        raise RuntimeError("The file of this job is not an upload")  # handlers delete it
+
     handler = JOB_HANDLERS[job_type]
     kwargs: dict[str, Any] = {}
     with contextlib.suppress(ValueError, TypeError):
@@ -409,6 +416,7 @@ async def run_job_lifecycle(
                 await abort_watcher_task
 
         await exec_task
+        stop_heartbeat.set()
 
         async with session_factory() as session:
             await finish_job(
@@ -452,6 +460,7 @@ async def run_job_lifecycle(
         raise
     except Exception as exc:
         logger.exception("Job %s failed with error: %s", job_id, exc)
+        stop_heartbeat.set()
         if not abort_event.is_set():
             try:
                 async with session_factory() as session:

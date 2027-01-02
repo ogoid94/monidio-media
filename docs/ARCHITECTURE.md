@@ -54,7 +54,7 @@ flowchart LR
 | `app` (cmd `uvicorn app.main:app --workers 1`) | 512 MB | `uploads` |
 | `worker` (cmd `python -m app.worker`) | 1 GB | `uploads`, `downloads` (temp: Kaggle + IMDb files; `KAGGLEHUB_CACHE` points here) |
 | `db` (`postgres:16`, `shared_buffers=256MB`, `maintenance_work_mem=256MB`) | 1 GB | `pgdata` |
-| `backup` (`postgres:16` image, shell loop) | 64 MB | `backups` |
+| `backup` (Alpine image with the PostgreSQL 16 client, shell loop) | 64 MB | `backups` |
 
 `app` publishes host port `8000:8000` (R60); `db`, `worker` and `backup` publish no host ports. `app` runs a single Uvicorn worker (`--workers 1`) so in-process `TTLCache` instances and cache stats stay coherent.
 
@@ -194,6 +194,8 @@ same job succeeded in the last two hours, so the daily runs of that Sunday do no
   already active: the scheduler logs and skips; the admin button returns `409 already_running`
   with the active job's id.
 - No read-then-insert checks anywhere.
+- `POST /admin/jobs` takes only the options listed in `admin/service.py`, never a file path, and no
+  job that needs an upload. The worker refuses a `stored_path` outside the uploads folder.
 
 ### Heartbeat and lease
 
@@ -239,7 +241,7 @@ The server returns only final, fully filtered cards; the frontend never removes 
    for this request (then return what was kept plus the cursor — the next request continues).
 5. Response: `items`, `next_cursor` (position right after the last *consumed* upstream item;
    `null` when upstream is exhausted).
-6. Deadline 3 s: on timeout, return the items kept so far and the cursor of the last consumed
+6. Deadline 4.5 s: on timeout, return the items kept so far and the cursor of the last consumed
    item (never skip unresolved items).
 
 Since nothing is ever removed after rendering, a card that appears is final.
@@ -319,6 +321,7 @@ All caches live in `core/cache.py`, use `cachetools.TTLCache` with a fixed `maxs
 | IGDB details (non-stored), completion times | 1 day | 1 000 |
 | Cinemeta episode lists | 6 h | 500 |
 | CF Access keys | 1 h | 1 |
+| CF Access key ids that were not found | 60 s | 512 |
 
 The admin page shows entry count, maxsize and hit rate per cache.
 
@@ -382,5 +385,5 @@ service (§2).
   `done` or `failed`.
 - Cloudflare refuses uploads over 100 MB (free plan): upload a larger anime file as a ZIP, or at
   `http://<server>:8000` while the app runs in development mode.
-- Once a day the worker's reaper deletes files in `uploads/` older than 24 h that no
+- Every 60 s the worker's reaper deletes files in `uploads/` older than 24 h that no
   queued/running job references.

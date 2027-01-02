@@ -1,3 +1,18 @@
+<script lang="ts" context="module">
+  import anilist from '$lib/assets/brands/anilist.svg';
+  import imdb from '$lib/assets/brands/imdb.svg';
+  import mal from '$lib/assets/brands/mal.svg';
+  import tmdb from '$lib/assets/brands/tmdb.svg';
+
+  // Served by the app: nothing is loaded from other sites (R111)
+  const BRANDS: Record<string, { src: string; label: string }> = {
+    tmdb: { src: tmdb, label: 'TMDB' },
+    imdb: { src: imdb, label: 'IMDb' },
+    anilist: { src: anilist, label: 'AniList' },
+    mal: { src: mal, label: 'MyAnimeList' }
+  };
+</script>
+
 <script lang="ts">
   export let name: string;
   export let className: string = 'w-5 h-5';
@@ -45,33 +60,11 @@
   <svg class={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65">
     <path stroke-linecap="round" stroke-linejoin="round" d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 00-3.978 3.59C2.604 9.416 2 14.456 2 16a3 3 0 003 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 019.828 16h4.344a2 2 0 011.414.586L17 18c.5.5 1 1 2 1a3 3 0 003-3c0-1.545-.604-6.584-.685-7.258A4 4 0 0017.32 5z" />
   </svg>
-{:else if name === 'tmdb'}
+{:else if name in BRANDS}
   <img
-    src="https://upload.wikimedia.org/wikipedia/commons/8/89/Tmdb.new.logo.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
-    alt="TMDB"
+    src={BRANDS[name].src}
+    alt={BRANDS[name].label}
     class="object-contain object-left select-none {className}"
-    loading="lazy"
-  />
-{:else if name === 'imdb'}
-  <img
-    src="https://upload.wikimedia.org/wikipedia/commons/6/69/IMDB_Logo_2016.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
-    alt="IMDb"
-    class="object-contain object-left select-none {className}"
-    loading="lazy"
-  />
-{:else if name === 'anilist'}
-  <img
-    src="https://upload.wikimedia.org/wikipedia/commons/6/61/AniList_logo.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
-    alt="AniList"
-    class="object-contain select-none {className}"
-    loading="lazy"
-  />
-{:else if name === 'mal'}
-  <img
-    src="https://upload.wikimedia.org/wikipedia/commons/9/9b/MyAnimeList_favicon.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
-    alt="MyAnimeList"
-    class="object-contain select-none {className}"
-    loading="lazy"
   />
 {:else if name === 'rottentomatoes'}
   <!-- Shapes of the brand logos from Simple Icons (CC0); popcorn and thumb are drawn for this app -->

@@ -210,7 +210,8 @@ def group_days(
     """
     buckets: dict[str, dict[str, int]] = defaultdict(empty_bucket)
     if days and until:
-        first = min(days)
+        # Imports can hold impossible dates; before 1900 only periods with watches are kept
+        first = max(min(days), date(1900, 1, 1))
         for offset in range((until - first).days + 1):
             _ = buckets[period(first + timedelta(days=offset))]
     for day, values in days.items():

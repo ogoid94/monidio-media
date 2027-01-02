@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import status
 from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ValidationError
@@ -41,16 +42,19 @@ async def get_or_create_favourites_list(
     fav = (await session.execute(stmt)).scalar_one_or_none()
     if fav is None:
         now = datetime.now(UTC)
-        fav = List(
-            user_id=user_id,
-            name="Favourites",
-            description="Built-in favourites list",
-            kind="favourites",
-            created_at=now,
-            updated_at=now,
+        await session.execute(
+            pg_insert(List)
+            .values(
+                user_id=user_id,
+                name="Favourites",
+                description="Built-in favourites list",
+                kind="favourites",
+                created_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_nothing()  # two requests at once
         )
-        session.add(fav)
-        await session.flush()
+        fav = (await session.execute(stmt)).scalar_one()
     return fav
 
 

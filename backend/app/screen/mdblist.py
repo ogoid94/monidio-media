@@ -185,7 +185,7 @@ class MdblistClient:
                 "MDBList request failed for %s tmdb_id=%s: %s",
                 kind,
                 tmdb_id,
-                exc,
+                type(exc).__name__,  # the message can hold the address with the API key
             )
             return []
 

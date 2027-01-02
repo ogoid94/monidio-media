@@ -107,6 +107,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await TmdbApiClient.close_shared_client()
         await close_openlibrary_client()
         await close_igdb_client()
+        await engine.dispose()
 
 
 settings = get_settings()

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { nearEnd } from '$lib/utils/overlay';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { api, type WatchEventResponse } from '$lib/api';
   import {
     historyCount,
@@ -23,6 +23,7 @@
   let items: WatchEventResponse[] = [];
   let nextCursor: string | null = null;
   let loading = false;
+  let failed = false;
   let editingId: string | null = null;
   let kindFilter: MediaKind | '' = '';
   let searchQuery = '';
@@ -43,6 +44,7 @@
       }
     });
     if (reqId !== activeRequestId) return;
+    failed = !data;
     if (data) {
       items = reset ? data.items : [...items, ...data.items];
       nextCursor = data.next_cursor ?? null;
@@ -247,6 +249,8 @@
       [groupKey]: !expandedHistoryGroups[groupKey]
     };
   }
+
+  onDestroy(() => clearTimeout(searchTimer));
 
   onMount(() => {
     loadHistory(true);
@@ -476,7 +480,9 @@
     </div>
   {:else if !loading}
     <div class="glass-card p-8 text-center">
-      <p class="text-slate-400 text-sm">{kindFilter || searchQuery.trim()
+      <p class="text-slate-400 text-sm">{failed
+          ? 'Your history could not be loaded.'
+          : kindFilter || searchQuery.trim()
           ? 'Nothing matches this filter.'
           : 'Nothing in your history yet.'}</p>
     </div>

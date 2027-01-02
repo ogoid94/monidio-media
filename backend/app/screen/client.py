@@ -11,7 +11,7 @@ from fastapi import status
 
 from app.core.cache import get_or_create_cache
 from app.core.config import get_settings
-from app.core.upstream import KeyStatus, UpstreamError, check_key
+from app.core.upstream import MAX_RETRY_AFTER_SECONDS, KeyStatus, UpstreamError, check_key
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +152,10 @@ class TmdbApiClient:
                 resp = await client.get(url, params=query_params)
             except httpx.HTTPError as exc:
                 if attempt >= self.max_retries:
-                    raise TmdbApiError(f"TMDB network error on {path}: {exc}") from exc
+                    # The exception can hold the address, which contains the API key
+                    raise TmdbApiError(
+                        f"TMDB network error on {path}: {type(exc).__name__}"
+                    ) from None
                 await asyncio.sleep(self.base_backoff_seconds * (2**attempt))
                 continue
 
@@ -166,7 +169,7 @@ class TmdbApiClient:
                     )
                 retry_after = resp.headers.get("Retry-After")
                 delay = (
-                    float(retry_after)
+                    min(float(retry_after), MAX_RETRY_AFTER_SECONDS)
                     if retry_after and retry_after.isdigit()
                     else self.base_backoff_seconds * (2**attempt)
                 )
@@ -176,7 +179,12 @@ class TmdbApiClient:
             if resp.status_code >= 400:
                 raise TmdbApiError(f"TMDB HTTP {resp.status_code} on {path}")
 
-            data: dict[str, Any] = resp.json(object_hook=_unrated_as_none)
+            try:
+                data = resp.json(object_hook=_unrated_as_none)
+            except ValueError:
+                data = None
+            if not isinstance(data, dict):
+                raise TmdbApiError(f"TMDB sent an unreadable answer on {path}")
             return data
         raise TmdbApiError(f"Exhausted retries on {path}")
 

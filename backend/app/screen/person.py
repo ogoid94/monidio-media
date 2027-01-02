@@ -9,6 +9,7 @@ from typing import Any, Literal, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.anibridge import get_anibridge_mapped_show_ids
 from app.screen.client import TmdbApiClient, TmdbNotFoundError, get_tmdb_client
 from app.screen.imdb_enrichment import (
     get_imdb_ratings_by_tconsts,
@@ -125,6 +126,13 @@ async def get_person_detail(
             ep_cnt = entry.get("episode_count")
             if isinstance(ep_cnt, int) and ep_cnt > (existing["episode_count"] or 0):
                 existing["episode_count"] = ep_cnt
+
+    mapped_anime = await get_anibridge_mapped_show_ids(
+        session, [cid for (k, cid) in dedup_credits if k == "tv"]
+    )
+    for cid in mapped_anime:
+        if tv_overrides.get(cid) != "force_show":
+            dedup_credits.pop(("tv", cid), None)
 
     movie_ids = [cid for (k, cid) in dedup_credits if k == "movie"]
     tv_ids = [cid for (k, cid) in dedup_credits if k == "tv"]

@@ -357,7 +357,9 @@ async def test_anime_comparison_adds_whole_show_ratings_when_enabled() -> None:
         patch("app.anime.router.get_mdblist_client", return_value=client),
     ):
         for enabled, expected in ((True, [rating]), (False, [])):
-            user.settings = UserSettings(preferences={"show_mdblist_ratings": enabled})
+            user.settings = UserSettings(
+                preferences={"show_mdblist_ratings": enabled}, show_adult=True
+            )
             result = await get_anime_tmdb_comparison_endpoint(101, None, user, AsyncMock())
             assert result.show_metadata is not None
             assert result.show_metadata.external_ratings == expected

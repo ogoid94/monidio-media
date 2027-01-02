@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts the backup without root rights (R139). The container starts as root only to hand over the
+# Starts the backup without root rights (R140). The container starts as root only to hand over the
 # dumps that an older version, which ran as root, left in the volume.
 set -eu
 

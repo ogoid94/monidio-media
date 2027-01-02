@@ -64,7 +64,7 @@ flowchart LR
 Only `migrate` runs Alembic; `app` and `worker` never migrate. At startup both check that
 the DB revision equals the code's Alembic head and exit with an error otherwise.
 Containers run the packages built into the image (`UV_NO_SYNC=1`) and start without internet.
-`migrate`, `app`, `worker` and `backup` run as the user `monidio` (10001) and not as root (R139): their
+`migrate`, `app`, `worker` and `backup` run as the user `monidio` (10001) and not as root (R140): their
 `entrypoint.sh` gives files of older versions in the volumes to that user and then drops the root rights.
 
 Secrets/config in `compose.override.yaml` (R105; copied from `compose.override.example.yaml`, ignored

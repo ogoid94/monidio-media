@@ -61,7 +61,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     UV_NO_SYNC=1 \
     HOME=/home/monidio
 
-# The processes run as this user, which can write only to its home and to the two volumes (R139)
+# The processes run as this user, which can write only to its home and to the two volumes (R140)
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin monidio && \
     mkdir -p /app/uploads /app/downloads && \
     chown monidio:monidio /app/uploads /app/downloads

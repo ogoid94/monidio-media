@@ -161,8 +161,10 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   show two posters in a row.
 - `Rail.svelte` is every row that scrolls sideways (shelves, Continue Watching, cast, screenshots). It
   reaches the edges of the page, or of its card with `inset`, and does not snap. Once it comes near the
-  screen all its pictures load. With a mouse it has a slim scrollbar, and arrows at the ends that
+  screen all its pictures load. With a mouse it has arrows at the ends that
   move it by the cards that fit.
+- `ResultsGrid.svelte` shows an error above the titles when a new filter fails, and below them when
+  loading more fails.
 
 ## 5. Shared Tracking Components (`frontend/src/lib/components/tracking/`)
 
@@ -195,6 +197,9 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.4 `MediaCard.svelte`
 
+- The line with the year and the score stands at the bottom, at the same height on all cards of a row.
+- A cover without a picture (`.cover-empty`) is light in the light theme. Small covers that stand alone
+  (`Cover.svelte` with `name`) show the title instead of the section's icon.
 - Poster with 6 px corners and the text below it, without a box (R111).
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.

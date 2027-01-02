@@ -2,7 +2,7 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import { api, type AnimeRecommendationItem, type ScreenRecommendationItem } from '$lib/api';
   import { animeCard, screenCard } from '$lib/utils/cards';
-  import type { MediaKind } from '$lib/utils/media';
+  import { inSentence, type MediaKind } from '$lib/utils/media';
   import ResultsGrid from '$lib/components/ui/ResultsGrid.svelte';
   import MediaCard from './MediaCard.svelte';
 
@@ -32,7 +32,7 @@
     const { data } = await request();
     loading = false;
     if (!data) {
-      error = `Failed to load your ${title.toLowerCase()} recommendations.`;
+      error = `Failed to load your ${inSentence(title)} recommendations.`;
       return;
     }
     missing = data.insufficient_history
@@ -53,8 +53,8 @@
   empty={cards.length === 0}
   count={cards.length}
   emptyMessage={missing
-    ? `Rate or complete at least ${missing.need} ${title.toLowerCase()} to unlock personalized recommendations (${missing.have}/${missing.need}).`
-    : `No personalized ${title.toLowerCase()} recommendations found yet.`}
+    ? `Rate or complete at least ${missing.need} ${inSentence(title)} to unlock personalized recommendations (${missing.have}/${missing.need}).`
+    : `No personalized ${inSentence(title)} recommendations found yet.`}
   emptyActionLabel="Browse Discover"
   on:retry={load}
   on:emptyAction={() => dispatch('discover')}

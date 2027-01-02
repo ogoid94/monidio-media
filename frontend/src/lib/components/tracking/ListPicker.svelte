@@ -78,7 +78,7 @@
     : listIds.length > 1
       ? `In ${listIds.length} lists`
       : isFavourite
-        ? 'Favourite'
+        ? 'Lists: in Favourites'
         : 'In 1 list';
 </script>
 

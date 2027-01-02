@@ -995,6 +995,22 @@ html.light .hover\:bg-white\/10:hover {
     border-radius: var(--squircle);
     corner-shape: superellipse(1.5);
   }
+  /* A cover without a picture: a box with the title, or the title alone on small covers */
+  .cover-empty {
+    background: linear-gradient(to bottom right, #33191e, #241b1d, #181213);
+  }
+  html.light .cover-empty {
+    background: linear-gradient(to bottom right, #f5eae9, #efe5e4, #e4d9d8);
+  }
+  .cover-name {
+    @apply px-1.5 text-xs leading-snug font-semibold text-center line-clamp-4;
+    color: #cbbfc0;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  html.light .cover-name {
+    color: #4d4143;
+  }
   .calendar-month {
     @apply grid grid-cols-7 gap-1 md:gap-2;
   }
@@ -1399,16 +1415,8 @@ html.light .hover\:bg-white\/10:hover {
       --rail-edge: 1.5rem;
     }
   }
-  /* With a mouse: a slim scrollbar, and arrows while the pointer is on the row */
+  /* With a mouse: arrows while the pointer is on the row */
   @media (min-width: 1024px) and (hover: hover) {
-    .rail-frame > .rail {
-      padding-bottom: 0.875rem;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-    }
-    html.light .rail-frame > .rail {
-      scrollbar-color: rgba(27, 19, 20, 0.22) transparent;
-    }
     .rail-arrow {
       @apply absolute z-20 top-[38%] -translate-y-1/2 w-11 h-11 inline-flex items-center justify-center opacity-0;
       color: #f5efee;

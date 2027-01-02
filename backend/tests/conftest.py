@@ -46,7 +46,7 @@ def _alembic_config(db_url: str) -> Config:
 @pytest.fixture(scope="session")
 def postgres_url() -> Generator[str, None, None]:
     """Start a PostgreSQL 16 container and migrate schema to head."""
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     with PostgresContainer("postgres:16") as postgres:
         async_url = postgres.get_connection_url(driver="asyncpg")

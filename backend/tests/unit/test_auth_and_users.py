@@ -407,7 +407,7 @@ def test_rejection_hmac_hs256_algorithm_ft1(test_settings: Settings) -> None:
         "iat": now,
         "exp": now + 3600,
     }
-    hs256_token = jwt.encode(payload, key="secret_key_1234", algorithm="HS256")
+    hs256_token = jwt.encode(payload, key="secret_key_1234" * 3, algorithm="HS256")
     with pytest.raises(HTTPException) as exc:
         asyncio.run(verify_cf_access_token(hs256_token, settings=test_settings))
     assert exc.value.status_code == status.HTTP_401_UNAUTHORIZED

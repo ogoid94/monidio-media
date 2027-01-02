@@ -1451,14 +1451,14 @@ async def test_admin_job_trigger_input_validation(
         "/api/v1/admin/jobs",
         json={"type": "anilist_ingest", "unsupported_field": 123},
     )
-    assert res_extra.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert res_extra.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     # Missing required type
     res_empty = await adv_client.post(
         "/api/v1/admin/jobs",
         json={},
     )
-    assert res_empty.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert res_empty.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 # ===========================================================================

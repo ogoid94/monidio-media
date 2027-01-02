@@ -78,7 +78,7 @@ def _tmdb_handler(request: httpx.Request) -> httpx.Response:
 @pytest.mark.docker
 @pytest.mark.asyncio
 async def test_ensure_stored_new_show_with_many_episodes_respects_fk() -> None:
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     with PostgresContainer("postgres:16") as postgres:
         async_url = postgres.get_connection_url(driver="asyncpg")

@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -274,7 +275,7 @@ async def get_admin_latest_runs(session: AsyncSession) -> LatestRunsResponse:
     """Return how the last job of every type ended, and the last run of every source."""
     jobs = await session.execute(
         select(Job.type, Job.status, Job.finished_at, Job.error)
-        .distinct(Job.type)
+        .ext(distinct_on(Job.type))
         .where(Job.status.in_((JobStatus.DONE.value, JobStatus.FAILED.value)))
         .order_by(Job.type, func.coalesce(Job.finished_at, Job.created_at).desc())
     )

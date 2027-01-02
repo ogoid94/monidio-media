@@ -386,7 +386,7 @@ async def test_admin_enqueue_job_success_and_conflict(
     # 1. Enqueue job succeeds with 201 Created
     res = await api_client.post(
         "/api/v1/admin/jobs",
-        json={"type": "anilist_ingest", "payload": {"full_sync": True}},
+        json={"type": "anilist_ingest"},
     )
     assert res.status_code == status.HTTP_201_CREATED
     data = res.json()
@@ -1296,7 +1296,7 @@ async def test_admin_job_trigger_success_full_lifecycle(
     # 1. Bulk lane job
     res_bulk = await adv_client.post(
         "/api/v1/admin/jobs",
-        json={"type": "anilist_ingest", "payload": {"full_sync": True}},
+        json={"type": "anilist_ingest"},
     )
     assert res_bulk.status_code == status.HTTP_201_CREATED
     data_bulk = res_bulk.json()
@@ -1407,27 +1407,44 @@ async def test_admin_job_trigger_re_enqueue_after_terminal_status(
 
 
 @pytest.mark.asyncio
-async def test_admin_job_trigger_import_file_bypasses_deduplication(
-    adv_client: httpx.AsyncClient,
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"type": "import_file"},
+        {"type": "boardgame_import"},
+        {"type": "mal_sync", "payload": {"stored_path": "/etc/passwd"}},
+        {"type": "anilist_ingest", "payload": {"csv_path": "/etc/passwd"}},
+        {"type": "anilist_ingest", "payload": {"downloads_dir": "/"}},
+        {"type": "anibridge_sync", "payload": {"source_path": "/etc/passwd"}},
+        {"type": "imdb_refresh", "payload": {"downloads_dir": "/", "min_votes": 5}},
+    ],
+)
+async def test_admin_job_trigger_never_takes_file_paths(
+    adv_client: httpx.AsyncClient, adv_session: AdversarialAdminSession, body: dict[str, Any]
 ) -> None:
-    """Empirically verify import_file jobs allow concurrent enqueues without 409 Conflict."""
+    """Jobs read and delete the files in their payload, so a request can't name any."""
     app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(
         email="admin@example.com", sub="admin-sub"
     )
+    res = await adv_client.post("/api/v1/admin/jobs", json=body)
+    assert res.status_code == status.HTTP_400_BAD_REQUEST
+    assert not adv_session.jobs
 
-    res1 = await adv_client.post(
-        "/api/v1/admin/jobs",
-        json={"type": "import_file", "payload": {"file_id": "file_1"}},
-    )
-    assert res1.status_code == status.HTTP_201_CREATED
 
-    # Second active import_file job must NOT conflict
-    res2 = await adv_client.post(
-        "/api/v1/admin/jobs",
-        json={"type": "import_file", "payload": {"file_id": "file_2"}},
+@pytest.mark.asyncio
+async def test_admin_job_trigger_takes_known_options(
+    adv_client: httpx.AsyncClient, adv_session: AdversarialAdminSession
+) -> None:
+    app.dependency_overrides[get_auth_claims] = lambda: AuthClaims(
+        email="admin@example.com", sub="admin-sub"
     )
-    assert res2.status_code == status.HTTP_201_CREATED
-    assert res1.json()["id"] != res2.json()["id"]
+    options = {"seasons": [[2026, "fall"]]}
+    res = await adv_client.post(
+        "/api/v1/admin/jobs", json={"type": "mal_sync", "payload": options}
+    )
+    assert res.status_code == status.HTTP_201_CREATED
+    (job,) = adv_session.jobs.values()
+    assert job.payload == options
 
 
 @pytest.mark.asyncio

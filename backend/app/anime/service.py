@@ -39,10 +39,10 @@ from app.core.datetime_utils import current_anime_season
 from app.core.pagination import (
     decode_cursor as decode_shared_cursor,
 )
+from app.core.pagination import decode_number, shuffle_key, shuffle_order, shuffle_seed
 from app.core.pagination import (
     encode_cursor as encode_shared_cursor,
 )
-from app.core.pagination import shuffle_key, shuffle_order, shuffle_seed
 from app.tracking.queries import (
     build_excluded_library_media_subquery,
     fetch_user_library_status_maps,
@@ -153,7 +153,7 @@ def decode_cursor(cursor: str, *, is_decimal: bool = False) -> DecodedCursor:
         v = data.get("v")
         if is_decimal and v is not None:
             v = Decimal(str(v))
-        return DecodedCursor(v, int(data["id"]), data.get("e"))
+        return DecodedCursor(v, decode_number(data["id"], int), data.get("e"))
     except Exception as exc:
         raise ValueError(f"Invalid pagination cursor: {cursor}") from exc
 
@@ -162,9 +162,9 @@ def _coerce_anime_cursor_value(sort_field: str, raw_val: Any) -> Any:
     if raw_val is None:
         return None
     if sort_field == "mal_score":
-        return Decimal(str(raw_val))
+        return decode_number(raw_val, Decimal)
     if sort_field in ("popularity", "anilist_score", "mal_members", "season_year"):
-        return int(raw_val)
+        return decode_number(raw_val, int)
     return str(raw_val)
 
 
@@ -489,8 +489,8 @@ async def list_trending_anime(
 
     if cursor:
         raw_mal, c_id, raw_pop = decode_cursor(cursor)
-        c_mal = int(raw_mal) if raw_mal is not None else -1
-        c_pop = int(raw_pop) if raw_pop is not None else -1
+        c_mal = decode_number(raw_mal, int) if raw_mal is not None else -1
+        c_pop = decode_number(raw_pop, int) if raw_pop is not None else -1
         stmt = stmt.where(
             or_(
                 mal_sort < c_mal,
@@ -537,6 +537,22 @@ async def list_trending_anime(
     )
 
 
+async def is_adult_hidden(session: AsyncSession, anime: Any, user_id: uuid.UUID | None) -> bool:
+    """Whether an entry is adult and not tracked, for a user who doesn't show adult titles."""
+    return bool(anime["is_adult"]) and (
+        user_id is None or not await is_media_tracked_by_user(session, user_id, anime["media_id"])
+    )
+
+
+async def is_anime_visible(session: AsyncSession, anilist_id: int, user_id: uuid.UUID) -> bool:
+    """False for an entry that `get_anime_detail` hides from a user without adult titles."""
+    stmt = select(anime_view.c.is_adult, anime_view.c.media_id).where(
+        anime_view.c.anilist_id == anilist_id
+    )
+    row = (await session.execute(stmt)).mappings().first()
+    return row is None or not await is_adult_hidden(session, row, user_id)
+
+
 async def get_anime_detail(
     session: AsyncSession,
     anilist_id: int,
@@ -551,14 +567,7 @@ async def get_anime_detail(
         return None
 
     m = row._mapping
-    if (
-        bool(m["is_adult"])
-        and not show_adult
-        and (
-            user_id is None
-            or not await is_media_tracked_by_user(session, user_id, m["media_id"])
-        )
-    ):
+    if not show_adult and await is_adult_hidden(session, m, user_id):
         return None
 
     lib_map = await _get_user_anime_library_map(session, user_id, [m["media_id"]])

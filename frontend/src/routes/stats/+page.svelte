@@ -14,7 +14,10 @@
   let activeTab: 'overview' | 'recap' = 'overview';
   let selectedRecapYear: number | null = null;
 
+  let activeRequestId = 0;
+
   async function loadStats(year?: number | null) {
+    const reqId = ++activeRequestId;
     if (year != null && stats != null) {
       loadingRecap = true;
     } else {
@@ -29,6 +32,7 @@
         }
       });
 
+      if (reqId !== activeRequestId) return; // another year was picked meanwhile
       if (apiErr || !data) {
         error = 'Failed to load statistics.';
         return;
@@ -36,11 +40,8 @@
 
       stats = data;
       selectedRecapYear = data.recap?.year ?? null;
-    } catch {
-      error = 'Network error while loading statistics.';
     } finally {
-      loading = false;
-      loadingRecap = false;
+      if (reqId === activeRequestId) loading = loadingRecap = false;
     }
   }
 

@@ -225,10 +225,9 @@ def validate_archive_on_disk(
         try:
             with zipfile.ZipFile(path, "r") as zf:
                 infos = zf.infolist()
-                file_entries = [i for i in infos if not i.is_dir()]
-                if len(file_entries) > limit_files:
+                if len(infos) > limit_files:  # folders count as well
                     raise InvalidUploadArchiveError(
-                        f"ZIP archive contains {len(file_entries)} files "
+                        f"ZIP archive contains {len(infos)} files "
                         f"(maximum allowed is {limit_files})."
                     )
                 declared_total = 0
@@ -304,8 +303,7 @@ def iter_zip_json_members(
     try:
         with zipfile.ZipFile(path, "r") as zf:
             infos = zf.infolist()
-            file_entries = [i for i in infos if not i.is_dir()]
-            if len(file_entries) > limit_files:
+            if len(infos) > limit_files:
                 raise InvalidUploadArchiveError(
                     f"ZIP archive exceeds {limit_files} files limit."
                 )
@@ -395,6 +393,11 @@ async def save_streamed_upload(
     except Exception:
         await asyncio.to_thread(delete_upload_file, stored_path)
         raise
+
+
+def is_upload_path(path: Path | str) -> bool:
+    """Whether a file is inside the uploads folder, links and '..' resolved."""
+    return Path(path).resolve().is_relative_to(get_settings().uploads_dir.resolve())
 
 
 def delete_upload_file(path: Path | str | None) -> None:

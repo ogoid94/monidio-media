@@ -18,6 +18,8 @@ ANILIST_GRAPHQL_URL = "https://graphql.anilist.co"
 SEASONS: tuple[str, ...] = ANIME_SEASONS
 NON_SEASONAL_FORMATS: list[str] = ["MOVIE", "OVA", "ONA", "SPECIAL", "TV_SHORT"]
 MAX_CONSECUTIVE_FAILURES = 5
+#: AniList asks for up to a minute when its limit is reached
+MAX_RETRY_AFTER_SECONDS = 120.0
 PAGE_SIZE = 50
 
 ANIME_PAGE_QUERY = """
@@ -216,7 +218,12 @@ class AniListGraphQLClient:
                 remaining = resp.headers.get("X-RateLimit-Remaining")
                 if remaining and remaining.isdigit() and int(remaining) < 5:
                     await self._sleep(5.0)
-                data: dict[str, Any] = resp.json()
+                try:
+                    data = resp.json()
+                except ValueError:
+                    data = None
+                if not isinstance(data, dict):
+                    raise RuntimeError("AniList sent an unreadable answer")
                 if "errors" in data and not data.get("data"):
                     raise RuntimeError(f"AniList GraphQL error: {data['errors']}")
                 return data
@@ -230,7 +237,7 @@ class AniListGraphQLClient:
                     )
                 retry_after = resp.headers.get("Retry-After")
                 delay = (
-                    float(retry_after)
+                    min(float(retry_after), MAX_RETRY_AFTER_SECONDS)
                     if retry_after and retry_after.isdigit()
                     else self.base_backoff_seconds * (2 ** (self.consecutive_failures - 1))
                 )

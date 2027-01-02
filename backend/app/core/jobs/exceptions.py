@@ -45,6 +45,10 @@ class LeaseLostError(JobError):
         super().__init__(msg)
 
 
+class InvalidJobPayloadError(JobError):
+    """Raised when a job is requested with options it doesn't take."""
+
+
 class InvalidJobTypeError(JobError):
     """Raised when an unknown or invalid job type is requested."""
 

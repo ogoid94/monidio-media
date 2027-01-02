@@ -1,3 +1,4 @@
+import { webUrl } from './webUrl';
 import {
   api,
   type BoardGameDetailResponse,
@@ -112,7 +113,7 @@ function fromBook(book: BookDetailResponse): TitleDetail {
     people: book.authors ?? [],
     description: book.description ?? null,
     source: 'Open Library',
-    sourceUrl: book.source_url
+    sourceUrl: webUrl(book.source_url)
   };
 }
 
@@ -154,7 +155,7 @@ function fromBoardGame(game: BoardGameDetailResponse): TitleDetail {
     ],
     scores: score('BGG', game.geek_rating, game.users_rated),
     source: 'BoardGameGeek',
-    sourceUrl: game.source_url,
+    sourceUrl: webUrl(game.source_url),
     sourceNote: `Ratings and ranks as of ${formatShortDate(game.updated_at)}`
   };
 }
@@ -197,6 +198,6 @@ function fromGame(game: GameDetailResponse): TitleDetail {
     isUnreleased: game.is_unreleased ?? false,
     platforms: game.platforms ?? [],
     source: 'IGDB.com',
-    sourceUrl: game.source_url ?? null
+    sourceUrl: webUrl(game.source_url)
   };
 }

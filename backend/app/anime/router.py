@@ -16,7 +16,12 @@ from app.anime.schemas import (
     AnimeTmdbComparisonResponse,
     SortDirection,
 )
-from app.anime.service import get_anime_detail, list_anime, list_trending_anime
+from app.anime.service import (
+    get_anime_detail,
+    is_anime_visible,
+    list_anime,
+    list_trending_anime,
+)
 from app.core.db import get_db_session
 from app.screen.service import get_mdblist_client
 from app.users.dependencies import get_current_user
@@ -183,6 +188,12 @@ async def get_anime_tmdb_comparison_endpoint(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="anilist_id must be a positive integer.",
+        )
+    show_adult = bool(current_user.settings and current_user.settings.show_adult)
+    if not show_adult and not await is_anime_visible(session, anilist_id, current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Anime entry {anilist_id} not found.",
         )
     user_prefs = (current_user.settings.preferences or {}) if current_user.settings else None
     comparison = await build_anime_tmdb_comparison(

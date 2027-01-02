@@ -21,7 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.uploads import delete_upload_file
 from app.ingestion.mal.stats import upsert_mal_stats_batch
 from app.ingestion.models import anime_entries_table
-from app.ingestion.runs import complete_ingestion_run, fail_ingestion_run, start_ingestion_run
+from app.ingestion.runs import (
+    complete_ingestion_run,
+    describe_failure,
+    fail_ingestion_run,
+    start_ingestion_run,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -195,15 +200,15 @@ async def run_mal_upload(
                 )
             await complete_ingestion_run(session, run_id, counts, log)
             await session.commit()
-    except asyncio.CancelledError:
-        logger.warning("MAL upload %s cancelled; keeping the file.", job_id)
-        raise
-    except Exception as exc:
+    except (Exception, asyncio.CancelledError) as exc:
         async with session_factory() as session:
             failed = {**counts, "upserted": 0, "matched": 0}
-            await fail_ingestion_run(session, run_id, failed, str(exc))
+            await fail_ingestion_run(session, run_id, failed, describe_failure(exc))
             await session.commit()
-        await asyncio.to_thread(delete_upload_file, path)
+        if isinstance(exc, asyncio.CancelledError):
+            logger.warning("MAL upload %s cancelled; keeping the file.", job_id)
+        else:
+            await asyncio.to_thread(delete_upload_file, path)
         raise
     await asyncio.to_thread(delete_upload_file, path)
     return counts

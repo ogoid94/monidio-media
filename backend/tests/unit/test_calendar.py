@@ -249,7 +249,8 @@ class _InMemoryTestSession:
                 lease_matches = t_lease is None or str(j.lease_token) == str(t_lease)
                 if id_matches and lease_matches:
                     if "status" in params or "status_1" in params:
-                        j.status = params.get("status") or params.get("status_1")
+                        j.status = params["status"]
+                        j.finished_at = params.get("finished_at")
                     return _InMemoryTestResult(1, rowcount=1)
             return _InMemoryTestResult(0, rowcount=0)
 
@@ -258,11 +259,11 @@ class _InMemoryTestSession:
 
         # Check for recent done query
         if params.get("status_1") == "done" or params.get("status") == "done":
-            cutoff = params.get("created_at_1") or params.get("created_at")
+            cutoff = params.get("finished_at_1")
             j_type = params.get("type_1") or params.get("type")
             for j in self.jobs.values():
-                cutoff_ok = cutoff is None or j.created_at >= cutoff
-                if j.type == j_type and j.status == JobStatus.DONE.value and cutoff_ok:
+                is_done = j.type == j_type and j.status == JobStatus.DONE.value
+                if is_done and j.finished_at >= cutoff:
                     return _InMemoryTestResult(j.id)
             return _InMemoryTestResult(None)
 

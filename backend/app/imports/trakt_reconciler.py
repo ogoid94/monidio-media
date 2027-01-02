@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.datetime_utils import ensure_utc as _ensure_utc
 from app.imports.reconcile_common import (
     acquire_user_import_lock,
+    append_report_decision,
     derive_series_status,
     get_last_import_at,
     load_watch_events,
@@ -267,7 +268,8 @@ async def reconcile_trakt_export(
                 wl.listed_at is None and target.media_id in watched_ids
             ):
                 counts.skipped += 1
-                report.skipped.append(
+                append_report_decision(
+                    report.skipped,
                     ImportDecisionEntry(
                         title=target.title,
                         field="status",
@@ -277,7 +279,7 @@ async def reconcile_trakt_export(
                             if not is_anime
                             else "Skipped watchlist status because the entry was already watched"
                         ),
-                    )
+                    ),
                 )
                 continue
             await _save_status(target.media_id, target.title, "plan_to_watch", wl.listed_at)
@@ -317,21 +319,23 @@ async def reconcile_trakt_export(
                     await session.flush()
                     existing_items_by_list[lst.id].add(target.media_id)
                     counts.imported += 1
-                    report.imported.append(
+                    append_report_decision(
+                        report.imported,
                         ImportDecisionEntry(
                             title=target.title,
                             field=f"list:{cl.name}",
                             reason="Added item to custom list",
-                        )
+                        ),
                     )
                 else:
                     counts.skipped += 1
-                    report.skipped.append(
+                    append_report_decision(
+                        report.skipped,
                         ImportDecisionEntry(
                             title=target.title,
                             field=f"list:{cl.name}",
                             reason="Item already in custom list",
-                        )
+                        ),
                     )
 
     await anime.add_to_report(session, counts, report)

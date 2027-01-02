@@ -8,6 +8,7 @@ import hashlib
 import json
 import secrets
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any
 
 from fastapi import status
@@ -74,6 +75,19 @@ def decode_position(cursor: str | None, key: str, *, default: int = 0) -> int:
             "Malformed pagination cursor.", status_code=status.HTTP_400_BAD_REQUEST
         )
     return value
+
+
+def decode_number[N: (int, Decimal)](value: Any, number_type: type[N]) -> N:
+    """Return the sort value of a cursor as a number that the database accepts."""
+    try:
+        number = number_type(str(value))
+        if abs(number) <= MAX_INT32:  # False for NaN
+            return number
+    except (ValueError, ArithmeticError):
+        pass
+    raise ValidationError(
+        "Malformed pagination cursor.", status_code=status.HTTP_400_BAD_REQUEST
+    )
 
 
 def shuffle_seed(cursor: str | None) -> int:

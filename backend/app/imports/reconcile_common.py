@@ -38,6 +38,7 @@ MAX_REPORT_ENTRIES = 200
 #: Their dates are often missing, or only as exact as a day
 INEXACT_SOURCES = ("mal", "stremio", "nuvio")
 DAY_TOLERANCE = timedelta(hours=24)
+SAME_WATCH_TOLERANCE = timedelta(hours=1)
 
 
 def append_report_decision(
@@ -180,23 +181,34 @@ async def reconcile_watch_event(
     )
 
     if imp_dt is not None:
-        # 1. Check ±1h deduplication across ALL sources first
-        for ev in existing_events:
-            ev_dt = _ensure_utc(ev.watched_at)
-            if ev_dt is not None and abs((ev_dt - imp_dt).total_seconds()) <= 3600:
-                counts.skipped += 1
-                report.skipped.append(
-                    ImportDecisionEntry(
-                        title=title,
-                        field=f"watch_event:{pos_label}",
-                        reason="Skipped watch event within ±1h of existing event",
-                    )
-                )
-                return False
+        # 1. Check ±1h deduplication across ALL sources first. Trakt still takes over an inexact
+        # watch there; otherwise another play of that day would take it over and this one is lost.
+        same_time = [
+            ev
+            for ev in existing_events
+            if (ev_dt := _ensure_utc(ev.watched_at)) is not None
+            and abs(ev_dt - imp_dt) <= SAME_WATCH_TOLERANCE
+        ]
+        if same_time and (
+            source != "trakt" or any(ev.source not in INEXACT_SOURCES for ev in same_time)
+        ):
+            counts.skipped += 1
+            append_report_decision(
+                report.skipped,
+                ImportDecisionEntry(
+                    title=title,
+                    field=f"watch_event:{pos_label}",
+                    reason="Skipped watch event within ±1h of existing event",
+                ),
+            )
+            return False
 
         # 2. Give an already imported watch its date instead of adding a second one
         to_date = _find_event_to_date(
-            existing_events, source=source, play_index=play_index, watched_at=imp_dt
+            same_time or existing_events,
+            source=source,
+            play_index=play_index,
+            watched_at=imp_dt,
         )
         if to_date is not None:
             to_date.watched_at = imp_dt
@@ -349,12 +361,13 @@ async def reconcile_library_entry(
         if entries_cache is not None:
             entries_cache[media_id] = entry
         counts.imported += 1
-        report.imported.append(
+        append_report_decision(
+            report.imported,
             ImportDecisionEntry(
                 title=title,
                 field="library_entry",
                 reason=f"Created library entry with status '{initial_status}'",
-            )
+            ),
         )
         return True
 

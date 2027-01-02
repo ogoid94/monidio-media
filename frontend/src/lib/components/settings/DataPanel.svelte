@@ -17,15 +17,15 @@
   async function handleExport(format: 'json' | 'csv') {
     exportingFormat = format;
     try {
-      const resp = await fetch(`/api/v1/me/export?format=${format}`, {
-        credentials: 'same-origin'
+      const { data: blob, response } = await api.GET('/api/v1/me/export', {
+        params: { query: { format } },
+        parseAs: 'blob'
       });
-      if (!resp.ok) {
-        toast.error(`Export failed (${resp.status})`);
+      if (!blob) {
+        toast.error(`Export failed (${response.status})`);
         return;
       }
-      const blob = await resp.blob();
-      const cd = resp.headers.get('content-disposition') ?? '';
+      const cd = response.headers.get('content-disposition') ?? '';
       const match = cd.match(/filename="?([^"]+)"?/i);
       const fallbackName =
         format === 'csv' ? 'monidio-media-library.csv' : 'monidio-media-export.json';

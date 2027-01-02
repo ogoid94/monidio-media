@@ -45,7 +45,12 @@ from app.core.app_settings import set_weekly_refresh
 from app.core.cache import CacheMetrics
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
-from app.core.jobs import InvalidJobTypeError, JobAlreadyActiveError, JobType
+from app.core.jobs import (
+    InvalidJobPayloadError,
+    InvalidJobTypeError,
+    JobAlreadyActiveError,
+    JobType,
+)
 from app.core.upload_jobs import UploadJobResponse, store_and_enqueue
 from app.screen.schemas import (
     TmdbOverrideCreate,
@@ -109,7 +114,7 @@ async def trigger_job(
                 "status": exc.status,
             },
         ) from exc
-    except InvalidJobTypeError as exc:
+    except (InvalidJobTypeError, InvalidJobPayloadError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),

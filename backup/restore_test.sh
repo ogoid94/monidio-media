@@ -186,7 +186,12 @@ fi
 # ------------------------------------------------------------------------------
 log "Validating rebuildable catalog tables data exclusion..."
 
-for cat_tbl in movies shows anime_entries games; do
+# Every table that backup.sh leaves out, sign-ins of connected accounts included
+IMDB_TABLES=$(run_test_sql "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'imdb\_%';")
+for cat_tbl in movies shows anime_entries games jobs seasons episodes \
+    anime_tags anime_relations anime_recommendations \
+    anibridge_dataset_meta anibridge_mappings mal_stats tmdb_external \
+    sync_connections sync_items ${IMDB_TABLES}; do
     TBL_EXISTS=$(run_test_sql "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '$cat_tbl';")
     if [ "$TBL_EXISTS" -eq 1 ]; then
         CAT_COUNT=$(run_test_sql "SELECT count(*) FROM \"$cat_tbl\";")

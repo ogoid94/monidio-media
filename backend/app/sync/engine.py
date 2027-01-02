@@ -35,6 +35,9 @@ FULL_SYNC_INTERVAL = timedelta(hours=24)
 WAIT_FOR_MAPPINGS = timedelta(minutes=5)
 HTTP_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 
+#: Nothing to sync until the user has done something
+NEEDS_USER = ("signed_out", "choose_profile")
+
 type Maker = async_sessionmaker[AsyncSession]
 
 
@@ -64,6 +67,9 @@ async def _finish(maker: Maker, connection: SyncConnection, values: dict[str, An
         current = await session.get(SyncConnection, connection.id, with_for_update=True)
         if current is None or current.profile_id != connection.profile_id:
             return
+        if values["status"] == "signed_out" and current.credentials != connection.credentials:
+            # Only the sign-in that this sync started with has ended; there is a newer one
+            values = {"status": "waiting", "error": None, "next_sync_at": datetime.now(UTC)}
         if current.next_sync_at is not None:  # asked for again while this one was running
             for name in ("next_sync_at", "last_full_sync_at"):
                 values.pop(name, None)
@@ -82,7 +88,14 @@ def open_account(
         return StremioAccount(StremioClient(http), cinemeta, connection.credentials["key"])
 
     async def save_tokens(tokens: Tokens) -> None:
-        await _update(maker, connection.id, credentials=tokens.to_json())
+        async with maker() as session:
+            current = await session.get(SyncConnection, connection.id, with_for_update=True)
+            if current is None:  # disconnected: the tokens are only needed to sign out
+                return
+            if current.credentials != connection.credentials:
+                raise ConnectionChangedError  # the user has signed in again meanwhile
+            current.credentials = connection.credentials = tokens.to_json()
+            await session.commit()
 
     client = NuvioClient(http, Tokens.from_json(connection.credentials), on_refresh=save_tokens)
     return NuvioAccount(client, connection.profile_id or 1)
@@ -107,8 +120,8 @@ async def sync_connection(
     """Sync one account and record how it went. Only a lost lease or a crash gets out."""
     now = datetime.now(UTC)
     async with maker() as session:
-        connection = await session.get(SyncConnection, connection_id)
-        if connection is None:
+        connection = await session.get(SyncConnection, connection_id, with_for_update=True)
+        if connection is None or connection.status in NEEDS_USER:
             return
         is_full = await _is_full_sync(session, connection, now)
         connection.status, connection.error, connection.progress = "running", None, None

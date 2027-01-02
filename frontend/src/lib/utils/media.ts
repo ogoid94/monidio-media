@@ -50,6 +50,10 @@ const WATCHES = {
   remove: 'Unwatch'
 };
 
+/** A section's name inside a sentence: "board games", but "TV shows". */
+export const inSentence = (name: string) =>
+  name.replace(/\b[A-Z](?=[a-z])/g, (letter) => letter.toLowerCase());
+
 /** What the sections are called, in the order of the navigation. */
 export const KINDS: Record<MediaKind, KindInfo> = {
   anime: {

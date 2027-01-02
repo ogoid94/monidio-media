@@ -21,6 +21,7 @@
   <Cover
     path={item.poster_path}
     kind={item.kind}
+    name={item.title}
     size="w300"
     className="w-full aspect-[2/3] rounded-[6px] !border-0"
     imageClass="transition-transform duration-500 group-hover:scale-[1.04]"

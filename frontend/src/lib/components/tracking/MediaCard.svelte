@@ -223,8 +223,7 @@
         />
       {:else}
         <div
-          data-on-dark
-          class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#33191e] via-[#241b1d] to-[#181213] gap-2"
+          class="cover-empty w-full h-full flex flex-col items-center justify-center p-4 text-center gap-2"
         >
           <div
             class="w-11 h-11 squircle bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400"
@@ -294,9 +293,10 @@
         {/if}
       </div>
 
-      <!-- One line: the next episode or ownership first, the rest in the tooltip -->
+      <!-- One line: the next episode or ownership first, the rest in the tooltip. At the bottom, so
+           that it stands at the same height on all cards of a row -->
       <p
-        class="text-[11px] md:text-xs leading-[1.3] text-slate-400 truncate"
+        class="mt-auto text-[11px] md:text-xs leading-[1.3] text-slate-400 truncate"
         title={[...tags, details, progressText].filter(Boolean).join(' · ') || undefined}
       >
         {#if state}<span class="font-semibold text-slate-200">{state}</span>{facts && ' · '}{/if}{facts}

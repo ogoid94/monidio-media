@@ -47,7 +47,7 @@
                 class="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
               />
             {:else}
-              <div data-on-dark class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500 bg-gradient-to-br from-accent-950/40 via-[#241b1d] to-[#181213]">
+              <div class="cover-empty w-full h-full flex flex-col items-center justify-center gap-1.5 text-slate-500">
                 <Icon name="user" className="w-7 h-7 opacity-60" />
                 <span class="text-[10px]">No Photo</span>
               </div>

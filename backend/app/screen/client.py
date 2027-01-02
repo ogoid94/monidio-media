@@ -152,7 +152,10 @@ class TmdbApiClient:
                 resp = await client.get(url, params=query_params)
             except httpx.HTTPError as exc:
                 if attempt >= self.max_retries:
-                    raise TmdbApiError(f"TMDB network error on {path}: {exc}") from exc
+                    # The exception can hold the address, which contains the API key
+                    raise TmdbApiError(
+                        f"TMDB network error on {path}: {type(exc).__name__}"
+                    ) from None
                 await asyncio.sleep(self.base_backoff_seconds * (2**attempt))
                 continue
 

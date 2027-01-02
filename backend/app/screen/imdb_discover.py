@@ -18,6 +18,7 @@ from app.catalog.anibridge import AniBridgeMapping
 from app.core.errors import ValidationError
 from app.core.pagination import (
     decode_cursor,
+    decode_number,
     encode_cursor,
     shuffle_key,
     shuffle_order,
@@ -83,9 +84,9 @@ def _coerce_imdb_cursor_value(sort_field: str, raw_val: Any) -> Any:
     if raw_val is None:
         return None
     if sort_field in ("wr", "rating"):
-        return Decimal(str(raw_val))
+        return decode_number(raw_val, Decimal)
     if sort_field in ("votes", "year", "runtime"):
-        return int(raw_val)
+        return decode_number(raw_val, int)
     return str(raw_val)
 
 

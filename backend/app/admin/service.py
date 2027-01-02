@@ -38,6 +38,7 @@ from app.core.cache import get_cache_stats
 from app.core.config import Settings, get_settings
 from app.core.datetime_utils import resolve_user_tz
 from app.core.jobs import (
+    InvalidJobPayloadError,
     InvalidJobTypeError,
     Job,
     JobStatus,
@@ -59,6 +60,13 @@ from app.screen.service import get_mdblist_client, get_tmdb_client
 from app.users.models import User, UserSettings
 
 logger = logging.getLogger(__name__)
+
+#: What a request may set. Handlers also read file paths from the payload, which never come from
+#: a request: they would let an admin read and delete files of the worker.
+JOB_OPTIONS: dict[str, set[str]] = {
+    JobType.MAL_SYNC: {"seasons", "full_history"},
+    JobType.IMDB_REFRESH: {"min_votes", "wr_m"},
+}
 
 
 async def check_admin_api_keys(settings: Settings) -> ApiKeysResponse:
@@ -115,8 +123,11 @@ async def trigger_admin_job(
     admin_user_id: uuid.UUID,
 ) -> EnqueueJobResponse:
     """Enqueue a background job triggered by an administrator."""
-    if body.type == JobType.BOARDGAME_IMPORT:
+    if body.type in (JobType.BOARDGAME_IMPORT, JobType.IMPORT_FILE):
         raise InvalidJobTypeError(body.type)  # needs an uploaded file
+    unknown = set(body.payload or {}) - JOB_OPTIONS.get(body.type, set())
+    if unknown:
+        raise InvalidJobPayloadError(f"Unknown job options: {', '.join(sorted(unknown))}")
     job = await enqueue_job(
         session,
         job_type=body.type,

@@ -51,7 +51,7 @@ from app.core.jobs import (
     reap_stale_jobs,
     update_heartbeat,
 )
-from app.core.uploads import sweep_abandoned_uploads
+from app.core.uploads import is_upload_path, sweep_abandoned_uploads
 from app.games.service import close_igdb_client, run_game_refresh
 from app.imports.service import run_import_file_job
 from app.ingestion.anibridge.job import run_anibridge_sync
@@ -337,6 +337,10 @@ async def execute_job(
 
     if job_type not in JOB_HANDLERS:
         raise RuntimeError(f"No handler registered for job type '{job_type}'")
+
+    stored_path = payload.get("stored_path")
+    if stored_path and not await asyncio.to_thread(is_upload_path, str(stored_path)):
+        raise RuntimeError("The file of this job is not an upload")  # handlers delete it
 
     handler = JOB_HANDLERS[job_type]
     kwargs: dict[str, Any] = {}

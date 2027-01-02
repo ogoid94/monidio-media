@@ -1,6 +1,7 @@
 """Background job queue, execution lanes, lease management, and worker coordination."""
 
 from app.core.jobs.exceptions import (
+    InvalidJobPayloadError,
     InvalidJobTypeError,
     JobAlreadyActiveError,
     LeaseLostError,
@@ -29,6 +30,7 @@ __all__ = [
     "JOB_TYPE_TO_LANE",
     "LANE_CONCURRENCY",
     "OTHER_LANE_CONCURRENCY",
+    "InvalidJobPayloadError",
     "InvalidJobTypeError",
     "Job",
     "JobAlreadyActiveError",

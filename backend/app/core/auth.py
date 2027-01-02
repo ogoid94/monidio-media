@@ -65,7 +65,7 @@ async def fetch_jwks(certs_url: str) -> dict[str, Any]:
         logger.error("Failed to fetch Cloudflare Access JWKS from %s: %s", clean_url, exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Unable to retrieve Cloudflare Access public keys: {exc}",
+            detail="Unable to retrieve Cloudflare Access public keys.",
         ) from exc
 
 
@@ -281,6 +281,11 @@ async def get_auth_claims(
                 detail="Development auth bypass is strictly forbidden when ENV=production.",
             )
         clean_dev_email = dev_header.strip().lower()
+        if not clean_dev_email:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="X-Dev-Auth-Email must not be empty.",
+            )
         return AuthClaims(
             email=clean_dev_email,
             sub=f"dev-sub-{clean_dev_email}",

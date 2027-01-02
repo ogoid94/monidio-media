@@ -281,7 +281,8 @@ Applies to status, rating, notes.
   `user_source_sync.last_import_at` for that source.
 - **Watch events are additive and never overwritten**, with these import-time rules:
   - A dated imported event is **skipped** if the user already has an event (any source) at the
-    same media + position with `watched_at` within ±1 h.
+    same media + position with `watched_at` within ±1 h. Trakt still takes over a MAL, Stremio or
+    Nuvio event there (below), unless there is also one from the app or Trakt itself.
   - An undated imported event with `play_index` n is skipped if the position already has n
     events (any source). The same goes for every MAL, HowLongToBeat, Stremio and Nuvio
     event: only Trakt lists every single play.

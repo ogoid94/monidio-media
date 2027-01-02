@@ -148,6 +148,14 @@ async def export_user_data(
     }
 
 
+_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_text(value: str | None) -> str:
+    """Keep spreadsheets from running a text as a formula: a leading ' makes it plain text."""
+    return f"'{value}" if value and value.startswith(_FORMULA_STARTS) else value or ""
+
+
 async def export_user_library_csv(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -193,7 +201,7 @@ async def export_user_library_csv(
         writer.writerow(
             [
                 row.kind,
-                row.title,
+                _csv_text(row.title),
                 row.release_year if row.release_year is not None else "",
                 row.tmdb_id if row.tmdb_id is not None else "",
                 row.anilist_id if row.anilist_id is not None else "",
@@ -202,12 +210,12 @@ async def export_user_library_csv(
                 row.episodes_watched,
                 row.total_episodes if row.total_episodes is not None else "",
                 row.is_followed,
-                row.notes or "",
+                _csv_text(row.notes),
                 row.updated_at.isoformat(),
-                row.external_id or "",
+                _csv_text(row.external_id),
                 row.play_count,
                 row.hours_played if row.hours_played is not None else "",
-                row.platform or "",
+                _csv_text(row.platform),
                 row.ownership,
             ]
         )

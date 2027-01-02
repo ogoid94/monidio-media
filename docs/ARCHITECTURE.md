@@ -194,6 +194,8 @@ same job succeeded in the last two hours, so the daily runs of that Sunday do no
   already active: the scheduler logs and skips; the admin button returns `409 already_running`
   with the active job's id.
 - No read-then-insert checks anywhere.
+- `POST /admin/jobs` takes only the options listed in `admin/service.py`, never a file path, and no
+  job that needs an upload. The worker refuses a `stored_path` outside the uploads folder.
 
 ### Heartbeat and lease
 

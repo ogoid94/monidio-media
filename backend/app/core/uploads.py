@@ -397,6 +397,11 @@ async def save_streamed_upload(
         raise
 
 
+def is_upload_path(path: Path | str) -> bool:
+    """Whether a file is inside the uploads folder, links and '..' resolved."""
+    return Path(path).resolve().is_relative_to(get_settings().uploads_dir.resolve())
+
+
 def delete_upload_file(path: Path | str | None) -> None:
     """Safely delete an uploaded file if it exists on disk."""
     if not path:

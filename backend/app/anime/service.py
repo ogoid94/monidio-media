@@ -39,10 +39,10 @@ from app.core.datetime_utils import current_anime_season
 from app.core.pagination import (
     decode_cursor as decode_shared_cursor,
 )
+from app.core.pagination import decode_number, shuffle_key, shuffle_order, shuffle_seed
 from app.core.pagination import (
     encode_cursor as encode_shared_cursor,
 )
-from app.core.pagination import shuffle_key, shuffle_order, shuffle_seed
 from app.tracking.queries import (
     build_excluded_library_media_subquery,
     fetch_user_library_status_maps,
@@ -153,7 +153,7 @@ def decode_cursor(cursor: str, *, is_decimal: bool = False) -> DecodedCursor:
         v = data.get("v")
         if is_decimal and v is not None:
             v = Decimal(str(v))
-        return DecodedCursor(v, int(data["id"]), data.get("e"))
+        return DecodedCursor(v, decode_number(data["id"], int), data.get("e"))
     except Exception as exc:
         raise ValueError(f"Invalid pagination cursor: {cursor}") from exc
 
@@ -162,9 +162,9 @@ def _coerce_anime_cursor_value(sort_field: str, raw_val: Any) -> Any:
     if raw_val is None:
         return None
     if sort_field == "mal_score":
-        return Decimal(str(raw_val))
+        return decode_number(raw_val, Decimal)
     if sort_field in ("popularity", "anilist_score", "mal_members", "season_year"):
-        return int(raw_val)
+        return decode_number(raw_val, int)
     return str(raw_val)
 
 
@@ -489,8 +489,8 @@ async def list_trending_anime(
 
     if cursor:
         raw_mal, c_id, raw_pop = decode_cursor(cursor)
-        c_mal = int(raw_mal) if raw_mal is not None else -1
-        c_pop = int(raw_pop) if raw_pop is not None else -1
+        c_mal = decode_number(raw_mal, int) if raw_mal is not None else -1
+        c_pop = decode_number(raw_pop, int) if raw_pop is not None else -1
         stmt = stmt.where(
             or_(
                 mal_sort < c_mal,

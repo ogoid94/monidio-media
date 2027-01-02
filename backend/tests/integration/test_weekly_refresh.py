@@ -137,7 +137,11 @@ async def test_daily_runs_do_not_repeat_what_sunday_did(session_factory: Maker) 
     await _switch(session_factory, True)
     await enqueue_weekly_refresh(session_factory, now=SUNDAY)
     async with session_factory() as session:
-        await session.execute(update(Job).values(status="done", created_at=SUNDAY))
+        # Waited behind the jobs before it: what counts is when it was done
+        queued, done = SUNDAY - timedelta(hours=2), SUNDAY + timedelta(minutes=5)
+        await session.execute(
+            update(Job).values(status="done", created_at=queued, finished_at=done)
+        )
         await session.commit()
     for job_type, delay in ((JobType.ANILIST_INGEST, 90), (JobType.ANIBRIDGE_SYNC, 105)):
         daily = SUNDAY + timedelta(minutes=delay)

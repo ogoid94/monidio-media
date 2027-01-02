@@ -15,8 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import async_session_maker
-from app.core.jobs.models import Job
-from app.core.jobs.types import JobStatus
+from app.core.jobs import Job, is_job_owned
 from app.core.uploads import delete_upload_file
 from app.games.service import IgdbClient
 from app.imports.hltb import parse_hltb_csv
@@ -37,23 +36,6 @@ from app.screen.service import TmdbApiClient
 from app.users.models import UserSettings
 
 logger = logging.getLogger(__name__)
-
-
-async def _job_still_owned(
-    session: AsyncSession,
-    job_id: uuid.UUID,
-    expected_lease_token: uuid.UUID | None,
-) -> bool:
-    """Verify the job row is still running under the same lease token before terminal writes."""
-    job_row = (
-        await session.execute(select(Job).where(Job.id == job_id))
-    ).scalar_one_or_none()
-    if job_row is None:
-        # Unit tests that invoke run_import_file_job directly without a Job row
-        return True
-    if job_row.status != JobStatus.RUNNING.value:
-        return False
-    return expected_lease_token is None or job_row.lease_token == expected_lease_token
 
 
 async def run_import_file_job(
@@ -126,7 +108,7 @@ async def run_import_file_job(
 
         async with local_lock, maker() as session:
             counts, report = await reconcile(session)
-            if not await _job_still_owned(session, job_id, initial_lease_token):
+            if not await is_job_owned(session, job_id, initial_lease_token):
                 await session.rollback()
                 logger.warning(
                     "Lease lost for import job %s before commit; rolling back.", job_id
@@ -158,7 +140,7 @@ async def run_import_file_job(
     except Exception as exc:
         logger.exception("Import job %s (run %s) failed: %s", job_id, run_id, exc)
         async with maker() as session:
-            if await _job_still_owned(session, job_id, initial_lease_token):
+            if await is_job_owned(session, job_id, initial_lease_token):
                 run_row = (
                     await session.execute(
                         select(ImportRun).where(ImportRun.id == run_id)

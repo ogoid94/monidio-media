@@ -418,6 +418,7 @@ async def execute_imdb_discovery(
             section=kind,
             tmdb_client=tmdb_client,
             now=current_time,
+            deadline=start_monotonic + deadline_seconds if deadline_seconds > 0 else None,
         )
 
         for idx, row in enumerate(batch):

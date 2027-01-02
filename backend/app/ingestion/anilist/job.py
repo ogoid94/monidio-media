@@ -47,6 +47,7 @@ from app.ingestion.models import (
 )
 from app.ingestion.runs import (
     complete_ingestion_run,
+    describe_failure,
     fail_ingestion_run,
     start_ingestion_run,
     update_ingestion_counts,
@@ -542,16 +543,16 @@ async def run_anilist_ingest(
             await asyncio.to_thread(delete_upload_file, uploaded)
         return counts
 
-    except Exception as exc:
-        logger.error("AniList ingest failed: %s", exc)
+    except (Exception, asyncio.CancelledError) as exc:
+        logger.error("AniList ingest failed: %s", describe_failure(exc))
         async with maker() as session:
             await fail_ingestion_run(
                 session,
                 run_id,
                 counts=counts,
-                error_log=str(exc),
+                error_log=describe_failure(exc),
             )
             await session.commit()
-        if uploaded:
+        if uploaded and not isinstance(exc, asyncio.CancelledError):  # the next attempt needs it
             await asyncio.to_thread(delete_upload_file, uploaded)
         raise

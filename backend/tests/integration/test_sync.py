@@ -23,7 +23,11 @@ from app.imports.titles import TitleRef, _prewarm_details, resolve_titles
 from app.main import app
 from app.screen.client import TmdbApiError
 from app.sync import job as sync_job
+from app.sync.cinemeta import CinemetaClient
+from app.sync.engine import open_account, sync_connection
+from app.sync.ledger import ConnectionChangedError, Ledger
 from app.sync.models import SyncConnection, SyncItem
+from app.sync.nuvio import NuvioClient, Tokens
 from app.sync.router import get_http
 from app.sync.stremio import read_watched, write_watched
 from app.tracking.models import LibraryEntry, WatchEvent
@@ -956,3 +960,87 @@ async def test_one_title_tmdb_does_not_answer_for(
     connection = await me.auto_sync()
     assert connection["status"] == "ok", connection["error"]
     assert set(me.services.library) == {ANIME, ANIME_FILM}
+
+
+# ---------------------------------------------------------------------------
+# Two workers, or the user, at the same connection
+# ---------------------------------------------------------------------------
+async def _connection(me: App) -> SyncConnection:
+    async with me.factory() as session:
+        connection = await session.scalar(select(SyncConnection))
+    assert connection is not None
+    return connection
+
+
+async def _store(me: App, **values: Any) -> None:
+    async with me.factory() as session:
+        await session.execute(update(SyncConnection).values(**values))
+        await session.commit()
+
+
+async def test_new_tokens_never_replace_a_newer_sign_in(me: App) -> None:
+    await me.connect_nuvio()
+    used = await _connection(me)
+    newer = {**used.credentials, "refresh": "from a newer sign-in"}
+    await _store(me, credentials=newer)
+    async with me.services.client() as http:
+        account = open_account(me.factory, used, http, CinemetaClient(http))
+        me.services.is_token_expired = True
+        with pytest.raises(ConnectionChangedError):
+            await account.read(
+                await Ledger.load(me.factory, used), is_full=True, cursor={}, synced_at=None,
+                now=NOW,
+            )
+    assert (await _connection(me)).credentials == newer
+
+
+async def test_token_renewed_by_another_worker_is_not_a_sign_out(
+    me: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await me.connect_nuvio()
+    await me.finish("nuvio")
+    refresh = NuvioClient._refresh
+
+    async def other_worker_first(client: NuvioClient) -> None:
+        monkeypatch.setattr(NuvioClient, "_refresh", refresh)
+        answer = me.services._token_answer().json()
+        await _store(me, credentials=Tokens.from_answer(answer).to_json())
+        await refresh(client)
+
+    monkeypatch.setattr(NuvioClient, "_refresh", other_worker_first)
+    me.services.is_token_expired = True
+    assert (await me.auto_sync("nuvio"))["status"] == "ok"
+
+
+async def test_sync_leaves_a_connection_that_waits_for_the_user(me: App) -> None:
+    await me.connect_nuvio()
+    connection = await _connection(me)
+    await _store(me, status="choose_profile")
+    me.services.calls.clear()
+    async with me.services.client() as http:
+        await sync_connection(me.factory, connection.id, http=http)
+    assert me.services.calls == []
+    assert (await _connection(me)).status == "choose_profile"
+
+
+async def test_sync_job_stops_when_its_lease_is_lost(
+    me: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await me.connect_stremio()
+    await me.connect_nuvio()
+    async with me.factory() as session:
+        job = await session.scalar(select(Job).where(Job.type == JobType.REMOTE_SYNC.value))
+        assert job is not None
+        job.status, job.lease_token = "running", uuid.uuid4()
+        await session.commit()
+    synced: list[uuid.UUID] = []
+
+    async def take_over(_maker: Any, connection_id: uuid.UUID, **_: Any) -> None:
+        synced.append(connection_id)
+        async with me.factory() as session:
+            await session.execute(update(Job).values(lease_token=uuid.uuid4()))
+            await session.commit()
+
+    monkeypatch.setattr(sync_job, "sync_connection", take_over)
+    result = await sync_job.run_remote_sync(job.id, {}, session_factory=me.factory)
+    assert result == {"synced": 1} and len(synced) == 1

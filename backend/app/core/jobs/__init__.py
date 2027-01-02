@@ -12,6 +12,7 @@ from app.core.jobs.service import (
     enqueue_job,
     finish_job,
     get_lane_status,
+    is_job_owned,
     reap_stale_jobs,
     update_heartbeat,
 )
@@ -42,6 +43,7 @@ __all__ = [
     "enqueue_job",
     "finish_job",
     "get_lane_status",
+    "is_job_owned",
     "reap_stale_jobs",
     "update_heartbeat",
 ]

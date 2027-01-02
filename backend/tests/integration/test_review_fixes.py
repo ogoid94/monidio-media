@@ -25,6 +25,7 @@ from app.core.pagination import encode_cursor
 from app.imports.reconcile_common import reconcile_watch_event
 from app.imports.schemas import ImportCounts, ImportReport
 from app.ingestion.anilist.cleaner import clean_graphql_media
+from app.screen import mdblist
 from app.screen.client import TmdbApiClient, TmdbApiError
 from app.screen.mdblist import MdblistClient
 from app.screen.recommendations import get_screen_recommendations
@@ -41,7 +42,10 @@ def _failing_transport(request: httpx.Request) -> httpx.Response:
     raise httpx.TooManyRedirects(f"Exceeded redirects for {request.url}", request=request)
 
 
-async def test_errors_never_contain_the_api_key(caplog: pytest.LogCaptureFixture) -> None:
+async def test_errors_never_contain_the_api_key(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mdblist.logger, "disabled", False)  # migrations in this process do that
     transport = httpx.MockTransport(_failing_transport)
     async with httpx.AsyncClient(transport=transport, base_url="https://tmdb.test") as http:
         client = TmdbApiClient(SECRET, http_client=http, max_retries=0)

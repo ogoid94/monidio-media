@@ -26,6 +26,7 @@ from app.ingestion.imdb.parser import (
 )
 from app.ingestion.runs import (
     complete_ingestion_run,
+    describe_failure,
     fail_ingestion_run,
     start_ingestion_run,
 )
@@ -74,7 +75,7 @@ async def _download_imdb_files(
                 resp.raise_for_status()
                 with dest.open("wb") as out_f:
                     async for chunk in resp.aiter_bytes(chunk_size=65536):
-                        out_f.write(chunk)
+                        await asyncio.to_thread(out_f.write, chunk)
             paths.append(dest)
     finally:
         if owns_client:
@@ -638,16 +639,17 @@ async def run_imdb_refresh(
         # 3. Check dialect and execute staging + atomic swap
         async with factory() as session:
             dialect = session.get_bind().dialect.name
-            if dialect == "postgresql":
-                counts = await _run_postgres_load_and_swap(
-                    factory,
-                    ratings_map,
-                    basics_path,
-                    episodes_path,
-                    wr_m=wr_m,
-                    fail_before_swap=fail_before_swap,
-                )
-            else:
+        if dialect == "postgresql":  # opens its own sessions; none is kept idle meanwhile
+            counts = await _run_postgres_load_and_swap(
+                factory,
+                ratings_map,
+                basics_path,
+                episodes_path,
+                wr_m=wr_m,
+                fail_before_swap=fail_before_swap,
+            )
+        else:
+            async with factory() as session:
                 counts = await _run_portable_load_and_swap(
                     session,
                     ratings_map,
@@ -678,7 +680,7 @@ async def run_imdb_refresh(
                 session,
                 run_id,
                 counts=counts,
-                error_log=f"Failed: {exc}",
+                error_log=f"Failed: {describe_failure(exc)}",
             )
             await session.commit()
         raise

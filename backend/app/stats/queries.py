@@ -39,6 +39,7 @@ async def fetch_watch_events_with_metadata(
                 ROUND(AVG(runtime))::int AS avg_runtime
             FROM episodes
             WHERE runtime IS NOT NULL AND runtime > 0
+              AND show_media_id IN (SELECT media_id FROM watch_events WHERE user_id = :uid)
             GROUP BY show_media_id
         )
         SELECT

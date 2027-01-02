@@ -58,7 +58,15 @@ COPY --from=frontend-builder /app/frontend/build /app/static
 # Activate virtualenv on PATH; `uv run` must use it as built, not download dev tools at start
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    UV_NO_SYNC=1
+    UV_NO_SYNC=1 \
+    HOME=/home/monidio
+
+# The processes run as this user, which can write only to its home and to the two volumes (R139)
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin monidio && \
+    mkdir -p /app/uploads /app/downloads && \
+    chown monidio:monidio /app/uploads /app/downloads
+COPY --chmod=755 backend/entrypoint.sh /usr/local/bin/entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 EXPOSE 8000
 

@@ -361,12 +361,13 @@ async def reconcile_library_entry(
         if entries_cache is not None:
             entries_cache[media_id] = entry
         counts.imported += 1
-        report.imported.append(
+        append_report_decision(
+            report.imported,
             ImportDecisionEntry(
                 title=title,
                 field="library_entry",
                 reason=f"Created library entry with status '{initial_status}'",
-            )
+            ),
         )
         return True
 

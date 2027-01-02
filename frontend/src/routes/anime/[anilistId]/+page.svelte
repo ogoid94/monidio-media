@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorDetail } from '$lib/utils/action';
   import { todayIso } from '$lib/utils/dates';
   import { page } from '$app/stores';
   import {
@@ -101,7 +102,7 @@
     });
     if (id !== anilistId) return; // another anime was opened meanwhile
     if (apiErr || !data) {
-      error = 'Anime entry not found.';
+      error = errorDetail(apiErr) ?? 'Anime entry not found.';
       anime = null;
     } else {
       anime = data;

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import logging
+import re
 import uuid
+import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -13,24 +16,31 @@ from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import worker
+from app.anime.models import AnimeEntry
+from app.catalog.anibridge import AniBridgeMapping
 from app.catalog.models import Media
 from app.core.cache import for_you_recs_cache
 from app.core.config import get_settings
 from app.core.jobs import JobType
 from app.core.pagination import encode_cursor
+from app.core.uploads import InvalidUploadArchiveError, validate_archive_on_disk
 from app.imports.reconcile_common import reconcile_watch_event
 from app.imports.schemas import ImportCounts, ImportReport
 from app.ingestion.anilist.cleaner import clean_graphql_media
 from app.screen import mdblist
 from app.screen.client import TmdbApiClient, TmdbApiError
 from app.screen.mdblist import MdblistClient
+from app.screen.models import ImdbTmdbMap, Movie, Show, TmdbOverride
+from app.screen.person import get_person_detail
+from app.screen.posters import resolve_imdb_posters
 from app.screen.recommendations import get_screen_recommendations
+from app.tracking.lists import get_or_create_favourites_list
 from app.tracking.models import LibraryEntry, WatchEvent
-from app.users.models import User
+from app.users.models import List, User
 
 pytestmark = pytest.mark.docker
 
@@ -236,3 +246,128 @@ async def test_for_you_shows_only_titles_checked_for_anime(
     client.fetch_recommendations.reset_mock()
     await ids()
     client.fetch_recommendations.assert_not_awaited()  # now it is complete, and kept
+
+
+async def test_comparison_hides_adult_entries_like_the_detail_page(
+    async_client: httpx.AsyncClient,
+    user_headers: dict[str, str],
+    sample_user: User,
+    session_factory: async_sessionmaker[AsyncSession],
+    sample_catalog_media: dict[str, Media],
+) -> None:
+    anime = sample_catalog_media["anime"]
+    async with session_factory() as session:
+        await session.execute(update(AnimeEntry).values(is_adult=True))
+        await session.commit()
+
+    async def statuses() -> set[int]:
+        base = f"/api/v1/anime/{anime.anilist_id}"
+        return {
+            (await async_client.get(path, headers=user_headers)).status_code
+            for path in (base, f"{base}/tmdb-comparison")
+        }
+
+    assert await statuses() == {404}
+    async with session_factory() as session:  # what the user tracks stays visible
+        session.add(LibraryEntry(user_id=sample_user.id, media_id=anime.id, status="completed"))
+        await session.commit()
+    assert await statuses() == {200}
+
+
+async def test_actor_page_leaves_out_shows_mapped_to_anime(db_session: AsyncSession) -> None:
+    for tmdb_id in (11, 12):
+        db_session.add(
+            AniBridgeMapping(
+                source_provider="anilist",
+                source_id=tmdb_id,
+                source_descriptor=f"anilist:{tmdb_id}",
+                source_range_raw="1-12",
+                source_start=1,
+                target_provider="tmdb_show",
+                target_id=tmdb_id,
+                target_scope="s1",
+                target_descriptor=f"tmdb_show:{tmdb_id}:s1",
+                target_range_raw="1-12",
+                target_segments=[],
+            )
+        )
+    db_session.add(TmdbOverride(tmdb_id=12, kind="tv", action="force_show"))
+    await db_session.flush()
+    cast = [
+        {"media_type": kind, "id": tmdb_id, "name": "X", "title": "X", "character": "Y"}
+        for kind, tmdb_id in (("tv", 10), ("tv", 11), ("tv", 12), ("movie", 11))
+    ]
+    client = MagicMock()
+    client.fetch_person_details = AsyncMock(
+        return_value={"id": 1, "name": "Actor", "combined_credits": {"cast": cast}}
+    )
+    person = await get_person_detail(db_session, 1, tmdb_client=client)
+    assert person is not None
+    assert {(c.kind, c.tmdb_id) for c in person.credits} == {("tv", 10), ("tv", 12), ("movie", 11)}
+
+
+async def test_poster_score_is_of_the_right_kind(db_session: AsyncSession) -> None:
+    """A movie and a show can have the same TMDB number."""
+    for kind, score in (("movie", 5.0), ("tv", 9.0)):
+        media = Media(kind=kind, title=kind, tmdb_id=7)
+        db_session.add(media)
+        await db_session.flush()
+        db_session.add(
+            Movie(media_id=media.id, tmdb_id=7, title="M", vote_average=score)
+            if kind == "movie"
+            else Show(media_id=media.id, tmdb_id=7, name="S", vote_average=score)
+        )
+    await db_session.flush()
+    client = MagicMock()
+    client.find_by_external_id = AsyncMock(
+        return_value={"movie_results": [{"id": 7, "genre_ids": []}]}
+    )
+    client.fetch_details = AsyncMock(return_value={"keywords": {"keywords": []}})
+    db_session.add(
+        ImdbTmdbMap(tconst="tt0000009", tmdb_id=7, tmdb_kind="movie", checked_at=NOON)
+    )
+    await db_session.flush()
+    posters = await resolve_imdb_posters(
+        db_session, ["tt0000009"], section="movie", tmdb_client=client
+    )
+    assert posters["tt0000009"].tmdb_vote_average == 5.0
+
+
+async def test_two_requests_at_once_make_one_favourites_list(
+    session_factory: async_sessionmaker[AsyncSession], sample_user: User
+) -> None:
+    async with session_factory() as session:
+        await session.execute(delete(List))
+        await session.commit()
+
+    async def open_lists() -> uuid.UUID:
+        async with session_factory() as session:
+            favourites = await get_or_create_favourites_list(session, sample_user.id)
+            await asyncio.sleep(0.05)
+            await session.commit()
+            return favourites.id
+
+    assert len(set(await asyncio.gather(*(open_lists() for _ in range(4))))) == 1
+
+
+def test_zip_with_many_folders_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "many.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for number in range(1001):
+            archive.writestr(f"{number}/", "")
+    with pytest.raises(InvalidUploadArchiveError, match="1001"):
+        validate_archive_on_disk(path, source="trakt", original_filename="many.zip")
+
+
+async def test_blank_development_email_is_no_user(async_client: httpx.AsyncClient) -> None:
+    res = await async_client.get("/api/v1/me", headers={"X-Dev-Auth-Email": "  "})
+    assert res.status_code == 401
+
+
+def test_restore_test_covers_every_excluded_table() -> None:
+    backup = Path(__file__).resolve().parents[3] / "backup"
+    pattern = r'--exclude-table-data="?(\w+)"? '
+    excluded = set(re.findall(pattern, (backup / "backup.sh").read_text()))
+    loop = (backup / "restore_test.sh").read_text().split("for cat_tbl in ")[1].split("; do")[0]
+    assert len(excluded) == 16
+    assert excluded <= set(loop.split())

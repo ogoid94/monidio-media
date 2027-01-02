@@ -225,10 +225,9 @@ def validate_archive_on_disk(
         try:
             with zipfile.ZipFile(path, "r") as zf:
                 infos = zf.infolist()
-                file_entries = [i for i in infos if not i.is_dir()]
-                if len(file_entries) > limit_files:
+                if len(infos) > limit_files:  # folders count as well
                     raise InvalidUploadArchiveError(
-                        f"ZIP archive contains {len(file_entries)} files "
+                        f"ZIP archive contains {len(infos)} files "
                         f"(maximum allowed is {limit_files})."
                     )
                 declared_total = 0
@@ -304,8 +303,7 @@ def iter_zip_json_members(
     try:
         with zipfile.ZipFile(path, "r") as zf:
             infos = zf.infolist()
-            file_entries = [i for i in infos if not i.is_dir()]
-            if len(file_entries) > limit_files:
+            if len(infos) > limit_files:
                 raise InvalidUploadArchiveError(
                     f"ZIP archive exceeds {limit_files} files limit."
                 )

@@ -21,7 +21,7 @@
   import SeasonMenu from '$lib/components/tracking/SeasonMenu.svelte';
   import SeasonActions from '$lib/components/tracking/SeasonActions.svelte';
   import Icon from '$lib/components/navigation/Icons.svelte';
-  import { runAction } from '$lib/utils/action';
+  import { errorDetail, runAction } from '$lib/utils/action';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { formatEpisodeSpans, episodeInSpans, offerEarlierEpisodes, scrollToEpisode } from '$lib/utils/episodes';
   import { formatShortDate, isAirDateReleased, getDaysUntilAirDate } from '$lib/utils/dates';
@@ -99,7 +99,7 @@
 
       if (key !== loadKey) return; // another season was opened meanwhile
       if (animeRes.error || !animeRes.data) {
-        error = 'Anime entry not found.';
+        error = errorDetail(animeRes.error) ?? 'Anime entry not found.';
         anime = null;
         comparison = null;
         return;

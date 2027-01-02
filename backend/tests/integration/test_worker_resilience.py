@@ -102,7 +102,9 @@ def test_late_scheduler_still_starts_the_daily_jobs() -> None:
         scheduler.remove_all_jobs()
 
 
-async def _get(monkeypatch: pytest.MonkeyPatch, *answers: httpx.Response) -> tuple[Any, list[float]]:
+async def _get(
+    monkeypatch: pytest.MonkeyPatch, *answers: httpx.Response
+) -> tuple[Any, list[float]]:
     sleeps: list[float] = []
 
     async def sleep(seconds: float) -> None:

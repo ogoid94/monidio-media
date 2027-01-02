@@ -33,6 +33,7 @@
   import ConfirmButton from '$lib/components/ui/ConfirmButton.svelte';
   import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
   import { errorDetail } from '$lib/utils/action';
+  import { webUrl } from '$lib/utils/webUrl';
 
   /** One streaming app: connect it, see how the sync is doing, disconnect it. */
   export let service: ConnectionResponse['service'];
@@ -48,6 +49,7 @@
   let busy = false;
   let error: string | null = null;
   let link: { code: string; link: string } | null = null;
+  let destroyed = false;
   let linkTimer: ReturnType<typeof setTimeout> | undefined;
   let email = '';
   let password = '';
@@ -83,6 +85,7 @@
     error = null;
     if (service !== 'stremio') return;
     link = await run(api.POST('/api/v1/connections/stremio/link'));
+    if (destroyed) return;
     if (link) waitForSignIn(link.code, Date.now() + LINK_LIFETIME_MS);
     else connecting = false;
   }
@@ -154,7 +157,10 @@
   $: problems = connection?.problems ?? [];
   $: isWorking = connection?.status === 'waiting' || connection?.status === 'running';
 
-  onDestroy(() => clearTimeout(linkTimer));
+  onDestroy(() => {
+    destroyed = true;
+    stopConnecting();
+  });
 </script>
 
 <div class="space-y-4" data-service={service}>
@@ -203,7 +209,7 @@
 
   {#if connecting && link}
     <div class="space-y-2">
-      <a href={link.link} target="_blank" rel="noopener noreferrer" class="btn-primary-action inline-flex">
+      <a href={webUrl(link.link)} target="_blank" rel="noopener noreferrer" class="btn-primary-action inline-flex">
         Sign in on Stremio's page
       </a>
       <p class="text-xs text-slate-400">

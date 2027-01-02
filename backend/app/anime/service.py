@@ -537,6 +537,22 @@ async def list_trending_anime(
     )
 
 
+async def is_adult_hidden(session: AsyncSession, anime: Any, user_id: uuid.UUID | None) -> bool:
+    """Whether an entry is adult and not tracked, for a user who doesn't show adult titles."""
+    return bool(anime["is_adult"]) and (
+        user_id is None or not await is_media_tracked_by_user(session, user_id, anime["media_id"])
+    )
+
+
+async def is_anime_visible(session: AsyncSession, anilist_id: int, user_id: uuid.UUID) -> bool:
+    """False for an entry that `get_anime_detail` hides from a user without adult titles."""
+    stmt = select(anime_view.c.is_adult, anime_view.c.media_id).where(
+        anime_view.c.anilist_id == anilist_id
+    )
+    row = (await session.execute(stmt)).mappings().first()
+    return row is None or not await is_adult_hidden(session, row, user_id)
+
+
 async def get_anime_detail(
     session: AsyncSession,
     anilist_id: int,
@@ -551,14 +567,7 @@ async def get_anime_detail(
         return None
 
     m = row._mapping
-    if (
-        bool(m["is_adult"])
-        and not show_adult
-        and (
-            user_id is None
-            or not await is_media_tracked_by_user(session, user_id, m["media_id"])
-        )
-    ):
+    if not show_adult and await is_adult_hidden(session, m, user_id):
         return None
 
     lib_map = await _get_user_anime_library_map(session, user_id, [m["media_id"]])

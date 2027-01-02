@@ -154,16 +154,18 @@ async def resolve_imdb_posters_with_status(
     existing_map = {r.tconst: r for r in existing_rows}
 
     cached_tmdb_ids = [r.tmdb_id for r in existing_rows if r.tmdb_id is not None]
-    stored_scores: dict[int, float] = {}
+    stored_scores: dict[tuple[str, int], float] = {}
     if cached_tmdb_ids:
-        for model in (Movie, Show):
+        # A movie and a show can have the same TMDB number
+        for kind, model in (("movie", Movie), ("tv", Show)):
             score_rows = await session.execute(
                 select(model.tmdb_id, model.vote_average).where(
                     model.tmdb_id.in_(cached_tmdb_ids),
                     model.vote_average.is_not(None),
                 )
             )
-            stored_scores.update((tid, float(score or 0)) for tid, score in score_rows.all())
+            for tid, score in score_rows.all():
+                stored_scores[(kind, tid)] = float(score or 0)
 
     movie_overrides = await get_overrides_map(session, "movie")
     tv_overrides = await get_overrides_map(session, "tv")
@@ -219,7 +221,7 @@ async def resolve_imdb_posters_with_status(
                     tmdb_vote_average=(
                         float(cached.tmdb_vote_average)
                         if cached.tmdb_vote_average is not None
-                        else stored_scores.get(cached.tmdb_id) if cached.tmdb_id else None
+                        else stored_scores.get((sec, cached.tmdb_id)) if cached.tmdb_id else None
                     ),
                 )
         else:
@@ -352,7 +354,7 @@ async def resolve_imdb_posters_with_status(
         vote_avg = (
             float(first["vote_average"])
             if first.get("vote_average") is not None
-            else stored_scores.get(tmdb_id)
+            else stored_scores.get((sec, tmdb_id))
         )
 
         ov_action = tv_overrides.get(tmdb_id) if sec == "tv" else movie_overrides.get(tmdb_id)

@@ -337,7 +337,7 @@
   }
   /* Tabs, and on computers the search and filters at the end of the same row */
   .page-tools {
-    @apply flex flex-col md:flex-row md:flex-wrap md:items-center gap-4 md:gap-3;
+    @apply flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-end gap-4 md:gap-3;
   }
   /* Season page on wide windows: the scores stand beside the episodes */
   .season-columns {
@@ -994,6 +994,11 @@ html.light .hover\:bg-white\/10:hover {
     @apply inline-flex items-center justify-center w-9 h-10 text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors;
     border-radius: var(--squircle);
     corner-shape: superellipse(1.5);
+  }
+  /* Small heart on the list button; the outline keeps it apart from the symbol */
+  .favourite-badge {
+    @apply absolute -right-2 -bottom-2 text-[15px] leading-none;
+    text-shadow: 0 0 2px var(--canvas-bg), 0 0 2px var(--canvas-bg), 0 0 3px var(--canvas-bg);
   }
   /* A cover without a picture: a box with the title, or the title alone on small covers */
   .cover-empty {

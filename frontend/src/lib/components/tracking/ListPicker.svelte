@@ -92,11 +92,12 @@
     aria-label={triggerLabel}
     title={triggerLabel}
   >
-    {#if isFavourite}
-      <span class="text-rose-400 text-lg leading-none" aria-hidden="true">♥</span>
-    {:else}
-      <Icon name="lists" className="w-5 h-5 {hasSavedLists ? 'text-accent-300' : ''}" />
-    {/if}
+    <span class="relative inline-flex">
+      <Icon name="lists" className="w-5 h-5 {listIds.length > 0 && !isFavourite ? 'text-accent-300' : ''}" />
+      {#if isFavourite}
+        <span class="favourite-badge text-rose-400" aria-hidden="true">♥</span>
+      {/if}
+    </span>
   </button>
 
   {#if open}

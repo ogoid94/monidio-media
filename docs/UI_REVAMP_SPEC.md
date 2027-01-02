@@ -192,7 +192,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.3 `TrackingBar.svelte`
 
-- One row without a box: `StatusPicker`, `ListPicker` (an icon, a heart for a favourite) and three dots,
+- One row without a box: `StatusPicker`, `ListPicker` (the list icon, with a small heart on it for a favourite) and three dots,
   whose menu holds mark as watched or watch again, follow, owned and wishlist, and unwatch.
 
 ### 5.4 `MediaCard.svelte`
@@ -215,7 +215,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 - FilterPanel: **Filters**, with the number in use, and Shuffle or the sort order (`.filter-dock`). On phones they are
   one crimson button that floats above the bottom bar (R114); on computers they stand at the end of the row of tabs
-  (`.page-tools`), with the filters in use below (R115). Filters opens a `Sheet modal` with Hide at the top; closing it
+  (`.page-tools`), at the right, with the filters in use below (R115, R139). Filters opens a `Sheet modal` with Hide at the top; closing it
   applies what was changed.
   It goes in the `filters` slot of `SectionPage`.
   Board Games uses it too, with its search and add buttons in the `title-actions` slot (R121).

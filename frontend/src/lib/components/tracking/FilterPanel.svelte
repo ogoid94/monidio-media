@@ -5,7 +5,7 @@
 
   /** Filters of a list: a button, next to `actions`, that opens them in a window (on phones in a menu
    * from the bottom). On phones the buttons float above the bottom bar; on computers they stand
-   * at the end of the row of tabs, with the filters in use below. */
+   * at the right above the titles, with the filters in use below. */
   export let title = 'Filters & Sorting';
   export let activeCount = 0;
   export let chips: { id: string; label: string }[] = [];
@@ -48,7 +48,7 @@
 </div>
 
 {#if chips.length > 0}
-  <div class="max-md:hidden order-last basis-full flex flex-wrap items-center gap-1.5">
+  <div class="max-md:hidden order-last basis-full flex flex-wrap items-center justify-end gap-1.5">
     {#each chips as chip (chip.id)}
       <button
         type="button"

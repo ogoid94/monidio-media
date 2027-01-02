@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2027-01-02 — Design review
+
+| ID | Topic | Decision |
+|---|---|---|
+| R139 | Design review | Chosen by Diogo. **Search and filters:** on computers they stand on the right above the titles on every page, as in the Library (R131), with the filters in use below them. **List button:** a favourite shows the list symbol with a small heart instead of only a heart, because the button opens all lists. |
+
 ### 2027-01-01 — Continue Watching order and Anime start
 
 | ID | Topic | Decision |

@@ -4,7 +4,7 @@
   import LoadingCard from '$lib/components/ui/LoadingCard.svelte';
   import { syncMediaStatusInDiscoverState } from '$lib/stores/discoverState';
   import { runAction } from '$lib/utils/action';
-  import { KINDS, type TitleKind } from '$lib/utils/media';
+  import { KINDS, inSentence, type TitleKind } from '$lib/utils/media';
   import { loadTitleDetail, type TitleDetail } from '$lib/utils/titleDetails';
   import CompletionTimes from './CompletionTimes.svelte';
   import GameProgress from './GameProgress.svelte';
@@ -98,7 +98,7 @@
 </div>
 
 {#if loading}
-  <LoadingCard message="Loading {info.label.toLowerCase()}..." />
+  <LoadingCard message="Loading {inSentence(info.label)}..." />
 {:else if error || !detail}
   <div class="glass-card p-8 border-rose-400/30 text-center space-y-4">
     <p class="text-sm text-rose-300">{error ?? 'Title not found.'}</p>

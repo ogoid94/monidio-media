@@ -324,13 +324,16 @@ async def get_screen_recommendations(
             for cid, imdb_id, has_anime_kw in to_upsert:
                 ext_map[cid] = (imdb_id, has_anime_kw)
 
+    # Only titles whose keywords are known, so that no anime slips through (AN-SEG-1)
     final_raw: list[dict[str, Any]] = []
-    for item in after_cached_ext:
+    has_unchecked = False
+    for rank, item in enumerate(after_cached_ext):
         cid = int(item["id"])
-        ov = overrides.get(cid)
-        if cid in ext_map:
-            _, has_anime_kw = ext_map[cid]
-            if has_anime_kw and ov != "force_show":
+        if overrides.get(cid) != "force_show":
+            if cid not in ext_map:
+                has_unchecked = has_unchecked or rank < len(top_candidates)
+                continue
+            if ext_map[cid][1]:
                 continue
         final_raw.append(item)
 
@@ -341,7 +344,8 @@ async def get_screen_recommendations(
             min_required=MIN_REQUIRED_HISTORY,
             current_count=profile.eligible_count,
         )
-        for_you_recs_cache.set(cache_key, empty_resp)
+        if not has_unchecked:
+            for_you_recs_cache.set(cache_key, empty_resp)
         return empty_resp
 
     # 6. Full normalized hybrid scoring
@@ -474,5 +478,6 @@ async def get_screen_recommendations(
         min_required=MIN_REQUIRED_HISTORY,
         current_count=profile.eligible_count,
     )
-    for_you_recs_cache.set(cache_key, response)
+    if not has_unchecked:  # otherwise the next visit checks the rest
+        for_you_recs_cache.set(cache_key, response)
     return response

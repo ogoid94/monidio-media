@@ -17,6 +17,7 @@ from app.ingestion.mal.stats import upsert_mal_stats_batch
 from app.ingestion.mal.upload import run_mal_upload
 from app.ingestion.runs import (
     complete_ingestion_run,
+    describe_failure,
     fail_ingestion_run,
     start_ingestion_run,
 )
@@ -115,6 +116,6 @@ async def run_mal_sync(
             "upserted": upserted_total,
         }
         async with maker() as session:
-            await fail_ingestion_run(session, run_id, counts=counts, error_log=str(exc))
+            await fail_ingestion_run(session, run_id, counts, describe_failure(exc))
             await session.commit()
         raise

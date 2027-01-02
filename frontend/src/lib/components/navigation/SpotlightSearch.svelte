@@ -157,8 +157,6 @@
       } else {
         submitSearch();
       }
-    } else if (e.key === 'Escape') {
-      closeSearch();
     }
   }
 
@@ -169,6 +167,8 @@
   }
 
   function handleGlobalKeydown(e: KeyboardEvent) {
+    // Also when the focus is on a result or elsewhere
+    if (e.key === 'Escape' && (isSearchFocused || mobileOpen)) closeSearch();
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       if (!searchInput || searchInput.offsetParent === null) return;
       e.preventDefault();

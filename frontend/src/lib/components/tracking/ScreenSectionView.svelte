@@ -8,7 +8,7 @@
   import ShuffleBar from '$lib/components/ui/ShuffleBar.svelte';
   import { clearOtherSections, getDiscoverState, saveDiscoverState } from '$lib/stores/discoverState';
   import { screenCard } from '$lib/utils/cards';
-  import { parseLibraryStatus } from '$lib/utils/media';
+  import { inSentence, parseLibraryStatus } from '$lib/utils/media';
   import FilterPanel from './FilterPanel.svelte';
   import HideChips from './HideChips.svelte';
   import MediaCard from './MediaCard.svelte';
@@ -342,7 +342,7 @@
     loading = false;
     loadingMore = false;
     if (!data) {
-      error = `Failed to load ${title.toLowerCase()}.`;
+      error = `Failed to load ${inSentence(title)}.`;
       return;
     }
     const key = (i: ScreenCardItem) => i.tmdb_id || i.imdb_id;
@@ -550,7 +550,7 @@
     {error}
     empty={items.length === 0}
     count={items.length}
-    emptyMessage="No {title.toLowerCase()} found."
+    emptyMessage="No {inSentence(title)} found."
     emptyActionLabel="Reset Filters"
     hasMore={nextCursor !== null}
     on:retry={() => load(true)}

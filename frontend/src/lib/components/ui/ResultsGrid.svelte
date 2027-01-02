@@ -18,6 +18,10 @@
   /** The cards have square pictures. */
   export let square = false;
 
+  /** Whether the error came from loading more titles, so below the list, or from a new filter. */
+  let moreFailed = false;
+  $: if (loading || loadingMore) moreFailed = loadingMore;
+
   const dispatch = createEventDispatcher<{ retry: void; loadMore: void; emptyAction: void }>();
 </script>
 
@@ -55,14 +59,22 @@
     {/if}
   </div>
 {:else}
+  {#if error && !moreFailed}
+    <div class="glass-card px-4 py-3 flex items-center justify-between gap-3" role="alert">
+      <p class="text-sm text-rose-400">{error} The titles below are the ones from before.</p>
+      <button type="button" on:click={() => dispatch('retry')} class="glass-control shrink-0">
+        Try Again
+      </button>
+    </div>
+  {/if}
   <div
-    class="transition-opacity duration-150 {plain ? '' : 'media-grid'} {loading ? 'opacity-50' : ''}"
+    class="transition-opacity duration-150 {plain ? '' : 'media-grid'} {loading || (error && !moreFailed) ? 'opacity-50' : ''}"
     aria-busy={loading}
   >
     <slot />
   </div>
 
-  {#if hasMore || error}
+  {#if error ? moreFailed : hasMore}
     <div
       use:nearEnd={{
         key: hasMore && !error ? count : null,
@@ -76,7 +88,7 @@
       {/if}
       <button
         type="button"
-        on:click={() => dispatch(hasMore ? 'loadMore' : 'retry')}
+        on:click={() => dispatch('loadMore')}
         disabled={loadingMore}
         class="glass-control px-6"
       >

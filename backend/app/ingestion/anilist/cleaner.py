@@ -479,6 +479,7 @@ def clean_graphql_media(node: dict[str, Any]) -> CleanedAnimeRow | None:
     )
     cover_color = clean_str(cover_obj.get("color"))
     next_ep, next_at = _extract_next_airing(node.get("nextAiringEpisode"))
+    genres = _extract_string_list(node.get("genres"))
 
     return CleanedAnimeRow(
         anilist_id=anilist_id,
@@ -499,13 +500,13 @@ def clean_graphql_media(node: dict[str, Any]) -> CleanedAnimeRow | None:
         end_date=end_date,
         episodes=parse_int_from_float_str(node.get("episodes")),
         duration_min=parse_int_from_float_str(node.get("duration")),
-        genres=_extract_string_list(node.get("genres")),
+        genres=genres,
         studios=_extract_studios(node.get("studios")),
         synopsis=clean_description(node.get("description")),
         cover_image=cover_image,
         banner_image=clean_str(node.get("bannerImage")),
         cover_color=cover_color,
-        is_adult=parse_bool_field(node.get("isAdult")),
+        is_adult=parse_bool_field(node.get("isAdult")) or ADULT_GENRE in genres,
         anilist_average_score=parse_int_from_float_str(node.get("averageScore")),
         anilist_popularity=parse_int_from_float_str(node.get("popularity")),
         next_airing_episode=next_ep,

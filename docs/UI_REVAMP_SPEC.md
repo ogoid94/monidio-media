@@ -161,8 +161,10 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
   show two posters in a row.
 - `Rail.svelte` is every row that scrolls sideways (shelves, Continue Watching, cast, screenshots). It
   reaches the edges of the page, or of its card with `inset`, and does not snap. Once it comes near the
-  screen all its pictures load. With a mouse it has a slim scrollbar, and arrows at the ends that
+  screen all its pictures load. With a mouse it has arrows at the ends that
   move it by the cards that fit.
+- `ResultsGrid.svelte` shows an error above the titles when a new filter fails, and below them when
+  loading more fails.
 
 ## 5. Shared Tracking Components (`frontend/src/lib/components/tracking/`)
 
@@ -190,11 +192,14 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 ### 5.3 `TrackingBar.svelte`
 
-- One row without a box: `StatusPicker`, `ListPicker` (an icon, a heart for a favourite) and three dots,
+- One row without a box: `StatusPicker`, `ListPicker` (the list icon, with a small heart on it for a favourite) and three dots,
   whose menu holds mark as watched or watch again, follow, owned and wishlist, and unwatch.
 
 ### 5.4 `MediaCard.svelte`
 
+- The line with the year and the score stands at the bottom, at the same height on all cards of a row.
+- A cover without a picture (`.cover-empty`) is light in the light theme. Small covers that stand alone
+  (`Cover.svelte` with `name`) show the title instead of the section's icon.
 - Poster with 6 px corners and the text below it, without a box (R111).
 - Poster `aspect-[2/3] relative overflow-hidden bg-[#080a12]`, hover zoom
   `group-hover:scale-[1.04] duration-500`, `loading="lazy" decoding="async"`.
@@ -210,7 +215,7 @@ overlay for hero posters on detail pages (`/movies/[id]`, `/tv/[id]`, `/anime/[a
 
 - FilterPanel: **Filters**, with the number in use, and Shuffle or the sort order (`.filter-dock`). On phones they are
   one crimson button that floats above the bottom bar (R114); on computers they stand at the end of the row of tabs
-  (`.page-tools`), with the filters in use below (R115). Filters opens a `Sheet modal` with Hide at the top; closing it
+  (`.page-tools`), at the right, with the filters in use below (R115, R139). Filters opens a `Sheet modal` with Hide at the top; closing it
   applies what was changed.
   It goes in the `filters` slot of `SectionPage`.
   Board Games uses it too, with its search and add buttons in the `title-actions` slot (R121).

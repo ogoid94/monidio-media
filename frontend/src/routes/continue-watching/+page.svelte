@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, type LibraryEntryResponse, type LibraryTimeLeftResponse } from '$lib/api';
@@ -44,7 +44,7 @@
   let error: string | null = null;
   let busyMediaId: string | null = null;
   let activeRequestId = 0;
-  let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 
   $: sortedItems = (() => {
     const ordered = [
@@ -134,7 +134,7 @@
   }
 
   function handleSearchInput() {
-    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    clearTimeout(searchDebounceTimer);
     searchDebounceTimer = setTimeout(() => {
       fetchWatching(true);
     }, 250);
@@ -180,6 +180,8 @@
     await markNextWatched(item, refresh);
     busyMediaId = null;
   }
+
+  onDestroy(() => clearTimeout(searchDebounceTimer));
 
   onMount(() => {
     kindFilter = parseKind($page.url.searchParams.get('kind'));

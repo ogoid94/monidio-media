@@ -22,11 +22,13 @@
     type CalendarLookaheadDays
   } from '$lib/stores/preferences';
   import { todayIso } from '$lib/utils/dates';
+  import { isPhone } from '$lib/utils/overlay';
   import { currentEntry, quickWatch } from '$lib/utils/quickWatch';
   import {
     WEEKDAYS,
     addMonthsIso,
     addDaysIso,
+    calendarPeriod,
     formatFullDayLabel,
     formatCalendarPeriodHeading,
     formatShortDay
@@ -168,10 +170,13 @@
 
   let filterOpen = false;
   $: holdsToday =
-    !calendarData ||
+    !period ||
     (view === 'month'
-      ? calendarData.reference_date.slice(0, 7) === today.slice(0, 7)
-      : calendarData.start_date <= today && today <= calendarData.end_date);
+      ? period.reference_date.slice(0, 7) === today.slice(0, 7)
+      : period.start_date <= today && today <= period.end_date);
+
+  /** What the heading names: the period asked for, also while it loads and when that fails. */
+  $: period = calendarPeriod(calendarData, view, anchorDate, today);
 
   const weekday = (iso: string) => WEEKDAYS[(new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7];
 
@@ -207,7 +212,7 @@
   <div use:toHeader class="page-top">
     <div class="flex items-center justify-between gap-2 md:contents">
       <h1 class="page-title truncate {view === 'week' ? 'max-md:!text-lg' : ''}" aria-live="polite">
-        {formatCalendarPeriodHeading(calendarData, view)}
+        {formatCalendarPeriodHeading(period, view)}
       </h1>
       <div class="flex items-center gap-1.5 shrink-0 md:order-last">
         {#if view !== 'list'}
@@ -340,6 +345,7 @@
                   <Cover
                     path={item.poster_path}
                     kind={item.kind}
+                    name={$isPhone ? '' : item.title}
                     size="w300"
                     className="flex-1 min-w-0 h-full !border-0 {i > 0 ? 'max-md:hidden' : ''}"
                     imageClass="object-[50%_25%]"

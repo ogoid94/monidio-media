@@ -74,6 +74,11 @@ async def complete_ingestion_run(
         await session.flush()
 
 
+def describe_failure(error: BaseException) -> str:
+    """Return the log text of a failed run. A cancelled job comes without a message."""
+    return str(error) or "Interrupted: the worker stopped or lost the job"
+
+
 async def fail_ingestion_run(
     session: AsyncSession,
     run_id: uuid.UUID,

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import type { LibraryStatus, MediaKind } from '$lib/utils/media';
+  import { inSentence, type LibraryStatus, type MediaKind } from '$lib/utils/media';
   import { SECTION_TABS, type SectionMode } from '$lib/utils/sections';
   import PageTop from '$lib/components/ui/PageTop.svelte';
   import SegmentedTabs from '$lib/components/ui/SegmentedTabs.svelte';
@@ -81,7 +81,7 @@
     <LibraryView
       {kind}
       bind:status={libraryStatus}
-      emptyMessage="No {title.toLowerCase()} found in this library category."
+      emptyMessage="No {inSentence(title)} found in this library category."
       emptyActionLabel="{modes[0].label} {title}"
       on:statusChange={() => dispatch('libraryStatusChange')}
       on:emptyAction={() => dispatch('modeChange', 'discover')}

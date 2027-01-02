@@ -19,6 +19,10 @@
   export let runs: IngestionRunsResponse | null;
   /** Null while the keys are being tested. */
   export let keys: ApiKeyItem[] | null;
+  /** False once an answer came or failed to come. */
+  export let loading: boolean;
+
+  $: waiting = loading ? 'Loading…' : 'Could not be loaded.';
 
   const dispatch = createEventDispatcher<{ open: 'sources' | 'runs' | 'system' }>();
 
@@ -172,7 +176,7 @@
         </button>
       </div>
     {:else}
-      <p class="py-3 text-sm text-slate-400">{latest && backups ? 'Nothing. Everything works.' : 'Loading…'}</p>
+      <p class="py-3 text-sm text-slate-400">{latest && backups ? 'Nothing. Everything works.' : waiting}</p>
     {/each}
   </section>
 
@@ -192,7 +196,7 @@
         <p class="text-slate-400 whitespace-nowrap">{formatShortTime(run.at)}</p>
       </div>
     {:else}
-      <p class="py-3 text-sm text-slate-400">{runs ? 'Nothing ran yet.' : 'Loading…'}</p>
+      <p class="py-3 text-sm text-slate-400">{runs ? 'Nothing ran yet.' : waiting}</p>
     {/each}
   </section>
 </div>

@@ -84,6 +84,8 @@ REFRESH_BATCH_SIZE = 200
 REFRESH_ON_VIEW_TIMEOUT_SECONDS = 4.0
 MAX_CARD_PLATFORMS = 3
 MAX_OFFSET = 10_000
+#: How many games of the library a query leaves out by ID
+MAX_EXCLUDED_IDS = 500
 
 #: Sort -> IGDB field and default direction. Games without a value are left out
 _SORTS: dict[str, tuple[str, SortDirection]] = {
@@ -256,11 +258,18 @@ async def list_games(
             text, filters, show_adult=show_adult, sort_by=sort_by, sort_dir=sort_dir
         )
         if hidden:
-            conditions.append(f"id != {id_list(hidden)}")
+            # IGDB leaves them out, so pages stay full. It gets the newest, as queries can't grow
+            # without end; older ones are removed here.
+            conditions.append(f"id != {id_list(hidden[-MAX_EXCLUDED_IDS:])}")
         page = await api.fetch_games(
             conditions, search=search, sort=sort, limit=PAGE_SIZE, offset=offset
         )
-        games = [game for game in page if show_adult or not game.is_adult]
+        hidden_ids = set(hidden)
+        games = [
+            game
+            for game in page
+            if (show_adult or not game.is_adult) and game.igdb_id not in hidden_ids
+        ]
         has_more = len(page) == PAGE_SIZE and offset + PAGE_SIZE <= MAX_OFFSET
 
     statuses = await fetch_statuses_by_external_id(

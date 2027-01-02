@@ -18,6 +18,7 @@ from app.imports.mal import (
 )
 from app.imports.reconcile_common import (
     acquire_user_import_lock,
+    append_report_decision,
     get_last_import_at,
     reconcile_library_entry,
     reconcile_rating,
@@ -126,7 +127,8 @@ async def reconcile_mal_export(
             or item.times_watched > MAX_MAL_TIMES_WATCHED
         ):
             counts.skipped += 1
-            report.skipped.append(
+            append_report_decision(
+                report.skipped,
                 ImportDecisionEntry(
                     title=catalog_title,
                     external_id=item.mal_id,
@@ -136,7 +138,7 @@ async def reconcile_mal_export(
                         f"(watched_episodes={item.watched_episodes}, "
                         f"times_watched={item.times_watched})"
                     ),
-                )
+                ),
             )
             continue
 

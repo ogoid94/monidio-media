@@ -26,6 +26,8 @@ type Window = tuple[date, date]
 type TmdbEpisode = tuple[int, int, int]
 
 TMDB_CONCURRENCY = 5
+#: After this the calendar opens with what there is, and AniList's next airing times
+TMDB_DEADLINE_SECONDS = 8.0
 _FRANCHISE_RELATIONS = [
     "PREQUEL",
     "SEQUEL",
@@ -266,10 +268,10 @@ async def _load_air_dates(
                 FROM shows s
                 JOIN episodes e ON e.show_media_id = s.media_id
                 WHERE s.tmdb_id = ANY(:tids)
-                  AND e.air_date IS NOT NULL
+                  AND e.air_date BETWEEN :start AND :end
                 """
             ),
-            {"tids": sorted(tmdb_ids)},
+            {"tids": sorted(tmdb_ids), "start": window[0], "end": window[1]},
         )
     ).mappings().all()
     found = {
@@ -295,8 +297,27 @@ async def _load_air_dates(
             for (season, episode), (air_date, name) in episodes.items():
                 found[(tmdb_id, season, episode)] = (as_date(air_date), name)
 
-        stored = {key[0] for key in found}
-        await asyncio.gather(*(_fetch(tid) for tid in sorted(set(tmdb_ids) - stored)))
+        # Also shows without an episode in the window: there is nothing to ask TMDB for
+        stored = (
+            await session.execute(
+                text(
+                    """
+                    SELECT s.tmdb_id FROM shows s
+                    WHERE s.tmdb_id = ANY(:tids) AND EXISTS (
+                        SELECT 1 FROM episodes e
+                        WHERE e.show_media_id = s.media_id AND e.air_date IS NOT NULL
+                    )
+                    """
+                ),
+                {"tids": sorted(tmdb_ids)},
+            )
+        ).mappings().all()
+        missing = sorted(set(tmdb_ids) - {int(row["tmdb_id"]) for row in stored})
+        try:
+            async with asyncio.timeout(TMDB_DEADLINE_SECONDS):
+                await asyncio.gather(*(_fetch(tid) for tid in missing))
+        except TimeoutError:  # answers are cached, so the next visit gets further
+            logger.warning("Calendar: TMDB was too slow for some of %d shows", len(missing))
 
     return {
         key: (air_date, name)

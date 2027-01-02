@@ -11,9 +11,16 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import async_session_maker
-from app.core.jobs import Job, JobAlreadyActiveError, JobStatus, JobType, enqueue_job
+from app.core.jobs import (
+    Job,
+    JobAlreadyActiveError,
+    JobStatus,
+    JobType,
+    enqueue_job,
+    is_job_owned,
+)
 from app.screen.service import TmdbApiClient
-from app.sync.engine import Maker, has_tvdb_mappings, open_http, sync_connection
+from app.sync.engine import NEEDS_USER, Maker, has_tvdb_mappings, open_http, sync_connection
 from app.sync.models import SyncConnection
 from app.users.models import User
 
@@ -29,7 +36,7 @@ def _due(now: datetime) -> Any:
         .join(User, User.id == SyncConnection.user_id)
         .where(
             User.is_disabled.is_(False),
-            SyncConnection.status.not_in(("signed_out", "choose_profile")),
+            SyncConnection.status.not_in(NEEDS_USER),
             or_(SyncConnection.next_sync_at <= now, SyncConnection.status == "running"),
         )
         .order_by(SyncConnection.next_sync_at)
@@ -47,9 +54,14 @@ async def run_remote_sync(
     """Sync the due connections one after the other, including those that become due meanwhile."""
     maker = session_factory or async_session_maker
     synced = 0
+    async with maker() as session:
+        lease_token = await session.scalar(select(Job.lease_token).where(Job.id == job_id))
     async with open_http() as http:
         while True:
             async with maker() as session:
+                if not await is_job_owned(session, job_id, lease_token):
+                    logger.warning("Sync job %s lost its lease; stopping.", job_id)
+                    return {"synced": synced}
                 connection_id = await session.scalar(_due(datetime.now(UTC)))
             if connection_id is None:
                 break

@@ -174,6 +174,7 @@
       {latest}
       runs={ingestionRuns}
       {keys}
+      loading={loadingData || !hasLoadedOnce}
       on:open={(e) => openTab(e.detail)}
     />
   {:else if tab === 'sources'}

@@ -27,9 +27,21 @@ function setReachable(reachable: boolean): void {
   }
 }
 
+const UNREACHABLE = 'X-Unreachable';
+
 api.use({
-  onResponse: ({ response }) => setReachable(response.status !== 401),
-  onError: () => setReachable(false)
+  onResponse: ({ response }) => {
+    if (!response.headers.has(UNREACHABLE)) setReachable(response.status !== 401);
+  },
+  // Without an answer, requests end like with an error of the server instead of throwing. So every
+  // page handles both in the same place, and none is left loading.
+  onError: () => {
+    setReachable(false);
+    return Response.json(
+      { detail: "Can't reach the server." },
+      { status: 503, headers: { [UNREACHABLE]: '1' } }
+    );
+  }
 });
 
 // Re-export paths and components

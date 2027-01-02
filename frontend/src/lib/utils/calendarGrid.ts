@@ -25,9 +25,27 @@ export function formatFullDayLabel(isoDate: string): string {
   });
 }
 
+export type CalendarPeriod = Pick<
+  CalendarResponse,
+  'today' | 'reference_date' | 'start_date' | 'end_date'
+>;
+
+/** The month or week around `anchor`, and the loaded period while no day was asked for. */
+export function calendarPeriod(
+  data: CalendarResponse | null,
+  view: 'month' | 'week' | 'list',
+  anchor: string,
+  today: string
+): CalendarPeriod | null {
+  if (!anchor || view === 'list') return data;
+  const weekdayIndex = (new Date(`${anchor}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const monday = addDaysIso(anchor, -weekdayIndex);
+  return { today, reference_date: anchor, start_date: monday, end_date: addDaysIso(monday, 6) };
+}
+
 /** "January" or "Dec 28 – Jan 3", with the year only when it is not the current one. */
 export function formatCalendarPeriodHeading(
-  data: CalendarResponse | null,
+  data: CalendarPeriod | null,
   activeView: 'month' | 'week' | 'list'
 ): string {
   if (activeView === 'list') return 'Coming up';

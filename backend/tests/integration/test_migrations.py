@@ -79,7 +79,7 @@ def test_alembic_offline_sql_generation() -> None:
 @pytest.mark.asyncio
 async def test_alembic_upgrade_downgrade_cycle(tmp_path: Path) -> None:
     """Test clean upgrade, downgrade, re-upgrade, zero ORM drift, and post-IMDb-swap parity."""
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     with PostgresContainer("postgres:16") as postgres:
         async_url = postgres.get_connection_url(driver="asyncpg")

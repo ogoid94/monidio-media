@@ -178,10 +178,11 @@ same job succeeded in the last two hours, so the daily runs of that Sunday do no
 
 ### Lanes
 
-- The lane is fixed per job type in `core/jobs.py` (not stored).
+- The lane is fixed per job type in `core/jobs/types.py` and stored in `jobs.lane` at enqueue
+  (DATA_MODEL §1).
 - **`bulk` lane: concurrency 1** (shared 1 GB limit). **`other` lane: concurrency 2.**
 - Each lane runs its own claim loop: `SELECT … WHERE status='queued' AND run_after <= now()
-  AND type IN (<lane types>) ORDER BY run_after, id FOR UPDATE SKIP LOCKED LIMIT 1`.
+  AND lane = <lane> ORDER BY run_after, id FOR UPDATE SKIP LOCKED LIMIT 1`.
 - APScheduler runs in the worker and only inserts rows into `jobs`; it never does work itself.
 
 ### Enqueue de-duplication
@@ -352,6 +353,10 @@ One policy for all sources:
 ```
 
 Mobile-first; bottom nav on mobile, side panel on desktop. Ships as an online-only installable PWA (`manifest.webmanifest`, `sw.js`, home-screen icons, safe-area inset handling, mobile search overlay, viewport-clamped popovers).
+
+## 9. (not used)
+
+The number is kept free so that references to the sections below stay correct.
 
 ## 10. Observability
 

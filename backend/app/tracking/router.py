@@ -161,7 +161,7 @@ async def quick_add_library_entry(
         ) from exc
     except InvalidPositionError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(
@@ -203,7 +203,7 @@ async def put_library_entry(
         return res
     except InvalidPositionError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(
@@ -287,7 +287,7 @@ async def post_watch_event(
         return res
     except InvalidPositionError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(
@@ -308,7 +308,7 @@ async def post_watch_events_bulk(
         return {"created": created}
     except InvalidPositionError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(
@@ -346,7 +346,7 @@ async def post_watch_event_pass(
         return {"created": created}
     except InvalidPositionError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(
@@ -404,7 +404,7 @@ async def put_rating(
         return res
     except InvalidPositionError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except TrackingNotFoundError as exc:
         raise HTTPException(

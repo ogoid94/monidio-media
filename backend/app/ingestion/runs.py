@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ingestion.models import IngestionRun
@@ -108,7 +109,7 @@ async def latest_ingestion_runs(session: AsyncSession) -> list[IngestionRun]:
     """Return the most recent run of every source."""
     stmt = (
         select(IngestionRun)
-        .distinct(IngestionRun.source)
+        .ext(distinct_on(IngestionRun.source))
         .order_by(IngestionRun.source, IngestionRun.started_at.desc())
     )
     return list((await session.execute(stmt)).scalars().all())

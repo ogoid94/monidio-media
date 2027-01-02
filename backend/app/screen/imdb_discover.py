@@ -183,11 +183,11 @@ async def execute_imdb_discovery(
                 mapped = map_tmdb_genre_to_imdb(g_item)
                 if len(mapped) == 1:
                     stmt_imdb = stmt_imdb.where(
-                        ImdbTitle.genres.any(mapped[0])  # type: ignore[arg-type]
+                        sa.any_(ImdbTitle.genres) == mapped[0]
                     )
                 elif len(mapped) > 1:
                     stmt_imdb = stmt_imdb.where(
-                        sa.or_(*(ImdbTitle.genres.any(m) for m in mapped))  # type: ignore[arg-type]
+                        sa.or_(*(sa.any_(ImdbTitle.genres) == m for m in mapped))
                     )
     if excluded_genre:
         ex_list = (
@@ -200,7 +200,7 @@ async def execute_imdb_discovery(
                 mapped = map_tmdb_genre_to_imdb(ex_item)
                 for m in mapped:
                     stmt_imdb = stmt_imdb.where(
-                        ~ImdbTitle.genres.any(m)  # type: ignore[arg-type]
+                        ~(sa.any_(ImdbTitle.genres) == m)
                     )
     if min_imdb_rating is not None:
         stmt_imdb = stmt_imdb.where(ImdbTitle.rating >= Decimal(str(min_imdb_rating)))

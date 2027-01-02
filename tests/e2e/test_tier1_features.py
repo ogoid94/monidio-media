@@ -158,8 +158,8 @@ async def test_ac5_auth_rejected_missing_invalid_or_cookie_only(
     assert res1.status_code == 401, f"Expected 401 without header, got {res1.status_code}"
 
     # 2. Cookie only fallback (strictly rejected)
-    cookies = {"CF_Authorization": valid_user_token}
-    res2 = await async_http_client.get("/api/v1/me", cookies=cookies)
+    cookie = {"Cookie": f"CF_Authorization={valid_user_token}"}
+    res2 = await async_http_client.get("/api/v1/me", headers=cookie)
     assert res2.status_code == 401, f"Expected 401 with cookie fallback, got {res2.status_code}"
 
     # 3. Invalid token header

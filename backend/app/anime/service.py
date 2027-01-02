@@ -328,7 +328,7 @@ async def list_anime(
         genres_list = [genre] if isinstance(genre, str) else list(genre)
         for g in genres_list:
             if g and g.strip():
-                stmt = stmt.where(anime_view.c.genres.any(g.strip()))
+                stmt = stmt.where(sa.any_(anime_view.c.genres) == g.strip())
 
     if excluded_genre:
         ex_genres_list = (
@@ -336,13 +336,13 @@ async def list_anime(
         )
         for g in ex_genres_list:
             if g and g.strip():
-                stmt = stmt.where(~anime_view.c.genres.any(g.strip()))
+                stmt = stmt.where(~(sa.any_(anime_view.c.genres) == g.strip()))
 
     if studio:
         studios_list = [studio] if isinstance(studio, str) else list(studio)
         for s in studios_list:
             if s and s.strip():
-                stmt = stmt.where(anime_view.c.studios.any(s.strip()))
+                stmt = stmt.where(sa.any_(anime_view.c.studios) == s.strip())
 
     if min_score is not None:
         if score_source == "mal":
@@ -673,7 +673,7 @@ async def _get_similar_anime_cards(
         genre_set = set(genres)
         seen = excluded_anilist_ids | {r._mapping["anilist_id"] for r in kept_rows}
         genre_stmt = select(anime_view).where(
-            or_(*[anime_view.c.genres.any(g) for g in list(genre_set)[:4]])
+            or_(*[sa.any_(anime_view.c.genres) == g for g in list(genre_set)[:4]])
         )
         if not show_adult:
             genre_stmt = genre_stmt.where(anime_view.c.is_adult.is_(False))

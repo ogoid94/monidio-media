@@ -68,6 +68,7 @@ from app.tracking.service import (
     list_library_entries,
     list_user_lists,
     list_watch_events,
+    pick_random_library_entry,
     quick_upsert_library_entry,
     record_full_title_watch,
     record_watch_event,
@@ -123,6 +124,32 @@ async def get_library(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
+
+
+@router.get("/library/random", response_model=LibraryEntryResponse | None)
+async def get_random_library_entry(
+    kind: list[MediaKind] = Query(default=[], max_length=6),
+    status_filter: LibraryStatus | None = Query(default=None, alias="status"),
+    is_followed: bool | None = Query(default=None),
+    unrated: bool = Query(default=False),
+    ownership: Ownership | None = Query(default=None),
+    q: str | None = Query(default=None),
+    exclude: uuid.UUID | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> LibraryEntryResponse | None:
+    """Pick one title from all that match the filters, without the wishlist unless asked for."""
+    return await pick_random_library_entry(
+        session,
+        current_user.id,
+        kinds=kind,
+        status=status_filter,
+        is_followed=is_followed,
+        unrated=unrated,
+        ownership=ownership,
+        q=q,
+        exclude=exclude,
+    )
 
 
 @router.get("/library/summary", response_model=list[LibraryStatusSummary])

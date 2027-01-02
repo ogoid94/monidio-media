@@ -1031,8 +1031,13 @@ html.light .hover\:bg-white\/10:hover {
   .calendar-day-today {
     box-shadow: 0 0 0 2px #ff4d63;
   }
-  .calendar-shade {
+  /* Keeps the number readable on a picture; a day without one needs no shade */
+  .calendar-cover {
+    @apply relative;
+  }
+  .calendar-cover:has(img)::after {
     @apply absolute inset-0;
+    content: '';
     background: linear-gradient(rgba(0, 0, 0, 0.72), transparent 45%);
   }
   .calendar-number {
@@ -1040,6 +1045,9 @@ html.light .hover\:bg-white\/10:hover {
   }
   button > .calendar-number {
     color: #ffffff;
+  }
+  html.light button:not(:has(.calendar-cover:first-child img)) > .calendar-number {
+    color: #2f2526;
   }
   .calendar-day-today > .calendar-number,
   .calendar-today {

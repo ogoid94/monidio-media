@@ -24,7 +24,7 @@
       return;
     }
     armed = true;
-    timer = setTimeout(disarm, 4000);
+    timer = setTimeout(disarm, 8000);
   }
 
   onDestroy(() => clearTimeout(timer));

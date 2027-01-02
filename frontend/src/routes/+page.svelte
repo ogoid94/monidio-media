@@ -220,7 +220,8 @@
   async function handleQuickWatchNext(item: LibraryEntryResponse) {
     if (busyWatchMediaId) return;
     busyWatchMediaId = item.media_id;
-    await markNextWatched(item, isTitleKind(item.kind) ? loadCurrentTitles : refreshWatching);
+    const refresh = isTitleKind(item.kind) ? loadCurrentTitles : refreshWatching;
+    await markNextWatched(item, () => Promise.all([refresh(), loadHistory()]));
     busyWatchMediaId = null;
   }
 </script>

@@ -8,6 +8,12 @@ Agents: add new questions here (with a suggested default) instead of guessing.
 
 ## Decisions log
 
+### 2027-01-02 — Everyday-use review
+
+| ID | Topic | Decision |
+|---|---|---|
+| R141 | Everyday-use review | Approved by Diogo. **Random Pick** in the Library picks from all titles that match the filters, not only the ones loaded so far, and leaves out the wishlist unless the Owned filter asks for it (`GET /api/v1/library/random`); amends R131. **Search as you type** shows a title that is exactly the search first, then titles that contain it, then the rest; within a section the source's own order stays. In the box that adds titles to a list, a click on the whole row adds the title and Escape closes the results. **Confirm buttons** wait 8 seconds for the second click instead of 4. **Calendar:** days without a picture have no dark shade. |
+
 ### 2027-01-02 — Design review
 
 | ID | Topic | Decision |

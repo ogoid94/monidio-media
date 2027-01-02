@@ -50,9 +50,25 @@ async function request(kind: MediaKind, q: string, limit: number) {
   }
 }
 
+const plain = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+const withoutArticle = (text: string) => text.replace(/^(the|an?) /, '');
+
+/** 0 for a title that is exactly `q`, 1 for one with `q` in it, 2 for the rest. */
+function matchRank(title: string, q: string): number {
+  const [name, wanted] = [plain(title), plain(q)];
+  if (withoutArticle(name) === withoutArticle(wanted)) return 0;
+  return name.includes(wanted) ? 1 : 2;
+}
+
 /**
  * Search several sections for a dropdown, showing each result as soon as it arrives.
- * `onUpdate` gets the results in the order of `kinds`; the returned function cancels the rest.
+ * `onUpdate` gets the best matches first, and equally good ones in the order of `kinds`; the returned function cancels the rest.
  */
 export function searchAsYouType(
   kinds: MediaKind[],
@@ -60,6 +76,7 @@ export function searchAsYouType(
   perSection: number,
   onUpdate: (cards: SearchCard[], searching: boolean) => void
 ): () => void {
+  const isExact = (card: SearchCard) => matchRank(card.title, q) === 0;
   const results = new Map<MediaKind, SearchCard[]>();
   let open = kinds.length;
   let cancelled = false;
@@ -71,9 +88,16 @@ export function searchAsYouType(
         const result = await searchSection(kind, q, perSection);
         if (cancelled) return;
         open -= 1;
-        results.set(kind, 'cards' in result ? result.cards.slice(0, perSection) : []);
+        // Within a section its own order counts, but an exact match is never cut off
+        const cards = 'cards' in result ? result.cards : [];
+        results.set(
+          kind,
+          [...cards.filter(isExact), ...cards.filter((c) => !isExact(c))].slice(0, perSection)
+        );
         onUpdate(
-          kinds.flatMap((k) => results.get(k) ?? []),
+          kinds
+            .flatMap((k) => results.get(k) ?? [])
+            .sort((a, b) => matchRank(a.title, q) - matchRank(b.title, q)),
           open > 0
         );
       },

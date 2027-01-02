@@ -908,6 +908,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Random Library Entry
+         * @description Pick one title from all that match the filters, without the wishlist unless asked for.
+         */
+        get: operations["get_random_library_entry_api_v1_library_random_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/summary": {
         parameters: {
             query?: never;
@@ -7191,6 +7211,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_random_library_entry_api_v1_library_random_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["MediaKind"][];
+                status?: ("watching" | "completed" | "plan_to_watch" | "dropped") | null;
+                is_followed?: boolean | null;
+                unrated?: boolean;
+                ownership?: ("none" | "owned" | "wishlist") | null;
+                q?: string | null;
+                exclude?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntryResponse"] | null;
                 };
             };
             /** @description Validation Error */
